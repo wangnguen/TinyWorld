@@ -1,4 +1,4 @@
-// Sinh từ desktop/src/skyIcons.ts bằng scripts/prepare-website.mjs, không sửa tay.
+// Sinh từ apps/desktop/src/skyIcons.ts bằng scripts/prepare-website.mjs, không sửa tay.
 // Hình thời tiết nhỏ (SVG 16×16), dùng chung cho nhãn nhiệt độ cạnh pet và nút Xem thử trong Cài đặt.
 // Chuỗi cố định, không có gì người dùng nhập.
 const CLOUD = `<path d="M4.5 10h7.2a2.6 2.6 0 0 0 .3-5.2 3.6 3.6 0 0 0-6.9-.5A2.9 2.9 0 0 0 4.5 10z" fill="#e8eef9" stroke="#6b7fa8" stroke-width="1.1"/>`;

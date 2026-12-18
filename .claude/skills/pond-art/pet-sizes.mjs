@@ -1,7 +1,7 @@
 // Ghép ảnh góc câu ở các cỡ pet (50%–200%) do test `ve_goc_cau_theo_co_pet` vẽ, kèm Boggo đứng đúng chỗ ngồi, đúng cỡ.
 // Ảnh ra ở cỡ thật (1 px ảnh = 1 điểm ảnh màn 100%): soát ở đúng cỡ này, đừng chỉ soát bản phóng to.
 //
-//   $env:SOAT_DIR = "<thư mục>"; cargo test -p tinyworld-native --lib ve_goc_cau_theo_co_pet -- --ignored
+//   $env:SOAT_DIR = "<thư mục>"; cargo test -p tinyworld-overlay --lib ve_goc_cau_theo_co_pet -- --ignored
 //   node .claude/skills/pond-art/pet-sizes.mjs <thư mục> <out.png>
 //
 // SOAT_POND=<hồ>, SOAT_ROD=<cần> khi chạy test để đổi hồ, cần (mặc định sen, cần gỗ; luôn có cầu vồng).

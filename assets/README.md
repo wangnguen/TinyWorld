@@ -17,7 +17,7 @@ Each directory in `sprites/` contains a `pet.json` manifest. Choose a pet from t
 **Settings… → Pets**. The app stores the directory name in `settings.json`.
 
 If no pack is selected or the selection is missing, the app looks for **Boggo** (`c-boggo`).
-Both `native/src/sprites.rs` and `desktop/src/sprites/sprites.ts` define `DEFAULT_PACK`.
+Both `crates/overlay/src/sprites.rs` and `apps/desktop/src/sprites/sprites.ts` define `DEFAULT_PACK`.
 If Boggo is missing, the app picks the first available pack in directory name order.
 Invalid manifests stay out of the list. If no pack is available or loading fails, the app draws
 a temporary 16 × 16 blob and logs the reason to the console. In development, choose **Open DevTools** from the tray.
@@ -136,7 +136,7 @@ Draw the entire sleeping pose, including closed eyes and a curled body, in `slee
    pnpm icons:desktop
    ```
 
-   The Tauri CLI updates `icon.ico` and the PNGs in `desktop/src-tauri/icons/`.
+   The Tauri CLI updates `icon.ico` and the PNGs in `apps/desktop/src-tauri/icons/`.
    Icons for macOS, Microsoft Store, Android and iOS stay in `target/`. TinyWorld supports Windows only.
 
    [The small icon script](../scripts/small-icons.mjs) redraws the **16, 24 and 32 px** versions on
@@ -147,4 +147,4 @@ Draw the entire sleeping pose, including closed eyes and a curled body, in `slee
 3. Run `pnpm build:desktop`. The installer and uninstaller use `icons/icon.ico`. The executable and tray
    use icons from the same source. The Build and Release workflows regenerate icons before building.
    During development, editing `icon.ico` alone leaves the old icon embedded in the executable.
-   Touch `desktop/src-tauri/build.rs` to rerun the build script, or run `cargo clean` and restart `pnpm dev:desktop`.
+   Touch `apps/desktop/src-tauri/build.rs` to rerun the build script, or run `cargo clean` and restart `pnpm dev:desktop`.

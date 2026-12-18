@@ -9,7 +9,7 @@ import tseslint from 'typescript-eslint';
 export default defineConfig([
   globalIgnores(['**/dist/**', '**/target/**', '**/src-tauri/**', 'website/js/gen/**', 'website/pets/**']),
   {
-    files: ['desktop/src/**/*.{ts,tsx}', 'packages/*/src/**/*.ts'],
+    files: ['apps/desktop/src/**/*.{ts,tsx}', 'packages/*/src/**/*.ts'],
     extends: [
       js.configs.recommended,
       tseslint.configs.recommended,
@@ -19,7 +19,7 @@ export default defineConfig([
     languageOptions: { globals: globals.browser },
   },
   {
-    files: ['desktop/vite.config.ts', 'website/src/**/*.ts'],
+    files: ['apps/desktop/vite.config.ts', 'website/src/**/*.ts'],
     extends: [js.configs.recommended, tseslint.configs.recommended],
   },
   { files: ['scripts/**/*.mjs'], extends: [js.configs.recommended], languageOptions: { globals: globals.node } },

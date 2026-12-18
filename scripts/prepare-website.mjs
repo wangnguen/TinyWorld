@@ -26,7 +26,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKS = join(ROOT, 'assets/sprites');
 const SITE = join(ROOT, 'website');
 const SITE_URL = (process.env.SITE_URL ?? 'https://tinyworld-1bw.pages.dev').replace(/\/+$/, '');
-const REPO = 'https://github.com/wangnguen/tiny-world';
+const REPO = 'https://github.com/wangnguen/TinyWorld';
 
 /** Các trang: tiếng Việt ở gốc, tiếng Anh ở /en/. */
 const LANGS = {
@@ -42,7 +42,7 @@ const SHARED = {
   'weather.js': 'website/src/weather.ts',
   'lines.js': 'packages/sim/src/lines.ts',
   'lunar.js': 'packages/sim/src/lunar.ts',
-  'skyIcons.js': 'desktop/src/skyIcons.ts',
+  'skyIcons.js': 'apps/desktop/src/skyIcons.ts',
 };
 
 /** core.js của trang: thay `@tinyworld/core` cho lines.js, chữ của app nằm sẵn trong trang (#tw-app-text). */
@@ -181,8 +181,8 @@ async function prepareModules() {
       compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 },
       fileName: from,
     });
-    outputText = outputText.replace(/from "@tinyworld\/core"/g, 'from "./core.js"');
-    const imports = [...outputText.matchAll(/^\s*import\s.*\sfrom\s+"([^"]+)"/gm)].map((m) => m[1]);
+    outputText = outputText.replace(/from ['"]@tinyworld\/core['"]/g, 'from "./core.js"');
+    const imports = [...outputText.matchAll(/^\s*import\s.*\sfrom\s+['"]([^'"]+)['"]/gm)].map((m) => m[1]);
     const unknown = imports.filter((path) => path !== './core.js');
     if (unknown.length)
       throw new Error(`${from} còn import ${unknown.join(', ')}, trang web không chạy được module này.`);
@@ -202,8 +202,8 @@ async function prepareImages(pets) {
     .composite([{ input: await sharp(icon).resize(150, 150).toBuffer(), left: 15, top: 15 }])
     .png()
     .toFile(sitePath('img/apple-touch-icon.png'));
-  copyFileSync(join(ROOT, 'desktop/src-tauri/icons/32x32.png'), sitePath('img/favicon-32.png'));
-  copyFileSync(join(ROOT, 'desktop/src-tauri/icons/icon.ico'), sitePath('favicon.ico'));
+  copyFileSync(join(ROOT, 'apps/desktop/src-tauri/icons/32x32.png'), sitePath('img/favicon-32.png'));
+  copyFileSync(join(ROOT, 'apps/desktop/src-tauri/icons/icon.ico'), sitePath('favicon.ico'));
 
   // Ảnh xem trước khi chia sẻ link (1200×630): trời đêm, đồi, vài con đứng trên đồi, logo và tên app. Chữ trên
   // ảnh là tiếng Anh, dùng chung cho cả hai trang.

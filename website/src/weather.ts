@@ -1,5 +1,5 @@
 // Bản TypeScript của thời tiết quanh pet, chỉ còn dùng cho demo trên trang giới thiệu (scripts/prepare-website.mjs
-// dịch sang website/js/gen/weather.js). App vẽ bằng native/src/weather.rs; sửa hiệu ứng thì sửa cả hai cho khớp.
+// dịch sang website/js/gen/weather.js). App vẽ bằng crates/overlay/src/weather.rs; sửa hiệu ứng thì sửa cả hai cho khớp.
 import type { Point, Rect } from '@tinyworld/core';
 import type { Sky, Warmth } from '@tinyworld/sim';
 

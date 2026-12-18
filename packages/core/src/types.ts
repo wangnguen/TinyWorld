@@ -112,7 +112,7 @@ export interface PreviewState extends WeatherPreview {
   mutationUntil: number | null;
 }
 
-/** Đột biến của ao câu (native/src/sim/mutation.rs): sáu kiểu thời tiết kỳ ảo của ao (cùng tên trong `PondWeather`). */
+/** Đột biến của ao câu (crates/sim/src/mutation.rs): sáu kiểu thời tiết kỳ ảo của ao (cùng tên trong `PondWeather`). */
 export type Mutation = 'mist' | 'rainbow' | 'meteor' | 'aurora' | 'bubbles' | 'gold';
 export const MUTATIONS: Mutation[] = ['mist', 'rainbow', 'meteor', 'aurora', 'bubbles', 'gold'];
 
@@ -125,7 +125,7 @@ export interface PondSpell {
 }
 
 /**
- * Thời tiết riêng của ao câu (native/src/sim/pond_weather.rs), không theo trời thật: đổi theo quãng ngày đêm của ao.
+ * Thời tiết riêng của ao câu (crates/sim/src/pond_weather.rs), không theo trời thật: đổi theo quãng ngày đêm của ao.
  * Sáu kiểu cuối là thời tiết kỳ ảo, cũng là đột biến của ao (`Mutation`).
  */
 export type PondWeather = 'sunny' | 'cloudy' | 'rain' | 'clear' | 'snow' | 'storm' | 'fog' | 'heat' | 'wind' | Mutation;

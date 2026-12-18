@@ -45,17 +45,17 @@ importers:
         specifier: 8.74.0
         version: 8.74.0(eslint@10.16.0)(typescript@5.9.3)
 
-  desktop:
+  apps/desktop:
     dependencies:
       '@tauri-apps/api':
         specifier: ^2.5.0
         version: 2.12.0
       '@tinyworld/core':
         specifier: workspace:*
-        version: link:../packages/core
+        version: link:../../packages/core
       '@tinyworld/sim':
         specifier: workspace:*
-        version: link:../packages/sim
+        version: link:../../packages/sim
       '@tiptap/extension-image':
         specifier: 3.35.2
         version: 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))

@@ -14,7 +14,7 @@ import seasons from './fish/seasons.json';
 export type FishTier = 'common' | 'rare' | 'epic' | 'legend' | 'junk';
 /**
  * Biến thể màu (đột biến màu): vàng kim, bạch tạng (lúc nào cũng có thể ra) và biến thể của từng kiểu thời tiết ao
- * (`weather_variant` trong native/src/sim/fishing.rs; mưa vàng ra vàng kim).
+ * (`weather_variant` trong crates/sim/src/fishing.rs; mưa vàng ra vàng kim).
  */
 export type FishVariant =
   | 'albino'
@@ -127,7 +127,7 @@ export function variantPalette(
   );
 }
 
-/** Một loài trong sổ cá (native/src/fishbook.rs). */
+/** Một loài trong sổ cá (crates/overlay/src/fishbook.rs). */
 export interface FishBookEntry {
   count: number;
   /** Con to nhất (cm); rác không có. */
@@ -186,7 +186,7 @@ export function gradeOf(species: Pick<FishSpecies, 'tier' | 'only'>): FishGrade 
   return species.tier === 'junk' ? 'junk' : RARITY_GRADE[rarityOf(species)];
 }
 
-/** Một con trong giỏ (native/src/tackle.rs), cũ nhất ở đầu. */
+/** Một con trong giỏ (crates/overlay/src/tackle.rs), cũ nhất ở đầu. */
 export interface Kept {
   /** Mã riêng của con này trong giỏ. */
   key: number;

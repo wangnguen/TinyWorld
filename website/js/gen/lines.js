@@ -4,7 +4,7 @@
  * `occasions`) trong `packages/core/src/i18n/vi.json`, `en.json`: giọng thân mật, không dùng emoji hay biểu tượng cảm xúc.
  * Mỗi cửa sổ (overlay, Cài đặt) gọi `setLang` khi đọc cài đặt và mỗi lần ngôn ngữ đổi.
  */
-import { fill, messages } from '@tinyworld/core';
+import { fill, messages } from "./core.js";
 let lang = 'vi';
 /** Đổi ngôn ngữ của mọi câu pet nói từ giờ trở đi. */
 export function setLang(next) {

@@ -2,7 +2,7 @@
 // Thứ tự trong file là thứ tự trong sổ cá.
 // Các trường của một loài (cỡ, điều kiện ra cá, hình): xem đầu scripts/fish.mjs.
 
-/** Chỉ ra lúc ao có thời tiết `weather` (native/src/sim/pond_weather.rs); `more`: điều kiện dễ ra hơn. */
+/** Chỉ ra lúc ao có thời tiết `weather` (crates/sim/src/pond_weather.rs); `more`: điều kiện dễ ra hơn. */
 const when = (weather, more = []) => ({ only: { weather: [weather] }, ...(more.length ? { more } : {}) });
 
 export default [

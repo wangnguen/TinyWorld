@@ -157,7 +157,7 @@ async function preview(file, { cell = 6, only = null, kinds = null } = {}) {
 /** Verify the complete group order in both consumers. */
 function checkReaders() {
   const errors = [];
-  for (const file of ['native/src/sim/fishing.rs', 'packages/core/src/fish.ts']) {
+  for (const file of ['crates/sim/src/fishing.rs', 'packages/core/src/fish.ts']) {
     const text = readFileSync(join(ROOT, file), 'utf8');
     // TypeScript imports are sorted by Prettier. The array determines the order in the fish book.
     if (file.endsWith('.ts')) {

@@ -1,9 +1,7 @@
 node_modules/
 dist/
 /target/
-desktop/src-tauri/target/
-desktop/src-tauri/gen/
-native/target/
+apps/desktop/src-tauri/gen/
 *.log
 .DS_Store
 .cache/

@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev:desktop": "pnpm --filter desktop tauri dev",
-    "build:desktop": "pnpm --filter desktop tauri build",
+    "dev:desktop": "pnpm --filter @tinyworld/desktop tauri dev",
+    "build:desktop": "pnpm --filter @tinyworld/desktop tauri build",
     "icons:desktop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/generate-icons.ps1",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm test:sprites && pnpm test:chat && pnpm -r test",

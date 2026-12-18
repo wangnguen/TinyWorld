@@ -102,7 +102,7 @@ export const IMPORT_STATES: readonly ImportState[] = [
 ];
 
 /**
- * Bốn frame của `jump`, theo thứ tự engine hiện (`Pet::pose` trong native/src/sim/pet.rs): ngồi thụp lấy đà, bay (suốt
+ * Bốn frame của `jump`, theo thứ tự engine hiện (`Pet::pose` trong crates/sim/src/pet.rs): ngồi thụp lấy đà, bay (suốt
  * lúc ở trên không), chạm đất, đứng dậy. Chọn lại thì phải đủ đúng 4 frame và không thêm chuyển động.
  */
 export const JUMP_PHASES = ['crouch', 'air', 'touchdown', 'stand'] as const;
@@ -194,7 +194,7 @@ export type PetSource =
   | { type: 'petdex'; slug: string; page: string; author: string; description?: string; image?: string }
   | { type: 'file'; file: string; author?: string; description?: string };
 
-/** `import.json` của pet nhập trong app (desktop/backend/src/user_pets.rs): tên, nguồn và cách đổi. */
+/** `import.json` của pet nhập trong app (crates/backend/src/user_pets.rs): tên, nguồn và cách đổi. */
 export interface PetImportInfo extends ImportSpec {
   name: string;
   source: PetSource;

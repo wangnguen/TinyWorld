@@ -14,9 +14,11 @@ desktop-pet/
 ├── packages/
 │   ├── core/             # types shared by Rust and TS, event names, the vi/en text files, reading pet.json
 │   └── sim/              # TS helpers for Settings and the landing page: weather, lunar calendar, pet lines
-├── native/               # the overlay: pet simulation (src/sim), DirectComposition drawing, mouse, tray
-├── desktop/
+├── crates/
 │   ├── backend/          # Rust without UI: settings, saved state, weather, screen time, chat, updates, window list
+│   ├── overlay/          # DirectComposition drawing, mouse and tray
+│   └── sim/              # Rust pet simulation
+├── apps/desktop/
 │   ├── src/              # Settings and chat windows (React)
 │   └── src-tauri/        # tinyworld.exe: starts the overlay; `--ui` runs the Tauri process for those windows
 └── scripts/              # normalize sprites from source pose sheets, generate icons
@@ -72,7 +74,7 @@ asleep if it was sleeping). Control it with the **TinyWorld** icon in the system
 | **Quit**             | Saves the pets' state, then quits                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 A dev build keeps its data in `%APPDATA%\com.tinyworld.app.dev\` and can run next to an installed copy.
-`cargo run -p tinyworld-native` starts only the overlay, which compiles much faster than the whole app
+`cargo run -p tinyworld-overlay` starts only the overlay, which compiles much faster than the whole app
 (Settings and chat open if `tinyworld.exe` has been built next to it). A dev overlay writes the port and
 key of its local connection to `ipc.json` in that folder, so a script can call the same commands as the
 Settings window plus `debug_state` (every pet's state and position) and `debug_pet` (poke, drag, make a pet
@@ -182,7 +184,7 @@ also baked into the app; the Settings window shows it with the run number and co
 shows `Dev build`.
 
 If the tests fail, no files are built. Pushing repeatedly cancels the older build and keeps only the
-newest. It only builds when a push changes something that goes into the app: `desktop/`, `packages/`,
+newest. It only builds when a push changes something that goes into the app: `apps/desktop/`, `crates/`, `packages/`,
 `assets/` (sprites, icons), `scripts/`, dependencies. A push that only touches `.md` files or the landing
 page (`website/`) doesn't build. To rebuild without pushing: **Actions → Build → Run workflow**.
 
@@ -205,7 +207,7 @@ it posts the link on the notes issue and closes it. A draft leaves the issue ope
 
 ### In-app updates
 
-The app ([`update.rs`](desktop/backend/src/update.rs)) asks GitHub for the repo's `releases/latest` 20
+The app ([`update.rs`](crates/backend/src/update.rs)) asks GitHub for the repo's `releases/latest` 20
 seconds after starting and then every 6 hours; the **Check for updates** button under the version line in
 Settings asks right away. If there's a newer version (compared by `x.y.z`) with a `*-setup.exe` file,
 Settings shows a **Version x.y.z is available** card and one pet says a line (once per version). Clicking
@@ -220,7 +222,7 @@ copy; the NSIS hook closes the running copy and points "Start with Windows" at t
 - Version 1.5.0 and earlier have no updater: users have to install the first version with an updater over
   them by hand, once.
 - Double-clicking an installer newer than the installed version goes through the same flow: the hook in
-  [`hooks.nsh`](desktop/src-tauri/windows/hooks.nsh) reruns the installer with `/P /UPDATE /R`, skipping
+  [`hooks.nsh`](apps/desktop/src-tauri/windows/hooks.nsh) reruns the installer with `/P /UPDATE /R`, skipping
   the "Already Installed" page (that page preselects uninstalling the old version first, and some machines
   report "Unable to uninstall!"). The 1.6.0 installer doesn't have this hook yet.
 - Builds from `main` and labeled pull requests have a version ≥ the latest release, so they're never offered an "update" back
@@ -241,8 +243,9 @@ latest version. Editing the text and rebuilding it (`pnpm prepare:website`): [we
 
 ```
 tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (around Settings or chat being open)
-  native/: simulation, DirectComposition, mouse, tray  <-- local connection (127.0.0.1) -->  Tauri + React windows
-  desktop/backend/: settings, weather, screen time, chat, updates, window list
+  crates/sim/: simulation
+  crates/overlay/: DirectComposition, mouse, tray  <-- local connection (127.0.0.1) -->  Tauri + React windows
+  crates/backend/: settings, weather, screen time, chat, updates, window list
 ```
 
 - **Two processes, one exe**: `tinyworld.exe` without arguments is the overlay. It owns the tray, the
@@ -256,7 +259,7 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (a
   connection (random port, a secret key passed to the child at start); events (settings changed, weather,
   updates, preview state) come back the same way. The overlay is single instance; opening the app again
   shows hidden pets.
-- **Drawing** (`native/src/gfx.rs`, `view.rs`): one transparent window without its own bitmap
+- **Drawing** (`crates/overlay/src/gfx.rs`, `view.rs`): one transparent window without its own bitmap
   (`WS_EX_NOREDIRECTIONBITMAP`); DWM composes a tree of DirectComposition visuals straight onto the screen.
   Each pet has a few small visuals (sprite, dizzy stars, weather around it, speech bubble)
   whose surfaces are redrawn with Direct2D only when they change: a new frame, a new line of text. Walking
@@ -264,7 +267,7 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (a
   than the frame, so thin lines don't break up); only the 1-bit alpha masks used for hit-testing stay in RAM.
   Text uses DirectWrite, the weather icon on the temperature tag is an SVG drawn by Direct2D, and a bubble
   fades in with a DirectComposition animation. Sprites are embedded in the exe at build time.
-- **Loop** (`native/src/app.rs`): one thread handles window messages, reads the cursor about 60 times a
+- **Loop** (`crates/overlay/src/app.rs`): one thread handles window messages, reads the cursor about 60 times a
   second (`GetCursorPos`, plus Ctrl and the mouse buttons) and steps the simulation 30 times a second
   (`FixedStep`). While a pet walks, flies, is dragged or reels it draws at the rate picked under Smoothness
   in Settings, between two steps (`StepBlend`): 30 fps on a timer, or 60 fps (the default) or the display's
@@ -275,7 +278,7 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (a
   visible part of a pet (by sprite alpha, not while Ctrl is held) or a pet is being dragged; then it takes
   clicks without taking focus. `WS_EX_TOOLWINDOW` keeps Chrome and Edge from treating the overlay as a
   window covering the page (Google Meet would turn off shared video).
-- **Windows** (`desktop/backend/src/window_list.rs`): Windows reports whenever a window opens, closes, moves
+- **Windows** (`crates/backend/src/window_list.rs`): Windows reports whenever a window opens, closes, moves
   or changes stacking order (`SetWinEventHook`); a background thread batches these, reads the window list at
   most 30 times a second and only passes it on when something differs, sleeping when nothing changes (it
   rereads every 2 seconds in case something was missed). It only takes the visible frame (DWM, without the
@@ -284,7 +287,7 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (a
   and click-through windows are skipped. Windows also reports cursor movement (the same event as a window
   moving), so while the pets sleep it only tracks movement of explorer's windows (the taskbar) and rereads
   every 10 seconds; while the overlay is hidden (fullscreen app) the hook is removed entirely.
-- **Terrain** (`native/src/sim/terrain.rs`): a window's top edge is ground to stand on and its sides are
+- **Terrain** (`crates/sim/src/terrain.rs`): a window's top edge is ground to stand on and its sides are
   walls to climb, except where a window on top covers them. A pet standing on the taskbar or in the air is
   in front of every window; for a pet standing on or climbing a window, the part covered by windows on top
   isn't drawn and doesn't catch the mouse.
@@ -301,20 +304,20 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (a
 - **Auto-hiding taskbar**: when it slides up, the taskbar covers the bottom edge of the overlay. The
   window-tracking thread reads the taskbar frame together with the window list; if its top edge is above
   the bottom of the work area, pets use it as the ground.
-- **Logic** (`native/src/sim`): no dependency on Windows, tested with `cargo test`. A fixed time step keeps
+- **Logic** (`crates/sim/src`): no dependency on Windows, tested with `cargo test`. A fixed time step keeps
   behavior independent of fps; a seeded RNG makes random behavior testable.
-- **Weather** (`desktop/backend/src/weather.rs`): with a city chosen, the overlay asks Open-Meteo at
+- **Weather** (`crates/backend/src/weather.rs`): with a city chosen, the overlay asks Open-Meteo at
   startup, when the city changes and then every 30 minutes; on errors it waits 1 minute, doubling each time
   up to 30 minutes, and only reports the first error. City search (`search_city`) also goes through it.
-  `native/src/ambience.rs` turns the weather into effects, and handles night time, holiday lines and the
+  `crates/overlay/src/ambience.rs` turns the weather into effects, and handles night time, holiday lines and the
   ghost by the time in the chosen city (IANA time zone); the lunar calendar is computed locally
-  (`native/src/sim/lunar.rs`). Every pet line is built in `native/src/sim/lines.rs`.
-- **Health** (`desktop/backend/src/activity.rs`): a background thread reads the time of the last input
+  (`crates/sim/src/lunar.rs`). Every pet line is built in `crates/sim/src/lines.rs`.
+- **Health** (`crates/backend/src/activity.rs`): a background thread reads the time of the last input
   (`GetLastInputInfo`) and the cursor position every second, without a keyboard hook. `Tracker` (pure
   logic, tested) adds up screen time from the gaps between inputs and decides on break, water and late-night
   reminders; input while the mouse stands still counts as typing. Ctrl+S spam is read in the overlay's
   cursor loop. The overlay only makes the pets talk.
-- **Chat** (`desktop/backend/src/chat.rs`, `gemini.rs`, `desktop/src/chat/`): a React window (`chat.html`)
+- **Chat** (`crates/backend/src/chat.rs`, `gemini.rs`, `apps/desktop/src/chat/`): a React window (`chat.html`)
   in the Tauri process, built hidden ahead of time (see above) and only hidden again when it closes; the page
   reloads then, so the next chat starts fresh, and the chatting pet walks again. The chat window builds the
   message to send (the character's personality, the local time, the last 6 turns, `prompt.ts`); the overlay
@@ -330,9 +333,9 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (a
   missing entry fails typecheck and tests. By default the app follows the Windows display language
   (Vietnamese for Vietnamese, English otherwise). Built-in calendar events whose name and line haven't been
   edited (`preset`) show in the current language.
-- **Settings window** (`desktop/src/settings/`): a React page (`settings.html`) in the Tauri process, only
+- **Settings window** (`apps/desktop/src/settings/`): a React page (`settings.html`) in the Tauri process, only
   created when you click **Settings…** and destroyed when it closes.
-- **Import window** (`desktop/src/importer/`): a React page (`import.html`) opened from the Pets section. The
+- **Import window** (`apps/desktop/src/importer/`): a React page (`import.html`) opened from the Pets section. The
   conversion is shared with `scripts/import-pet.mjs` (`packages/core/src/petImport.ts`) and runs in a Web Worker,
   rebuilding only the states that changed. Petdex pets are fetched by the overlay (`petdex.rs`: only from
   petdex.dev and assets.petdex.dev, with size limits); zips are read in the page (`packages/core/src/zip.ts`). On
@@ -368,14 +371,13 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (a
 ```bash
 pnpm typecheck
 pnpm test                                               # sprite packs, chat markdown, vi/en text files, weather, lunar and event calendar helpers
-cargo test -p tinyworld-backend -p tinyworld-native     # see below
-cargo test -p tinyworld                                 # the Tauri shell, on its own (sharing one build breaks the other tests' exe)
+cargo test --locked --workspace --exclude tinyworld     # see below
+cargo test --locked -p tinyworld                                 # the Tauri shell, on its own (sharing one build breaks the other tests' exe)
 ```
 
-`tinyworld-native` tests the pet simulation (FSM, World/Pet, pet groups and Quiet, window terrain, cursor,
-screen changes, world.json), pet.json and every sprite pack, mouse handling (drag, throw, double click), the
-ghost's flight, weather, lunar and event calendars and
-pet lines. `tinyworld-backend` tests DPI coordinates, neighboring screens, coordinate mapping between
+`tinyworld-sim` tests the state machine, pet groups, Quiet mode, terrain, cursor interaction, screen changes,
+world snapshots, weather, lunar and event calendars, fishing and pet dialogue. `tinyworld-overlay` tests
+sprite packs, mouse handling (drag, throw, double-click) and the ghost's flight. `tinyworld-backend` tests DPI coordinates, neighboring screens, coordinate mapping between
 screens, the window list, saved state, settings, language, Open-Meteo parsing, screen time and reminders,
 Ctrl+S spam, chat send limits, chat window position, Gemini reply parsing, suggested questions, chat
 images, update parsing and installer SHA-256, imported pets (ids, staging and swapping folders, Petdex links),
