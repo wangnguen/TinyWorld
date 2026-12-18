@@ -3,10 +3,7 @@
 Desktop pets for Windows, written in Rust. The pets live on a transparent overlay window drawn with
 **DirectComposition** (Direct2D, no browser engine) that always stays on top and lets the mouse pass
 through except where it points at a pet. The Settings and chat windows are **Tauri v2 + React**, started
-only while one of them is open. Roadmap and settled decisions: [PLAN.md](PLAN.md).
-
-The other docs in this repo (PLAN.md, CREATE_PET.md, AGENTS.md, the READMEs under `assets/` and
-`website/`) and the code comments are in Vietnamese.
+only while one of them is open.
 
 ```
 desktop-pet/
@@ -156,7 +153,7 @@ pnpm build:desktop   # NSIS installer in target/release/bundle/nsis
 ```
 
 The source logo is [`assets/icon.png`](assets/icon.png), shared by the app, the system tray, the installer
-and the portable exe (how to replace it: [assets/README.md](assets/README.md#thay-logo)). The Build and
+and the portable exe (how to replace it: [assets/README.md](assets/README.md#replace-the-logo)). The Build and
 Release workflows on GitHub generate the icon set from this logo before compiling.
 
 ### Automatic builds on push to `main` or `test`
