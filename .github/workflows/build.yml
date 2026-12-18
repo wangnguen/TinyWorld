@@ -26,13 +26,16 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'build')
+    if: >-
+      github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'build') &&
+       (github.event.action != 'labeled' || github.event.label.name == 'build'))
+    # Skipped label events must never cancel a build for the same ref.
+    concurrency:
+      group: build-${{ github.ref }}
+      cancel-in-progress: true
     name: Build Windows
     runs-on: windows-latest
     steps:

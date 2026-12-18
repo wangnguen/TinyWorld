@@ -223,7 +223,7 @@ copy; the NSIS hook closes the running copy and points "Start with Windows" at t
   [`hooks.nsh`](desktop/src-tauri/windows/hooks.nsh) reruns the installer with `/P /UPDATE /R`, skipping
   the "Already Installed" page (that page preselects uninstalling the old version first, and some machines
   report "Unable to uninstall!"). The 1.6.0 installer doesn't have this hook yet.
-- Builds from `main`/`test` have a version ≥ the latest release, so they're never offered an "update" back
+- Builds from `main` and labeled pull requests have a version ≥ the latest release, so they're never offered an "update" back
   to an older version.
 - Dev runs don't check on their own (set `TINYWORLD_CHECK_UPDATE` to enable it) and don't install
   updates, because the installer would overwrite the real installed copy on the machine (set
