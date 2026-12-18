@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest an improvement to TinyWorld.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: Describe what you were doing and where you got stuck.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How would you like TinyWorld to work?
+      description: Walk us through the change from a user's perspective.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What alternatives have you considered?
+      description: Include any workarounds you have tried and what is missing.
