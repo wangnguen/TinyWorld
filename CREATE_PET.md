@@ -1,25 +1,32 @@
-# Tạo nhân vật mới cho TinyWorld
+# Create a TinyWorld pet
 
-> Nhân vật mới giờ được nhập từ nguồn ngoài (Petdex) và chỉ dùng ảnh có sẵn của nguồn, không cho AI vẽ: xem
-> [assets/pet-imports/README.md](assets/pet-imports/README.md). Hướng dẫn dưới đây là cách Boggo được vẽ theo bốn
-> sheet tư thế, giữ lại để sửa Boggo hoặc khi cần vẽ một nhân vật riêng cho dự án.
+> To import a community pet from Petdex, follow the [import guide](assets/pet-imports/README.md).
+> Use the original artwork for imported pets. The four-sheet workflow below describes how Boggo was
+> created and how to maintain its artwork or design an original character for TinyWorld.
 
-Mỗi nhân vật không phải GIF: đó là bốn sheet tư thế được tách thành 12 animation WebP để app tự phát theo trạng thái.
+TinyWorld plays a different WebP animation for each state. The sprite tool converts four pose sheets
+into 12 animations.
 
-## 1. Vẽ bốn sheet bằng AI
+## 1. Draw four pose sheets
 
-Mỗi sheet là **một ảnh PNG RGBA nền trong suốt**, 4 cột, mỗi hàng một animation 4 frame, ô vuông bằng nhau. Nhân vật quay sang phải ở mọi frame, nằm trọn trong ô của nó, có khoảng trong suốt giữa các pose. Không dùng nền, chữ, ô lưới, đổ bóng hoặc hiệu ứng hạt. Nền trống phải có alpha bằng 0.
+For each sheet, create **one transparent RGBA PNG**. Use four columns of equal square cells, with
+one four-frame animation per row. Face the character right in every frame. Keep the entire body inside
+each cell and leave a transparent gap between poses. Set background alpha to zero. Leave out text,
+grid lines, scenery, shadows and particles.
 
-| File                     | Lưới              | Hàng (trên xuống)                 |
-| ------------------------ | ----------------- | --------------------------------- |
-| `idle-walk-run.png`      | 4 × 3 (tỉ lệ 4:3) | `idle`, `walk`, `run`             |
-| `sleep-react-fall.png`   | 4 × 4 (vuông)     | `ref`, `sleep`, `react`, `fall`   |
-| `dragged-land-dizzy.png` | 4 × 4 (vuông)     | `ref`, `dragged`, `land`, `dizzy` |
-| `climb-perch-jump.png`   | 4 × 4 (vuông)     | `ref`, `climb`, `perch`, `jump`   |
+| File                     | Grid           | Rows from top to bottom           |
+| ------------------------ | -------------- | --------------------------------- |
+| `idle-walk-run.png`      | 4 × 3 (4:3)    | `idle`, `walk`, `run`             |
+| `sleep-react-fall.png`   | 4 × 4 (square) | `ref`, `sleep`, `react`, `fall`   |
+| `dragged-land-dizzy.png` | 4 × 4 (square) | `ref`, `dragged`, `land`, `dizzy` |
+| `climb-perch-jump.png`   | 4 × 4 (square) | `ref`, `climb`, `perch`, `jump`   |
 
-Vẽ `idle-walk-run.png` trước. Ba sheet còn lại vẽ **kèm `idle-walk-run.png` làm ảnh mẫu nhận diện**, để mọi trạng thái cùng nét vẽ, màu, phụ kiện và cỡ đầu. Hàng `ref` chép lại tư thế đứng yên của ảnh mẫu, chỉ dùng để đo cỡ.
+Start with `idle-walk-run.png`. Use it as the visual reference for the other three sheets so the
+linework, colors, accessories and head size stay consistent. Repeat the standing pose in the `ref` row.
+The tool uses that row only to measure scale.
 
-Prompt mẫu cho `idle-walk-run.png` (thay phần `Character`):
+Boggo's original workflow used AI to generate the sheets. To adapt the example prompt for
+`idle-walk-run.png`, replace the character description at the end.
 
 ```text
 Original pixel-art sprite sheet for TinyWorld, a desktop pet game.
@@ -39,19 +46,20 @@ Design: [COLORS, SHAPE, FACE, ACCESSORIES].
 Anatomy in EVERY cell: [for example: TWO arms attached at the shoulders and TWO legs]. Never drop, merge, duplicate or float a limb.
 ```
 
-Prompt cho ba sheet còn lại: xem `prompt.txt` của một nhân vật có sẵn (ví dụ `assets/sprite-sources/boggo/prompt.txt`), đổi phần mô tả nhân vật. Tư thế từng hàng:
+For the other sheets, adapt the character description in an existing `prompt.txt`, such as
+`assets/sprite-sources/boggo/prompt.txt`. Follow these pose directions.
 
-- `sleep`: nằm cuộn tròn ngủ, mắt nhắm, thở chậm;
-- `react`: giật mình, nhảy nhẹ vui vẻ, cười, trở lại đứng;
-- `fall`: đang rơi giữa không trung, tay chân dang ra;
-- `dragged`: bị nhấc từ gáy, thân thõng dọc, chân buông xuống;
-- `land`: chạm đất nén xuống, đứng lên dần;
-- `dizzy`: ngồi choáng, **frame đầu có mắt xoáy** (app chỉ hiện frame này), không vẽ sao;
-- `climb`: bám bức tường vô hình bên phải, thân dựng đứng, tay vươn lên, chân đạp tường, đổi tay luân phiên;
-- `perch`: ngồi trên mép cửa sổ, chân thõng xuống;
-- `jump`: ngồi thụp, bật lên, trên không, chuẩn bị đáp.
+- `sleep` — Curl up with eyes closed and breathe slowly.
+- `react` — Startle, hop, smile and return to standing.
+- `fall` — Spread the limbs in midair.
+- `dragged` — Hang vertically from the scruff of the neck with legs dangling.
+- `land` — Compress on impact, then gradually stand up.
+- `dizzy` — Sit with **spiral eyes in the first frame**. The app shows only that frame and draws the stars.
+- `climb` — Face an invisible wall on the right. Keep the body upright, alternate reaching hands and push off with the feet.
+- `perch` — Sit on a window edge with legs dangling.
+- `jump` — Crouch, take off, hang in the air and prepare to land.
 
-Ví dụ phần nhận diện nhân vật:
+Example character description
 
 ```text
 Character: Nori, an ORIGINAL tiny chubby green turtle developer mascot.
@@ -59,41 +67,43 @@ Design: moss-green shell with three pale mint spots, cream belly, tiny round gla
 Anatomy in EVERY cell: FOUR short turtle legs and ONE short tail.
 ```
 
-## 2. Đưa sheet vào dự án
+## 2. Add the sheets to the project
 
-1. Tạo thư mục `assets/sprite-sources/<ten>/` (nên dùng chữ thường, ví dụ `nori`).
-2. Lưu bốn sheet đúng tên ở bảng trên, và ghi các prompt đã dùng vào `prompt.txt`. Không lưu thêm bản `-v2`: sinh lại thì ghi đè đúng file đó.
-3. Thêm một dòng vào mảng `PETS` trong `scripts/prepare-sprites.mjs`:
+1. Create `assets/sprite-sources/<name>/`. Use a lowercase name such as `nori`.
+2. Save the four sheets under the exact filenames above. Record the prompts in `prompt.txt`. Replace
+   a sheet in place when regenerating it and avoid numbered copies such as `-v2`.
+3. Add an entry to `PETS` in `scripts/prepare-sprites.mjs`.
 
    ```js
    { source: "nori", folder: "c-nori", mouthY: 115, name: "Nori — Turtle", height: 135 },
    ```
 
-   - `source`: tên thư mục dưới `assets/sprite-sources/`;
-   - `folder`: tên thư mục output dưới `assets/sprites/` (nên đặt tiền tố `c-`);
-   - `name`: tên hiển thị trong phần cài đặt;
-   - `height`: chiều cao tư thế đứng yên trong khung 192px (các pet hiện có từ khoảng 100 đến 155);
-   - `mouthY`: hàng pixel của miệng trong khung 192px, chỗ bong bóng chat chỉ vào.
+   - `source` names the directory under `assets/sprite-sources/`.
+   - `folder` names the output directory under `assets/sprites/`. Use the `c-` prefix for original characters.
+   - `name` appears in Settings.
+   - `height` sets the standing height in a 192 px frame. Typical values range from 100 to 155.
+   - `mouthY` sets the pixel row the chat bubble points to.
 
-   Các trường như `reuse`, `recolor`, `fill` chỉ dùng khi cần sửa nhỏ vài frame (xem `assets/sprite-sources/README.md`). Nhân vật mới chưa cần các trường đó.
+   Leave out `reuse`, `recolor` and `fill` unless you need [small frame corrections](assets/sprite-sources/README.md#edit-a-pose).
 
-4. Tạo pack chạy trong app và kiểm tra:
+4. Generate and validate the pack from the repository root.
 
    ```powershell
-   node scripts/prepare-sprites.mjs --pet=<ten>
+   node scripts/prepare-sprites.mjs --pet=nori
    pnpm test:sprites
    ```
 
-Script sẽ tạo `assets/sprites/c-nori/pet.json` và 12 file WebP (mỗi WebP là một động tác có 4 frame đặt ngang). Không chỉnh trực tiếp các file trong `assets/sprites/`, vì lần chạy script sau sẽ ghi đè chúng.
+The script writes `assets/sprites/c-nori/pet.json` and 12 WebP strips, each with four frames side by side.
+Edit the source sheets because the next run overwrites generated files in `assets/sprites/`.
 
-## 3. Kiểm tra trước khi push
+## 3. Review before pushing
 
-Mở `assets/sprite-sources/index.html` bằng trình duyệt để xem từng animation. Cần kiểm tra đặc biệt:
+Open [the sprite viewer](assets/sprite-sources/index.html) in a browser and inspect every frame.
 
-- mọi frame đủ tay chân, chân không dài ra khi chạy, nhìn nghiêng thì chỉ thấy một mắt;
-- `walk` và `run` có bốn dáng chân luân phiên rõ ràng;
-- `dragged` có tay/chân nối đúng vào thân và chân đang buông xuống;
-- `climb` hướng về bức tường vô hình ở bên phải;
-- các frame không bị cắt, không có nền đục, và nhân vật không đổi màu/phụ kiện/cỡ giữa các trạng thái.
+- Count the limbs. Legs should keep their length during a run. A side view should show one eye.
+- Check that `walk` and `run` show four distinct alternating leg positions.
+- In `dragged`, check the limb attachments and make sure the legs hang down.
+- In `climb`, check that the pet reaches toward the wall on the right.
+- Look for clipping, opaque backgrounds and changes in color, accessories or size between states.
 
-Cuối cùng chạy `pnpm test` trước khi đẩy nhánh `test`; CI sẽ kiểm tra lại và build file `.exe`.
+Run `pnpm test` before pushing to the `test` branch. CI repeats the checks and builds the Windows executable.

@@ -1,58 +1,61 @@
 # Assets
 
-Thư mục này chứa **file gốc** của logo và hình nhân vật. Không sửa trực tiếp icon hay sprite đã tạo
-ra; thay file gốc ở đây rồi chạy lại lệnh tạo.
+Edit the source artwork here and regenerate the icons or sprite packs. Direct edits to generated
+files disappear on the next run.
 
-| File                       | Dùng cho                                                                                                        |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `icon.png`                 | Logo TinyWorld nền trong suốt: pet màu kem ôm hành tinh xanh, có mầm cây; dùng cho app, tray, setup và portable |
-| `branding/logo-prompt.txt` | Prompt gốc để tạo logo bằng imagegen                                                                            |
-| `sprites/<pack>/`          | Sprite pack chạy trong app: `pet.json` + ảnh WebP, do `scripts/prepare-sprites.mjs` tạo ra                      |
-| `sprite-sources/`          | Bốn sheet tư thế, prompt của Boggo và trang xem animation ([README](sprite-sources/README.md))                  |
-| `pet-imports/`             | Cách nhập pet từ Petdex vào bản cài; hiện không kèm pet nhập nào ([README](pet-imports/README.md))              |
+| Path                       | Purpose                                                                                                                                 |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `icon.png`                 | Transparent TinyWorld logo for the app, tray, installer and portable executable. A cream-colored pet holds a blue planet with a sprout. |
+| `branding/logo-prompt.txt` | Original imagegen prompt for the logo                                                                                                   |
+| `sprites/<pack>/`          | Runtime pack with `pet.json` and WebP images                                                                                            |
+| `sprite-sources/`          | Four pose sheets per character, prompts and an [animation viewer](sprite-sources/README.md)                                             |
+| `pet-imports/`             | [Instructions for bundling Petdex pets](pet-imports/README.md). No imported pets currently ship with the app.                           |
 
-## Sprite pack
+## Sprite packs
 
-Mỗi pack là một thư mục trong `sprites/`, có file `pet.json` mô tả các animation. Người dùng chọn
-nhân vật trong tray → **Cài đặt…** → **Nhân vật** (lưu tên thư mục vào `settings.json`). Chưa chọn,
-hoặc pack đã chọn không còn, thì dùng nhân vật **mặc định Boggo** (`c-boggo`, hằng `DEFAULT_PACK` trong
-`native/src/sprites.rs` và `desktop/src/sprites/sprites.ts`); thiếu cả pack này thì dùng pack đầu tiên
-theo tên thư mục. Pack có
-`pet.json` lỗi không hiện trong danh sách; chưa có pack nào (hoặc pack lỗi khi nạp) thì dùng pet tạm
-(cục blob 16×16 vẽ bằng code) và in lý do lỗi ra console (tray → **Mở DevTools** khi chạy dev).
+Each directory in `sprites/` contains a `pet.json` manifest. Choose a pet from the tray under
+**Settings… → Pets**. The app stores the directory name in `settings.json`.
+
+If no pack is selected or the selection is missing, the app looks for **Boggo** (`c-boggo`).
+Both `native/src/sprites.rs` and `desktop/src/sprites/sprites.ts` define `DEFAULT_PACK`.
+If Boggo is missing, the app picks the first available pack in directory name order.
+Invalid manifests stay out of the list. If no pack is available or loading fails, the app draws
+a temporary 16 × 16 blob and logs the reason to the console. In development, choose **Open DevTools** from the tray.
 
 ```
 assets/sprites/c-boggo/
 ├── pet.json
 ├── idle.webp
 ├── walk.webp
-└── ...              # đủ 12 animation (cả climb, perch, jump), mỗi file một dải 4 frame
+└── ...              # 12 animations including climb, perch and jump, each a four-frame strip
 ```
 
-Pack Boggo (`c-boggo`) do script tạo từ các sheet trong `sprite-sources/`: mỗi animation 4 frame
-**192×192**, alpha 0 hoặc 255, viền tối vẽ sẵn trong ảnh, chân cùng hàng y=179, quay sang phải.
-`scale: 0.5` cho khung 96×96 CSS pixel ở cỡ 100%; ở cỡ 200% một pixel ảnh là một CSS pixel.
+The sprite tool generates Boggo from `sprite-sources/`. Each animation has four right-facing
+192 × 192 frames with a dark outline, binary alpha (0 or 255) and feet at y = 179.
+With `scale: 0.5`, each frame occupies 96 × 96 CSS pixels at 100% size. At 200%, one image pixel
+maps to one CSS pixel.
 
-Pet nhập từ Petdex (pack `p-*` qua script, hay `u-*` người dùng nhập trong app; [pet-imports/README.md](pet-imports/README.md)): cùng khung 192×192, chân ở
-y=179, nhưng vẽ mượt (`pixelArt: false`, alpha mềm ở mép), mỗi animation 1–8 frame, cả 12 animation nằm chung một
-`atlas.webp` (WebP lossy chất lượng 92, alpha giữ nguyên) và dùng `row` trong manifest; trạng thái dùng chung
-frame (như `walk` và `run`) trỏ chung một hàng.
+[Imported Petdex packs](pet-imports/README.md) use `p-*` for scripted imports and `u-*` for
+in-app imports. They share the same frame size and baseline but use smooth edges (`pixelArt: false`)
+with partial transparency. Each animation uses one to eight frames. All 12 animations share one
+`atlas.webp` encoded at quality 92 with lossless alpha. The manifest uses `row` to locate each strip.
+Animations such as `walk` and `run` can share a row.
 
-## Thêm nhân vật
+## Add a character
 
-- **Nhập từ nguồn ngoài**: người dùng tự nhập trong app; muốn kèm vào bản cài thì đổi pet Petdex hoặc thư mục pet cùng định dạng bằng
-  `scripts/import-pet.mjs`, chỉ dùng ảnh có sẵn của nguồn. Chi tiết: [pet-imports/README.md](pet-imports/README.md).
-- **Vẽ theo bốn sheet tư thế** như Boggo: đặt bốn sheet 4 cột vào `sprite-sources/<tên>/`, khai báo trong `PETS` của
-  `scripts/prepare-sprites.mjs` rồi chạy script. Chi tiết: [sprite-sources/README.md](sprite-sources/README.md).
-- **Pack tự làm**: tạo `sprites/<tên-pack>/` gồm các ảnh PNG hoặc WebP và `pet.json` (xem bên dưới). Pack này
-  không qua script nên `--check` không kiểm tra. App vẽ nguyên ảnh, không thêm viền, nên nhân vật
-  màu sáng cần có viền tối vẽ sẵn để không chìm vào nền sáng.
+- **Import a pet.** Users can import pets in the app. To bundle an existing Petdex pet or a compatible
+  folder, run [the import tool](pet-imports/README.md). Use only the original artwork.
+- **Draw four sheets.** Follow the [source sheet guide](sprite-sources/README.md). Save four-column sheets
+  in `sprite-sources/<name>/`, add the pet to `PETS` in `scripts/prepare-sprites.mjs` and run the script.
+- **Build a pack by hand.** Place PNG or WebP images and `pet.json` in `sprites/<pack>/`.
+  The generator's `--check` skips these packs. Add a dark outline to light characters so they remain
+  visible on light backgrounds. The renderer draws the artwork as supplied.
 
-Vite gom pack vào bản build, nên thêm hoặc sửa pack chỉ cần chạy lại `pnpm dev:desktop`.
+Vite bundles packs at build time. Restart `pnpm dev:desktop` after adding or changing a pack.
 
 ## `pet.json`
 
-Ví dụ rút gọn (theo kiểu `c-boggo`), mỗi animation một file WebP dải ngang:
+This abbreviated Boggo example uses one horizontal WebP strip per animation.
 
 ```json
 {
@@ -70,71 +73,78 @@ Ví dụ rút gọn (theo kiểu `c-boggo`), mỗi animation một file WebP d�
 }
 ```
 
-Nhiều animation chung một sheet thì dùng `row` (như pet nhập):
+For a shared atlas, specify the starting `row`.
 
 ```json
 "walk": { "image": "atlas.webp", "row": 1, "frames": 4, "fps": 8 }
 ```
 
-| Trường                      | Bắt buộc | Mặc định            | Ý nghĩa                                                                                                                                                                                   |
-| --------------------------- | -------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `frameWidth`, `frameHeight` | có       |                     | Kích thước một frame (pixel của ảnh gốc)                                                                                                                                                  |
-| `name`                      |          | `"pet"`             | Tên hiển thị                                                                                                                                                                              |
-| `scale`                     |          | `2`                 | Tỉ lệ vẽ ở cỡ 100%: frame 192×192 với scale 0.5 thành 96×96 CSS pixel                                                                                                                     |
-| `pixelArt`                  |          | `true`              | Phóng to kiểu pixel art, không làm mờ. Hình vẽ mượt thì đặt `false`                                                                                                                       |
-| `facing`                    |          | `"right"`           | Hướng nhân vật nhìn trong ảnh gốc; đi ngược hướng thì app tự lật                                                                                                                          |
-| `anchor`                    |          | giữa mép dưới frame | Điểm chân nhân vật trong frame. Frame có khoảng trống dưới chân thì giảm `y` cho pet chạm đất                                                                                             |
-| `mouthY`                    |          | tự đoán             | Hàng pixel của miệng ở frame đầu của `idle`: lúc trời lạnh pet thở ra khói từ mép mặt ở hàng này. Không ghi thì app lấy chỗ nhô ra trước nhất của phần mặt, dễ nhầm với tay, mũ, tai nghe |
-| `animations`                | có       |                     | Mỗi animation của engine ứng với một ảnh                                                                                                                                                  |
+### Manifest fields
 
-Mỗi animation:
+| Field                       | Required | Default       | Description                                                                                                                                                |
+| --------------------------- | -------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `frameWidth`, `frameHeight` | Yes      |               | Frame dimensions in source pixels                                                                                                                          |
+| `name`                      |          | `"pet"`       | Display name                                                                                                                                               |
+| `scale`                     |          | `2`           | Drawing scale at 100% size. A 192 × 192 frame at 0.5 occupies 96 × 96 CSS pixels.                                                                          |
+| `pixelArt`                  |          | `true`        | Preserve hard pixel edges when scaling. Use `false` for smooth artwork.                                                                                    |
+| `facing`                    |          | `"right"`     | Direction in the artwork. The app mirrors the sprite when moving the other way.                                                                            |
+| `anchor`                    |          | Bottom center | Foot position. Reduce `y` if transparent space below the feet makes the pet float.                                                                         |
+| `mouthY`                    |          | Estimated     | Mouth row in the first `idle` frame. Cold breath starts at the face edge on this row. The estimated frontmost point may land on a hand, hat or headphones. |
+| `animations`                | Yes      |               | Maps engine states to animation images                                                                                                                     |
 
-| Trường   | Bắt buộc | Mặc định | Ý nghĩa                                                                                |
-| -------- | -------- | -------- | -------------------------------------------------------------------------------------- |
-| `image`  | có       |          | File ảnh (PNG/WebP), đường dẫn tương đối so với `pet.json`. Không phân biệt hoa thường |
-| `fps`    | có       |          | Tốc độ animation (0.5–60)                                                              |
-| `frames` |          | hết ảnh  | Số frame. Bỏ trống thì lấy hết các frame từ `start` tới cuối ảnh                       |
-| `start`  |          | `0`      | Frame bắt đầu, đếm từ trái sang phải rồi xuống hàng                                    |
-| `row`    |          | `0`      | Hàng bắt đầu, khi nhiều animation nằm chung một sheet                                  |
-| `loop`   |          | `true`   | `false`: chạy một lần rồi dừng ở frame cuối                                            |
+### Animation fields
 
-Tên animation engine dùng: `idle` (bắt buộc), `walk`, `run`, `sleep`, `dragged` (bị nhấc lên),
-`fall`, `land` (vừa tiếp đất), `react` (bị click), `dizzy` (choáng khi rơi từ cao), `climb` (leo cạnh
-cửa sổ, mặt quay vào tường, tay chạm mép frame phía trước), `perch` (ngồi ở mép cửa sổ), `jump` (nhảy
-giữa cửa sổ: đúng 4 frame lấy đà, bay, chạm chân, đứng dậy; app tự chọn frame theo cú nhảy nên `fps`
-không dùng tới). Pack thiếu animation vẫn chạy được, animation thiếu được thay như sau:
+| Field    | Required | Default          | Description                                                 |
+| -------- | -------- | ---------------- | ----------------------------------------------------------- |
+| `image`  | Yes      |                  | Case-insensitive PNG or WebP path relative to `pet.json`    |
+| `fps`    | Yes      |                  | Playback speed from 0.5 to 60 frames per second             |
+| `frames` |          | Remaining frames | Frame count from `start` to the end of the image if omitted |
+| `start`  |          | `0`              | First frame, counting left to right and then down           |
+| `row`    |          | `0`              | Starting row in a shared sheet                              |
+| `loop`   |          | `true`           | Set to `false` to play once and hold the last frame         |
 
-| Thiếu              | Dùng thay                                      |
-| ------------------ | ---------------------------------------------- |
-| `walk` / `run`     | cái còn lại trong hai cái, không có thì `idle` |
-| `dragged` / `fall` | cái còn lại trong hai cái, không có thì `idle` |
-| `climb`            | `dragged`, không có thì `idle`                 |
-| `jump`             | `react`                                        |
-| `sleep`, `dizzy`   | đứng yên ở frame đầu của `idle`                |
-| khác               | `idle`                                         |
+### States and fallbacks
 
-Lúc leo, app đặt pet cách tường đúng khoảng từ điểm chân tới pixel xa nhất về phía trước trong
-`climb`, nên tay nhân vật chạm vào cạnh cửa sổ.
+Only `idle` is required. The other states are `walk`, `run`, `sleep`, `dragged` (held),
+`fall`, `land`, `react` (clicked), `dizzy` (after a long fall), `climb`, `perch` (on a window edge)
+and `jump` (between windows).
 
-Lúc choáng app tự cho pet lảo đảo và vẽ sao bay vòng quanh đầu, nên `dizzy` chỉ cần mặt choáng
-(pack có sẵn dùng đúng một frame). Frame này được giữ suốt 2,5 giây nên cần mảng màu phẳng: vân lấm
-tấm (hai màu gần nhau xen kẽ từng pixel) trông như nhiễu khi pet lảo đảo. Lúc ngủ app không vẽ thêm gì: `sleep` tự thể hiện (nhắm mắt,
-cuộn người).
+| Missing state       | Fallback                     |
+| ------------------- | ---------------------------- |
+| `walk` or `run`     | The other state, then `idle` |
+| `dragged` or `fall` | The other state, then `idle` |
+| `climb`             | `dragged`, then `idle`       |
+| `jump`              | `react`                      |
+| `sleep` or `dizzy`  | Hold the first `idle` frame  |
+| Other states        | `idle`                       |
 
-## Thay logo
+For `climb`, face the wall and extend the hands to the front edge of the frame. The app measures
+the distance from the foot anchor to the foremost pixel to place the hands against the window.
+For `jump`, supply exactly four frames showing preparation, flight, touchdown and recovery.
+The jump phase determines the frame, so the app ignores `fps`.
 
-1. Thay `assets/icon.png` bằng PNG vuông, nền trong suốt, tối thiểu 1024×1024.
-2. Tạo lại icon từ thư mục gốc repo (PowerShell):
+The app adds swaying and orbiting stars during `dizzy`. A single dazed expression is enough.
+Use flat colors because alternating shades look noisy as the frame sways for 2.5 seconds.
+Draw the entire sleeping pose, including closed eyes and a curled body, in `sleep`.
+
+## Replace the logo
+
+1. Replace `assets/icon.png` with a transparent square PNG at least 1024 × 1024 pixels.
+2. From the repository root, run the following in PowerShell.
+
    ```powershell
    pnpm icons:desktop
    ```
-   Script dùng Tauri CLI, cập nhật `icon.ico` và các PNG trong `desktop/src-tauri/icons/`.
-   Icon macOS, Microsoft Store, Android/iOS chỉ nằm trong `target/`, không đưa vào repo (app chỉ chạy Windows).
-   Sau đó [`scripts/small-icons.mjs`](../scripts/small-icons.mjs) vẽ lại cỡ **16, 24, 32 px** theo lưới
-   pixel và dựng lại `icon.ico`: thu nhỏ logo lớn xuống các cỡ này thì mắt, miệng nhoè hết, mà tray và
-   thanh tiêu đề lại dùng đúng các cỡ đó. Đổi hẳn hình logo thì sửa luôn hình vẽ trong script này
-   (`node scripts/small-icons.mjs --preview xem.png` để xem thử).
-3. Build lại app bằng `pnpm build:desktop`. Setup và uninstaller dùng `icons/icon.ico`;
-   executable và tray dùng bộ icon cùng nguồn. Workflow Build và Release tự tạo lại icon trước khi build.
-   Khi đang chạy dev, sửa `icon.ico` không tự nhúng lại vào exe: chạm vào `desktop/src-tauri/build.rs`
-   (hoặc chạy lại `pnpm dev:desktop` sau `cargo clean`) để build script chạy lại.
+
+   The Tauri CLI updates `icon.ico` and the PNGs in `desktop/src-tauri/icons/`.
+   Icons for macOS, Microsoft Store, Android and iOS stay in `target/`. TinyWorld supports Windows only.
+
+   [The small icon script](../scripts/small-icons.mjs) redraws the **16, 24 and 32 px** versions on
+   a pixel grid and rebuilds `icon.ico`. Shrinking the full logo blurs the eyes and mouth at tray and
+   title bar sizes. If the design changes, update the drawings in that script and preview them with
+   `node scripts/small-icons.mjs --preview preview.png`.
+
+3. Run `pnpm build:desktop`. The installer and uninstaller use `icons/icon.ico`. The executable and tray
+   use icons from the same source. The Build and Release workflows regenerate icons before building.
+   During development, editing `icon.ico` alone leaves the old icon embedded in the executable.
+   Touch `desktop/src-tauri/build.rs` to rerun the build script, or run `cargo clean` and restart `pnpm dev:desktop`.

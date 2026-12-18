@@ -1,38 +1,48 @@
-# Overlay TinyWorld (DirectComposition)
+# TinyWorld overlay (DirectComposition)
 
-Tiến trình chính của app: `tinyworld.exe` (desktop/src-tauri) gọi `tinyworld_native::run`. Vẽ pet bằng Direct3D
-11, Direct2D, DirectWrite và DirectComposition, không có WebView2. Cửa sổ Cài đặt và khung chat là Tauri + React ở
-tiến trình riêng (`tinyworld.exe --ui`), overlay chạy tiến trình đó lúc cần mở và nói chuyện qua `ipc.rs`.
+The main process, `tinyworld.exe` in `desktop/src-tauri`, calls `tinyworld_native::run`.
+It draws pets with Direct3D 11, Direct2D, DirectWrite and DirectComposition, without WebView2.
+Settings and chat use Tauri and React in a separate process (`tinyworld.exe --ui`).
+The overlay starts that process on demand and communicates with it through `ipc.rs`.
 
-Cách vẽ: một cửa sổ trong suốt phủ vùng làm việc của một màn hình (`WS_EX_NOREDIRECTIONBITMAP`, DWM ghép thẳng cây
-visual). Mỗi pet một nhóm visual (sao choáng, sprite, thời tiết, bóng thoại), mỗi
-visual một surface đúng cỡ. Đổi frame thì vẽ lại surface; đi lại chỉ đổi offset của visual rồi `Commit`.
+A transparent window covers a monitor's work area. With `WS_EX_NOREDIRECTIONBITMAP`, the Desktop
+Window Manager composites the visual tree directly. Each pet has a group of visuals for dizzy stars,
+the sprite, weather and the speech bubble. Each visual has a surface sized to its contents.
+A frame change redraws the surface. Moving a pet only updates the visual offset and calls `Commit`.
 
-| File                                               | Nội dung                                                                                                                                             |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/sim/`                                         | Mô phỏng pet (chuyển từ packages/sim): bước cố định, địa hình, FSM, nhóm pet, thời tiết, âm lịch, lịch sự kiện, câu pet nói; test ở `src/sim/tests/` |
-| `src/app.rs`                                       | Vòng lặp chính: message, đọc con trỏ, bước mô phỏng, vẽ, nhiều màn hình, khay, lưu `world.json`                                                      |
-| `src/view.rs`, `bubble.rs`, `dizzy.rs`             | Vẽ một pet: frame, phần bị cửa sổ che, lảo đảo, sao choáng, bóng thoại, vùng bắt chuột                                                               |
-| `src/weather.rs`, `tag.rs`, `ghost.rs`             | Thời tiết quanh pet, nhãn nhiệt độ, con ma                                                                                                           |
-| `src/ambience.rs`                                  | Thời tiết thật hay giả lập, ban đêm, dịp lễ, lời nhắc, báo bản mới, mục Xem thử                                                                      |
-| `src/interaction.rs`                               | Click, kéo, ném, bấm đúp                                                                                                                             |
-| `src/sprites.rs`, `assets.rs`, `build.rs`          | Đọc pet.json, cắt frame, mặt nạ; sprite nhúng vào exe lúc build                                                                                      |
-| `src/ipc.rs`, `commands.rs`                        | Kết nối với tiến trình giao diện, command của Cài đặt và khung chat                                                                                  |
-| `src/gfx.rs`, `window.rs`, `screens.rs`, `tray.rs` | Direct2D/DirectComposition, cửa sổ overlay, danh sách màn hình, icon khay                                                                            |
+## Source map
 
-## Chạy riêng
+| File                                               | Responsibility                                                                                                                                                                     |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/sim/`                                         | Pet simulation ported from `packages/sim`, including fixed time steps, terrain, state machines, groups, weather, lunar dates, events and dialogue. Tests live in `src/sim/tests/`. |
+| `src/app.rs`                                       | Main loop, messages, pointer sampling, simulation steps, rendering, monitors, tray and `world.json` persistence                                                                    |
+| `src/view.rs`, `bubble.rs`, `dizzy.rs`             | Per-pet frames, window occlusion, swaying, stars, speech bubbles and hit testing                                                                                                   |
+| `src/weather.rs`, `tag.rs`, `ghost.rs`             | Local weather effects, temperature labels and the ghost                                                                                                                            |
+| `src/ambience.rs`                                  | Live and simulated weather, nighttime, holidays, reminders, update notifications and Preview                                                                                       |
+| `src/interaction.rs`                               | Clicks, drags, throws and double-clicks                                                                                                                                            |
+| `src/sprites.rs`, `assets.rs`, `build.rs`          | Manifest loading, frame extraction, masks and embedding sprites in the executable at build time                                                                                    |
+| `src/ipc.rs`, `commands.rs`                        | UI process connection and commands for Settings and chat                                                                                                                           |
+| `src/gfx.rs`, `window.rs`, `screens.rs`, `tray.rs` | Direct2D, DirectComposition, overlay windows, monitor enumeration and the tray icon                                                                                                |
+
+## Run the overlay separately
 
 ```powershell
 cargo run -p tinyworld-native
 cargo test -p tinyworld-backend -p tinyworld-native
 ```
 
-Chạy riêng thì chỉ có overlay (build nhanh hơn cả app). Đã build `tinyworld.exe` cạnh exe này (cùng thư mục
-`target/<profile>`) thì Cài đặt và khung chat mở bằng nó; bản debug của `tinyworld.exe` lấy trang từ máy chủ dev của
-Vite (`pnpm --filter desktop dev`).
+Building the overlay alone is faster than building the full app. If `tinyworld.exe` is beside the
+overlay executable in `target/<profile>`, the overlay can launch it for Settings and chat.
+The debug version of `tinyworld.exe` loads pages from the Vite dev server started by `pnpm --filter desktop dev`.
 
-Bản dev dùng thư mục dữ liệu `%APPDATA%\com.tinyworld.app.dev` và ghi cổng, mã kết nối vào `ipc.json` ở đó. Script
-nối vào (`{"hello": mã, "debug": true}` rồi mỗi dòng `{"id": n, "call": tên, "args": {...}}`) gọi được mọi command
-của Cài đặt, thêm `debug_state` (state, vị trí, câu đang nói của từng con), `debug_pet` (`poke`, `grab`, `drag`,
-`release`, `say`, `sleepy`, `skill`, `double` cho con thứ `index`) và `debug_open` (mở Cài đặt, hoặc chat với con thứ
-`index`).
+## Development IPC
+
+Development builds store data in `%APPDATA%\com.tinyworld.app.dev`. The local `ipc.json` file
+contains the port and connection token. Connect with `{"hello": <token>, "debug": true}`,
+then send one `{"id": <number>, "call": <name>, "args": {...}}` request per line.
+
+Alongside all Settings commands, the debug connection supports these calls.
+
+- `debug_state` returns each pet's state, position and current line.
+- `debug_pet` targets a pet by `index` and accepts `poke`, `grab`, `drag`, `release`, `say`, `sleepy`, `skill` or `double`.
+- `debug_open` opens Settings or a chat with the pet at `index`.

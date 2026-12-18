@@ -177,7 +177,7 @@ function writeCredits() {
     .map(loadPet)
     .map((pet) => {
       const { source } = pet;
-      const from = source.type === 'petdex' ? `[Petdex](${source.page})` : 'thư mục pet';
+      const from = source.type === 'petdex' ? `[Petdex](${source.page})` : 'pet folder';
       return `| \`${pet.id}\` | ${pet.name} | ${from} | ${source.author || '?'} |`;
     });
   const path = join(IMPORTS, 'README.md');
@@ -185,7 +185,7 @@ function writeCredits() {
   const start = text.indexOf('<!-- credits -->'),
     end = text.indexOf('<!-- /credits -->');
   assert.ok(start >= 0 && end > start, 'assets/pet-imports/README.md thiếu mốc <!-- credits -->');
-  const table = ['| Pack | Tên | Nguồn | Người vẽ |', '|---|---|---|---|', ...rows].join('\n');
+  const table = ['| Pack | Name | Source | Artist |', '|---|---|---|---|', ...rows].join('\n');
   writeText(path, `${text.slice(0, start)}<!-- credits -->\n${table}\n${text.slice(end)}`);
 }
 
