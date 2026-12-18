@@ -1,0 +1,68 @@
+name: Bug report
+description: Report a problem with TinyWorld on Windows.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security issues, follow the [security policy](https://github.com/wangnguen/TinyWorld/blob/main/SECURITY.md).
+        Remove personal information, API keys and connection tokens before posting.
+  - type: input
+    id: version
+    attributes:
+      label: TinyWorld version
+      description: Find the version in Settings.
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version and build
+      description: Run winver to check the version and build number.
+      placeholder: Windows 11, build 26100
+    validations:
+      required: true
+  - type: input
+    id: displays
+    attributes:
+      label: Monitor count and scaling on each monitor
+      placeholder: "Two monitors, 100% on both"
+    validations:
+      required: true
+  - type: dropdown
+    id: installation
+    attributes:
+      label: How do you run TinyWorld?
+      options:
+        - Setup installer
+        - Portable executable
+        - Development build
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Settings.
+        2. Select ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Logs or screenshots
+      description: Attach a screenshot or paste the relevant log lines after removing private information.
