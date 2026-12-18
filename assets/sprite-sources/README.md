@@ -1,124 +1,135 @@
-# Nhân vật vẽ sẵn của TinyWorld
+# Original TinyWorld characters
 
-Thư mục này giữ file nguồn của nhân vật vẽ riêng cho dự án theo bốn sheet tư thế: **Boggo** (nhân vật mặc định),
-**Cụt** và **Rơm**. Ngày 2026-12-02, 31 nhân vật vẽ trước đây được thay bằng pet lấy từ Petdex
-([pet-imports/README.md](../pet-imports/README.md)). Boggo được tạo bằng công cụ **imagegen tích hợp** ngày 2026-09-28,
-vẽ lại theo bố cục bốn sheet ngày 2026-11-11 (cách tạo nhân vật mới: [CREATE_PET.md](../../CREATE_PET.md)). Ảnh nguồn đặt
-ở đây, ngoài `assets/sprites/`, để Vite không nhúng ảnh lớn vào app.
+This directory holds the four pose sheets for each original character. Keeping the large source
+images outside `assets/sprites/` prevents Vite from bundling them with the app.
 
-| Nhân vật | Thiết kế                                                                                                              | Pack chạy trong app              |
-| -------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| Boggo    | Ếch coder xanh rêu, mắt mệt, hoodie than, ly cà phê nâu                                                               | `../sprites/c-boggo/` (mặc định) |
-| Cụt      | Chim cánh cụt tím than, mặt kem, má hồng, hoodie xanh ngọc; vẽ bằng Codex từ ảnh mẫu ngày 2026-12-10                  | `../sprites/c-cut/`              |
-| Rơm      | Thú trắng đội mũ rơm nơ xanh, chuột xám ngồi trên mũ, áo cam, quần yếm xanh; vẽ bằng Codex từ ảnh mẫu ngày 2026-12-10 | `../sprites/c-rom/`              |
+| Character | Design                                                                                                     | Runtime pack                    |
+| --------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| Boggo     | Moss-green coder frog with tired eyes, a charcoal hoodie and a brown coffee cup                            | `../sprites/c-boggo/` (default) |
+| Cụt       | Midnight-purple penguin with a cream face, pink cheeks and a teal hoodie                                   | `../sprites/c-cut/`             |
+| Rơm       | White creature in an orange shirt and blue overalls, with a gray mouse on a straw hat tied with a blue bow | `../sprites/c-rom/`             |
 
-Nhân vật mặc định (chưa chọn gì, hoặc pack đã chọn không còn) là Boggo: hằng `DEFAULT_PACK` trong
-`native/src/sprites.rs` và `desktop/src/sprites/sprites.ts`, `--check` so cả hai.
+Boggo was created with the built-in imagegen tool on 2026-09-28 and redrawn in the four-sheet
+layout on 2026-11-11. On 2026-12-02, [Petdex imports](../pet-imports/README.md) replaced 31 earlier
+characters. Cụt and Rơm were drawn from references with Codex on 2026-12-10.
+See [Create a TinyWorld pet](../../CREATE_PET.md) for the original workflow.
 
-## File nguồn
+Boggo is the default when no pack is selected or the selected pack is unavailable. The `--check`
+command verifies `DEFAULT_PACK` in both `native/src/sprites.rs` and `desktop/src/sprites/sprites.ts`.
 
-Mọi thư mục nhân vật có cùng một bộ file, không giữ bản cũ hay bản đánh số:
+## Source files
 
-| File                     | Nội dung                                                                                  |
-| ------------------------ | ----------------------------------------------------------------------------------------- |
-| `idle-walk-run.png`      | 4 cột × 3 hàng: `idle`, `walk`, `run`. Đây cũng là mẫu nhận diện khi vẽ các sheet còn lại |
-| `sleep-react-fall.png`   | 4 cột × 4 hàng: `ref`, `sleep`, `react`, `fall`                                           |
-| `dragged-land-dizzy.png` | 4 cột × 4 hàng: `ref`, `dragged`, `land`, `dizzy`                                         |
-| `climb-perch-jump.png`   | 4 cột × 4 hàng: `ref`, `climb`, `perch`, `jump`                                           |
-| `prompt.txt`             | Prompt đã dùng cho từng sheet                                                             |
-| `palette.json`           | Bảng màu 24 màu của pack, script ghi lại mỗi lần tạo pack                                 |
+Keep exactly these files in each character directory. Omit backups and numbered variants.
 
-Hàng `ref` chép lại tư thế đứng yên, chỉ dùng để đo cỡ, không xuất vào pack. Ô của mỗi sheet là hình
-vuông, nền trong suốt; các pose cách nhau bằng khoảng trong suốt (script cắt theo khoảng trống, không
-cần lưới đều).
+| File                     | Contents                                                                                      |
+| ------------------------ | --------------------------------------------------------------------------------------------- |
+| `idle-walk-run.png`      | 4 × 3 grid with `idle`, `walk`, `run`. Use this sheet as the visual reference for the others. |
+| `sleep-react-fall.png`   | 4 × 4 grid with `ref`, `sleep`, `react`, `fall`                                               |
+| `dragged-land-dizzy.png` | 4 × 4 grid with `ref`, `dragged`, `land`, `dizzy`                                             |
+| `climb-perch-jump.png`   | 4 × 4 grid with `ref`, `climb`, `perch`, `jump`                                               |
+| `prompt.txt`             | Prompts used for each sheet                                                                   |
+| `palette.json`           | The pack's 24-color palette, written each time the pack is generated                          |
 
-Quy ước khi vẽ: quay sang phải; đi/chạy có bốn pha luân phiên (chân gần đặt trước → chân xa vung
-qua chân trụ → chân xa đặt trước → chân gần vung qua), lúc chạy sải chân rộng hơn nhưng chân giữ độ dài
-bình thường. Tay nối vào vai, không mọc từ đầu. Chân bị che phía xa tô tối hơn một chút nhưng vẫn thấy.
-Nhân vật bốn chân hay không có tay chân thì ghi rõ trong prompt để AI không tự thêm. `climb` bám bức tường vô hình bên
-phải (thân dựng đứng, tay vươn lên, chân đạp vào tường), `perch` ngồi trên mép cửa sổ thõng chân, `dizzy`
-có mắt xoáy ở frame đầu (app chỉ hiện frame này, tự thêm lảo đảo và sao).
+The `ref` row repeats the standing pose for scale measurements and stays out of the pack.
+Use square cells with transparent backgrounds. The tool cuts along transparent gaps between
+poses, so the spacing can vary slightly.
 
-## Xem trước
+Face right in every frame. Use four gait phases for walking and running. Start with the near leg
+forward, pass the far leg, put the far leg forward, then pass the near leg. Lengthen the stride
+when running while keeping leg length constant. Attach arms at the shoulders. Shade the far leg
+slightly darker and keep it visible. Specify four-legged or limbless anatomy explicitly in the prompt.
 
-Mở `index.html` bằng trình duyệt, chạy thẳng qua `file://`, không cần Tauri: phát/dừng, chọn
-animation, chọn nền (có ô caro để soát alpha), đổi tốc độ, xem riêng từng frame.
-Trang đọc thẳng ảnh trong `../sprites/` theo `gallery-data.js`, file này do script tạo ra.
+For `climb`, keep the body upright, reach up and push against an invisible wall on the right.
+For `perch`, let the legs hang over the window edge. Put spiral eyes in the first `dizzy` frame.
+The app displays only that frame and adds swaying and stars.
 
-## Tạo lại pack
+## Preview
 
-Từ thư mục gốc dự án:
+Open [the viewer](index.html) directly over `file://` in a browser. It works without Tauri.
+Play or pause, switch animations, change speed, inspect individual frames and use the checkerboard
+background to check transparency. The viewer loads images from `../sprites/` using the generated
+`gallery-data.js` index.
+
+## Rebuild packs
+
+Run these commands from the repository root.
 
 ```powershell
-node scripts/prepare-sprites.mjs              # tạo lại pack vẽ sẵn (Boggo) và gallery-data.js
-node scripts/prepare-sprites.mjs --pet=boggo  # một nhân vật, theo tên thư mục nguồn
-node scripts/prepare-sprites.mjs --only-new   # chỉ các pack chưa có pet.json
-node scripts/prepare-sprites.mjs --check      # chỉ kiểm tra, không ghi file
-pnpm test:sprites                             # test của script + --check (CI chạy qua pnpm test)
+node scripts/prepare-sprites.mjs              # Rebuild original packs and gallery-data.js
+node scripts/prepare-sprites.mjs --pet=boggo  # Select one source directory
+node scripts/prepare-sprites.mjs --only-new   # Only packs without pet.json
+node scripts/prepare-sprites.mjs --check      # Validate without writing files
+pnpm test:sprites                             # Run sprite tests and checks, also part of pnpm test in CI
 ```
 
-Script không gọi AI. Sheet nguồn (PNG) được đọc bằng bộ giải mã PNG viết sẵn trong script; ảnh pack ghi
-ra dạng WebP lossless qua [`sharp`](https://sharp.pixelplumbing.com/) (có sẵn sau `pnpm install`). Với
-mỗi nhân vật trong `PETS`:
+The script uses its own PNG decoder and encodes lossless WebP with
+[sharp](https://sharp.pixelplumbing.com/), installed by `pnpm install`. It makes no AI calls.
+For each entry in `PETS`, it performs these steps.
 
-1. Cắt từng sheet theo khoảng trong suốt giữa các hàng và giữa 4 pose của mỗi hàng. Bố cục không rõ đủ
-   hàng/cột, hoặc pose chạm ranh giới cắt, thì báo lỗi. Bỏ alpha < 128 và đốm nhiễu rời, giữ các bộ phận
-   rời đủ lớn (tai, tay, ăng-ten).
-2. Thu nhỏ mỗi pose một lần, theo tỉ lệ `height` (chiều cao tư thế đứng yên trong khung 192px) chia cho
-   chiều cao hàng `idle`/`ref` của chính sheet đó, nên nhân vật không to lên/nhỏ đi khi đổi trạng thái.
-   Pose nào vượt khung thì cả pack cùng thu nhỏ thêm. Lấy mẫu theo vùng, màu tối (viền, đồng tử, miệng)
-   được ưu tiên để nét mảnh không mất; tỉ lệ đúng 1 là chép nguyên pixel. Pose đặt giữa frame, pixel thấp
-   nhất ở y=179.
-3. Giới hạn bảng màu chung 24 màu (hoặc dùng bảng `palette` cố định), xoá đốm lẻ một pixel (không đụng màu
-   tối), làm mịn hàng `dizzy` (lọc Kuwahara: app giữ nguyên frame đó suốt lúc choáng và cho lảo đảo, nên
-   bóng lấm tấm trông như nhiễu), khép viền ngoài 2px bằng màu viền của pack, rồi áp `reuse`, `recolor`,
-   `fill` nếu có.
-4. Ghi mỗi animation thành dải WebP 768×192 (4 frame 192×192), hoặc một sheet 768×2304 với
-   `singleSheet`, rồi ghi `pet.json` đủ 12 animation và xoá ảnh cũ mà `pet.json` không
-   dùng. Mọi ảnh được encode xong trong bộ nhớ trước khi ghi, nên lỗi giữa chừng không làm hỏng pack cũ.
+1. Split each sheet along transparent gaps between rows and between the four poses in each row.
+   Reject ambiguous grids and poses touching a cut. Remove pixels with alpha below 128 and stray
+   specks, retaining larger detached parts such as ears, hands and antennae.
+2. Scale each pose once. Divide `height` (standing height in a 192 px frame) by the height of
+   the sheet's `idle` or `ref` row. If any pose overflows, shrink the entire pack further.
+   Area sampling favors dark outlines, pupils and mouths to preserve fine details. At a scale
+   of 1, copy pixels exactly. Center each pose with its lowest pixel at y = 179.
+3. Limit the pack to 24 shared colors or use the fixed `palette`. Remove isolated single pixels
+   while preserving dark details. Apply a Kuwahara filter to `dizzy` so stippled shadows stay
+   smooth as the held frame sways. Close the 2 px outer outline with the pack's outline color,
+   then apply any `reuse`, `recolor` and `fill` rules.
+4. Encode each animation as a 768 × 192 WebP strip of four 192 × 192 frames, or use `singleSheet`
+   for one 768 × 2304 atlas. Write all 12 animations to `pet.json` and remove unused images.
+   Encoding finishes in memory before writing begins, so an encoding failure leaves the old pack intact.
 
-Thứ tự hàng: `idle`, `walk`, `run`, `sleep`, `react`, `fall`, `dragged`, `land`, `dizzy`, `climb`,
-`perch`, `jump`. `react` không lặp, đủ 4 frame trong state 0,5 giây; `land` không lặp, 16 fps để hiện
-đủ 4 frame trong 0,25 giây. `dizzy` chỉ dùng frame đầu (`frames: 1`, `fps: 1`), cả 4 pose vẫn được lưu.
+Row order is `idle`, `walk`, `run`, `sleep`, `react`, `fall`, `dragged`, `land`, `dizzy`, `climb`,
+`perch`, `jump`. Both `react` and `land` play once. The four `react` frames span 0.5 seconds.
+The four `land` frames play at 16 fps over 0.25 seconds. The pack stores all four `dizzy` poses
+but plays only the first (`frames: 1`, `fps: 1`).
 
-`--check` dùng chính `parseSpriteManifest` và `frameRects` của app để kiểm tra manifest, kích thước
-ảnh, đủ animation, frame không trống/không bị cắt, alpha nhị phân, bảng màu và hàng chân, rồi so
-silhouette từng frame với kết quả cắt lại từ nguồn. Ảnh phải là WebP lossless, và trong pack chỉ có
-đúng các ảnh `pet.json` dùng (Vite gom mọi ảnh trong thư mục vào bản build). Pack lệch nguồn làm
-`pnpm test` và CI lỗi. Test còn kiểm tra mỗi thư mục nguồn chỉ có đúng bộ file ở trên.
+### What validation covers
 
-## Sửa pose
+`--check` uses the app's `parseSpriteManifest` and `frameRects` to validate manifests, image dimensions,
+animation coverage, empty or clipped frames, binary alpha, palette and baseline. It compares each
+frame's silhouette with a fresh extraction from the source. Images must be lossless WebP. Keep only
+images referenced by `pet.json` because Vite bundles every image in the directory.
+A mismatch fails `pnpm test` and CI. Tests also verify the exact source file list above.
 
-Mỗi lượt sinh lại bằng AI có thể làm mất hoặc đổi màu tay chân, và `--check` không bắt được lỗi giải
-phẫu. Trước khi nhận sheet mới, soát từng frame (phóng to) xem đủ tay chân, đúng màu, đúng một mắt khi
-nhìn nghiêng. Đừng sửa ảnh trong `assets/sprites/`: script sẽ ghi đè.
+## Edit a pose
 
-Sửa một nhóm tư thế:
+**Review anatomy by eye.** Regenerating artwork can remove or recolor limbs. The validator cannot
+catch these mistakes. Zoom in on every frame and check limb count, colors and the single visible eye
+in profile. The generator overwrites edits in `assets/sprites/`.
 
-1. Sinh lại cả sheet đó (prompt mẫu trong `prompt.txt` của nhân vật), kèm `idle-walk-run.png` làm ảnh
-   mẫu nhận diện. Sheet phải giữ đúng 4 cột, hàng `ref` đầu tiên và thứ tự hàng như bảng trên.
-2. Ghi đè đúng tên file cũ (ví dụ `climb-perch-jump.png`), không lưu thêm bản `-v2`; cập nhật prompt trong
-   `prompt.txt`.
-3. Chạy `node scripts/prepare-sprites.mjs --pet=<nhân vật>`, mở `index.html` để so từng frame.
+### Replace a sheet
 
-Chỉ một hàng hỏng thì không cần vẽ lại cả sheet: sinh một sheet 4 cột × 2 hàng (hàng `ref` rồi hàng cần
-sửa, cùng ảnh mẫu nhận diện), rồi chạy `node scripts/replace-row.mjs <sheet.png> <số hàng> <sheet 4 × 2>`
-(hàng tính từ 0, ví dụ `climb` là 1). Script thu pose mới theo tỉ lệ hai hàng `ref`, đặt vào chỗ pose cũ và
-giữ nguyên từng pixel các hàng khác. Thêm `palette: "palette.json"` cho nhân vật đó để các hàng cũ cũng giữ
-màu: bảng màu tính lại có thể làm lệch màu nhỏ như vòng cổ, mắt.
+1. Use the character's `prompt.txt` and `idle-walk-run.png` as a reference. Keep four columns and
+   the row order in the table, including the leading `ref` row on the last three sheets.
+2. Overwrite the original filename, such as `climb-perch-jump.png`, and update `prompt.txt`.
+   Avoid extra `-v2` copies.
+3. Run `node scripts/prepare-sprites.mjs --pet=<name>` and compare frames in [the viewer](index.html).
 
-Lỗi nhỏ thì sửa bằng tùy chọn trong `PETS` thay vì sinh lại. Các trường của mỗi nhân vật:
+### Replace one row
 
-| Trường                               | Tác dụng                                                                                                                                                                 |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `source`, `folder`, `name`, `mouthY` | Thư mục nguồn, thư mục pack, tên hiển thị, hàng miệng (bong bóng chat)                                                                                                   |
-| `height`                             | Chiều cao tư thế đứng yên trong khung 192px; mọi sheet được thu về cỡ này                                                                                                |
-| `palette`                            | Bảng màu cố định thay vì tính lại, để các hàng không đổi giữ nguyên từng byte (Boggo, và 11 nhân vật thêm ngày 2026-11-11 từ khi vẽ lại hàng `climb`/`sleep`)            |
-| `singleSheet`                        | Gộp 12 hàng vào một `atlas.webp` trong pack                                                                                                                              |
-| `dizzy`                              | Cột có pose choáng rõ nhất, được đưa vào slot đầu                                                                                                                        |
-| `reuse`                              | Thứ tự cột của một hàng để thay frame hỏng bằng frame tốt cùng hàng, ví dụ `{ fall: [0, 3, 0, 3] }`                                                                      |
-| `recolor`                            | `{ rows, frames?, box?, colors }`: đổi màu trong các hàng, có thể chỉ vài frame và một ô `[trái, trên, phải, dưới]` (toạ độ trong frame 192px). Nhiều luật thì dùng mảng |
-| `fill`                               | `[{ row, frame, at: [x, y], box?, color }]`: tô vùng được viền bao quanh điểm `at`                                                                                       |
+Prepare a 4 × 2 sheet using the same reference. Put `ref` first and the replacement row second.
+Run `node scripts/replace-row.mjs <sheet.png> <row-index> <replacement.png>`. Rows start at zero,
+so `climb` is row 1. The script scales the new poses using the two reference rows and replaces
+the old poses without changing pixels in other rows. Set `palette: "palette.json"` to preserve
+their colors too. Recalculating the palette can shift small details such as a collar or eyes.
 
-Màu trong `recolor` / `fill` được so với màu gần nhất của bảng màu pack (lệch tối đa 24), nên luật
-vẫn chạy khi bảng màu xê dịch nhẹ sau khi thêm sheet mới; lệch xa hơn thì script báo lỗi để cập nhật luật.
+### Correct individual frames
+
+Use these `PETS` options for small corrections.
+
+| Field                                | Effect                                                                                                                                                                                     |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `source`, `folder`, `name`, `mouthY` | Source directory, pack directory, display name and mouth row for the chat bubble                                                                                                           |
+| `height`                             | Target standing height in a 192 px frame across all sheets                                                                                                                                 |
+| `palette`                            | Fixed palette to keep unaffected rows byte-identical. Used for Boggo and 11 characters added on 2026-11-11 after redrawing `climb` and `sleep`.                                            |
+| `singleSheet`                        | Combine all 12 rows in `atlas.webp`                                                                                                                                                        |
+| `dizzy`                              | Move the clearest dizzy pose to the first slot by column index                                                                                                                             |
+| `reuse`                              | Reorder columns to replace a broken frame with another from the same row, e.g. `{ fall: [0, 3, 0, 3] }`                                                                                    |
+| `recolor`                            | `{ rows, frames?, box?, colors }` changes selected rows, optionally limited to frames and a `[left, top, right, bottom]` box in 192 px frame coordinates. Use an array for multiple rules. |
+| `fill`                               | `[{ row, frame, at: [x, y], box?, color }]` fills the enclosed region containing `at`                                                                                                      |
+
+The tool matches `recolor` and `fill` colors to the nearest palette entry within a tolerance of 24.
+Small palette shifts after a sheet change still work. Larger shifts trigger an error so you can update the rule.

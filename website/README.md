@@ -1,53 +1,64 @@
-# Trang giới thiệu TinyWorld
+# TinyWorld website
 
-Trang tĩnh (HTML, CSS, JS thuần, không cần build) giới thiệu app, có tiếng Việt (`/`) và tiếng Anh (`/en/`).
-Ở đầu trang có một màn hình thu nhỏ với pet thật của app: bấm, kéo thả, ném, bấm đúp xem giờ, kéo hay đóng cửa
-sổ. Dưới đó là demo thời tiết, phần góc câu cá, bảng nhân vật và nút tải bản mới nhất (lấy từ GitHub Releases lúc mở trang).
+The static site serves Vietnamese at `/` and English at `/en/`. It uses plain HTML, CSS and JavaScript.
+The checked-in pages are ready to serve.
 
-## Cấu trúc
+The miniature desktop at the top uses the app's actual pets. Click, drag, drop or throw a pet,
+double-click to see the time, or move and close windows. Below it are a weather demo, a fishing
+section, a character gallery and a download button that checks GitHub Releases when the page loads.
 
-| Đường dẫn                                                             | Là gì                                                                                          | Sửa tay?       |
+## Files
+
+| Path                                                                  | Purpose                                                                                        | Edit directly? |
 | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------- |
-| `i18n/vi.json`, `i18n/en.json`                                        | Chữ của trang, hai file phải có đúng các mục như nhau                                          | Có             |
-| `i18n/page.html`                                                      | Khung trang chung cho mọi ngôn ngữ (`{{t.mục}}` là chữ)                                        | Có             |
-| `style.css`, `js/main.js`, `js/desk.js`, `js/demo.js`, `js/sprite.js` | Giao diện và hành vi                                                                           | Có             |
-| `src/weather.ts`                                                      | Thời tiết quanh pet cho demo (bản TypeScript của `native/src/weather.rs`, sửa cả hai cho khớp) | Có             |
-| `_headers`                                                            | Header HTTP trên Cloudflare (cache ảnh)                                                        | Có             |
-| `index.html`, `en/index.html`                                         | Trang đã điền chữ                                                                              | Không, sinh ra |
-| `pets/`, `img/`, `favicon.ico`, `js/gen/`                             | Sprite, ảnh, và code dùng chung với app (thời tiết, câu pet nói, âm lịch)                      | Không, sinh ra |
+| `i18n/vi.json`, `i18n/en.json`                                        | Website copy. Keep the keys identical in both languages.                                       | Yes            |
+| `i18n/page.html`                                                      | Shared template with `{{t.key}}` placeholders                                                  | Yes            |
+| `style.css`, `js/main.js`, `js/desk.js`, `js/demo.js`, `js/sprite.js` | Layout, styling and interactions                                                               | Yes            |
+| `src/weather.ts`                                                      | TypeScript version of `native/src/weather.rs` for the demo. Keep both implementations in sync. | Yes            |
+| `_headers`                                                            | Cloudflare HTTP headers, including image caching                                               | Yes            |
+| `index.html`, `en/index.html`                                         | Generated localized pages                                                                      | No             |
+| `pets/`, `img/`, `favicon.ico`, `js/gen/`                             | Generated sprites, images and shared modules for weather, dialogue and the lunar calendar      | No             |
 
-Tên và tính cách nhân vật, câu pet nói lấy từ file chữ của app (`packages/core/src/i18n/`), nên trang luôn khớp
-với app.
+The site reads character names, personalities and dialogue from the app's translations in
+`packages/core/src/i18n/`.
 
-## Sửa trang
+## Edit and preview
 
-1. Sửa chữ trong `i18n/vi.json` và `i18n/en.json`, hoặc sửa bố cục trong `i18n/page.html`.
-2. Dựng lại (cũng chạy lại khi đổi sprite, file chữ của app, `src/weather.ts`, hay `lines.ts` của app):
+1. Update both `i18n/vi.json` and `i18n/en.json` for copy changes. Edit `i18n/page.html` for layout changes.
+2. Regenerate the site from the repository root. Repeat after changing sprites, app translations,
+   `src/weather.ts`, the app's `lines.ts`, CSS or JavaScript.
 
    ```bash
    pnpm prepare:website
    ```
 
-3. Xem thử bằng một máy chủ tĩnh bất kỳ, mở ở gốc thư mục `website` (mở thẳng file `index.html` thì JS không
-   chạy vì trình duyệt chặn module và `fetch` từ `file://`):
+3. Serve `website/` as the root of a static server. Opening `index.html` over `file://` prevents
+   modules and `fetch` from working in the browser. For example, run the local Pages server.
 
    ```bash
    npx wrangler pages dev website
    ```
 
-Link đầy đủ (canonical, `og:url`, ảnh xem trước khi chia sẻ) ghi theo trang thật `https://tinyworld-1bw.pages.dev`.
-Đổi tên miền thì dựng với `SITE_URL`:
+The generator uses `https://tinyworld-1bw.pages.dev` for canonical links, `og:url` and social preview
+images. To change the domain, set `SITE_URL` when generating the pages.
 
 ```bash
-SITE_URL=https://ten-mien-khac.vn pnpm prepare:website
+SITE_URL=https://example.org pnpm prepare:website
 ```
 
-Workflow Build của app bỏ qua các push chỉ sửa `website/`, nên sửa trang không build lại `.exe`.
+The app's Build workflow skips pushes that only change `website/`, so website edits alone do not
+rebuild the Windows executable.
 
-## Cache sau mỗi lần deploy
+## Caching after deployment
 
-HTML không bị cache, còn CSS, JS, ảnh thì có (`_headers`, và Cloudflare giữ CSS, JS vài giờ). Để khách cũ không gặp HTML
-mới chạy với file cũ, script dựng trang gắn `?v=<hash nội dung>` vào mọi link: `style.css`, từng module JS (qua import
-map trong `<head>`, vì module import nhau bằng đường dẫn tương đối), `pets.json` và ảnh pet (`v` của từng con trong
-`pets.json`), bộ ảnh câu cá, logo, favicon. File đổi thì link đổi, file không đổi vẫn dùng cache. Vì vậy luôn chạy
-`pnpm prepare:website` sau khi sửa `style.css` hay `js/`, kể cả khi không đổi chữ, rồi mới deploy.
+HTML stays uncached. The rules in `_headers` allow browsers to cache CSS, JavaScript and images.
+Cloudflare also caches CSS and JavaScript for several hours.
+
+To keep returning visitors from loading stale files with new HTML, the generator appends
+`?v=<content-hash>` to stylesheet, module, image and data URLs. An import map in `<head>` versions
+JavaScript modules that import each other through relative paths. The generator versions `pets.json`
+and stores each pet's image version in its `v` field. It also versions fishing artwork, the logo
+and the favicon.
+
+Only changed files get new URLs. **Run `pnpm prepare:website` before deployment after editing
+`style.css` or `js/`**, even if the page text stays the same.
