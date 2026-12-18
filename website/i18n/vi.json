@@ -1,0 +1,161 @@
+{
+  "meta": {
+    "title": "TinyWorld · Pet nhỏ sống trên desktop Windows",
+    "description": "Vài bé pet tí hon đi dạo trên taskbar, leo lên mép cửa sổ, ngủ khi bạn bận, nhắc bạn nghỉ ngơi. Miễn phí cho Windows 10 và 11.",
+    "ogDescription": "Pet tí hon sống ngay trên desktop của bạn: leo cửa sổ, ngủ trên taskbar, thời tiết thật quanh pet. Miễn phí cho Windows."
+  },
+  "nav": {
+    "features": "Tính năng",
+    "weather": "Thời tiết",
+    "pets": "Nhân vật",
+    "download": "Tải về",
+    "language": "Ngôn ngữ",
+    "otherLanguage": "English",
+    "suggest": "Đọc bằng tiếng Việt?",
+    "suggestAction": "Chuyển sang tiếng Việt",
+    "dismiss": "Đóng"
+  },
+  "hero": {
+    "eyebrow": "TinyWorld · cho Windows 10 và 11",
+    "title": "Pet tí hon sống ngay trên desktop của bạn",
+    "lede": "Vài bé pet đi dạo trên taskbar, leo lên mép cửa sổ, ngồi vắt vẻo ở góc, tối đến thì nằm ngủ cạnh nhau. Bạn cứ làm việc, pet tự sống bên cạnh: không cần chăm, không làm phiền.",
+    "download": "Tải về miễn phí",
+    "meet": "Gặp các nhân vật",
+    "hint": "Thử đi: bấm vào pet, kéo lên rồi thả, vung chuột để ném, bấm đúp để xem giờ. Kéo thanh tiêu đề cửa sổ lúc có pet đứng trên đó, hoặc đóng cửa sổ xem sao.",
+    "deskLabel": "Màn hình thu nhỏ có pet đang sống, bấm và kéo được"
+  },
+  "desk": {
+    "notesTitle": "Ghi chú",
+    "notes": ["Việc hôm nay", "☑ Cài TinyWorld", "☐ Họp nhóm lúc 10:00", "☐ Gửi báo cáo tuần", "☐ Uống nước"],
+    "musicTitle": "Nhạc",
+    "song": "Lofi đêm khuya",
+    "artist": "TinyWorld Radio",
+    "minimize": "Thu nhỏ",
+    "maximize": "Phóng to",
+    "close": "Đóng",
+    "start": "Bắt đầu",
+    "search": "Tìm kiếm",
+    "files": "Thư mục",
+    "browser": "Trình duyệt",
+    "tray": "TinyWorld ở khay hệ thống",
+    "petLabel": "{name}: bấm để chọc, kéo để thả, bấm đúp để xem giờ",
+    "invite": "Bấm thử tớ đi",
+    "dizzy": "Chóng mặt quá",
+    "cheer": "Yeah!"
+  },
+  "features": {
+    "title": "Pet làm gì cả ngày?",
+    "lede": "Không chỉ số, không nhiệm vụ. Chỉ là vài người bạn nhỏ sống cạnh những cửa sổ bạn đang mở.",
+    "items": [
+      { "icon": "window", "title": "Leo trèo trên cửa sổ", "text": "Pet leo lên cạnh cửa sổ, đi dạo trên mép, ngồi vắt vẻo ở góc rồi nhảy sang cửa sổ khác. Kéo cửa sổ đi thì pet đi theo, thu nhỏ cửa sổ thì pet rơi xuống." },
+      { "icon": "hand", "title": "Bấm, kéo, ném thoải mái", "text": "Bấm thì pet nhảy lên, kéo lên rồi thả thì rơi xuống, vung chuột rồi buông thì pet bay theo đà. Thả từ cao quá là choáng, sao bay vòng quanh đầu." },
+      { "icon": "moon", "title": "Bạn bận thì pet ngủ", "text": "Ba phút không ai đụng tới, cả nhóm về taskbar nằm ngủ cạnh nhau. Bấm vào đâu trên màn hình là cả nhóm dậy." },
+      { "icon": "cloud", "title": "Thời tiết thật quanh pet", "text": "Chọn thành phố của bạn: mưa, tuyết, nắng, sấm hay sương mù đều hiện ngay quanh pet. Nóng thì hơi nóng bốc lên, lạnh thì pet thở ra khói. Bấm đúp vào pet để nghe giờ, ngày âm lịch và thời tiết." },
+      { "icon": "heart", "title": "Nhắc bạn giữ sức khoẻ", "text": "Ngồi liền lâu quá thì nhắc nghỉ mắt, tới giờ thì nhắc uống nước, khuya rồi thì nhắc đi ngủ; mặc định tắt, cần thì bật. Cài đặt có biểu đồ giờ ngồi máy 7 ngày gần nhất." },
+      { "icon": "calendar", "title": "Nhớ các dịp quan trọng", "text": "Tết, Trung thu, Giáng sinh... tới dịp là pet chúc một câu. Thêm sinh nhật, ngày kỷ niệm của riêng bạn, dương lịch hay âm lịch đều được." },
+      { "icon": "group", "title": "Tối đa ba con một lúc", "text": "Gặp nhau thì dừng lại chào, có lúc rủ nhau đi một đoạn, tới giờ ngủ thì nằm cạnh nhau." },
+      { "icon": "chat", "title": "Hỏi nhanh, đáp gọn", "text": "Bấm chuột phải vào pet để hỏi tỉ giá, giá vàng, tin tức, đổi đơn vị hay nhờ viết lời chúc, khỏi phải mở trình duyệt. Không cần tài khoản." },
+      { "icon": "tasks", "title": "Giao việc cho pet", "text": "Tab Giao việc trong khung chat: gõ / để xem lệnh. Nhờ pet mở trang web, mở ứng dụng (pet chạy tới icon rồi bấm mở), tìm YouTube, Google, chỉnh âm lượng, chụp màn hình, khoá máy, hay hẹn giờ kiểu /hen 15p uống nước." },
+      { "icon": "note", "title": "Sổ ghi chú", "text": "Rê chuột vào pet rồi bấm nút ghi chú, hoặc gõ /ghichu. Ghi chú có ô tích, bảng, ảnh, link, xếp theo nhóm, ghim lên đầu hay dán thẳng lên màn hình, xuất ra file .md lúc cần." },
+      { "icon": "fish", "title": "Góc câu cá", "text": "Góc dưới bên trái có một cái ao nhỏ. Chọn Đi câu cá ở khay là pet ra ngồi câu, thấy dấu “!” hiện lên thì bấm vào pet để giật cần. Bắt được cá thì cho vào giỏ, đem bán lấy xu." },
+      { "icon": "music", "title": "Góc nghe nhạc", "text": "Mở nhạc trên máy (YouTube, Spotify...) chừng 20 giây là một pet ra căn phòng nhỏ ở mép màn hình đứng nghe, nốt nhạc, trái tim, đèn disco bay quanh. Rê chuột vào góc để tua, chuyển bài, chỉnh âm lượng hay thêm link YouTube vào danh sách nhạc." }
+    ],
+    "secret": "Psst... thử thức tới 2 giờ sáng xem có gì bay qua màn hình nhé"
+  },
+  "weather": {
+    "title": "Mưa nắng ngay cạnh pet",
+    "lede": "Chọn thành phố trong Cài đặt là thời tiết thật hiện quanh từng con, vừa với dáng của nó. Trời đổi thì pet báo một câu. Bấm thử:",
+    "note": "Hiệu ứng chỉ vẽ quanh pet, không phủ kín màn hình, không che việc bạn đang làm.",
+    "skyGroup": "Thời tiết",
+    "warmthGroup": "Nhiệt độ",
+    "skies": {
+      "sunny": "Nắng",
+      "clear": "Trời quang",
+      "cloudy": "Nhiều mây",
+      "rain": "Mưa",
+      "storm": "Giông",
+      "snow": "Tuyết",
+      "fog": "Sương mù",
+      "petals": "Hoa rơi"
+    },
+    "hot": "Nóng {temperature}°C",
+    "cold": "Lạnh {temperature}°C",
+    "stageLabel": "Pet đứng giữa thời tiết đang chọn"
+  },
+  "fishing": {
+    "title": "Góc câu cá",
+    "lede": "Gọi một tiếng là pet đi ra cái ao ở góc dưới bên trái màn hình, thả cần rồi ngồi đợi. Bạn cứ làm việc, hoặc ghé qua phụ pet một tay.",
+    "stageLabel": "Pet ngồi câu ở góc câu cá, với kiểu hồ và kiểu cần đang chọn",
+    "pondsLabel": "Kiểu hồ",
+    "rodsLabel": "Kiểu cần",
+    "demoNote": "Hình ao, cần, phao vẽ bằng đúng code của app. Ao có ngày đêm riêng theo phút của đồng hồ: phút 10–25 ngày tối dần, 40–50 ngày, còn lại là đêm; cá ngày, cá đêm cũng theo đó.",
+    "lightLabel": "Ngày đêm",
+    "lightAuto": "Theo đồng hồ",
+    "lightDay": "Ngày",
+    "lightNight": "Đêm",
+    "lightNowDay": "Ao đang ban ngày",
+    "lightNowDusk": "Ao đang tối dần",
+    "lightNowNight": "Ao đang ban đêm",
+    "pondTitle": "Gọi pet ra ao câu",
+    "pond": "Chọn Đi câu cá ở khay hoặc gõ /cauca: pet đi bộ tới ao, thả phao rồi ngồi chờ. Có cá ghé qua thì bóng cá lướt dưới nước. Ao có thời tiết kỳ ảo thì pet nhắc bạn.",
+    "reelTitle": "Thấy “!” là bấm",
+    "reel": "Cá cắn câu thì dấu “!” nhảy lên đầu pet, bấm vào pet để giật cần. Không bấm thì pet tự giật, lúc được lúc xổng. Cá bóng cỡ 6–7 hiện “!!”: phải kéo co, cứ bấm liên tục. Nhưng lúc cá quẫy mạnh mà bấm là dễ đứt dây đó.",
+    "speciesTitle": "Hơn hai trăm loài cá",
+    "species": "Cá có màu theo độ hiếm: trắng, xanh lá, xanh dương, tím, và cầu vồng cho cá thần thoại chỉ xuất hiện lúc ao có thời tiết kỳ ảo. Có cá chỉ ra khi ao có đúng một kiểu thời tiết, và kiểu thời tiết nào cũng có khi làm cá câu lên mang màu riêng của nó. Cuốn sổ cá trong Cài đặt ghi lại những con bạn đã câu được.",
+    "mutationTitle": "Ao có thời tiết riêng",
+    "mutation": "Ao không theo trời thật mà có thời tiết của riêng nó: nắng, nhiều mây, nắng nóng, mưa, giông, tuyết, sương mù, gió mạnh, đêm quang, và những lúc kỳ ảo như cầu vồng, mưa sao băng, cực quang, sương tím, mưa bong bóng hay mưa vàng. Mỗi lúc chỉ một kiểu; lúc kỳ ảo thì ra cá thần thoại.",
+    "basketTitle": "Giỏ cá và xu",
+    "basket": "Cá câu được nằm trong giỏ. Muốn thì đem bán lấy xu.",
+    "shopTitle": "Cửa hàng cần và ao",
+    "shop": "32 cần câu, mỗi cần một cái phao riêng: vịt cao su, cuộn len, bí ngô mặt cười, đèn lồng, hành tinh... và 28 kiểu ao, từ ao sen, giếng làng, ruộng lúa tới hồ nấm phát sáng, hồ trên mây, thủy cung, hồ rồng vàng. Cần chỉ để ngắm cho vui: cần xịn phát sáng ban đêm, cá cắn thì sen vàng nở hay sét đánh xuống. Còn mỗi kiểu ao có bốn loài cá riêng, chỉ câu được ở ao đó."
+  },
+  "pets": {
+    "title": "Chọn tối đa 3 nhân vật",
+    "lede": "Boggo, Cụt và Rơm đều vẽ riêng cho TinyWorld, con nào cũng đủ 12 kiểu chuyển động: đi, chạy, leo, nhảy, ngồi mép, ngủ... Muốn thêm bạn mới thì nhập pet từ thư viện cộng đồng Petdex ngay trong Cài đặt. Bấm vào một con để thả nó xuống màn hình ở đầu trang.",
+    "onScreen": "Trên màn hình",
+    "drop": "Thả {name} xuống màn hình"
+  },
+  "tips": {
+    "title": "Cách chơi với pet",
+    "items": [
+      { "keys": ["Bấm"], "text": "Pet nhảy lên; đang ngủ thì thức dậy, đang leo thì tuột tay" },
+      { "keys": ["Bấm đúp"], "text": "Pet nói giờ, ngày âm lịch và thời tiết" },
+      { "keys": ["Kéo", "thả"], "then": true, "text": "Rơi xuống mép cửa sổ hoặc taskbar" },
+      { "keys": ["Vung", "buông"], "then": true, "text": "Pet bay theo đà, đập tường thì bật lại" },
+      { "keys": ["Chuột phải"], "text": "Mở khung chat cạnh pet: trò chuyện hoặc giao việc" },
+      { "keys": ["Rê chuột"], "text": "Hiện nút chat, ghi chú, hẹn giờ, nghe nhạc cạnh pet" },
+      { "keys": ["Ctrl", "bấm"], "text": "Bấm xuyên qua pet xuống app bên dưới" },
+      { "keys": ["Khay hệ thống"], "text": "Icon TinyWorld cạnh đồng hồ: tạm dừng, im lặng, ẩn hiện pet, đi câu cá, mở Cài đặt" }
+    ]
+  },
+  "calm": {
+    "title": "Nhẹ nhàng, không làm phiền",
+    "items": [
+      { "icon": "quiet", "title": "Không chen ngang", "text": "Không âm thanh, không popup. Mở video hay chơi game toàn màn hình là pet tự ẩn, thoát ra lại hiện. Cần tập trung thì bật Im lặng ở khay: pet thôi nói, chỉ nhắc giờ hẹn của bạn." },
+      { "icon": "cursor", "title": "Không cướp chuột", "text": "Chuột đi xuyên qua mọi chỗ trống. Bấm vào pet cũng không làm mất chỗ bạn đang gõ." },
+      { "icon": "leaf", "title": "Nhẹ máy", "text": "Cả nhóm ngủ thì app gần như nghỉ hẳn. Pet chỉ vẽ lại khi có gì thay đổi." },
+      { "icon": "lock", "title": "Giữ riêng tư", "text": "Không đọc tiêu đề hay nội dung cửa sổ, không ghi lại phím bạn gõ. Ghi chú và số liệu giờ ngồi máy chỉ nằm trên máy bạn." },
+      { "icon": "globe", "title": "Tiếng Việt và tiếng Anh", "text": "App tự theo ngôn ngữ của Windows, đổi lúc nào cũng được trong Cài đặt." },
+      { "icon": "refresh", "title": "Tự cập nhật", "text": "Có bản mới thì pet báo, bấm một nút là xong." }
+    ]
+  },
+  "download": {
+    "title": "Rước pet về máy",
+    "lede": "Miễn phí, cho Windows 10 và 11 (64-bit).",
+    "setup": "Tải bản cài đặt",
+    "portable": "Bản chạy thẳng, không cần cài",
+    "meta": "Phiên bản {version} · {size}",
+    "metaLoading": "Bản mới nhất",
+    "steps": [
+      "Mở file vừa tải về.",
+      "Nếu Windows hiện “Windows protected your PC”: bấm More info rồi Run anyway. App chưa được ký số nên Windows chưa nhận ra, không phải lỗi.",
+      "Pet xuất hiện ở góc phải dưới màn hình. Mọi cài đặt nằm ở icon TinyWorld trên khay hệ thống, cạnh đồng hồ."
+    ],
+    "updates": "Có bản mới thì app tự báo.",
+    "allReleases": "Xem các phiên bản trước"
+  },
+  "footer": {
+    "made": "TinyWorld · làm cho vui",
+    "source": "Mã nguồn trên GitHub"
+  }
+}

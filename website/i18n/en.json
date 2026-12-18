@@ -1,0 +1,161 @@
+{
+  "meta": {
+    "title": "TinyWorld · Tiny pets living on your Windows desktop",
+    "description": "A few tiny pets stroll along your taskbar, climb onto window edges, nap while you're busy and remind you to take breaks. Free for Windows 10 and 11.",
+    "ogDescription": "Tiny pets living right on your desktop: climbing windows, napping on the taskbar, real weather around them. Free for Windows."
+  },
+  "nav": {
+    "features": "Features",
+    "weather": "Weather",
+    "pets": "Pets",
+    "download": "Download",
+    "language": "Language",
+    "otherLanguage": "Tiếng Việt",
+    "suggest": "Prefer English?",
+    "suggestAction": "Switch to English",
+    "dismiss": "Close"
+  },
+  "hero": {
+    "eyebrow": "TinyWorld · for Windows 10 and 11",
+    "title": "Tiny pets living right on your desktop",
+    "lede": "A few little pets stroll along your taskbar, climb onto window edges, sit dangling off corners and curl up together at night. You keep working, they keep living next to you: no feeding, no fuss.",
+    "download": "Download for free",
+    "meet": "Meet the pets",
+    "hint": "Try it: click a pet, drag it up and let go, fling it with the mouse, double-click to see the time. Drag a window's title bar while a pet is standing on it, or close the window and see what happens.",
+    "deskLabel": "A tiny desktop with live pets you can click and drag"
+  },
+  "desk": {
+    "notesTitle": "Notes",
+    "notes": ["Today", "☑ Install TinyWorld", "☐ Team meeting at 10:00", "☐ Send weekly report", "☐ Drink water"],
+    "musicTitle": "Music",
+    "song": "Late night lofi",
+    "artist": "TinyWorld Radio",
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "close": "Close",
+    "start": "Start",
+    "search": "Search",
+    "files": "Files",
+    "browser": "Browser",
+    "tray": "TinyWorld in the system tray",
+    "petLabel": "{name}: click to poke, drag to drop, double-click for the time",
+    "invite": "Go on, click me",
+    "dizzy": "So dizzy",
+    "cheer": "Yay!"
+  },
+  "features": {
+    "title": "What do pets do all day?",
+    "lede": "No stats, no quests. Just a few little friends living next to the windows you have open.",
+    "items": [
+      { "icon": "window", "title": "Climbing your windows", "text": "Pets climb up the side of a window, stroll along the top, sit dangling off a corner, then hop over to another window. Drag the window and they ride along; minimize it and they fall." },
+      { "icon": "hand", "title": "Click, drag, fling", "text": "Click and a pet hops, drag it up and let go and it drops, fling the mouse and it flies with the momentum. Drop it from too high and it gets dizzy, with stars spinning around its head." },
+      { "icon": "moon", "title": "You're busy, they nap", "text": "After three minutes without attention, the whole group heads down to the taskbar and naps side by side. Click anywhere on the screen to wake them." },
+      { "icon": "cloud", "title": "Real weather around them", "text": "Pick your city: rain, snow, sun, thunder or fog shows up right around your pets. Heat haze rises when it's hot, and they breathe little clouds when it's cold. Double-click a pet for the time, the lunar date and the weather." },
+      { "icon": "heart", "title": "Gentle health reminders", "text": "Sat too long? A pet reminds you to rest your eyes, drink some water, and go to bed when it's late; off by default, turn on what you need. Settings also charts your screen time for the last 7 days." },
+      { "icon": "calendar", "title": "Remembers special days", "text": "Lunar New Year, Mid-Autumn, Christmas... pets say a wish on the day. Add your own birthdays and anniversaries, on the solar or lunar calendar." },
+      { "icon": "group", "title": "Up to three at once", "text": "When they meet they stop to say hi, sometimes walk together for a bit, and at bedtime they sleep side by side." },
+      { "icon": "chat", "title": "Quick questions, short answers", "text": "Right-click a pet to ask about exchange rates, gold prices, the news, unit conversions or get help writing a wish, without opening a browser. No account needed." },
+      { "icon": "tasks", "title": "Tasks for your pets", "text": "In the Tasks tab of the chat, type / to see the commands. Ask a pet to open a website or an app (it runs to the icon and clicks it), search YouTube or Google, change the volume, take a screenshot, lock your PC, or set a reminder like /remind 15m drink water." },
+      { "icon": "note", "title": "Notes", "text": "Hover over a pet and click the notes button, or type /note. Notes have checkboxes, tables, images and links, sort into groups, pin to the top or stick right onto your screen, and export to a .md file when you need it." },
+      { "icon": "fish", "title": "Fishing corner", "text": "There's a little pond in the bottom-left corner. Pick Go fishing in the tray and a pet sits down to fish; when a \"!\" pops up, click the pet to reel in. Catches go in a basket, and you can sell them for coins." },
+      { "icon": "music", "title": "Music corner", "text": "Play music on your PC (YouTube, Spotify...) for about 20 seconds and a pet heads to a little room at the edge of the screen to listen, with notes, hearts and disco lights floating around. Hover over the corner to seek, skip, change the volume or add YouTube links to your music list." }
+    ],
+    "secret": "Psst... stay up until 2 a.m. and see what flies across your screen"
+  },
+  "weather": {
+    "title": "Sun and rain right next to your pets",
+    "lede": "Choose a city in Settings and the real weather appears around each pet, shaped to fit it. When the sky changes, a pet says something about it. Try it:",
+    "note": "Effects are only drawn around the pets: they never cover your screen or get in the way of your work.",
+    "skyGroup": "Weather",
+    "warmthGroup": "Temperature",
+    "skies": {
+      "sunny": "Sunny",
+      "clear": "Clear night",
+      "cloudy": "Cloudy",
+      "rain": "Rain",
+      "storm": "Storm",
+      "snow": "Snow",
+      "fog": "Fog",
+      "petals": "Petals"
+    },
+    "hot": "Hot {temperature}°C",
+    "cold": "Cold {temperature}°C",
+    "stageLabel": "A pet standing in the chosen weather"
+  },
+  "fishing": {
+    "title": "Fishing corner",
+    "lede": "Call a pet and it strolls to the pond in the bottom-left corner of your screen, casts a line and waits. Carry on with your work, or drop by and lend a hand.",
+    "stageLabel": "A pet fishing in the fishing corner, with the chosen pond and rod",
+    "pondsLabel": "Pond style",
+    "rodsLabel": "Rod",
+    "demoNote": "The pond, rod and bobber are drawn by the app's own code. The pond has its own day and night by the minute of the clock: minutes 10–25 are a day that slowly darkens, 40–50 are day, the rest is night; day and night fish follow it too.",
+    "lightLabel": "Day and night",
+    "lightAuto": "Follow the clock",
+    "lightDay": "Day",
+    "lightNight": "Night",
+    "lightNowDay": "Daytime at the pond",
+    "lightNowDusk": "Getting dark at the pond",
+    "lightNowNight": "Night at the pond",
+    "pondTitle": "Send a pet to the pond",
+    "pond": "Pick Go fishing in the tray or type /fish: a pet walks to the pond, drops the bobber and sits down to wait. When a fish swims by, its shadow glides under the water. When the pond has magic weather, a pet lets you know.",
+    "reelTitle": "See a \"!\", click",
+    "reel": "When a fish bites, a \"!\" pops up over the pet: click the pet to reel in. Leave it and the pet strikes on its own, hit or miss. Big fish (shadow size 6–7) show \"!!\" and need a tug of war, so keep clicking. But click while the fish is thrashing and you might snap the line.",
+    "speciesTitle": "Over two hundred species",
+    "species": "Fish are colour-coded by rarity: white, green, blue, purple, and rainbow for fantasy fish that only turn up in magic pond weather. Some fish only bite in one kind of weather, and every kind of weather can give a catch its own colours. The fish book in Settings keeps track of what you've caught.",
+    "mutationTitle": "The pond has its own weather",
+    "mutation": "The pond ignores the real sky and has weather of its own: sun, clouds, heatwaves, rain, storms, snow, fog, strong wind, clear nights, and magic spells like a rainbow, a meteor shower, an aurora, purple mist, bubble rain or golden rain. One kind at a time; the magic ones bring the fantasy fish.",
+    "basketTitle": "Basket and coins",
+    "basket": "Caught fish go in the basket. Sell them for coins whenever you like.",
+    "shopTitle": "A shop for rods and ponds",
+    "shop": "32 rods, each with its own bobber: a rubber duck, a ball of yarn, a grinning pumpkin, a lantern, a planet... and 28 pond styles, from a lotus pond, a village well and a rice paddy to a glowing mushroom pond, a pond in the clouds, an undersea palace and a golden dragon pond. Rods are just for looks: the fancy ones glow at night, and when a fish bites a golden lotus opens or lightning strikes. Each pond has four fish of its own that you can only catch there."
+  },
+  "pets": {
+    "title": "Pick up to 3 pets",
+    "lede": "Boggo, Cụt and Rơm are all drawn just for TinyWorld, and every one has all 12 kinds of movement: walking, running, climbing, jumping, sitting on edges, sleeping... Want more friends? Import pets from the community gallery Petdex right in Settings. Click one to drop it onto the desktop at the top of the page.",
+    "onScreen": "On screen",
+    "drop": "Drop {name} onto the desktop"
+  },
+  "tips": {
+    "title": "How to play with your pets",
+    "items": [
+      { "keys": ["Click"], "text": "The pet hops; a sleeping pet wakes up, a climbing pet lets go" },
+      { "keys": ["Double-click"], "text": "The pet tells you the time, the lunar date and the weather" },
+      { "keys": ["Drag", "drop"], "then": true, "text": "It falls onto a window edge or the taskbar" },
+      { "keys": ["Fling", "release"], "then": true, "text": "It flies with the momentum and bounces off the walls" },
+      { "keys": ["Right-click"], "text": "Opens a chat next to the pet: talk, or hand out tasks" },
+      { "keys": ["Hover"], "text": "Shows chat, notes, reminder and music buttons beside the pet" },
+      { "keys": ["Ctrl", "click"], "text": "Clicks through the pet to the app underneath" },
+      { "keys": ["System tray"], "text": "The TinyWorld icon next to the clock: pause, quiet, show or hide pets, go fishing, open Settings" }
+    ]
+  },
+  "calm": {
+    "title": "Light and never in the way",
+    "items": [
+      { "icon": "quiet", "title": "No interruptions", "text": "No sounds, no popups. Watch a video or play a game in full screen and the pets hide themselves, then come back when you're done. Need to focus? Turn on Quiet in the tray: pets stop chatting and only speak up for reminders you set." },
+      { "icon": "cursor", "title": "Never steals your clicks", "text": "Your mouse passes through every empty spot. Clicking a pet doesn't take focus away from what you're typing." },
+      { "icon": "leaf", "title": "Light on your PC", "text": "When the group is asleep the app practically rests. Pets only redraw when something changes." },
+      { "icon": "lock", "title": "Private", "text": "Never reads window titles or contents, never records your keystrokes. Your notes and screen time data stay on your computer." },
+      { "icon": "globe", "title": "English and Vietnamese", "text": "The app follows your Windows language, and you can switch anytime in Settings." },
+      { "icon": "refresh", "title": "Updates itself", "text": "When a new version is out a pet tells you, and one click installs it." }
+    ]
+  },
+  "download": {
+    "title": "Bring the pets home",
+    "lede": "Free, for Windows 10 and 11 (64-bit).",
+    "setup": "Download the installer",
+    "portable": "Portable version, no install needed",
+    "meta": "Version {version} · {size}",
+    "metaLoading": "Latest version",
+    "steps": [
+      "Open the file you just downloaded.",
+      "If Windows shows “Windows protected your PC”, click More info, then Run anyway. The app isn't code-signed yet so Windows doesn't recognize it; nothing is wrong.",
+      "Your pets appear in the bottom-right corner of the screen. All settings live in the TinyWorld icon in the system tray, next to the clock."
+    ],
+    "updates": "The app tells you when a new version is out.",
+    "allReleases": "See previous versions"
+  },
+  "footer": {
+    "made": "TinyWorld · made for fun",
+    "source": "Source code on GitHub"
+  }
+}

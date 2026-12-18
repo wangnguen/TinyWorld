@@ -1,0 +1,287 @@
+//! Hình pixel của góc nghe nhạc: mỗi hình là các hàng chữ, mỗi chữ một màu trong bảng màu (dấu cách: trong suốt).
+//! Ánh sáng từ trên bên trái, viền tối `k`, màu dịu như đồ ở góc câu cá.
+
+/// Một hình: các hàng (cùng độ dài), bảng màu chữ → màu.
+pub struct Art {
+    pub rows: &'static [&'static str],
+    pub colors: &'static [(char, u32)],
+}
+
+impl Art {
+    pub fn width(&self) -> f32 {
+        self.rows.first().map_or(0, |r| r.chars().count()) as f32
+    }
+
+    pub fn height(&self) -> f32 {
+        self.rows.len() as f32
+    }
+
+    pub fn color(&self, ch: char) -> Option<u32> {
+        self.colors.iter().find(|(c, _)| *c == ch).map(|(_, color)| *color)
+    }
+}
+
+/// Máy cát-sét: quai xách, hai loa tròn, ô băng giữa. 40×25.
+pub const BOOMBOX: Art = Art {
+    rows: &[
+        "          kkkkkkkkkkkkkkkkkkkk          ",
+        "          khhhhhhhhhhhhhhhhhhk          ",
+        "          k                  k          ",
+        " kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk ",
+        " kllrdlrdlrdlrdlllllllllllllllyyylalldk ",
+        " klmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmdk ",
+        " klmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmdk ",
+        " klmmmmmkkkmmmmmmmmmmmmmmmmmmkkkmmmmmdk ",
+        " klmmmkkgggkkmmmkkkkkkkkmmmkkgggkkmmmdk ",
+        " klmmkgggggggkmmkCCCCCCkmmkgggggggkmmdk ",
+        " klmkgggsssgggkmkcccccckmkgggsssgggkmdk ",
+        " klmkggsssssggkmkcdccdckmkggsssssggkmdk ",
+        " klkggsslmsssggkkcccccckkggsslmsssggkdk ",
+        " klkggssmmmssggkkcaaaackkggssmmmssggkdk ",
+        " klkggsssmsssggkkcccccckkggsssmsssggkdk ",
+        " klmkggsssssggkmkkkkkkkkmkggsssssggkmdk ",
+        " klmkgggsssgggkmmmmmmmmmmkgggsssgggkmdk ",
+        " klmmkgggggggkmmmmmmmmmmmmkgggggggkmmdk ",
+        " klmmmkkgggkkmmmddmddmddmmmkkgggkkmmmdk ",
+        " klmmmmmkkkmmmmmmmmmmmmmmmmmmkkkmmmmmdk ",
+        " klmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmdk ",
+        " kddddddddddddddddddddddddddddddddddddk ",
+        " kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk ",
+        "    kkkk                        kkkk    ",
+        "    kkkk                        kkkk    ",
+    ],
+    colors: &[('k', 0x2b2633), ('d', 0x4a4458), ('m', 0x6b6480), ('l', 0x8e86a3), ('s', 0x332d3f), ('g', 0x575068), ('c', 0xa7c4c2), ('C', 0xc6dedb), ('a', 0x7fa09e), ('r', 0xc0605a), ('y', 0xd9b45a), ('h', 0x4a4458)],
+};
+
+/// Mâm đĩa than trên tủ gỗ thấp (vệt sáng trên đĩa vẽ thêm bằng code, `RECORD`). 40×26.
+pub const TURNTABLE: Art = Art {
+    rows: &[
+        "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "klllllllvvvvvvvvvvvvllllllllllllaaallldk",
+        "klmmvvvvvvvuuuuuuvvvvvvvmmmmmmmaalammmdk",
+        "klmvvvvuuuuurrrruuuuuvvvvmmaaaamaaammmdk",
+        "klvvvvuuuuurrryrruuuuuvvaaammmmmmmmmmmdk",
+        "klmvvvvuuuuurrrruuuuuvvvvmmmmmmmmmmmmmdk",
+        "klmmvvvvvvvuuuuuuvvvvvvvmmmmmmmmmmmmrddk",
+        "kdddddddvvvvvvvvvvvvdddddddddddddddddddk",
+        "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        " kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk ",
+        " kWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWxk ",
+        " kWxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxk ",
+        " kWwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwxk ",
+        " kWwwwwwwwwwwwwwwwwyywwwwwwwwwwwwwwwwxk ",
+        " kWwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwxk ",
+        " kWwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwxk ",
+        " kWxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxk ",
+        " kWwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwxk ",
+        " kWwwwwwwwwwwwwwwwwyywwwwwwwwwwwwwwwwxk ",
+        " kWwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwxk ",
+        " kWwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwxk ",
+        " kxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxk ",
+        " kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk ",
+        "  kkk                              kkk  ",
+        "  kkk                              kkk  ",
+        "  kkk                              kkk  ",
+    ],
+    colors: &[('k', 0x2b2633), ('d', 0x4f4a5c), ('m', 0x777089), ('l', 0x9a93ac), ('v', 0x1f1c26), ('u', 0x34303d), ('r', 0xc0605a), ('y', 0xd9b45a), ('a', 0xc8c3d4), ('W', 0xb08661), ('w', 0x8c6649), ('x', 0x6a4b37)],
+};
+
+/// Radio gỗ đỉnh vòm: mặt vải sọc, mặt số vàng. 30×28.
+pub const RADIO: Art = Art {
+    rows: &[
+        "         kkkkkkkkkkkk         ",
+        "       kkWWWWWWWWWWWWkk       ",
+        "      kWWwwwwwwwwwwwwWWk      ",
+        "    kkWwwwwwwwwwwwwwwwwWkk    ",
+        "   kWWwwwwwwkkkkkkwwwwwwWWk   ",
+        "  kWwwwwwwkkCcCcCckkwwwwwwWk  ",
+        "  kWwwwwkkCcCcCcCcCckkwwwwxk  ",
+        " kWwwwwkkcCcCcCcCcCcCkkwwwwWk ",
+        " kWwwwwkCcCcCcCcCcCcCckwwwwxk ",
+        "kWwwwwkcCcCcCcCcCcCcCcCkwwwwWk",
+        "kWwwwwkcCcCcCcCcCcCcCcCkwwwwxk",
+        "kWwwwwkcCcCcCcCcCcCcCcCkwwwwxk",
+        "kWwwwwkcCcCcCcCcCcCcCcCkwwwwxk",
+        "kWwwwwkcCcCcCcCcCcCcCcCkwwwwxk",
+        "kWwwwwwkCcCcCcCcCcCcCckwwwwwxk",
+        "kWwwwwwkkcCcCcCcCcCcCkkwwwwwxk",
+        "kWwwwwwwkkCcCcCcCcCckkwwwwwwxk",
+        "kWwwwwwwwwkkCcCcCckkwwwwwwwwxk",
+        "kWwwwwwwwwwwkkkkkkwwwwwwwwwwxk",
+        "kWwwwwwwwwwwwwwwwwwwwwwwwwwwxk",
+        "kWwwdkwkkkkkkkkkkkkkkkkwdkwwxk",
+        "kWwwkkwkyyyyyyyryyyyyykwkkwwxk",
+        "kWwwwwwkkkkkkkkkkkkkkkkwwwwwxk",
+        "kWwwwwwwwwwwwwwwwwwwwwwwwwwwxk",
+        "kWxxxxxxxxxxxxxxxxxxxxxxxxxxxk",
+        " kkkkkkkkkkkkkkkkkkkkkkkkkkkk ",
+        "    kkkk              kkkk    ",
+        "    kkkk              kkkk    ",
+    ],
+    colors: &[('k', 0x2b2633), ('d', 0x4a4458), ('W', 0xb08661), ('w', 0x8c6649), ('x', 0x6a4b37), ('c', 0xcbb48c), ('C', 0xae9670), ('y', 0xe2c46e), ('r', 0xc0605a)],
+};
+
+/// Loa thùng đứng: loa nhỏ, loa vừa, loa trầm to (màng loa phập phồng vẽ bằng code ở `TOWER_CONES`). 24×46.
+pub const TOWER: Art = Art {
+    rows: &[
+        "kkkkkkkkkkkkkkkkkkkkkkkk",
+        "kllllllllllllllllllllldk",
+        "klmmmmmmmmmmmmmmmmmmmmdk",
+        "klmmmmmmmmmmmmmmmmmmmmdk",
+        "klmmmmmmmmkkkkmmmmmmmmdk",
+        "klmmmmmmmklsskkmmmmmmmdk",
+        "klmmmmmmmkskkskmmmmmmmdk",
+        "klmmmmmmmkskkskmmmmmmmdk",
+        "klmmmmmmmkksskkmmmmmmmdk",
+        "klmmmmmmmmkkkkmmmmmmmmdk",
+        "klmmmmmmmmmmmmmmmmmmmmdk",
+        "klmmmmmmmmmmmmmmmmmmmmdk",
+        "klmmmmmmmkkkkkkmmmmmmmdk",
+        "klmmmmmmksssssskmmmmmmdk",
+        "klmmmmmkslccccsskmmmmmdk",
+        "klmmmmmkscckkccskmmmmmdk",
+        "klmmmmmksckkkkcskmmmmmdk",
+        "klmmmmmksckkkkcskmmmmmdk",
+        "klmmmmmkscckkccskmmmmmdk",
+        "klmmmmmkssccccsskmmmmmdk",
+        "klmmmmmmksssssskmmmmmmdk",
+        "klmmmmmmmkkkkkkmmmmmmmdk",
+        "klmmmmmmmmmmmmmmmmmmmmdk",
+        "klmmmmmmmmmmmmmmmmmmmmdk",
+        "klmmmmmmkkkkkkkkmmmmmmdk",
+        "klmmmmmksssssssskmmmmmdk",
+        "klmmmmkssccccccsskmmmmdk",
+        "klmmmksccccccccccskmmmdk",
+        "klmmkssclccccccccsskmmdk",
+        "klmmkscccckkkkccccskmmdk",
+        "klmmksccckkkkkkcccskmmdk",
+        "klmmksccckkkkkkcccskmmdk",
+        "klmmksccckkkkkkcccskmmdk",
+        "klmmksccckkkkkkcccskmmdk",
+        "klmmkscccckkkkccccskmmdk",
+        "klmmkssccccccccccsskmmdk",
+        "klmmmksccccccccccskmmmdk",
+        "klmmmmkssccccccsskmmmmdk",
+        "klmmmmmksssssssskmmmmmdk",
+        "klmmmmmmkkkkkkkkmmmmmmdk",
+        "klmmmmmmmmmmmmmmmmmmmmdk",
+        "klmddddddddddddddddadmdk",
+        "kddddddddddddddddddddddk",
+        "kkkkkkkkkkkkkkkkkkkkkkkk",
+        "  kkkk            kkkk  ",
+        "  kkkk            kkkk  ",
+    ],
+    colors: &[('k', 0x2b2633), ('l', 0x6e6680), ('m', 0x4f4860), ('d', 0x3a3448), ('s', 0x252130), ('c', 0x3d3850), ('a', 0x7fd18a)],
+};
+pub const TOWER_CONES: &[(f32, f32, f32)] = &[(12.0, 7.0, 3.0), (12.0, 17.0, 5.5), (12.0, 32.0, 8.5)];
+
+/// Loa chồng kiểu ampli: đầu ampli có núm, thùng bốn loa sau mặt vải (`STACK_CONES`). 30×44.
+pub const STACK: Art = Art {
+    rows: &[
+        "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "kllllllllllllllllllllllllllldk",
+        "klyyyyyyyyyyyyyyyyyyyyyyyyyydk",
+        "klmmmmmmmmmmmmmmmmmmmmmmmmmmdk",
+        "klmmmmmmmmmmmmmmmmmmmmmmmmmmdk",
+        "klmmakmmmakmmmakmmmakmmmrrrmdk",
+        "klmmkkmmmkkmmmkkmmmkkmmmrrrmdk",
+        "klmmmmmmmmmmmmmmmmmmmmmmmmmmdk",
+        "kddddddddddddddddddddddddddddk",
+        "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "kllllllllllllllllllllllllllldk",
+        "klGGGGGGGGGGGGGGGGGGGGGGGGGGdk",
+        "klggggggggggggggggggggggggggdk",
+        "klGGGGkkkkkGGGGGGGGkkkkkGGGGdk",
+        "klgggkssssskggggggkssssskgggdk",
+        "klGGksscccsskGGGGksscccsskGGdk",
+        "klgksslccccsskggksslccccsskgdk",
+        "klGkscckkkccskGGkscckkkccskGdk",
+        "klgkscckkkccskggkscckkkccskgdk",
+        "klGkscckkkccskGGkscckkkccskGdk",
+        "klgksscccccsskggksscccccsskgdk",
+        "klGGksscccsskGGGGksscccsskGGdk",
+        "klgggkssssskggggggkssssskgggdk",
+        "klGGGGkkkkkGGGGGGGGkkkkkGGGGdk",
+        "klggggggggggggggggggggggggggdk",
+        "klGGGGGGGGGGGGGGGGGGGGGGGGGGdk",
+        "klggggggkggggggggggggkggggggdk",
+        "klGGGkkkskkkGGGGGGkkkskkkGGGdk",
+        "klggkksscsskkggggkksscsskkggdk",
+        "klGGkslccccskGGGGkslccccskGGdk",
+        "klgkscckkkccskggkscckkkccskgdk",
+        "klGkscckkkccskGGkscckkkccskGdk",
+        "klgkscckkkccskggkscckkkccskgdk",
+        "klGkscckkkccskGGkscckkkccskGdk",
+        "klggkscccccskggggkscccccskggdk",
+        "klGGkksscsskkGGGGkksscsskkGGdk",
+        "klgggkkkskkkggggggkkkskkkgggdk",
+        "klGGGGGGkGGGGGGGGGGGGkGGGGGGdk",
+        "klggggggggggggggggggggggggggdk",
+        "klGGGGGGGGGGGGGGGGGGGGGGGGGGdk",
+        "kddddddddddddddddddddddddddddk",
+        "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        " kkkk                    kkkk ",
+        " kkkk                    kkkk ",
+    ],
+    colors: &[('k', 0x2b2633), ('l', 0x8e86a3), ('m', 0x6b6480), ('d', 0x4a4458), ('y', 0xd9b45a), ('a', 0xc8c3d4), ('r', 0xc0605a), ('g', 0x3a3448), ('G', 0x332d3f), ('s', 0x252130), ('c', 0x3d3850)],
+};
+pub const STACK_CONES: &[(f32, f32, f32)] = &[(8.5, 18.5, 5.5), (21.5, 18.5, 5.5), (8.5, 32.0, 5.5), (21.5, 32.0, 5.5)];
+
+/// Loa sân khấu trên chân ba càng (`PA_CONES`). 24×48.
+pub const PA: Art = Art {
+    rows: &[
+        " kkkkkkkkkkkkkkkkkkkkkk ",
+        " kllllllllllllllllllldk ",
+        " klkkkkkkkkkkkkkkkkkkdk ",
+        " klkhHHHHHHHHHHHHHHhkdk ",
+        " klkhhhhhhhhhhhhhhhhkdk ",
+        " klkkkkkkkkkkkkkkkkkkdk ",
+        " klmmmmmmmmmmmmmmmmmmdk ",
+        " klmmmmmmmmmmmmmmmmmmdk ",
+        " klmmmmmmmmmmmmmmmmmmdk ",
+        " klmmmmmmmmmmmmmmmmmmdk ",
+        " klmmmmmkkkkkkkkmmmmmdk ",
+        " klmmmmkksssssskkmmmmdk ",
+        " klmmmkssccccccsskmmmdk ",
+        " klmmkkslcccccccskkmmdk ",
+        " klmmkscccckkccccskmmdk ",
+        " klmmksccckkkkcccskmmdk ",
+        " klmmkscckkkkkkccskmmdk ",
+        " klmmkscckkkkkkccskmmdk ",
+        " klmmksccckkkkcccskmmdk ",
+        " klmmkscccckkccccskmmdk ",
+        " klmmkksccccccccskkmmdk ",
+        " klmmmkssccccccsskmmmdk ",
+        " klmmmmkksssssskkmmmmdk ",
+        " klmmmmmkkkkkkkkmmmmmdk ",
+        " klmmmmmmmmmmmmmmmmmmdk ",
+        " klmmmmmmmmmmmmmmmmmmdk ",
+        " kddddddddddddddddddddk ",
+        " kkkkkkkkkkkkkkkkkkkkkk ",
+        "          kppk          ",
+        "          kppk          ",
+        "          kpqk          ",
+        "          kpqk          ",
+        "          kpqk          ",
+        "          kpqk          ",
+        "          kpqk          ",
+        "          kpqk          ",
+        "          kpqk          ",
+        "          kpqk          ",
+        "          kpqk          ",
+        "          kpqk          ",
+        "          kppk          ",
+        "         kppqpk         ",
+        "        kpkppkpk        ",
+        "      kkpkkppkkpkk      ",
+        "     kppk kppk kppk     ",
+        "    kpkk  kppk  kkpk    ",
+        "   kpk    kppk    kpk   ",
+        "  kpk     kppk     kpk  ",
+    ],
+    colors: &[('k', 0x2b2633), ('l', 0x8e86a3), ('m', 0x6b6480), ('d', 0x4a4458), ('h', 0x575068), ('H', 0x8e86a3), ('s', 0x252130), ('c', 0x3d3850), ('p', 0x4a4458), ('q', 0x332d3f)],
+};
+pub const PA_CONES: &[(f32, f32, f32)] = &[(12.0, 17.0, 7.5)];
+
+/// Đĩa trên mâm `TURNTABLE`: tâm và bán kính (ô) cho vệt sáng quay.
+pub const RECORD: ((f32, f32), (f32, f32)) = ((14.0, 4.5), (10.0, 2.6));
