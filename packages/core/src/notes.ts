@@ -1,4 +1,4 @@
-// Ghi chú (cửa sổ Ghi chú, nút 📝 cạnh pet, `/ghichu` trong tab Giao việc), khớp desktop/backend/src/notes.rs.
+// Ghi chú (cửa sổ Ghi chú, nút 📝 cạnh pet, `/ghichu` trong tab Giao việc), khớp crates/backend/src/notes.rs.
 
 /** Một nhóm ghi chú. */
 export interface NoteGroup {

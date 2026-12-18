@@ -1,7 +1,7 @@
 // Demo góc câu cá: pet ngồi câu trên tấm ván, bấm nút để đổi kiểu hồ, kiểu cần như Xem thử trong Cửa hàng. Ảnh ao,
 // cần, phao là ảnh động vẽ bằng đúng code của overlay (scripts/render-ponds.mjs, /img/fishing/), cần chồng lên ao;
 // pet là sprite của app ở dáng ngồi (`perch`) như lúc câu. Ngày đêm theo phút của đồng hồ như ao trong app
-// (native/src/sim/fishing.rs, `pond_light`): ảnh ban đêm phủ lên ảnh ban ngày, đậm dần khi trời tối.
+// (crates/sim/src/fishing.rs, `pond_light`): ảnh ban đêm phủ lên ảnh ban ngày, đậm dần khi trời tối.
 import { preload, Sprite } from './sprite.js';
 
 const BASE = '/img/fishing';

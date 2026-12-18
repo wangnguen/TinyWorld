@@ -3,7 +3,7 @@
 # (PLAN.md, Phase 7).
 #
 #   powershell -ExecutionPolicy Bypass -File scripts/measure.ps1 -Minutes 480 -Every 60
-#   powershell -ExecutionPolicy Bypass -File scripts/measure.ps1 -Name tinyworld-native -Minutes 2 -Every 10
+#   powershell -ExecutionPolicy Bypass -File scripts/measure.ps1 -Name tinyworld-overlay -Minutes 2 -Every 10
 #
 # Mỗi lần đo ghi một dòng vào file CSV ngay (dừng giữa chừng bằng Ctrl+C vẫn còn số liệu). Hết giờ thì in tóm
 # tắt: CPU, GPU trung bình, RAM lúc đầu, lúc cuối và cao nhất. GPU là mức dùng trong 1 giây ngay lúc đo, cộng mọi
@@ -11,7 +11,7 @@
 param(
   [int]$Minutes = 480,
   [int]$Every = 60,
-  # Tên tiến trình gốc, không có .exe (`tinyworld-native`: chỉ chạy overlay, `cargo run -p tinyworld-native`).
+  # Tên tiến trình gốc, không có .exe (`tinyworld-overlay`: chỉ chạy overlay, `cargo run -p tinyworld-overlay`).
   [string]$Name = "tinyworld",
   [string]$Out = "$Name-measure-$(Get-Date -Format 'yyyyMMdd-HHmm').csv"
 )

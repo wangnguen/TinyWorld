@@ -1,5 +1,5 @@
 // Hình pixel của góc nghe nhạc (máy phát nhạc, loa): dựng bằng vài phép vẽ (khối, elip, đường, viền) rồi
-// ghi ra native/src/music_corner/art.rs. Sửa hình ở đây, không sửa file Rust (xem .claude/skills/music-art).
+// ghi ra crates/overlay/src/music_corner/art.rs. Sửa hình ở đây, không sửa file Rust (xem .claude/skills/music-art).
 //
 //   node scripts/music-art.mjs                 ghi lại art.rs
 //   node scripts/music-art.mjs --check         art.rs khớp script chưa
@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
 const ROOT = process.cwd();
-const OUT = join(ROOT, 'native/src/music_corner/art.rs');
+const OUT = join(ROOT, 'crates/overlay/src/music_corner/art.rs');
 
 class Grid {
   constructor(w, h) {

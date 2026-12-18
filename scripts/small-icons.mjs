@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 
-const ICONS = join(dirname(fileURLToPath(import.meta.url)), '../desktop/src-tauri/icons');
+const ICONS = join(dirname(fileURLToPath(import.meta.url)), '../apps/desktop/src-tauri/icons');
 
 const PALETTE = {
   o: [55, 43, 42], // viền, mắt, miệng

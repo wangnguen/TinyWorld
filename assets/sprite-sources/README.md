@@ -15,7 +15,7 @@ characters. Cụt and Rơm were drawn from references with Codex on 2026-12-10.
 See [Create a TinyWorld pet](../../CREATE_PET.md) for the original workflow.
 
 Boggo is the default when no pack is selected or the selected pack is unavailable. The `--check`
-command verifies `DEFAULT_PACK` in both `native/src/sprites.rs` and `desktop/src/sprites/sprites.ts`.
+command verifies `DEFAULT_PACK` in both `crates/overlay/src/sprites.rs` and `apps/desktop/src/sprites/sprites.ts`.
 
 ## Source files
 

@@ -30,8 +30,8 @@ jobs:
         with:
           filters: |
             rust:
-              - 'native/**'
-              - 'desktop/**'
+              - 'crates/**'
+              - 'apps/desktop/**'
               - 'packages/**'
               - 'scripts/**'
               - 'assets/**'
@@ -44,7 +44,7 @@ jobs:
               - 'pnpm-*.yaml'
               - '.github/**'
             web:
-              - 'desktop/**'
+              - 'apps/desktop/**'
               - 'packages/**'
               - 'scripts/**'
               - 'assets/**'
@@ -88,7 +88,7 @@ jobs:
           rust: 'true'
       - run: pnpm icons:desktop
       - run: cargo fmt --all --check
-      - run: pnpm --filter desktop build
+      - run: pnpm --filter @tinyworld/desktop build
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       # Building the shell with the overlay enables a muda feature requiring a different test manifest.
       - run: cargo test --locked --workspace --exclude tinyworld

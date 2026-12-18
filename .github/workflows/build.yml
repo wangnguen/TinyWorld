@@ -3,8 +3,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'desktop/**'
-      - 'native/**'
+      - 'apps/desktop/**'
+      - 'crates/**'
       - 'packages/**'
       - 'assets/**'
       - 'scripts/**'
@@ -46,12 +46,12 @@ jobs:
       - run: pnpm icons:desktop
       - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm --filter desktop build
+      - run: pnpm --filter @tinyworld/desktop build
       - run: pnpm rust:test
       - name: Set version from the current or latest numeric tag
         shell: bash
         run: |
-          conf=desktop/src-tauri/tauri.conf.json
+          conf=apps/desktop/src-tauri/tauri.conf.json
           refs=$(git ls-remote --tags origin | sed 's/\^{}$//')
           latest() {
             printf '%s\n' "$refs" |
@@ -78,7 +78,7 @@ jobs:
         id: files
         shell: bash
         run: |
-          version=$(jq -r .version desktop/src-tauri/tauri.conf.json)
+          version=$(jq -r .version apps/desktop/src-tauri/tauri.conf.json)
           build="TinyWorld_${version}-${{ github.run_number }}-${GITHUB_SHA::7}_x64"
           mkdir -p out
           cp target/release/bundle/nsis/*-setup.exe "out/${build}-setup.exe"
