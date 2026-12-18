@@ -1,13 +1,12 @@
-//! Gợi ý cập nhật: hỏi GitHub bản phát hành mới nhất của TinyWorld (repo public, không cần token), mới hơn
-//! bản đang chạy thì báo Cài đặt và overlay (một con nói một câu, mỗi bản một lần). Người dùng bấm Cập nhật
-//! ngay thì tải bộ cài về thư mục tạm, kiểm tra đúng cỡ file và mã SHA-256 GitHub ghi cho file đó (`digest`
-//! của asset), rồi thoát app như bấm Thoát (overlay lưu trạng thái); lúc app thoát hẳn (`launch_pending`) chạy
-//! bộ cài ở chế độ tự động: cài đè lên bản cũ, xong tự mở lại. Bản portable chạy bộ cài thì thành bản cài đặt.
-//! Bộ cài chưa ký số nên chỉ tải từ đúng trang release của repo; mã SHA-256 bắt được file tải về bị hỏng hay bị
-//! tráo trên đường tải, không thay được chữ ký số.
+//! Check the latest public GitHub release and notify Settings and one pet once per version.
+//! On confirmation, download the installer to a temporary directory, verify its size and GitHub
+//! SHA-256 digest, then exit normally to save the world. After shutdown, `launch_pending` runs
+//! the silent installer and restarts the app. Updating a portable copy installs the app.
+//! Only accept release URLs from this repository. The digest checks integrity but cannot
+//! authenticate an unsigned installer.
 //!
-//! Bản dev (debug) có version 0.1.0 nên luôn thấy "có bản mới": không tự hỏi, trừ khi đặt biến môi trường
-//! `TINYWORLD_CHECK_UPDATE`. Nút Kiểm tra bản mới trong Cài đặt thì vẫn hỏi.
+//! Debug builds use 0.0.0. Automatic checks require `TINYWORLD_CHECK_UPDATE` in debug mode.
+//! Manual checks in Settings remain available.
 
 use crate::error::{AppError, AppResult};
 use crate::events::{Event, Host};

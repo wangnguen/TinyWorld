@@ -1,0 +1,18 @@
+name: Clean up pull request caches
+on:
+  pull_request:
+    types: [closed]
+permissions:
+  actions: write
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete caches for the closed merge ref
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGE_REF: refs/pull/${{ github.event.pull_request.number }}/merge
+        run: |
+          set -eo pipefail
+          gh cache list --repo "$GITHUB_REPOSITORY" --ref "$MERGE_REF" --limit 100 --json id --jq '.[].id' |
+            xargs -r -n1 gh cache delete --repo "$GITHUB_REPOSITORY"
