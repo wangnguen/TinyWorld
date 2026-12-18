@@ -5,7 +5,7 @@ import { Desk } from './desk.js';
 import { FishingDemo } from './fishing.js';
 import { stripStyle } from './sprite.js';
 
-const LATEST = 'https://api.github.com/repos/wangnguen/tiny-world/releases/latest';
+const LATEST = 'https://api.github.com/repos/wangnguen/TinyWorld/releases/latest';
 /** Ba con đầu tiên trên màn hình thu nhỏ; con đầu cũng là con trong demo thời tiết, demo câu cá. */
 const START_PETS = ['c-boggo'];
 const LANG_KEY = 'tinyworld.lang';

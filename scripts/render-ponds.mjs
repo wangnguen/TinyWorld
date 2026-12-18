@@ -1,9 +1,9 @@
-// Ảnh động góc câu cá cho demo trên trang giới thiệu, vẽ bằng đúng code của overlay (native/src/pond/frames.rs):
+// Ảnh động góc câu cá cho demo trên trang giới thiệu, vẽ bằng đúng code của overlay (crates/overlay/src/pond/frames.rs):
 // - website/img/fishing/pond-<kiểu hồ>.webp: ao, bờ, cảnh quanh ao (chưa có cần); bản -night là ban đêm
 // - website/img/fishing/rod-<kiểu cần>.webp: cần, dây, phao trên nền trong suốt, cùng cỡ để chồng lên ảnh hồ; bản
 //   -night chỉ có ở cần nào ban đêm trông khác (ghi trong nightRods)
 // - website/img/fishing/fishing.json: cỡ ảnh, chỗ pet ngồi, mặt đất, thứ tự hồ và cần (như Cửa hàng, theo giá)
-// Chạy lại sau khi sửa cách vẽ ao, cần (native/src/pond*) hay thêm kiểu mới: pnpm render:ponds (cần Rust MSVC), rồi
+// Chạy lại sau khi sửa cách vẽ ao, cần (crates/overlay/src/pond*) hay thêm kiểu mới: pnpm render:ponds (cần Rust MSVC), rồi
 // pnpm prepare:website. Khung hình thô nằm tạm ở .cache/ponds/.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -16,7 +16,7 @@ const RAW = join(ROOT, '.cache/ponds');
 const OUT = join(ROOT, 'website/img/fishing');
 
 rmSync(RAW, { recursive: true, force: true });
-execFileSync('cargo', ['run', '-q', '-p', 'tinyworld-native', '--example', 'pond-frames', '--', RAW], {
+execFileSync('cargo', ['run', '-q', '-p', 'tinyworld-overlay', '--example', 'pond-frames', '--', RAW], {
   cwd: ROOT,
   stdio: 'inherit',
 });

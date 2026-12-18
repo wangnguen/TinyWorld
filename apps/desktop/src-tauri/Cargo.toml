@@ -1,0 +1,33 @@
+[package]
+name = "tinyworld"
+version.workspace = true
+description = "TinyWorld desktop pet"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[build-dependencies]
+tauri-build.workspace = true
+serde_json.workspace = true
+
+[dependencies]
+tauri.workspace = true
+serde_json.workspace = true
+# Overlay vẽ bằng DirectComposition: tiến trình chính của app.
+tinyworld-overlay.workspace = true
+# Cài đặt, chữ, chat, kiểu dữ liệu dùng chung với overlay.
+tinyworld-backend.workspace = true
+# Đã có sẵn qua Tauri; chờ overlay trả lời command (ui.rs).
+tokio = { workspace = true, features = ["sync"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[lints]
+workspace = true

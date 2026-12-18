@@ -1,4 +1,4 @@
-/** Event Rust gửi cho overlay, tên phải khớp với desktop/src-tauri/src/events.rs. */
+/** Event Rust gửi cho overlay, tên phải khớp với apps/desktop/src-tauri/src/events.rs. */
 export const EVENTS = {
   /** `CursorInfo`, chỉ gửi khi con trỏ di chuyển, phím Ctrl hoặc nút chuột đổi trạng thái. */
   cursorMoved: 'cursor-moved',

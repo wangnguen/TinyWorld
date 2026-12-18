@@ -15,12 +15,12 @@ Chủ repo duyệt bằng mắt ở **cỡ thật**. Không báo "ổn", "rõ" k
 
 - `scripts/music-art.mjs`: dựng mọi món đồ (máy cát-sét, mâm đĩa than, radio gỗ; loa thùng đứng, loa chồng kiểu ampli,
   loa sân khấu) (`Grid`: `rect`, `box`, `ellipse`, `line`, `outline`), ghi ra
-  `native/src/music_corner/art.rs`. **Sửa hình ở script, không sửa file Rust** (`--check` bắt lệch).
-- `native/src/music_corner.rs`: lớp vẽ của góc (dưới các pet), đặt đồ theo chỗ pet ngồi, lật khi góc ở mép trái, vẽ
+  `crates/overlay/src/music_corner/art.rs`. **Sửa hình ở script, không sửa file Rust** (`--check` bắt lệch).
+- `crates/overlay/src/music_corner.rs`: lớp vẽ của góc (dưới các pet), đặt đồ theo chỗ pet ngồi, lật khi góc ở mép trái, vẽ
   thảm, vệt sáng đĩa than, màng loa phập phồng (`*_CONES`), nốt nhạc, hiệu ứng.
-- `native/src/sim/music.rs`: luật không vẽ: lúc góc mở, tắt (`Corner`), chỗ góc và chỗ ngồi (`layout`, `WIDTH`,
+- `crates/sim/src/music.rs`: luật không vẽ: lúc góc mở, tắt (`Corner`), chỗ góc và chỗ ngồi (`layout`, `WIDTH`,
   `PLAYER_ROOM`), bốc đồ ngẫu nhiên mỗi lần mở (`Props`: máy, loa, thảm), lịch hiệu ứng riêng của góc (`effect_at`).
-- `native/src/sim/world.rs`, `pet.rs`: pet được gọi ra góc (`Goal::Music`), ngồi nghe (`Pet::music`), không nói
+- `crates/sim/src/world.rs`, `pet.rs`: pet được gọi ra góc (`Goal::Music`), ngồi nghe (`Pet::music`), không nói
   chuyện (`World::chat`).
 
 ## Bố cục và cỡ chuẩn (pet 100%, màn 100%)
@@ -72,7 +72,7 @@ Mọi ô vẽ qua `rect_abs`: mép ô làm tròn theo điểm ảnh thật, ô c
    `node scripts/music-art.mjs` ghi `art.rs`.
 3. Món mới thì thêm vào danh sách bốc ngẫu nhiên trong `sim/music.rs` (`Player`, `Speaker`) và nhánh vẽ tương ứng
    trong `music_corner.rs` (`player_art`, `speaker_art`); test `may_va_loa_vua_goc` kiểm món mới vừa góc.
-4. Soát (bắt buộc, xem dưới), rồi `cargo test -p tinyworld-native` (test kiểm mọi hình cùng độ rộng hàng, đủ màu).
+4. Soát (bắt buộc, xem dưới), rồi `cargo test -p tinyworld-overlay` (test kiểm mọi hình cùng độ rộng hàng, đủ màu).
 
 ## Hiệu ứng
 
@@ -89,7 +89,7 @@ Mọi ô vẽ qua `rect_abs`: mép ô làm tròn theo điểm ảnh thật, ô c
 
 1. `node scripts/music-art.mjs --sheet <scratchpad>\music-sheet.png`: mọi món đứng cạnh Boggo, cỡ thật (hình nhỏ bên
    trái) trên nền ngày và nền đêm, bên phải phóng 4 lần chỉ để tìm lỗi. **Kết luận ở hình nhỏ 1:1.**
-2. Trên app thật: chạy overlay dev (`cargo run -p tinyworld-native`, kiểm tra trước xem chủ repo có đang chạy bản dev
+2. Trên app thật: chạy overlay dev (`cargo run -p tinyworld-overlay`, kiểm tra trước xem chủ repo có đang chạy bản dev
    không), mở góc bằng lệnh debug `debug_music` qua `ipc.json` (`{"open": true, "seed": n, "side": -1, "effect":
 "snow"}`; `seed` đổi bộ đồ, `side` -1 mép trái, `"effect": null` thôi ép), đợi pet ngồi (`debug_state` → `music.
 listener`), rồi chụp vùng góc: `powershell -File .claude/skills/music-art/shot.ps1 -X <x> -Y <y> -W 220 -H 144

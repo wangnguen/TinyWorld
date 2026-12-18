@@ -12,21 +12,21 @@ Chủ repo duyệt bằng mắt ở **cỡ thật**. Không bao giờ báo "ổn
 
 ## Chỗ nào ở đâu
 
-- `native/src/pond.rs`: `Scene` (khung, lớp vẽ, phao, dây, cá treo, cá văng lên bờ, cầu vồng và hiệu ứng đột biến),
+- `crates/overlay/src/pond.rs`: `Scene` (khung, lớp vẽ, phao, dây, cá treo, cá văng lên bờ, cầu vồng và hiệu ứng đột biến),
   các hằng cỡ (`LEFT`, `RIGHT`, `ABOVE`, `ROD_*`, `FISH_CELL`, `RAINBOW_HEIGHT`...), `fish_art`.
-- `native/src/pond/mask.rs`: `Mask`, lưới ô nguyên điểm ảnh cho hình tròn, elip (bóng cá, vòng sóng, `pixel_ring`).
-- `native/src/pond/looks.rs`: enum `Style` (kiểu hồ), `Rod` (kiểu cần), bảng màu; vẽ hồ (`backdrop`, `banks`,
+- `crates/overlay/src/pond/mask.rs`: `Mask`, lưới ô nguyên điểm ảnh cho hình tròn, elip (bóng cá, vòng sóng, `pixel_ring`).
+- `crates/overlay/src/pond/looks.rs`: enum `Style` (kiểu hồ), `Rod` (kiểu cần), bảng màu; vẽ hồ (`backdrop`, `banks`,
   `underwater`, `floating`, `ambient`), cần, phao, ánh sáng đêm (`rod_at_night`, `halo`, `bobber_glow`).
-- `native/src/pond/looks/ponds_more.rs`, `rods_more.rs`: các hồ, cần thêm sau. Mỗi `match` trong `looks.rs` kết thúc
+- `crates/overlay/src/pond/looks/ponds_more.rs`, `rods_more.rs`: các hồ, cần thêm sau. Mỗi `match` trong `looks.rs` kết thúc
   bằng `_ => self.<tên>_more(...)`; hồ, cần mới vẽ ở hai file này.
-- `native/src/pond/trees.rs`: cây cối theo lưới ô `Pixels`.
-- `native/src/pond/frames.rs` + `examples/pond-frames`: dựng ảnh cho trang giới thiệu và Cửa hàng; test bỏ qua
+- `crates/overlay/src/pond/trees.rs`: cây cối theo lưới ô `Pixels`.
+- `crates/overlay/src/pond/frames.rs` + `examples/pond-frames`: dựng ảnh cho trang giới thiệu và Cửa hàng; test bỏ qua
   `ve_goc_cau_theo_co_pet` vẽ góc câu ở 5 cỡ pet để soát.
-- `native/src/sim/fishing.rs`: ao (`Pond`, `layout`), bóng cá (`SHADOW_*`), mọi số đo px của mô phỏng.
+- `crates/sim/src/fishing.rs`: ao (`Pond`, `layout`), bóng cá (`SHADOW_*`), mọi số đo px của mô phỏng.
 - `scripts/fish.mjs` (CLI), `scripts/fish/draw.mjs` (cách vẽ cá), `scripts/fish/<nhóm>.mjs` (thông số từng loài) →
   `packages/core/src/fish/*.json`. Giá cần, hồ ở `packages/core/src/tackle.json`; tên, mô tả ở
   `packages/core/src/i18n/vi.json` và `en.json` (luôn sửa cả hai).
-- Cài đặt: `desktop/src/settings/Fishing.tsx` (Giỏ cá, Cửa hàng), `FishBook.tsx` (Sổ cá, `FishSprite`), `settings.css`.
+- Cài đặt: `apps/desktop/src/settings/Fishing.tsx` (Giỏ cá, Cửa hàng), `FishBook.tsx` (Sổ cá, `FishSprite`), `settings.css`.
 
 ## Cỡ chuẩn (pet 100%, màn 100%)
 
@@ -172,7 +172,7 @@ Test không chứng minh hình đẹp. Sau mỗi lần sửa cách vẽ:
 
 ```powershell
 $env:SOAT_DIR = "<scratchpad>\co"; $env:SOAT_POND = "oasis"   # SOAT_ROD=<cần> nếu cần
-cargo test -p tinyworld-native --lib ve_goc_cau_theo_co_pet -- --ignored
+cargo test -p tinyworld-overlay --lib ve_goc_cau_theo_co_pet -- --ignored
 node .claude/skills/pond-art/pet-sizes.mjs <scratchpad>\co <out.png>
 ```
 
@@ -185,7 +185,7 @@ node .claude/skills/pond-art/pet-sizes.mjs <scratchpad>\co <out.png>
    lại CRLF như các file khác trong bản làm việc.
 6. Gửi chủ repo ảnh soát ở cỡ thật (ngày và đêm, các cỡ pet nếu có liên quan) để duyệt.
 
-Kiểm tra code: `cargo test -p tinyworld-native`, `cargo clippy -p tinyworld-native --all-targets`, `pnpm test:sprites`
+Kiểm tra code: `cargo test -p tinyworld-overlay`, `cargo clippy -p tinyworld-overlay --all-targets`, `pnpm test:sprites`
 (có kiểm bảng cá khớp script), `pnpm typecheck` nếu sửa Cài đặt.
 
 ## Lỗi chủ repo đã bắt

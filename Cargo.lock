@@ -3635,7 +3635,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tinyworld-backend",
- "tinyworld-native",
+ "tinyworld-overlay",
  "tokio",
  "windows-sys 0.61.2",
 ]
@@ -3656,7 +3656,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "tinyworld-native"
+name = "tinyworld-overlay"
 version = "0.0.0"
 dependencies = [
  "anyhow",
@@ -3668,10 +3668,21 @@ dependencies = [
  "serde_json",
  "sha2",
  "tinyworld-backend",
+ "tinyworld-sim",
  "tokio",
  "tray-icon",
  "windows",
  "windows-numerics",
+]
+
+[[package]]
+name = "tinyworld-sim"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "serde",
+ "serde_json",
+ "tinyworld-backend",
 ]
 
 [[package]]

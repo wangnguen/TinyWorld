@@ -9,15 +9,15 @@ section, a character gallery and a download button that checks GitHub Releases w
 
 ## Files
 
-| Path                                                                  | Purpose                                                                                        | Edit directly? |
-| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------- |
-| `i18n/vi.json`, `i18n/en.json`                                        | Website copy. Keep the keys identical in both languages.                                       | Yes            |
-| `i18n/page.html`                                                      | Shared template with `{{t.key}}` placeholders                                                  | Yes            |
-| `style.css`, `js/main.js`, `js/desk.js`, `js/demo.js`, `js/sprite.js` | Layout, styling and interactions                                                               | Yes            |
-| `src/weather.ts`                                                      | TypeScript version of `native/src/weather.rs` for the demo. Keep both implementations in sync. | Yes            |
-| `_headers`                                                            | Cloudflare HTTP headers, including image caching                                               | Yes            |
-| `index.html`, `en/index.html`                                         | Generated localized pages                                                                      | No             |
-| `pets/`, `img/`, `favicon.ico`, `js/gen/`                             | Generated sprites, images and shared modules for weather, dialogue and the lunar calendar      | No             |
+| Path                                                                  | Purpose                                                                                                | Edit directly? |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------- |
+| `i18n/vi.json`, `i18n/en.json`                                        | Website copy. Keep the keys identical in both languages.                                               | Yes            |
+| `i18n/page.html`                                                      | Shared template with `{{t.key}}` placeholders                                                          | Yes            |
+| `style.css`, `js/main.js`, `js/desk.js`, `js/demo.js`, `js/sprite.js` | Layout, styling and interactions                                                                       | Yes            |
+| `src/weather.ts`                                                      | TypeScript version of `crates/overlay/src/weather.rs` for the demo. Keep both implementations in sync. | Yes            |
+| `_headers`                                                            | Cloudflare HTTP headers, including image caching                                                       | Yes            |
+| `index.html`, `en/index.html`                                         | Generated localized pages                                                                              | No             |
+| `pets/`, `img/`, `favicon.ico`, `js/gen/`                             | Generated sprites, images and shared modules for weather, dialogue and the lunar calendar              | No             |
 
 The site reads character names, personalities and dialogue from the app's translations in
 `packages/core/src/i18n/`.

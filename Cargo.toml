@@ -1,12 +1,11 @@
-# Rust của TinyWorld: shell Tauri (desktop/src-tauri), phần dùng chung (desktop/backend) và overlay vẽ bằng
-# DirectComposition (native). Một Cargo.lock, một thư mục target/ ở đây.
+# Desktop shell, backend, overlay and simulation share one lockfile and target directory.
 [workspace]
-resolver = "2"
-members = ["desktop/src-tauri", "desktop/backend", "native"]
+resolver = "3"
+members = ["apps/desktop/src-tauri", "crates/backend", "crates/overlay", "crates/sim"]
 
 [workspace.package]
 version = "0.0.0"
-edition = "2021"
+edition = "2024"
 rust-version = "1.100"
 license = "Apache-2.0"
 repository = "https://github.com/wangnguen/TinyWorld"
@@ -29,8 +28,12 @@ windows-numerics = "0.3"
 windows-sys = "0.61"
 tauri = "2"
 tauri-build = "2"
-tinyworld-backend = { path = "desktop/backend" }
-tinyworld-native = { path = "native" }
+tinyworld-backend = { path = "crates/backend" }
+tinyworld-overlay = { path = "crates/overlay" }
+tinyworld-sim = { path = "crates/sim" }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
 
 [workspace.lints.clippy]
 dbg_macro = "deny"

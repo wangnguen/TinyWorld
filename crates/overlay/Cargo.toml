@@ -1,0 +1,62 @@
+# Overlay vẽ bằng DirectComposition (không WebView2): mô phỏng pet, vẽ pet và hiệu ứng, chuột, khay. Shell Tauri
+# (apps/desktop/src-tauri) gọi `tinyworld_overlay::run`; chạy riêng crate này để thử nhanh overlay (xem README.md).
+[package]
+name = "tinyworld-overlay"
+version.workspace = true
+description = "TinyWorld desktop pet overlay (DirectComposition)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+# Giải mã sprite (WebP, PNG cho pack tự làm), icon khay, ảnh chụp màn hình lấy từ clipboard (BMP).
+image = { workspace = true, features = ["bmp", "png", "webp"] }
+# Ảnh chụp màn hình gửi khung chat dạng `data:` (snip.rs).
+base64.workspace = true
+pulldown-cmark.workspace = true
+# Giờ theo múi giờ của thành phố đã chọn (IANA), lịch sự kiện.
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# Ký tackle.json (HMAC-SHA256) để sửa tay số xu thì bị phát hiện; đã có sẵn qua backend.
+sha2.workspace = true
+# Runtime cho các luồng nền của backend (thời tiết, cập nhật) và command chờ mạng; đã có sẵn qua reqwest.
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+# Icon khay, cùng phiên bản Tauri đang dùng.
+tray-icon.workspace = true
+windows-numerics.workspace = true
+tinyworld-backend.workspace = true
+tinyworld-sim.workspace = true
+
+[dependencies.windows]
+workspace = true
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Direct2D",
+    "Win32_Graphics_Direct2D_Common",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_DirectWrite",
+    "Win32_Graphics_DirectComposition",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_DataExchange",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Threading",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[lints]
+workspace = true

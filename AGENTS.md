@@ -2,11 +2,11 @@
 
 ## Overview
 
-TinyWorld is a Windows desktop pet app written in Rust. The transparent overlay in `native/` uses
-DirectComposition and Direct2D without WebView2. The behavior simulation lives in `native/src/sim/`.
-Settings and chat use Tauri v2 and React (`desktop/src/`). The overlay starts a separate
+TinyWorld is a Windows desktop pet app written in Rust. The transparent overlay in `crates/overlay/` uses
+DirectComposition and Direct2D without WebView2. The behavior simulation lives in `crates/sim/src/`.
+Settings and chat use Tauri v2 and React (`apps/desktop/src/`). The overlay starts a separate
 `tinyworld.exe --ui` process on demand and communicates with it over a local connection.
-See `native/src/ipc.rs` and `desktop/src-tauri/src/ui.rs`.
+See `crates/overlay/src/ipc.rs` and `apps/desktop/src-tauri/src/ui.rs`.
 
 ## Development commands
 
@@ -15,9 +15,9 @@ pnpm install --frozen-lockfile
 pnpm typecheck
 pnpm test
 pnpm test:sprites
-cargo test -p tinyworld-backend -p tinyworld-native
-cargo test -p tinyworld
-cargo run -p tinyworld-native
+cargo test --locked --workspace --exclude tinyworld
+cargo test --locked -p tinyworld
+cargo run -p tinyworld-overlay
 pnpm dev:desktop
 pnpm build:desktop
 ```
@@ -27,7 +27,7 @@ For Windows development and builds, use the Rust MSVC toolchain, Visual Studio B
 WebView2. Run the Tauri shell tests (`-p tinyworld`) separately. Building the shell and overlay
 tests together prevents the overlay test executable from starting.
 
-Use `cargo run -p tinyworld-native` for a faster overlay-only build. Development builds can run
+Use `cargo run -p tinyworld-overlay` for a faster overlay-only build. Development builds can run
 alongside the installed app and store their data in `%APPDATA%\com.tinyworld.app.dev`. The development
 overlay writes the local port and connection token to `ipc.json` there. Scripts use those values
 to call commands such as `debug_state` and `debug_pet`.
@@ -45,17 +45,17 @@ to call commands such as `debug_state` and `debug_pet`.
 
 ### Windows app
 
-- `native/src/sim/` contains state machines, physics, movement, terrain, weather, lunar dates,
+- `crates/sim/src/` contains state machines, physics, movement, terrain, weather, lunar dates,
   dialogue and tests. Keep this code independent of Windows and rendering.
-- `native/src/` handles DirectComposition, Direct2D, DirectWrite, pointer input, click-through,
+- `crates/overlay/src/` handles DirectComposition, Direct2D, DirectWrite, pointer input, click-through,
   the system tray, multiple monitors and the main loop. Settings and chat commands live in `commands.rs`.
-- `native/src/pond.rs` and `native/src/pond/looks.rs` draw the fishing scene, ponds and rods.
+- `crates/overlay/src/pond.rs` and `crates/overlay/src/pond/looks.rs` draw the fishing scene, ponds and rods.
   Prices live in `packages/core/src/tackle.json`. After changing the artwork or adding a style,
   run `pnpm render:ponds` followed by `pnpm prepare:website` to refresh `website/img/fishing/`.
-- `desktop/backend/` handles settings, persistence, weather, screen time, chat, updates and window
+- `crates/backend/` handles settings, persistence, weather, screen time, chat, updates and window
   enumeration in Rust. Verify changes to Windows behavior on Windows.
-- `desktop/src-tauri/` builds `tinyworld.exe`, which runs the overlay or opens Settings and chat
-  with `--ui`. The React components live in `desktop/src/settings/` and `desktop/src/chat/`.
+- `apps/desktop/src-tauri/` builds `tinyworld.exe`, which runs the overlay or opens Settings and chat
+  with `--ui`. The React components live in `apps/desktop/src/settings/` and `apps/desktop/src/chat/`.
 
 ### Pet assets and imports
 
@@ -68,9 +68,9 @@ to call commands such as `debug_state` and `debug_pet`.
   Users now import pets in the app. To bundle a `p-*` pack, `scripts/import-pet.mjs` reads
   `<pack>/import.json` and downloads original artwork to the Git-ignored `.cache/pets/` directory.
 - `packages/core/src/petImport.ts` converts Petdex sheets for both the script and the import window
-  in `desktop/src/importer/`, which runs conversion in a Web Worker. If the repository contains
+  in `apps/desktop/src/importer/`, which runs conversion in a Web Worker. If the repository contains
   `p-*` packs, run `node scripts/import-pet.mjs build` after changing the converter and review the diff.
-- The app stores user imports under `pets/u-*` in the data directory. See `desktop/backend/src/user_pets.rs`.
+- The app stores user imports under `pets/u-*` in the data directory. See `crates/backend/src/user_pets.rs`.
   The overlay validates each pack before accepting it.
 
 ## Add or edit a character
