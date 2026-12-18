@@ -2,15 +2,15 @@
 // Sheets (always PNG) are decoded with a built-in PNG reader; output strips are
 // encoded as WebP lossless via sharp for ~40% smaller sprites.
 // Usage: node scripts/prepare-sprites.mjs [--check] [--only-new] [--pet=source]
-import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { inflateSync } from "node:zlib";
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { inflateSync } from 'node:zlib';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const SOURCES = join(ROOT, "assets/sprite-sources");
-const PACKS = join(ROOT, "assets/sprites");
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const SOURCES = join(ROOT, 'assets/sprite-sources');
+const PACKS = join(ROOT, 'assets/sprites');
 // At 200% each frame pixel maps to one CSS pixel. Sample the source sheets,
 // never upscale the reduced runtime strips. Keep the default 96 CSS px size.
 const SIZE = 192;
@@ -23,13 +23,21 @@ const MAX_HEIGHT = BASELINE - 2;
 const DARK = 90;
 const DISPLAY_SIZE = 96;
 // Pack shown when nothing is picked; same constant in native/src/sprites.rs and desktop/src/sprites/sprites.ts.
-const DEFAULT_PACK = "c-boggo";
+const DEFAULT_PACK = 'c-boggo';
 const COLUMNS = 4;
 const ROWS = [
-  ["idle", 5], ["walk", 8], ["run", 12], ["sleep", 3],
-  ["react", 8, false], ["fall", 8], ["dragged", 6],
-  ["land", 16, false], ["dizzy", 5],
-  ["climb", 8], ["perch", 4], ["jump", 10, false],
+  ['idle', 5],
+  ['walk', 8],
+  ['run', 12],
+  ['sleep', 3],
+  ['react', 8, false],
+  ['fall', 8],
+  ['dragged', 6],
+  ['land', 16, false],
+  ['dizzy', 5],
+  ['climb', 8],
+  ['perch', 4],
+  ['jump', 10, false],
 ];
 // Per-pet fields: `source` folder under assets/sprite-sources/, `folder` pack
 // under assets/sprites/, `name`, `mouthY` (chat bubble row in the frame), and
@@ -46,33 +54,41 @@ const ROWS = [
 const PETS = [
   // The default pet. Its sheets are its accepted frames at 1:1 (idle frame 1 replays frame 2, whose eyes
   // keep their pupils), so its fixed palette keeps every pixel.
-  { source: "boggo", folder: "c-boggo", mouthY: 100, name: "Boggo — Coder Frog", height: 128, palette: "palette.json" },
+  { source: 'boggo', folder: 'c-boggo', mouthY: 100, name: 'Boggo — Coder Frog', height: 128, palette: 'palette.json' },
   // Penguin in a hoodie, drawn from the owner's sample sticker in Boggo's pixel style (Codex image_gen, 2026-12-10).
   // Idle frames 1 and 2 sit 5 px higher/lower than 0 and 3, so idle replays 0 and 3.
-  { source: "cut", folder: "c-cut", mouthY: 97, name: "Cụt — Penguin", height: 128, reuse: { idle: [0, 3, 0, 3] }, palette: "palette.json" },
+  {
+    source: 'cut',
+    folder: 'c-cut',
+    mouthY: 97,
+    name: 'Cụt — Penguin',
+    height: 128,
+    reuse: { idle: [0, 3, 0, 3] },
+    palette: 'palette.json',
+  },
   // White critter in a straw hat with a mouse on top, from the owner's pixel sample (Codex image_gen, 2026-12-10).
-  { source: "rom", folder: "c-rom", mouthY: 114, name: "Rơm — Straw Hat", height: 128, palette: "palette.json" },
+  { source: 'rom', folder: 'c-rom', mouthY: 114, name: 'Rơm — Straw Hat', height: 128, palette: 'palette.json' },
 ];
 
 // RGBA PNG decoding, including all five PNG scanline filters. Generated input
 // is 8-bit, non-interlaced RGBA; reject other encodings instead of guessing.
 function decodePng(path) {
   const png = readFileSync(path);
-  assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", `${path}: PNG signature`);
+  assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', `${path}: PNG signature`);
   let width, height;
   const compressed = [];
   for (let p = 8; p < png.length;) {
     const length = png.readUInt32BE(p);
-    const type = png.toString("ascii", p + 4, p + 8);
+    const type = png.toString('ascii', p + 4, p + 8);
     const data = png.subarray(p + 8, p + 8 + length);
-    if (type === "IHDR") {
+    if (type === 'IHDR') {
       width = data.readUInt32BE(0);
       height = data.readUInt32BE(4);
       assert.equal(data[8], 8, `${path}: bit depth`);
       assert.equal(data[9], 6, `${path}: RGBA required`);
       assert.equal(data[12], 0, `${path}: interlace unsupported`);
     }
-    if (type === "IDAT") compressed.push(data);
+    if (type === 'IDAT') compressed.push(data);
     p += length + 12;
   }
   const stride = width * 4;
@@ -96,30 +112,38 @@ function decodePng(path) {
 
 function paeth(a, b, c) {
   const p = a + b - c;
-  const da = Math.abs(p - a), db = Math.abs(p - b), dc = Math.abs(p - c);
+  const da = Math.abs(p - a),
+    db = Math.abs(p - b),
+    dc = Math.abs(p - c);
   return da <= db && da <= dc ? a : db <= dc ? b : c;
 }
 
 // sharp is a native module: load it only when WebP is actually encoded or
 // decoded, so the pure-JS unit tests never need libvips.
-const loadSharp = () => import("sharp").then((module) => module.default);
+const loadSharp = () => import('sharp').then((module) => module.default);
 
 async function encodeWebp(image) {
   const { width, height, pixels } = image;
   const sharp = await loadSharp();
-  return sharp(pixels, { raw: { width, height, channels: 4 } }).webp({ lossless: true, effort: 6 }).toBuffer();
+  return sharp(pixels, { raw: { width, height, channels: 4 } })
+    .webp({ lossless: true, effort: 6 })
+    .toBuffer();
 }
 
 // Pack images must be lossless WebP: sharp would decode anything (a renamed
 // PNG, a lossy WebP), so check the container before trusting the pixels.
 async function decodeWebp(path) {
   const webp = readFileSync(path);
-  assert.ok(webp.toString("ascii", 0, 4) === "RIFF" && webp.toString("ascii", 8, 12) === "WEBP", `${path}: WebP signature`);
+  assert.ok(
+    webp.toString('ascii', 0, 4) === 'RIFF' && webp.toString('ascii', 8, 12) === 'WEBP',
+    `${path}: WebP signature`,
+  );
   let lossless = false;
   for (let p = 12; p + 8 <= webp.length;) {
-    const type = webp.toString("ascii", p, p + 4), length = webp.readUInt32LE(p + 4);
-    assert.notEqual(type, "VP8 ", `${path}: lossy WebP; regenerate sprites`);
-    if (type === "VP8L") lossless = true;
+    const type = webp.toString('ascii', p, p + 4),
+      length = webp.readUInt32LE(p + 4);
+    assert.notEqual(type, 'VP8 ', `${path}: lossy WebP; regenerate sprites`);
+    if (type === 'VP8L') lossless = true;
     p += 8 + length + (length & 1);
   }
   assert.ok(lossless, `${path}: lossless WebP required`);
@@ -131,7 +155,7 @@ async function decodeWebp(path) {
 // Every image file under a pack folder, as paths relative to it with "/".
 function packImages(dir) {
   return readdirSync(dir, { recursive: true })
-    .map((file) => file.replaceAll("\\", "/"))
+    .map((file) => file.replaceAll('\\', '/'))
     .filter((file) => /\.(png|webp)$/i.test(file))
     .sort();
 }
@@ -185,13 +209,24 @@ function columnBoundaries(sheet, top, bottom, columnCount = COLUMNS) {
       start = -1;
     }
   }
-  assert.equal(bands.length, columnCount, `sheet band starting at y=${top}: expected ${columnCount} poses, found ${bands.length}`);
+  assert.equal(
+    bands.length,
+    columnCount,
+    `sheet band starting at y=${top}: expected ${columnCount} poses, found ${bands.length}`,
+  );
   return [0, ...bands.slice(1).map((band, i) => Math.floor((bands[i].right + band.left + 1) / 2)), sheet.width];
 }
 
 // Ignore near-transparent fringes and tiny detached noise, while preserving
 // meaningful disconnected parts (ears, hands, antennae) as well as the body.
-function extractCell(sheet, column, row, boundaries = rowBoundaries(sheet), columns = columnBoundaries(sheet, boundaries[row], boundaries[row + 1]), allowBoundary = false) {
+function extractCell(
+  sheet,
+  column,
+  row,
+  boundaries = rowBoundaries(sheet),
+  columns = columnBoundaries(sheet, boundaries[row], boundaries[row + 1]),
+  allowBoundary = false,
+) {
   const width = columns[column + 1] - columns[column];
   const height = boundaries[row + 1] - boundaries[row];
   const pixels = Buffer.alloc(width * height * 4);
@@ -213,10 +248,13 @@ function extractCell(sheet, column, row, boundaries = rowBoundaries(sheet), colu
     const connected = [i];
     visited[i] = 1;
     for (let p = 0; p < connected.length; p++) {
-      const x = connected[p] % width, y = Math.floor(connected[p] / width);
+      const x = connected[p] % width,
+        y = Math.floor(connected[p] / width);
       for (let dy = -1; dy <= 1; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
-          const nx = x + dx, ny = y + dy, n = ny * width + nx;
+          const nx = x + dx,
+            ny = y + dy,
+            n = ny * width + nx;
           if (nx < 0 || ny < 0 || nx >= width || ny >= height || visited[n] || !pixels[n * 4 + 3]) continue;
           visited[n] = 1;
           connected.push(n);
@@ -228,25 +266,32 @@ function extractCell(sheet, column, row, boundaries = rowBoundaries(sheet), colu
   }
   assert.ok(largest.length > sheet.width / (columns.length - 1), `row ${row}, column ${column}: empty or invalid pose`);
   const clean = Buffer.alloc(pixels.length);
-  const minimum = Math.max(4, Math.round(width * height / 4096), largest.length * 0.002);
+  const minimum = Math.max(4, Math.round((width * height) / 4096), largest.length * 0.002);
   for (const component of components) {
     if (component !== largest && component.length < minimum) continue;
     for (const i of component) pixels.copy(clean, i * 4, i * 4, i * 4 + 4);
   }
   const image = { width, height, pixels: clean };
   const bounds = boundsOf(image);
-  assert.ok(allowBoundary || (bounds.left > 0 && bounds.right < width - 1 && bounds.top > 0 && bounds.bottom < height - 1),
-    `row ${row}, column ${column}: source pose touches crop boundary`);
+  assert.ok(
+    allowBoundary || (bounds.left > 0 && bounds.right < width - 1 && bounds.top > 0 && bounds.bottom < height - 1),
+    `row ${row}, column ${column}: source pose touches crop boundary`,
+  );
   return { ...image, bounds };
 }
 
 function boundsOf(image) {
-  let left = image.width, top = image.height, right = -1, bottom = -1;
+  let left = image.width,
+    top = image.height,
+    right = -1,
+    bottom = -1;
   for (let y = 0; y < image.height; y++) {
     for (let x = 0; x < image.width; x++) {
       if (!image.pixels[(y * image.width + x) * 4 + 3]) continue;
-      left = Math.min(left, x); right = Math.max(right, x);
-      top = Math.min(top, y); bottom = Math.max(bottom, y);
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
     }
   }
   return { left, top, right, bottom, width: right - left + 1, height: bottom - top + 1 };
@@ -261,13 +306,17 @@ function resampleCell(cell, factor) {
   const width = Math.max(1, Math.round(b.width * factor));
   const height = Math.max(1, Math.round(b.height * factor));
   const out = emptyImage(width, height);
-  const fx = b.width / width, fy = b.height / height;
+  const fx = b.width / width,
+    fy = b.height / height;
   for (let y = 0; y < height; y++) {
-    const y0 = b.top + y * fy, y1 = y0 + fy;
+    const y0 = b.top + y * fy,
+      y1 = y0 + fy;
     for (let x = 0; x < width; x++) {
-      const x0 = b.left + x * fx, x1 = x0 + fx;
+      const x0 = b.left + x * fx,
+        x1 = x0 + fx;
       const groups = new Map();
-      let area = 0, covered = 0;
+      let area = 0,
+        covered = 0;
       for (let sy = Math.floor(y0); sy < Math.ceil(y1 - 1e-9); sy++) {
         const wy = Math.min(y1, sy + 1) - Math.max(y0, sy);
         for (let sx = Math.floor(x0); sx < Math.ceil(x1 - 1e-9); sx++) {
@@ -278,17 +327,24 @@ function resampleCell(cell, factor) {
           if (!cell.pixels[p + 3]) continue;
           covered += w;
           const [r, g, bl] = cell.pixels.subarray(p, p + 3);
-          const key = (r >> 4) << 8 | (g >> 4) << 4 | bl >> 4;
+          const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (bl >> 4);
           let group = groups.get(key);
-          if (!group) groups.set(key, group = { w: 0, r: 0, g: 0, b: 0, dark: luma(r, g, bl) < DARK });
-          group.w += w; group.r += r * w; group.g += g * w; group.b += bl * w;
+          if (!group) groups.set(key, (group = { w: 0, r: 0, g: 0, b: 0, dark: luma(r, g, bl) < DARK }));
+          group.w += w;
+          group.r += r * w;
+          group.g += g * w;
+          group.b += bl * w;
         }
       }
       if (covered * 2 < area) continue;
-      let best, score = -1;
+      let best,
+        score = -1;
       for (const group of groups.values()) {
         const s = group.w * (group.dark ? 2 : 1);
-        if (s > score) { score = s; best = group; }
+        if (s > score) {
+          score = s;
+          best = group;
+        }
       }
       out.pixels.set([best.r / best.w, best.g / best.w, best.b / best.w, 255].map(Math.round), (y * width + x) * 4);
     }
@@ -303,7 +359,10 @@ function luma(r, g, b) {
 // Centre a resampled pose in the frame with its lowest pixel on the baseline.
 function normalizeFrame(pose) {
   const { bounds: b } = pose;
-  assert.ok(b.width <= MAX_WIDTH && b.height <= MAX_HEIGHT, "normalized pose exceeds frame; source scale must be corrected");
+  assert.ok(
+    b.width <= MAX_WIDTH && b.height <= MAX_HEIGHT,
+    'normalized pose exceeds frame; source scale must be corrected',
+  );
   const frame = emptyImage(SIZE, SIZE);
   blit(frame, pose, Math.round((SIZE - b.width) / 2) - b.left, BASELINE - b.bottom);
   return frame;
@@ -312,7 +371,8 @@ function normalizeFrame(pose) {
 function blit(target, source, x, y) {
   for (let sy = 0; sy < source.height; sy++) {
     for (let sx = 0; sx < source.width; sx++) {
-      const tx = x + sx, ty = y + sy;
+      const tx = x + sx,
+        ty = y + sy;
       if (tx < 0 || ty < 0 || tx >= target.width || ty >= target.height) continue;
       const from = (sy * source.width + sx) * 4;
       if (source.pixels[from + 3]) source.pixels.copy(target.pixels, (ty * target.width + tx) * 4, from, from + 4);
@@ -328,14 +388,16 @@ function quantize(frames, count = 24) {
     for (let p = 0; p < frame.pixels.length; p += 4) {
       if (!frame.pixels[p + 3]) continue;
       const rgb = [0, 1, 2].map((n) => Math.round(frame.pixels[p + n] / 8) * 8);
-      const key = rgb.join(",");
+      const key = rgb.join(',');
       const color = histogram.get(key) ?? { rgb, weight: 0 };
       color.weight++;
       histogram.set(key, color);
     }
   }
   const measure = (colors) => {
-    const ranges = [0, 1, 2].map((c) => Math.max(...colors.map((v) => v.rgb[c])) - Math.min(...colors.map((v) => v.rgb[c])));
+    const ranges = [0, 1, 2].map(
+      (c) => Math.max(...colors.map((v) => v.rgb[c])) - Math.min(...colors.map((v) => v.rgb[c])),
+    );
     return { colors, ranges, weight: colors.reduce((s, c) => s + c.weight, 0) };
   };
   const boxes = [measure([...histogram.values()])];
@@ -346,32 +408,40 @@ function quantize(frames, count = 24) {
     const box = boxes.splice(index, 1)[0];
     const axis = box.ranges.indexOf(Math.max(...box.ranges));
     box.colors.sort((a, b) => a.rgb[axis] - b.rgb[axis]);
-    let sum = 0, split = 1;
+    let sum = 0,
+      split = 1;
     for (let i = 0; i < box.colors.length - 1; i++) {
-      sum += box.colors[i].weight; split = i + 1;
+      sum += box.colors[i].weight;
+      split = i + 1;
       if (sum >= box.weight / 2) break;
     }
     boxes.push(measure(box.colors.slice(0, split)), measure(box.colors.slice(split)));
   }
-  const palette = boxes.map((b) => [0, 1, 2].map((c) => Math.min(255, Math.round(b.colors.reduce((s, v) => s + v.rgb[c] * v.weight, 0) / b.weight))));
+  const palette = boxes.map((b) =>
+    [0, 1, 2].map((c) => Math.min(255, Math.round(b.colors.reduce((s, v) => s + v.rgb[c] * v.weight, 0) / b.weight))),
+  );
   return applyPalette(frames, palette);
 }
 
 // A targeted pose edit keeps the existing palette so untouched animations
 // retain their exact colors, rather than changing with the new histogram.
 function applyPalette(frames, palette) {
-  assert.ok(palette.length > 0 && palette.length <= 24, "invalid pack palette");
+  assert.ok(palette.length > 0 && palette.length <= 24, 'invalid pack palette');
   const cache = new Map();
   for (const frame of frames) {
     for (let p = 0; p < frame.pixels.length; p += 4) {
       if (!frame.pixels[p + 3]) continue;
-      const rgb = [...frame.pixels.subarray(p, p + 3)], key = rgb.join(",");
+      const rgb = [...frame.pixels.subarray(p, p + 3)],
+        key = rgb.join(',');
       let color = cache.get(key);
       if (!color) {
         let distance = Infinity;
         for (const candidate of palette) {
           const d = candidate.reduce((s, v, i) => s + (v - rgb[i]) ** 2, 0);
-          if (d < distance) { color = candidate; distance = d; }
+          if (d < distance) {
+            color = candidate;
+            distance = d;
+          }
         }
         cache.set(key, color);
       }
@@ -384,7 +454,10 @@ function applyPalette(frames, palette) {
 // Median pose height of one sheet row.
 function rowHeight(sheet, rows, row) {
   const columns = columnBoundaries(sheet, rows[row], rows[row + 1]);
-  const heights = Array.from({ length: COLUMNS }, (_, col) => extractCell(sheet, col, row, rows, columns).bounds.height);
+  const heights = Array.from(
+    { length: COLUMNS },
+    (_, col) => extractCell(sheet, col, row, rows, columns).bounds.height,
+  );
   return heights.sort((a, b) => a - b)[Math.floor(COLUMNS / 2)];
 }
 
@@ -392,26 +465,29 @@ function rowHeight(sheet, rows, row) {
 // one animation per row. The first sheet's idle row and the others' `ref` row
 // (an idle copy that is not exported) measure each sheet's drawing size.
 const SHEETS = [
-  { image: "idle-walk-run.png", rows: ["idle", "walk", "run"] },
-  { image: "sleep-react-fall.png", rows: ["ref", "sleep", "react", "fall"] },
-  { image: "dragged-land-dizzy.png", rows: ["ref", "dragged", "land", "dizzy"] },
-  { image: "climb-perch-jump.png", rows: ["ref", "climb", "perch", "jump"] },
+  { image: 'idle-walk-run.png', rows: ['idle', 'walk', 'run'] },
+  { image: 'sleep-react-fall.png', rows: ['ref', 'sleep', 'react', 'fall'] },
+  { image: 'dragged-land-dizzy.png', rows: ['ref', 'dragged', 'land', 'dizzy'] },
+  { image: 'climb-perch-jump.png', rows: ['ref', 'climb', 'perch', 'jump'] },
 ];
 
 // Cut the four sheets at their own resolution, then resample each pose once so
 // the idle is `pet.height` px tall in every sheet: the character keeps one size
 // across states. If a scaled pose would not fit the frame, the whole pack shrinks.
 function prepareFrames(pet) {
-  const cells = Array(ROWS.length * COLUMNS), factors = Array(cells.length);
+  const cells = Array(ROWS.length * COLUMNS),
+    factors = Array(cells.length);
   for (const { image, rows: names } of SHEETS) {
     const sheet = decodePng(join(SOURCES, pet.source, image));
-    assert.ok(Math.abs(sheet.width / COLUMNS - sheet.height / names.length) <= 1,
-      `${pet.source}/${image}: expected a ${COLUMNS}×${names.length} pose sheet`);
+    assert.ok(
+      Math.abs(sheet.width / COLUMNS - sheet.height / names.length) <= 1,
+      `${pet.source}/${image}: expected a ${COLUMNS}×${names.length} pose sheet`,
+    );
     const rows = rowBoundaries(sheet, names.length);
-    const size = names.includes("ref") ? names.indexOf("ref") : names.indexOf("idle");
+    const size = names.includes('ref') ? names.indexOf('ref') : names.indexOf('idle');
     const factor = pet.height / rowHeight(sheet, rows, size);
     names.forEach((name, row) => {
-      if (name === "ref") return;
+      if (name === 'ref') return;
       const columns = columnBoundaries(sheet, rows[row], rows[row + 1]);
       for (let col = 0; col < COLUMNS; col++) {
         const target = rowIndex(name) * COLUMNS + col;
@@ -420,10 +496,15 @@ function prepareFrames(pet) {
       }
     });
   }
-  const fit = Math.min(1, ...cells.map((cell, i) => Math.min(
-    MAX_WIDTH / (cell.bounds.width * factors[i]), MAX_HEIGHT / (cell.bounds.height * factors[i]))));
+  const fit = Math.min(
+    1,
+    ...cells.map((cell, i) =>
+      Math.min(MAX_WIDTH / (cell.bounds.width * factors[i]), MAX_HEIGHT / (cell.bounds.height * factors[i])),
+    ),
+  );
   if (pet.dizzy) {
-    const first = rowIndex("dizzy") * COLUMNS, chosen = first + pet.dizzy;
+    const first = rowIndex('dizzy') * COLUMNS,
+      chosen = first + pet.dizzy;
     [cells[first], cells[chosen]] = [cells[chosen], cells[first]];
     [factors[first], factors[chosen]] = [factors[chosen], factors[first]];
   }
@@ -435,9 +516,14 @@ function prepareFrames(pet) {
 function reuseFrames(pet, frames) {
   const out = [...frames];
   for (const [name, order] of Object.entries(pet.reuse ?? {})) {
-    assert.ok(order.length === COLUMNS && order.every((col) => col >= 0 && col < COLUMNS), `${pet.source}: reuse.${name} needs ${COLUMNS} columns`);
+    assert.ok(
+      order.length === COLUMNS && order.every((col) => col >= 0 && col < COLUMNS),
+      `${pet.source}: reuse.${name} needs ${COLUMNS} columns`,
+    );
     const first = rowIndex(name) * COLUMNS;
-    order.forEach((from, col) => { out[first + col] = { ...frames[first + from], pixels: Buffer.from(frames[first + from].pixels) }; });
+    order.forEach((from, col) => {
+      out[first + col] = { ...frames[first + from], pixels: Buffer.from(frames[first + from].pixels) };
+    });
   }
   return out;
 }
@@ -451,12 +537,12 @@ function rowIndex(name) {
 function animationSpec(pet, row) {
   const [name, fps, loop = true] = ROWS[row];
   return {
-    image: pet.singleSheet ? "atlas.webp" : `${name}.webp`,
+    image: pet.singleSheet ? 'atlas.webp' : `${name}.webp`,
     // The source dizzy row mixes standing, seated and recovered poses. Keep
     // the initial dazed pose throughout the state; PetView supplies the sway
     // and DizzyStars supplies the orbiting stars without changing posture.
-    frames: name === "dizzy" ? 1 : COLUMNS,
-    fps: name === "dizzy" ? 1 : fps,
+    frames: name === 'dizzy' ? 1 : COLUMNS,
+    fps: name === 'dizzy' ? 1 : fps,
     loop,
     ...(pet.singleSheet ? { row } : {}),
   };
@@ -482,12 +568,18 @@ function despeckle(frames, passes = 2) {
               if ((!dx && !dy) || !before[n + 3]) continue;
               const color = before.readUIntBE(n, 3);
               if (color === self) same++;
-              else if (luma(before[n], before[n + 1], before[n + 2]) >= DARK) counts.set(color, (counts.get(color) ?? 0) + 1);
+              else if (luma(before[n], before[n + 1], before[n + 2]) >= DARK)
+                counts.set(color, (counts.get(color) ?? 0) + 1);
             }
           }
           if (same > 1) continue;
-          let best = -1, most = 0;
-          for (const [color, count] of counts) if (count > most) { best = color; most = count; }
+          let best = -1,
+            most = 0;
+          for (const [color, count] of counts)
+            if (count > most) {
+              best = color;
+              most = count;
+            }
           if (most >= 5) frame.pixels.writeUIntBE(best, p, 3);
         }
       }
@@ -502,13 +594,15 @@ function despeckle(frames, passes = 2) {
 // its four overlapping (RADIUS+1)² quadrants varies least, snapped back to the
 // palette. A pixel far from that mean is real detail (a white glyph on a hoodie)
 // and stays; dark pixels are outlines, pupils and spirals and are never touched.
-const SMOOTH_ROWS = ["dizzy"];
+const SMOOTH_ROWS = ['dizzy'];
 const SMOOTH_RADIUS = 2;
 const SMOOTH_PASSES = 2;
 const SMOOTH_LIMIT = 48;
 function smooth(frames, palette) {
   const light = palette.filter((color) => luma(...color) >= DARK);
-  const indices = SMOOTH_ROWS.flatMap((name) => Array.from({ length: COLUMNS }, (_, col) => rowIndex(name) * COLUMNS + col));
+  const indices = SMOOTH_ROWS.flatMap((name) =>
+    Array.from({ length: COLUMNS }, (_, col) => rowIndex(name) * COLUMNS + col),
+  );
   for (const frame of indices.map((i) => frames[i])) {
     for (let pass = 0; pass < SMOOTH_PASSES; pass++) {
       const before = Buffer.from(frame.pixels);
@@ -520,15 +614,25 @@ function smooth(frames, palette) {
       for (let y = 0; y < SIZE; y++) {
         for (let x = 0; x < SIZE; x++) {
           if (!isLight(x, y)) continue;
-          let mean, spread = Infinity;
-          for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+          let mean,
+            spread = Infinity;
+          for (const [sx, sy] of [
+            [-1, -1],
+            [1, -1],
+            [-1, 1],
+            [1, 1],
+          ]) {
             const sum = [0, 0, 0];
-            let count = 0, squares = 0;
+            let count = 0,
+              squares = 0;
             for (let dy = 0; dy <= SMOOTH_RADIUS; dy++) {
               for (let dx = 0; dx <= SMOOTH_RADIUS; dx++) {
                 if (!isLight(x + sx * dx, y + sy * dy)) continue;
                 const n = ((y + sy * dy) * SIZE + x + sx * dx) * 4;
-                for (let c = 0; c < 3; c++) { sum[c] += before[n + c]; squares += before[n + c] ** 2; }
+                for (let c = 0; c < 3; c++) {
+                  sum[c] += before[n + c];
+                  squares += before[n + c] ** 2;
+                }
                 count++;
               }
             }
@@ -536,14 +640,21 @@ function smooth(frames, palette) {
             if (count < (SMOOTH_RADIUS + 1) ** 2 / 2) continue;
             const m = sum.map((v) => v / count);
             const variance = squares / count - m.reduce((total, v) => total + v * v, 0);
-            if (variance < spread) { spread = variance; mean = m; }
+            if (variance < spread) {
+              spread = variance;
+              mean = m;
+            }
           }
           const p = (y * SIZE + x) * 4;
           if (!mean || Math.hypot(...mean.map((v, c) => v - before[p + c])) > SMOOTH_LIMIT) continue;
-          let best, distance = Infinity;
+          let best,
+            distance = Infinity;
           for (const color of light) {
             const d = Math.hypot(...color.map((v, c) => v - mean[c]));
-            if (d < distance) { best = color; distance = d; }
+            if (d < distance) {
+              best = color;
+              distance = d;
+            }
           }
           frame.pixels.set(best, p);
         }
@@ -557,10 +668,17 @@ function smooth(frames, palette) {
 // colour (the most common dark edge colour), so every pose has an unbroken edge. Only light edge pixels are repainted.
 function closeOutline(frames) {
   const edge = (frame, p) => {
-    const x = (p / 4) % SIZE, y = Math.floor(p / 4 / SIZE);
-    return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => {
-      const nx = x + dx, ny = y + dy;
-      return nx < 0 || ny < 0 || nx >= SIZE || ny >= SIZE || !frame.pixels[((ny * SIZE + nx) * 4) + 3];
+    const x = (p / 4) % SIZE,
+      y = Math.floor(p / 4 / SIZE);
+    return [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ].some(([dx, dy]) => {
+      const nx = x + dx,
+        ny = y + dy;
+      return nx < 0 || ny < 0 || nx >= SIZE || ny >= SIZE || !frame.pixels[(ny * SIZE + nx) * 4 + 3];
     });
   };
   const counts = new Map();
@@ -581,10 +699,17 @@ function closeOutline(frames) {
     for (let i = 0; i < ring.length; i++) {
       if (ring[i] || !frame.pixels[i * 4 + 3]) continue;
       const x = i % SIZE;
-      if ((x > 0 && ring[i - 1] === 1) || (x < SIZE - 1 && ring[i + 1] === 1) || ring[i - SIZE] === 1 || ring[i + SIZE] === 1) ring[i] = 2;
+      if (
+        (x > 0 && ring[i - 1] === 1) ||
+        (x < SIZE - 1 && ring[i + 1] === 1) ||
+        ring[i - SIZE] === 1 ||
+        ring[i + SIZE] === 1
+      )
+        ring[i] = 2;
     }
     for (let i = 0; i < ring.length; i++) {
-      if (ring[i] && luma(...frame.pixels.subarray(i * 4, i * 4 + 3)) >= dark) frame.pixels.writeUIntBE(outline, i * 4, 3);
+      if (ring[i] && luma(...frame.pixels.subarray(i * 4, i * 4 + 3)) >= dark)
+        frame.pixels.writeUIntBE(outline, i * 4, 3);
     }
   }
 }
@@ -592,25 +717,39 @@ function closeOutline(frames) {
 // Reduce the resampled frames to the pack palette, then clean them up.
 function finishFrames(pet, frames) {
   const palette = pet.palette
-    ? applyPalette(frames, JSON.parse(readFileSync(join(SOURCES, pet.source, pet.palette), "utf8"))
-      .map((hex) => [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16))))
+    ? applyPalette(
+        frames,
+        JSON.parse(readFileSync(join(SOURCES, pet.source, pet.palette), 'utf8')).map((hex) =>
+          [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16)),
+        ),
+      )
     : quantize(frames);
   despeckle(frames);
   smooth(frames, palette);
   closeOutline(frames);
   frames.splice(0, frames.length, ...reuseFrames(pet, frames));
-  const hex = (color) => color.map((v) => v.toString(16).padStart(2, "0")).join("");
+  const hex = (color) => color.map((v) => v.toString(16).padStart(2, '0')).join('');
   const packColor = (wanted) => {
     const rgb = [1, 3, 5].map((start) => parseInt(wanted.slice(start, start + 2), 16));
-    let best, distance = Infinity;
+    let best,
+      distance = Infinity;
     for (const color of palette) {
       const d = Math.hypot(...color.map((v, i) => v - rgb[i]));
-      if (d < distance) { best = color; distance = d; }
+      if (d < distance) {
+        best = color;
+        distance = d;
+      }
     }
-    assert.ok(distance <= 24, `${pet.source}: ${wanted} is not near any pack colour (closest #${hex(best)}); update the rule`);
+    assert.ok(
+      distance <= 24,
+      `${pet.source}: ${wanted} is not near any pack colour (closest #${hex(best)}); update the rule`,
+    );
     return best;
   };
-  const inBox = ([left, top, right, bottom] = [0, 0, SIZE - 1, SIZE - 1]) => (x, y) => x >= left && x <= right && y >= top && y <= bottom;
+  const inBox =
+    ([left, top, right, bottom] = [0, 0, SIZE - 1, SIZE - 1]) =>
+    (x, y) =>
+      x >= left && x <= right && y >= top && y <= bottom;
   for (const rule of [pet.recolor ?? []].flat()) {
     const colors = new Map(Object.entries(rule.colors).map(([from, to]) => [hex(packColor(from)), packColor(to)]));
     for (const [from, to] of colors) assert.notEqual(from, hex(to), `${pet.source}: recolor #${from} maps to itself`);
@@ -619,16 +758,30 @@ function finishFrames(pet, frames) {
       for (const col of rule.frames ?? [0, 1, 2, 3]) {
         const { pixels } = frames[rowIndex(name) * COLUMNS + col];
         for (let p = 0; p < pixels.length; p += 4) {
-          const to = pixels[p + 3] && inside((p / 4) % SIZE, Math.floor(p / 4 / SIZE)) && colors.get(pixels.subarray(p, p + 3).toString("hex"));
+          const to =
+            pixels[p + 3] &&
+            inside((p / 4) % SIZE, Math.floor(p / 4 / SIZE)) &&
+            colors.get(pixels.subarray(p, p + 3).toString('hex'));
           if (to) pixels.set(to, p);
         }
       }
     }
   }
-  for (const { row, frame, at: [x, y], color, box } of pet.fill ?? []) {
+  for (const {
+    row,
+    frame,
+    at: [x, y],
+    color,
+    box,
+  } of pet.fill ?? []) {
     const { pixels } = frames[rowIndex(row) * COLUMNS + frame];
-    const to = packColor(color), inside = inBox(box), done = new Uint8Array(SIZE * SIZE);
-    const open = (x, y) => inside(x, y) && pixels[(y * SIZE + x) * 4 + 3] && luma(...pixels.subarray((y * SIZE + x) * 4, (y * SIZE + x) * 4 + 3)) >= DARK;
+    const to = packColor(color),
+      inside = inBox(box),
+      done = new Uint8Array(SIZE * SIZE);
+    const open = (x, y) =>
+      inside(x, y) &&
+      pixels[(y * SIZE + x) * 4 + 3] &&
+      luma(...pixels.subarray((y * SIZE + x) * 4, (y * SIZE + x) * 4 + 3)) >= DARK;
     assert.ok(open(x, y), `${pet.source}: fill ${row} ${frame} starts on outline or background at ${x},${y}`);
     for (const stack = [[x, y]]; stack.length;) {
       const [px, py] = stack.pop();
@@ -655,34 +808,57 @@ async function prepare(pet) {
       blit(sheet, frames[row * COLUMNS + col], col * SIZE, row * SIZE);
     }
     const spec = animationSpec(pet, row);
-    // Pack dải riêng không cần sheet gộp: trang xem thử (index.html) đọc thẳng các dải trong pack.
+    // The gallery reads individual strips directly, so these packs need no combined sheet.
     strips.set(spec.image, pet.singleSheet ? sheet : strip);
     animations[name] = spec;
   }
-  // Encode hết trong bộ nhớ rồi mới đụng tới đĩa: một ảnh lỗi thì pack cũ còn nguyên, không bị nửa cũ nửa mới.
+  // Finish encoding every strip in memory before replacing any part of an existing pack.
   const files = new Map(await Promise.all([...strips].map(async ([file, image]) => [file, await encodeWebp(image)])));
   mkdirSync(dir, { recursive: true });
   for (const [file, data] of files) writeFileSync(join(dir, file), data);
-  const manifest = { name: pet.name, frameWidth: SIZE, frameHeight: SIZE, scale: DISPLAY_SIZE / SIZE, pixelArt: true, facing: "right", anchor: { x: SIZE / 2, y: BASELINE + 1 }, mouthY: pet.mouthY, animations };
-  writeFileSync(join(dir, "pet.json"), JSON.stringify(manifest, null, 2) + "\n");
-  // Ảnh pet.json không dùng tới (PNG trước khi đổi sang WebP, sheet gộp cũ...) thì xoá, Vite sẽ gom cả chúng vào bản build.
+  const manifest = {
+    name: pet.name,
+    frameWidth: SIZE,
+    frameHeight: SIZE,
+    scale: DISPLAY_SIZE / SIZE,
+    pixelArt: true,
+    facing: 'right',
+    anchor: { x: SIZE / 2, y: BASELINE + 1 },
+    mouthY: pet.mouthY,
+    animations,
+  };
+  writeFileSync(join(dir, 'pet.json'), JSON.stringify(manifest, null, 2) + '\n');
+  // Remove unreferenced images such as old PNGs or combined sheets so Vite does not bundle them.
   for (const file of packImages(dir)) if (!files.has(file)) rmSync(join(dir, file));
-  // Trước đây climb, perch, jump nằm riêng trong phase2/ vì engine chưa dùng.
-  rmSync(join(dir, "phase2"), { recursive: true, force: true });
-  writeFileSync(join(SOURCES, pet.source, "palette.json"), JSON.stringify(palette.map((c) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("")), null, 2) + "\n");
-  console.log(`${pet.folder}: ${pet.singleSheet ? "1 sheet, 12 rows" : "12 strips"}, ${COLUMNS} frames each, ${SIZE}×${SIZE}, ${palette.length} colors`);
+  // Earlier builds kept climb, perch and jump in phase2 until the engine supported them.
+  rmSync(join(dir, 'phase2'), { recursive: true, force: true });
+  writeFileSync(
+    join(SOURCES, pet.source, 'palette.json'),
+    JSON.stringify(
+      palette.map((c) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('')),
+      null,
+      2,
+    ) + '\n',
+  );
+  console.log(
+    `${pet.folder}: ${pet.singleSheet ? '1 sheet, 12 rows' : '12 strips'}, ${COLUMNS} frames each, ${SIZE}×${SIZE}, ${palette.length} colors`,
+  );
 }
 
 async function check(pets = PETS) {
   // Run the exact application parser and frame-layout logic, not a copied schema.
-  const ts = (await import("typescript")).default;
-  const code = ts.transpileModule(readFileSync(join(ROOT, "packages/core/src/sprite.ts"), "utf8"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const { ANIMATION_NAMES, parseSpriteManifest, frameRects } = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+  const ts = (await import('typescript')).default;
+  const code = ts.transpileModule(readFileSync(join(ROOT, 'packages/core/src/sprite.ts'), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const { ANIMATION_NAMES, parseSpriteManifest, frameRects } = await import(
+    `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`
+  );
   for (const pet of pets) {
     const dir = join(PACKS, pet.folder);
     const expectedFrames = reuseFrames(pet, prepareFrames(pet));
-    const manifest = parseSpriteManifest(JSON.parse(readFileSync(join(dir, "pet.json"), "utf8")));
-    assert.equal(manifest.facing, "right");
+    const manifest = parseSpriteManifest(JSON.parse(readFileSync(join(dir, 'pet.json'), 'utf8')));
+    assert.equal(manifest.facing, 'right');
     assert.equal(manifest.pixelArt, true);
     assert.equal(manifest.frameWidth, SIZE);
     assert.equal(manifest.frameHeight, SIZE);
@@ -691,7 +867,7 @@ async function check(pets = PETS) {
     assert.deepEqual(manifest.anchor, { x: SIZE / 2, y: BASELINE + 1 });
     assert.equal(manifest.mouthY, pet.mouthY, `${pet.folder}: mouth row`);
     assert.deepEqual(Object.keys(manifest.animations).sort(), [...ANIMATION_NAMES].sort());
-    assert.ok(!existsSync(join(dir, "phase2")), `${pet.folder}: stale phase2/ folder; regenerate sprites`);
+    assert.ok(!existsSync(join(dir, 'phase2')), `${pet.folder}: stale phase2/ folder; regenerate sprites`);
     // Exactly the images pet.json uses: Vite bundles every image in the folder,
     // so a leftover PNG strip or old shared sheet would ship in the exe unused.
     const used = [...new Set(Object.values(manifest.animations).map((spec) => spec.image))].sort();
@@ -704,55 +880,76 @@ async function check(pets = PETS) {
       assert.equal(image.width, SIZE * COLUMNS, path);
       assert.equal(image.height, SIZE * (pet.singleSheet ? ROWS.length : 1), path);
       const rects = frameRects({ start: 0, row: 0, ...spec }, SIZE, SIZE, image.width, image.height);
-      assert.equal(spec.frames, name === "dizzy" ? 1 : COLUMNS);
+      assert.equal(spec.frames, name === 'dizzy' ? 1 : COLUMNS);
       assert.equal(rects.length, spec.frames);
-      if (name === "dizzy") {
+      if (name === 'dizzy') {
         assert.equal(spec.start ?? 0, 0, `${pet.folder}: canonical dizzy pose`);
         assert.equal(spec.fps, 1);
       }
       // All four source slots are stored for provenance, even when the app
       // uses only the canonical dizzy frame. Validate every stored slot too.
-      const storedRects = frameRects({ start: 0, row: 0, ...spec, frames: COLUMNS }, SIZE, SIZE, image.width, image.height);
+      const storedRects = frameRects(
+        { start: 0, row: 0, ...spec, frames: COLUMNS },
+        SIZE,
+        SIZE,
+        image.width,
+        image.height,
+      );
       for (let p = 0; p < image.pixels.length; p += 4) {
         assert.ok(image.pixels[p + 3] === 0 || image.pixels[p + 3] === 255, `${path}: partial alpha`);
-        if (image.pixels[p + 3]) colors.add(image.pixels.subarray(p, p + 3).toString("hex"));
+        if (image.pixels[p + 3]) colors.add(image.pixels.subarray(p, p + 3).toString('hex'));
       }
       for (let col = 0; col < COLUMNS; col++) {
         const frame = emptyImage(SIZE, SIZE);
         const rect = storedRects[col];
-        for (let y = 0; y < SIZE; y++) image.pixels.copy(frame.pixels, y * SIZE * 4, ((rect.y + y) * image.width + rect.x) * 4, ((rect.y + y) * image.width + rect.x + SIZE) * 4);
+        for (let y = 0; y < SIZE; y++)
+          image.pixels.copy(
+            frame.pixels,
+            y * SIZE * 4,
+            ((rect.y + y) * image.width + rect.x) * 4,
+            ((rect.y + y) * image.width + rect.x + SIZE) * 4,
+          );
         const b = boundsOf(frame);
         const expected = expectedFrames[row * COLUMNS + col];
         for (let p = 3; p < frame.pixels.length; p += 4) {
-          assert.equal(frame.pixels[p], expected.pixels[p], `${pet.folder}/${path}: source silhouette mismatch in frame ${col}; regenerate sprites`);
+          assert.equal(
+            frame.pixels[p],
+            expected.pixels[p],
+            `${pet.folder}/${path}: source silhouette mismatch in frame ${col}; regenerate sprites`,
+          );
         }
         assert.ok(b.width > 0 && b.height > 0, `${path}: empty frame ${col}`);
         assert.equal(b.bottom, BASELINE, `${path}: foot baseline ${col}`);
         assert.ok(b.left >= 2 && b.right < SIZE - 2 && b.top >= 2, `${path}: clipped frame ${col}`);
-        for (const corner of [0, SIZE - 1, SIZE * (SIZE - 1), SIZE * SIZE - 1]) assert.equal(frame.pixels[corner * 4 + 3], 0, `${path}: opaque background`);
+        for (const corner of [0, SIZE - 1, SIZE * (SIZE - 1), SIZE * SIZE - 1])
+          assert.equal(frame.pixels[corner * 4 + 3], 0, `${path}: opaque background`);
       }
     }
     assert.ok(colors.size <= 24, `${pet.folder}: inconsistent palette`);
-    console.log(`${pet.folder}: source silhouettes, manifest, 48 frames, binary alpha, 24-color palette and y=${BASELINE} baseline OK`);
+    console.log(
+      `${pet.folder}: source silhouettes, manifest, 48 frames, binary alpha, 24-color palette and y=${BASELINE} baseline OK`,
+    );
   }
   // The overlay and the Settings window both fall back to DEFAULT_PACK; it must exist and match in both.
-  for (const file of ["native/src/sprites.rs", "desktop/src/sprites/sprites.ts"]) {
-    const declared = readFileSync(join(ROOT, file), "utf8").match(/DEFAULT_PACK(?::\s*&str)?\s*=\s*"([^"]+)"/)?.[1];
+  for (const file of ['native/src/sprites.rs', 'desktop/src/sprites/sprites.ts']) {
+    const declared = readFileSync(join(ROOT, file), 'utf8').match(
+      /DEFAULT_PACK(?::\s*&str)?\s*=\s*(["'])([^"']+)\1/,
+    )?.[2];
     assert.equal(declared, DEFAULT_PACK, `${file}: DEFAULT_PACK`);
   }
-  assert.ok(existsSync(join(PACKS, DEFAULT_PACK, "pet.json")), `default pack ${DEFAULT_PACK} is missing`);
-  assert.equal(PETS[0].folder, DEFAULT_PACK, "the default pet comes first in PETS (gallery order)");
+  assert.ok(existsSync(join(PACKS, DEFAULT_PACK, 'pet.json')), `default pack ${DEFAULT_PACK} is missing`);
+  assert.equal(PETS[0].folder, DEFAULT_PACK, 'the default pet comes first in PETS (gallery order)');
   console.log(`Default pack: ${DEFAULT_PACK}`);
 }
 
 async function main() {
-  const source = process.argv.find((arg) => arg.startsWith("--pet="))?.slice(6);
+  const source = process.argv.find((arg) => arg.startsWith('--pet='))?.slice(6);
   const selectedPets = source === undefined ? PETS : PETS.filter((pet) => pet.source === source);
   assert.ok(selectedPets.length, `Unknown pet source: ${source}`);
-  if (process.argv.includes("--check")) await check(selectedPets);
+  if (process.argv.includes('--check')) await check(selectedPets);
   else {
     for (const pet of selectedPets) {
-      if (process.argv.includes("--only-new") && existsSync(join(PACKS, pet.folder, "pet.json"))) continue;
+      if (process.argv.includes('--only-new') && existsSync(join(PACKS, pet.folder, 'pet.json'))) continue;
       await prepare(pet);
     }
     writeGallery();
@@ -763,8 +960,8 @@ async function main() {
 // Write a text file keeping the old file's line endings: with core.autocrlf the
 // checkout has CRLF, and writing LF makes git report an unchanged file as modified.
 function writeText(path, text) {
-  const crlf = existsSync(path) && readFileSync(path, "utf8").includes("\r\n");
-  writeFileSync(path, crlf ? text.replace(/\r?\n/g, "\r\n") : text);
+  const crlf = existsSync(path) && readFileSync(path, 'utf8').includes('\r\n');
+  writeFileSync(path, crlf ? text.replace(/\r?\n/g, '\r\n') : text);
 }
 
 // gallery-data.js for index.html: the drawn pets in PETS order, then the imported
@@ -772,29 +969,59 @@ function writeText(path, text) {
 // each pack's pet.json from disk: with --pet or --only-new the other packs were
 // not regenerated, and may still use older image names.
 function writeGallery() {
-  const imports = join(ROOT, "assets/pet-imports");
+  const imports = join(ROOT, 'assets/pet-imports');
   const imported = existsSync(imports)
-    ? readdirSync(imports).filter((id) => existsSync(join(imports, id, "import.json"))).sort().map((id) => ({ folder: id, source: null }))
+    ? readdirSync(imports)
+        .filter((id) => existsSync(join(imports, id, 'import.json')))
+        .sort()
+        .map((id) => ({ folder: id, source: null }))
     : [];
-  const gallery = [...PETS, ...imported].filter((pet) => existsSync(join(PACKS, pet.folder, "pet.json"))).map((pet) => {
-    const { name, animations } = JSON.parse(readFileSync(join(PACKS, pet.folder, "pet.json"), "utf8"));
-    return {
-      name,
-      folder: pet.folder,
-      source: pet.source,
-      animations: ROWS.map(([animation]) => {
-        const spec = animations[animation];
-        return {
-          name: animation, fps: spec.fps, frames: spec.frames, loop: spec.loop, frameSize: SIZE,
-          row: spec.row ?? 0,
-          image: `../sprites/${pet.folder}/${spec.image}`,
-        };
-      }),
-    };
-  });
-  writeText(join(SOURCES, "gallery-data.js"), "// Generated by scripts/prepare-sprites.mjs\nwindow.SPRITE_PETS = " + JSON.stringify(gallery, null, 2) + ";\n");
+  const gallery = [...PETS, ...imported]
+    .filter((pet) => existsSync(join(PACKS, pet.folder, 'pet.json')))
+    .map((pet) => {
+      const { name, animations } = JSON.parse(readFileSync(join(PACKS, pet.folder, 'pet.json'), 'utf8'));
+      return {
+        name,
+        folder: pet.folder,
+        source: pet.source,
+        animations: ROWS.map(([animation]) => {
+          const spec = animations[animation];
+          return {
+            name: animation,
+            fps: spec.fps,
+            frames: spec.frames,
+            loop: spec.loop,
+            frameSize: SIZE,
+            row: spec.row ?? 0,
+            image: `../sprites/${pet.folder}/${spec.image}`,
+          };
+        }),
+      };
+    });
+  writeText(
+    join(SOURCES, 'gallery-data.js'),
+    '// Generated by scripts/prepare-sprites.mjs\nwindow.SPRITE_PETS = ' + JSON.stringify(gallery, null, 2) + ';\n',
+  );
 }
 
-export { PETS, ROWS, SHEETS, boundsOf, columnBoundaries, decodePng, decodeWebp, emptyImage, extractCell, finishFrames, normalizeFrame, prepareFrames, resampleCell, rowBoundaries, smooth, writeGallery, writeText };
+export {
+  PETS,
+  ROWS,
+  SHEETS,
+  boundsOf,
+  columnBoundaries,
+  decodePng,
+  decodeWebp,
+  emptyImage,
+  extractCell,
+  finishFrames,
+  normalizeFrame,
+  prepareFrames,
+  resampleCell,
+  rowBoundaries,
+  smooth,
+  writeGallery,
+  writeText,
+};
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

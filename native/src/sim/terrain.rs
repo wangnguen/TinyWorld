@@ -84,11 +84,29 @@ impl Terrain {
             if let Some(ledge) = &ledge {
                 ledges.push(ledge.clone());
             }
-            let walls = [wall_of(w.id, w.rect, -1, above, bounds), wall_of(w.id, w.rect, 1, above, bounds)];
+            let walls = [
+                wall_of(w.id, w.rect, -1, above, bounds),
+                wall_of(w.id, w.rect, 1, above, bounds),
+            ];
             index.insert(w.id, entries.len());
-            entries.push((w.id, Entry { rect: w.rect, z, ledge, walls }));
+            entries.push((
+                w.id,
+                Entry {
+                    rect: w.rect,
+                    z,
+                    ledge,
+                    walls,
+                },
+            ));
         }
-        Self { bounds, windows, ledges, entries, index, stack }
+        Self {
+            bounds,
+            windows,
+            ledges,
+            entries,
+            index,
+            stack,
+        }
     }
 
     /// Không có cửa sổ nào.
@@ -114,7 +132,10 @@ impl Terrain {
 
     /// Mọi cạnh leo được, theo thứ tự cửa sổ (trái rồi phải).
     pub fn walls(&self) -> Vec<&Wall> {
-        self.entries.iter().flat_map(|(_, e)| e.walls.iter().flatten()).collect()
+        self.entries
+            .iter()
+            .flat_map(|(_, e)| e.walls.iter().flatten())
+            .collect()
     }
 
     /// Các cửa sổ nằm trên cửa sổ `id` trong thứ tự chồng: che mất pet đứng hoặc leo trên `id`.
@@ -155,10 +176,16 @@ pub fn subtract(spans: &[Span], cuts: &[Span]) -> Vec<Span> {
                 }
                 let mut parts = Vec::new();
                 if cut.from > span.from {
-                    parts.push(Span { from: span.from, to: cut.from });
+                    parts.push(Span {
+                        from: span.from,
+                        to: cut.from,
+                    });
                 }
                 if cut.to < span.to {
-                    parts.push(Span { from: cut.to, to: span.to });
+                    parts.push(Span {
+                        from: cut.to,
+                        to: span.to,
+                    });
                 }
                 parts
             })
@@ -180,9 +207,18 @@ fn ledge_of(id: isize, rect: Rect, above: &[Rect], bounds: Bounds) -> Option<Led
     let cuts: Vec<Span> = above
         .iter()
         .filter(|r| r.y <= y - 1.0 && r.y + r.height > y - 1.0)
-        .map(|r| Span { from: r.x, to: r.x + r.width })
+        .map(|r| Span {
+            from: r.x,
+            to: r.x + r.width,
+        })
         .collect();
-    Some(Ledge { id, y, from, to, open: subtract(&[Span { from, to }], &cuts) })
+    Some(Ledge {
+        id,
+        y,
+        from,
+        to,
+        open: subtract(&[Span { from, to }], &cuts),
+    })
 }
 
 fn wall_of(id: isize, rect: Rect, side: i8, above: &[Rect], bounds: Bounds) -> Option<Wall> {
@@ -197,19 +233,37 @@ fn wall_of(id: isize, rect: Rect, side: i8, above: &[Rect], bounds: Bounds) -> O
     let cuts: Vec<Span> = above
         .iter()
         .filter(|r| r.x <= column && r.x + r.width > column)
-        .map(|r| Span { from: r.y, to: r.y + r.height })
+        .map(|r| Span {
+            from: r.y,
+            to: r.y + r.height,
+        })
         .collect();
-    Some(Wall { id, side, x, from, to, open: subtract(&[Span { from, to }], &cuts) })
+    Some(Wall {
+        id,
+        side,
+        x,
+        from,
+        to,
+        open: subtract(&[Span { from, to }], &cuts),
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const BOUNDS: Bounds = Bounds { left: 0.0, right: 1000.0, top: 0.0, floor: 700.0 };
+    const BOUNDS: Bounds = Bounds {
+        left: 0.0,
+        right: 1000.0,
+        top: 0.0,
+        floor: 700.0,
+    };
 
     fn win(id: isize, x: f64, y: f64, width: f64, height: f64) -> WindowInfo {
-        WindowInfo { id, rect: Rect { x, y, width, height } }
+        WindowInfo {
+            id,
+            rect: Rect { x, y, width, height },
+        }
     }
 
     fn span(from: f64, to: f64) -> Span {
@@ -221,14 +275,22 @@ mod tests {
         let terrain = Terrain::new(BOUNDS, vec![win(1, -100.0, 300.0, 400.0, 200.0)]);
         assert_eq!(
             terrain.ledge(1),
-            Some(&Ledge { id: 1, y: 300.0, from: 0.0, to: 300.0, open: vec![span(0.0, 300.0)] })
+            Some(&Ledge {
+                id: 1,
+                y: 300.0,
+                from: 0.0,
+                to: 300.0,
+                open: vec![span(0.0, 300.0)]
+            })
         );
     }
 
     #[test]
     fn khong_co_mep_khi_cua_so_cham_tran_hoac_nam_duoi_mat_dat() {
-        let terrain =
-            Terrain::new(BOUNDS, vec![win(1, 0.0, 0.0, 1000.0, 700.0), win(2, 100.0, 700.0, 300.0, 200.0)]);
+        let terrain = Terrain::new(
+            BOUNDS,
+            vec![win(1, 0.0, 0.0, 1000.0, 700.0), win(2, 100.0, 700.0, 300.0, 200.0)],
+        );
         assert!(terrain.ledges.is_empty());
         assert!(terrain.ledge(1).is_none());
     }
@@ -236,17 +298,24 @@ mod tests {
     #[test]
     fn phan_bi_cua_so_nam_tren_che_thi_khong_dung_duoc() {
         // Cửa sổ 1 nằm trên, đè lên giữa mép trên của cửa sổ 2.
-        let terrain =
-            Terrain::new(BOUNDS, vec![win(1, 300.0, 200.0, 200.0, 300.0), win(2, 100.0, 300.0, 600.0, 300.0)]);
-        assert_eq!(terrain.ledge(2).unwrap().open, vec![span(100.0, 300.0), span(500.0, 700.0)]);
+        let terrain = Terrain::new(
+            BOUNDS,
+            vec![win(1, 300.0, 200.0, 200.0, 300.0), win(2, 100.0, 300.0, 600.0, 300.0)],
+        );
+        assert_eq!(
+            terrain.ledge(2).unwrap().open,
+            vec![span(100.0, 300.0), span(500.0, 700.0)]
+        );
         // Cửa sổ nằm trên thì mép của nó không bị cửa sổ nằm dưới che.
         assert_eq!(terrain.ledge(1).unwrap().open, vec![span(300.0, 500.0)]);
     }
 
     #[test]
     fn cua_so_nam_tren_nhung_o_han_phia_tren_mep_thi_khong_che_mep() {
-        let terrain =
-            Terrain::new(BOUNDS, vec![win(1, 300.0, 100.0, 200.0, 150.0), win(2, 100.0, 300.0, 600.0, 300.0)]);
+        let terrain = Terrain::new(
+            BOUNDS,
+            vec![win(1, 300.0, 100.0, 200.0, 150.0), win(2, 100.0, 300.0, 600.0, 300.0)],
+        );
         assert_eq!(terrain.ledge(2).unwrap().open, vec![span(100.0, 700.0)]);
     }
 
@@ -254,9 +323,21 @@ mod tests {
     fn chi_cua_so_nam_tren_moi_che_duoc_pet_dung_tren_cua_so() {
         let terrain = Terrain::new(
             BOUNDS,
-            vec![win(1, 0.0, 0.0, 50.0, 50.0), win(2, 100.0, 300.0, 600.0, 300.0), win(3, 0.0, 0.0, 20.0, 20.0)],
+            vec![
+                win(1, 0.0, 0.0, 50.0, 50.0),
+                win(2, 100.0, 300.0, 600.0, 300.0),
+                win(3, 0.0, 0.0, 20.0, 20.0),
+            ],
         );
-        assert_eq!(terrain.above(2), &[Rect { x: 0.0, y: 0.0, width: 50.0, height: 50.0 }]);
+        assert_eq!(
+            terrain.above(2),
+            &[Rect {
+                x: 0.0,
+                y: 0.0,
+                width: 50.0,
+                height: 50.0
+            }]
+        );
         assert!(terrain.above(1).is_empty());
         assert!(terrain.covered(2, 10.0, 10.0));
         assert!(!terrain.covered(1, 10.0, 10.0));
@@ -267,7 +348,14 @@ mod tests {
         let terrain = Terrain::new(BOUNDS, vec![win(1, 200.0, 400.0, 300.0, 500.0)]);
         assert_eq!(
             terrain.wall(1, -1),
-            Some(&Wall { id: 1, side: -1, x: 200.0, from: 400.0, to: 700.0, open: vec![span(400.0, 700.0)] })
+            Some(&Wall {
+                id: 1,
+                side: -1,
+                x: 200.0,
+                from: 400.0,
+                to: 700.0,
+                open: vec![span(400.0, 700.0)]
+            })
         );
         assert_eq!(terrain.wall(1, 1).unwrap().x, 500.0);
     }
@@ -281,15 +369,23 @@ mod tests {
 
     #[test]
     fn phan_canh_bi_cua_so_nam_tren_che_thi_khong_leo_duoc() {
-        let terrain =
-            Terrain::new(BOUNDS, vec![win(1, 100.0, 450.0, 150.0, 100.0), win(2, 200.0, 400.0, 300.0, 300.0)]);
-        assert_eq!(terrain.wall(2, -1).unwrap().open, vec![span(400.0, 450.0), span(550.0, 700.0)]);
+        let terrain = Terrain::new(
+            BOUNDS,
+            vec![win(1, 100.0, 450.0, 150.0, 100.0), win(2, 200.0, 400.0, 300.0, 300.0)],
+        );
+        assert_eq!(
+            terrain.wall(2, -1).unwrap().open,
+            vec![span(400.0, 450.0), span(550.0, 700.0)]
+        );
     }
 
     #[test]
     fn subtract_cat_bo_cac_doan_chong_len_nhau() {
         assert_eq!(
-            subtract(&[span(0.0, 100.0)], &[span(20.0, 40.0), span(30.0, 60.0), span(90.0, 200.0)]),
+            subtract(
+                &[span(0.0, 100.0)],
+                &[span(20.0, 40.0), span(30.0, 60.0), span(90.0, 200.0)]
+            ),
             vec![span(0.0, 20.0), span(60.0, 90.0)]
         );
     }

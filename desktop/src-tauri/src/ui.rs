@@ -29,7 +29,15 @@ const NOTES: &str = "notes";
 /// chờ WebView2 khởi động (gần một giây).
 const LINGER: Duration = Duration::from_secs(60);
 /// Mã lỗi của `AppError` (khớp `ErrorCode` trong packages/core).
-const CODES: [&str; 7] = ["BAD_REQUEST", "NO_WINDOW", "INTERNAL", "OFFLINE", "BUSY", "UNAVAILABLE", "TIMEOUT"];
+const CODES: [&str; 7] = [
+    "BAD_REQUEST",
+    "NO_WINDOW",
+    "INTERNAL",
+    "OFFLINE",
+    "BUSY",
+    "UNAVAILABLE",
+    "TIMEOUT",
+];
 
 /// Kết nối tới overlay: gửi command, chờ trả lời theo `id`.
 struct Bridge {
@@ -43,13 +51,18 @@ impl Bridge {
         let mut line = message.to_string();
         line.push('\n');
         let mut stream = self.stream.lock().unwrap_or_else(PoisonError::into_inner);
-        stream.write_all(line.as_bytes()).map_err(|e| AppError::internal(format!("Không gửi được cho overlay: {e}")))
+        stream
+            .write_all(line.as_bytes())
+            .map_err(|e| AppError::internal(format!("Không gửi được cho overlay: {e}")))
     }
 
     async fn call(&self, name: String, args: Value) -> AppResult<Value> {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = oneshot::channel();
-        self.pending.lock().unwrap_or_else(PoisonError::into_inner).insert(id, tx);
+        self.pending
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(id, tx);
         self.send(&json!({ "id": id, "call": name, "args": args }))?;
         rx.await.map_err(|_| AppError::internal("Overlay đã tắt."))?
     }
@@ -86,7 +99,11 @@ pub fn run() {
     let Ok(read) = stream.try_clone() else {
         return;
     };
-    let bridge = Arc::new(Bridge { stream: Mutex::new(stream), next: AtomicU64::new(1), pending: Mutex::default() });
+    let bridge = Arc::new(Bridge {
+        stream: Mutex::new(stream),
+        next: AtomicU64::new(1),
+        pending: Mutex::default(),
+    });
     tauri::Builder::default()
         .setup({
             let bridge = bridge.clone();
@@ -121,7 +138,11 @@ fn listen(app: AppHandle, read: TcpStream, bridge: Arc<Bridge>) {
             continue;
         };
         if let Some(id) = message["id"].as_u64() {
-            let result = if message.get("err").is_some() { Err(error(&message["err"])) } else { Ok(message["ok"].clone()) };
+            let result = if message.get("err").is_some() {
+                Err(error(&message["err"]))
+            } else {
+                Ok(message["ok"].clone())
+            };
             bridge.resolve(id, result);
         } else if let Some(name) = message["event"].as_str() {
             let payload = message["payload"].clone();
@@ -185,14 +206,23 @@ fn warm(app: &AppHandle, label: &str, bridge: &Arc<Bridge>) -> tauri::Result<()>
         CHAT => build_chat(app, bridge, "TinyWorld", None)?,
         _ => return Ok(()),
     };
-    app.state::<Lifetime>().warm.lock().unwrap_or_else(PoisonError::into_inner).insert(label.to_owned());
+    app.state::<Lifetime>()
+        .warm
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(label.to_owned());
     exit_later(app);
     Ok(())
 }
 
 /// Thôi dựng sẵn `label`: chưa hiện lần nào thì đóng hẳn. Đóng hết cửa sổ (hay chưa có cửa sổ nào) thì tiến trình thoát.
 fn cool(app: &AppHandle, label: &str) {
-    let warm = app.state::<Lifetime>().warm.lock().unwrap_or_else(PoisonError::into_inner).remove(label);
+    let warm = app
+        .state::<Lifetime>()
+        .warm
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .remove(label);
     match app.get_webview_window(label) {
         Some(window) if warm => {
             if let Err(e) = window.destroy() {
@@ -227,7 +257,11 @@ fn exit_later(app: &AppHandle) {
 fn show(window: &WebviewWindow) -> tauri::Result<()> {
     let lifetime = window.state::<Lifetime>();
     lifetime.changes.fetch_add(1, Ordering::Relaxed);
-    lifetime.warm.lock().unwrap_or_else(PoisonError::into_inner).remove(window.label());
+    lifetime
+        .warm
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .remove(window.label());
     AsRef::<Webview>::as_ref(window).show()?;
     window.unminimize()?;
     window.show()?;
@@ -364,7 +398,12 @@ fn open_chat(app: &AppHandle, message: &Value, bridge: &Arc<Bridge>) -> tauri::R
         return show(&window);
     }
     let guess = (chat::WIDTH + chat::FRAME_GUESS.0, chat::HEIGHT + chat::FRAME_GUESS.1);
-    let window = build_chat(app, bridge, &title, Some(to_screen(chat::place(&screen, pet, guess, side))))?;
+    let window = build_chat(
+        app,
+        bridge,
+        &title,
+        Some(to_screen(chat::place(&screen, pet, guess, side))),
+    )?;
     // Cỡ thật cả viền và thanh tiêu đề chỉ đo được sau khi tạo: đặt lại cho trọn trong vùng làm việc.
     window.set_position(to_screen(chat::place(&screen, pet, outer_size(&window)?, side)))?;
     show(&window)

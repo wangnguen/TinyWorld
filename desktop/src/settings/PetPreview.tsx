@@ -1,6 +1,8 @@
-import { useEffect, useRef } from "react";
-import { frameIndex } from "@tinyworld/core";
-import { loadSpriteSet } from "../sprites/sprites";
+import { useEffect, useRef } from 'react';
+
+import { frameIndex } from '@tinyworld/core';
+
+import { loadSpriteSet } from '../sprites/sprites';
 
 interface Props {
   /** Nhân vật đang chọn (`Settings.pet`). */
@@ -21,14 +23,14 @@ export function PetPreview({ pet, footX, footY, height: targetHeight }: Props) {
     let cancelled = false;
     void loadSpriteSet(pet).then((sprite) => {
       const canvas = ref.current;
-      const ctx = canvas?.getContext("2d");
+      const ctx = canvas?.getContext('2d');
       if (cancelled || !canvas || !ctx) return;
       const { frameWidth: width, frameHeight: height, anchor } = sprite;
       // Ảnh lớn vẫn thu về đúng khung; ảnh nhỏ phóng theo số nguyên để giữ nét pixel.
       const fit = targetHeight / height;
       const scale = fit >= 1 ? Math.round(fit) : fit;
       const idle = sprite.animations.idle;
-      const flip = sprite.facing === "right";
+      const flip = sprite.facing === 'right';
       const anchorX = flip ? width - anchor.x : anchor.x;
       const dpr = window.devicePixelRatio || 1;
       canvas.width = Math.round(width * scale * dpr);

@@ -101,7 +101,11 @@
     "ghost": "A... a ghost",
     "fishing": {
       "start": ["Gone fishing", "Time to sit by the pond", "Will they bite today?"],
-      "newRod": ["{name}, all mine! Looks great", "{name} in hand. Let's see if the fish like it", "{name}, ready. Off to the pond"],
+      "newRod": [
+        "{name}, all mine! Looks great",
+        "{name} in hand. Let's see if the fish like it",
+        "{name}, ready. Off to the pond"
+      ],
       "newPond": ["{name}! So pretty", "{name} looks lovely", "{name} it is. Time to fish"],
       "caught": "Got a {fish}, {size} cm",
       "caughtNew": "Oh, a {fish}, {size} cm! First one ever",
@@ -115,11 +119,24 @@
       "busy": ["Put me down first, then I will go fishing :)))", "A bit busy, I will go fishing in a moment :)"],
       "fight": ["Big one! Keep clicking to reel it in", "This one is strong, click fast", "Tug of war, keep clicking"],
       "fightAuto": ["Big one! I'll reel it, click to help", "This one's big, pulling now"],
-      "full": ["The basket is full, sell some in Settings > Basket", "No room for more fish, sell some and I'll keep going"],
+      "full": [
+        "The basket is full, sell some in Settings > Basket",
+        "No room for more fish, sell some and I'll keep going"
+      ],
       "practice": ["Just a test cast, back in the pond you go", "Only a preview, so I let it go"],
       "remind": ["Pick Go fishing in the tray and I'll head out", "Send me fishing (tray > Go fishing)"],
       "snapped": ["The line snapped", "Snap! Lost it"],
-      "variants": { "albino": "albino", "gold": "golden", "moon": "moonlit", "snow": "snowy", "aurora": "aurora", "thunder": "thunderstruck", "heat": "sun-scorched", "fog": "misty", "wind": "windswept" },
+      "variants": {
+        "albino": "albino",
+        "gold": "golden",
+        "moon": "moonlit",
+        "snow": "snowy",
+        "aurora": "aurora",
+        "thunder": "thunderstruck",
+        "heat": "sun-scorched",
+        "fog": "misty",
+        "wind": "windswept"
+      },
       "mutations": {
         "mist": ["Whoa, purple mist over the pond", "Purple mist is out, let's go fishing"],
         "rainbow": ["A rainbow over the pond, so pretty", "Rainbow! Strange fish will show up"],
@@ -154,7 +171,20 @@
   "calendar": {
     "weekdays": ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
     "shortWeekdays": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
-    "months": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+    "months": [
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December"
+    ],
     "shortMonths": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
   },
   "occasions": {

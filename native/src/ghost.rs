@@ -59,8 +59,16 @@ pub struct Flight {
 pub fn ghost_at(flight: &Flight, targets: &[Point], t: f64) -> (f64, f64, f64) {
     let at = |u: f64| {
         let Flight { bounds, dir, phase } = *flight;
-        let from = if dir > 0.0 { bounds.left - WIDTH / 2.0 } else { bounds.right + WIDTH / 2.0 };
-        let to = if dir > 0.0 { bounds.right + WIDTH / 2.0 } else { bounds.left - WIDTH / 2.0 };
+        let from = if dir > 0.0 {
+            bounds.left - WIDTH / 2.0
+        } else {
+            bounds.right + WIDTH / 2.0
+        };
+        let to = if dir > 0.0 {
+            bounds.right + WIDTH / 2.0
+        } else {
+            bounds.left - WIDTH / 2.0
+        };
         let x = from + (to - from) * u;
         let high = bounds.top + MARGIN + HEIGHT / 2.0;
         let low = bounds.floor - MARGIN - HEIGHT / 2.0;
@@ -83,7 +91,11 @@ pub fn ghost_at(flight: &Flight, targets: &[Point], t: f64) -> (f64, f64, f64) {
     let here = at(t);
     let ahead = at(t + 0.004);
     let dx = (ahead.0 - here.0).abs();
-    let tilt = if dx > 0.0 { flight.dir * ((ahead.1 - here.1) / dx).atan() * 0.6 } else { 0.0 };
+    let tilt = if dx > 0.0 {
+        flight.dir * ((ahead.1 - here.1) / dx).atan() * 0.6
+    } else {
+        0.0
+    };
     (here.0, here.1, tilt.clamp(-MAX_TILT, MAX_TILT))
 }
 
@@ -98,7 +110,12 @@ impl Ghost {
     pub fn new(mut layer: Layer) -> Result<Self> {
         layer.set_visible(false)?;
         layer.set_opacity(OPACITY)?;
-        Ok(Self { layer, start: 0.0, flight: None, drawn: None })
+        Ok(Self {
+            layer,
+            start: 0.0,
+            flight: None,
+            drawn: None,
+        })
     }
 
     pub fn flying(&self) -> bool {
@@ -107,7 +124,11 @@ impl Ghost {
 
     /// Bắt đầu bay ngang `bounds`.
     pub fn fly(&mut self, bounds: Bounds, now: f64) -> Result<()> {
-        self.flight = Some(Flight { bounds, dir: if random() < 0.5 { 1.0 } else { -1.0 }, phase: random() * PI * 2.0 });
+        self.flight = Some(Flight {
+            bounds,
+            dir: if random() < 0.5 { 1.0 } else { -1.0 },
+            phase: random() * PI * 2.0,
+        });
         self.start = now;
         self.layer.set_visible(true)
     }
@@ -147,7 +168,8 @@ impl Ghost {
         let (x, y, tilt) = ghost_at(&flight, targets, t);
         let left = (x - WIDTH / 2.0).round();
         let top = (y - HEIGHT / 2.0).round();
-        self.layer.move_to((left * px).round() as f32, (top * px).round() as f32)?;
+        self.layer
+            .move_to((left * px).round() as f32, (top * px).round() as f32)?;
         // Như `rotate(tilt) scaleX(-dir)` của CSS quanh tâm con ma.
         let (cx, cy) = (w as f32 / 2.0, h as f32 / 2.0);
         let transform = Matrix3x2::translation(-cx, -cy)
@@ -163,10 +185,17 @@ impl Ghost {
 mod tests {
     use super::*;
 
-    const BOUNDS: Bounds = Bounds { left: 0.0, right: 1920.0, top: 0.0, floor: 1040.0 };
+    const BOUNDS: Bounds = Bounds {
+        left: 0.0,
+        right: 1920.0,
+        top: 0.0,
+        floor: 1040.0,
+    };
 
     fn samples(flight: &Flight, targets: &[Point], steps: usize) -> Vec<(f64, f64, f64)> {
-        (0..=steps).map(|i| ghost_at(flight, targets, i as f64 / steps as f64)).collect()
+        (0..=steps)
+            .map(|i| ghost_at(flight, targets, i as f64 / steps as f64))
+            .collect()
     }
 
     fn phases() -> impl Iterator<Item = f64> {
@@ -176,7 +205,11 @@ mod tests {
     #[test]
     fn bay_tu_ngoai_mep_nay_sang_ngoai_mep_kia() {
         for dir in [1.0, -1.0] {
-            let flight = Flight { bounds: BOUNDS, dir, phase: 1.0 };
+            let flight = Flight {
+                bounds: BOUNDS,
+                dir,
+                phase: 1.0,
+            };
             let (first, last) = (ghost_at(&flight, &[], 0.0), ghost_at(&flight, &[], 1.0));
             let outside = |x: f64| x + WIDTH / 2.0 <= BOUNDS.left || x - WIDTH / 2.0 >= BOUNDS.right;
             assert!(outside(first.0) && outside(last.0));
@@ -188,8 +221,18 @@ mod tests {
     fn luon_khap_chieu_cao_ma_khong_ra_ngoai_mep_tren_mep_duoi() {
         let half = HEIGHT / 2.0;
         for phase in phases() {
-            let ys: Vec<f64> =
-                samples(&Flight { bounds: BOUNDS, dir: 1.0, phase }, &[], 2000).iter().map(|p| p.1).collect();
+            let ys: Vec<f64> = samples(
+                &Flight {
+                    bounds: BOUNDS,
+                    dir: 1.0,
+                    phase,
+                },
+                &[],
+                2000,
+            )
+            .iter()
+            .map(|p| p.1)
+            .collect();
             let min = ys.iter().copied().fold(f64::INFINITY, f64::min);
             let max = ys.iter().copied().fold(0.0, f64::max);
             assert!(min - half >= BOUNDS.top, "phase {phase}: thò lên trên");
@@ -204,10 +247,24 @@ mod tests {
         let targets = [Point { x: 300.0, y: 980.0 }, Point { x: 1500.0, y: 420.0 }];
         for phase in phases() {
             for dir in [1.0, -1.0] {
-                let path = samples(&Flight { bounds: BOUNDS, dir, phase }, &targets, 2000);
+                let path = samples(
+                    &Flight {
+                        bounds: BOUNDS,
+                        dir,
+                        phase,
+                    },
+                    &targets,
+                    2000,
+                );
                 for target in &targets {
                     let near = (path.iter().copied())
-                        .reduce(|a, b| if (b.0 - target.x).abs() < (a.0 - target.x).abs() { b } else { a })
+                        .reduce(|a, b| {
+                            if (b.0 - target.x).abs() < (a.0 - target.x).abs() {
+                                b
+                            } else {
+                                a
+                            }
+                        })
                         .unwrap();
                     let off = near.1 - target.y;
                     assert!(off.abs() < 12.0, "phase {phase} dir {dir}: cách pet {off}px");
@@ -219,7 +276,15 @@ mod tests {
     #[test]
     fn bay_muot_khong_giat_nghieng_vua_phai() {
         let targets = [Point { x: 900.0, y: 980.0 }, Point { x: 960.0, y: 500.0 }];
-        let path = samples(&Flight { bounds: BOUNDS, dir: 1.0, phase: 2.0 }, &targets, 14 * 30);
+        let path = samples(
+            &Flight {
+                bounds: BOUNDS,
+                dir: 1.0,
+                phase: 2.0,
+            },
+            &targets,
+            14 * 30,
+        );
         for pair in path.windows(2) {
             assert!((pair[1].1 - pair[0].1).abs() < 40.0);
             assert!(pair[1].2.abs() <= 0.45 + 1e-9);

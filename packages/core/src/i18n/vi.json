@@ -119,7 +119,17 @@
       "practice": ["Câu thử thôi, thả về ao nhé", "Đang xem thử nên thả lại cho cá đi"],
       "remind": ["Bấm Đi câu cá ở khay để tui ra câu nha", "Gọi tui đi câu đi (khay > Đi câu cá)"],
       "snapped": ["Đứt dây rồi", "Phựt! Đứt dây mất rồi"],
-      "variants": { "albino": "bạch tạng", "gold": "vàng kim", "moon": "ánh trăng", "snow": "tuyết", "aurora": "cực quang", "thunder": "sấm sét", "heat": "nắng nóng", "fog": "sương mù", "wind": "gió" },
+      "variants": {
+        "albino": "bạch tạng",
+        "gold": "vàng kim",
+        "moon": "ánh trăng",
+        "snow": "tuyết",
+        "aurora": "cực quang",
+        "thunder": "sấm sét",
+        "heat": "nắng nóng",
+        "fog": "sương mù",
+        "wind": "gió"
+      },
       "mutations": {
         "mist": ["Ơ, ao nổi sương tím kìa", "Sương tím phủ ao rồi, ra câu thôi"],
         "rainbow": ["Cầu vồng bắc qua ao kìa, đẹp ghê", "Có cầu vồng! Cá lạ sắp ra đó"],
@@ -154,7 +164,20 @@
   "calendar": {
     "weekdays": ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"],
     "shortWeekdays": ["CN", "T2", "T3", "T4", "T5", "T6", "T7"],
-    "months": ["tháng 1", "tháng 2", "tháng 3", "tháng 4", "tháng 5", "tháng 6", "tháng 7", "tháng 8", "tháng 9", "tháng 10", "tháng 11", "tháng 12"],
+    "months": [
+      "tháng 1",
+      "tháng 2",
+      "tháng 3",
+      "tháng 4",
+      "tháng 5",
+      "tháng 6",
+      "tháng 7",
+      "tháng 8",
+      "tháng 9",
+      "tháng 10",
+      "tháng 11",
+      "tháng 12"
+    ],
     "shortMonths": ["th1", "th2", "th3", "th4", "th5", "th6", "th7", "th8", "th9", "th10", "th11", "th12"]
   },
   "occasions": {

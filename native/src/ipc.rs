@@ -56,7 +56,12 @@ impl Writer {
 pub enum Message {
     Connected(Writer),
     /// Gọi command; trả lời vào `writer`.
-    Call { id: u64, name: String, args: Value, writer: Writer },
+    Call {
+        id: u64,
+        name: String,
+        args: Value,
+        writer: Writer,
+    },
     /// Cửa sổ chat vừa đóng.
     ChatClosed,
     Disconnected,
@@ -80,7 +85,9 @@ struct Shared {
 
 impl Shared {
     fn running(&mut self) -> bool {
-        self.child.as_mut().is_some_and(|child| matches!(child.try_wait(), Ok(None)))
+        self.child
+            .as_mut()
+            .is_some_and(|child| matches!(child.try_wait(), Ok(None)))
     }
 
     /// Gửi ngay nếu tiến trình giao diện đang nối, chưa nối thì chờ lúc nối; chưa chạy thì chạy nếu `launch`.
@@ -137,7 +144,14 @@ impl Ipc {
                 std::thread::spawn(move || serve(stream, &expected, &tx, wake));
             }
         });
-        let shared = Shared { exe, env, writer: None, child: None, pending: Vec::new(), warm: Vec::new() };
+        let shared = Shared {
+            exe,
+            env,
+            writer: None,
+            child: None,
+            pending: Vec::new(),
+            warm: Vec::new(),
+        };
         Ok(Self(Arc::new(Mutex::new(shared))))
     }
 
@@ -237,7 +251,11 @@ fn token() -> String {
         .map(|i| {
             let mut hasher = RandomState::new().build_hasher();
             hasher.write_u64(i);
-            hasher.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos()));
+            hasher.write_u128(
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_nanos()),
+            );
             format!("{:016x}", hasher.finish())
         })
         .collect()
@@ -249,7 +267,10 @@ fn serve(stream: TcpStream, token: &str, tx: &Sender<Message>, wake: fn()) {
         return;
     };
     let mut lines = BufReader::new(read).lines();
-    let hello = lines.next().and_then(Result::ok).and_then(|line| serde_json::from_str::<Value>(&line).ok());
+    let hello = lines
+        .next()
+        .and_then(Result::ok)
+        .and_then(|line| serde_json::from_str::<Value>(&line).ok());
     if hello.as_ref().and_then(|h| h["hello"].as_str()) != Some(token) {
         log!("Kết nối giao diện sai mã, bỏ qua.");
         return;
@@ -269,7 +290,12 @@ fn serve(stream: TcpStream, token: &str, tx: &Sender<Message>, wake: fn()) {
             continue;
         };
         if let (Some(id), Some(name)) = (message["id"].as_u64(), message["call"].as_str()) {
-            send(Message::Call { id, name: name.to_owned(), args: message["args"].clone(), writer: writer.clone() });
+            send(Message::Call {
+                id,
+                name: name.to_owned(),
+                args: message["args"].clone(),
+                writer: writer.clone(),
+            });
         } else if message["closed"] == "chat" {
             send(Message::ChatClosed);
         }

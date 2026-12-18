@@ -32,18 +32,18 @@ Chủ repo duyệt bằng mắt ở **cỡ thật**. Không bao giờ báo "ổn
 
 Đồ vật mới phải cân với các số này. So bằng ảnh có pet đứng cạnh (`real.mjs`), không ước lượng.
 
-| Thứ | Cỡ |
-|---|---|
-| Pet (Boggo) | rộng thân ~60 px, cao ~45–64 px; ngồi ở `spot` |
-| Cả cảnh | 338×150 px: lề trái `LEFT` 38, lề phải `RIGHT` 40, trên mặt đất `ABOVE` 150 |
-| Ao | `POND_WIDTH` 220 × `POND_DEPTH` 28 px |
-| Ụ bờ phải | từ `right − 3` tới khoảng `right + 11`; đồ đứng ở độ cao mặt bờ phải nằm trọn trên đó |
-| Cây bên phải | gốc ở `right + TREE_GAP` (16) trên `floor`, tán không vượt mép phải khung |
-| Đồ trên bờ | cao tới khoảng 35–45 px trên mặt bờ (khung giếng 34 px + bờ gạch) |
-| Cần | gốc lùi `ROD_BACK` 24 sau mép ao, ngọn ra `ROD_REACH` 84 và cao `ROD_HEIGHT` 96 (khoảng 100 px trên đất) |
-| Cầu vồng | đỉnh `RAINBOW_HEIGHT` 60 px trên mặt nước, thấp hơn ngọn cần; 6 dải, mỗi dải dày đều 2 px |
-| Bóng cá | dài 7–41 px theo bóng 1–7 (`SHADOW_LENGTH`), tối đa 50 px |
-| Cá treo, cá văng | ô `FISH_CELL` 2 px (ô mịn 1 px), rộng tối đa 80 px (loài rộng nhất khoảng 40 cột) |
+| Thứ              | Cỡ                                                                                                       |
+| ---------------- | -------------------------------------------------------------------------------------------------------- |
+| Pet (Boggo)      | rộng thân ~60 px, cao ~45–64 px; ngồi ở `spot`                                                           |
+| Cả cảnh          | 338×150 px: lề trái `LEFT` 38, lề phải `RIGHT` 40, trên mặt đất `ABOVE` 150                              |
+| Ao               | `POND_WIDTH` 220 × `POND_DEPTH` 28 px                                                                    |
+| Ụ bờ phải        | từ `right − 3` tới khoảng `right + 11`; đồ đứng ở độ cao mặt bờ phải nằm trọn trên đó                    |
+| Cây bên phải     | gốc ở `right + TREE_GAP` (16) trên `floor`, tán không vượt mép phải khung                                |
+| Đồ trên bờ       | cao tới khoảng 35–45 px trên mặt bờ (khung giếng 34 px + bờ gạch)                                        |
+| Cần              | gốc lùi `ROD_BACK` 24 sau mép ao, ngọn ra `ROD_REACH` 84 và cao `ROD_HEIGHT` 96 (khoảng 100 px trên đất) |
+| Cầu vồng         | đỉnh `RAINBOW_HEIGHT` 60 px trên mặt nước, thấp hơn ngọn cần; 6 dải, mỗi dải dày đều 2 px                |
+| Bóng cá          | dài 7–41 px theo bóng 1–7 (`SHADOW_LENGTH`), tối đa 50 px                                                |
+| Cá treo, cá văng | ô `FISH_CELL` 2 px (ô mịn 1 px), rộng tối đa 80 px (loài rộng nhất khoảng 40 cột)                        |
 
 Hiệu ứng trên trời (cầu vồng, mây, trăng) không cao vượt ngọn cần, trừ cực quang và sao băng (vốn ở trên cao). Không
 tăng các hằng trên để có thêm chỗ vẽ: chủ repo không muốn góc câu to ra chiếm chỗ làm việc. Muốn nét hơn thì vẽ chi

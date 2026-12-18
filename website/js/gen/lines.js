@@ -4,8 +4,8 @@
  * `occasions`) trong `packages/core/src/i18n/vi.json`, `en.json`: giọng thân mật, không dùng emoji hay biểu tượng cảm xúc.
  * Mỗi cửa sổ (overlay, Cài đặt) gọi `setLang` khi đọc cài đặt và mỗi lần ngôn ngữ đổi.
  */
-import { fill, messages } from "./core.js";
-let lang = "vi";
+import { fill, messages } from '@tinyworld/core';
+let lang = 'vi';
 /** Đổi ngôn ngữ của mọi câu pet nói từ giờ trở đi. */
 export function setLang(next) {
     lang = next;
@@ -22,7 +22,7 @@ const degrees = (temperature) => `${Math.round(temperature)}°C`;
 /** Câu khi trời vừa đổi, kèm nhiệt độ nếu biết, ví dụ "Mưa rồi, 24°C". Nắng mà nóng thì kêu nóng. */
 export function skyLine(sky, temperature, warmth) {
     const pet = text().pet;
-    const line = sky === "sunny" && warmth === "hot" ? pet.sunnyHot : pet.sky[sky];
+    const line = sky === 'sunny' && warmth === 'hot' ? pet.sunnyHot : pet.sky[sky];
     if (temperature === null)
         return fill(pet.skyAlone, { text: line });
     return fill(pet.skyWithTemperature, { text: line, temperature: degrees(temperature) });
@@ -59,12 +59,16 @@ export function occasionText(occasion, inLang = lang) {
     const preset = occasion.preset ? presets[occasion.preset] : undefined;
     return preset ?? { name: occasion.name, message: occasion.message };
 }
-const pad = (n) => String(n).padStart(2, "0");
+const pad = (n) => String(n).padStart(2, '0');
 /** Một dòng thời tiết, ví dụ "Hà Nội: mưa, 27°C"; lấy không được thì là câu báo lỗi (`problem`). */
 export function weatherLine(weather) {
     const pet = text().pet;
     if (weather.sky && weather.temperature !== undefined) {
-        return fill(pet.place, { place: weather.place, sky: pet.skyNames[weather.sky], temperature: degrees(weather.temperature) });
+        return fill(pet.place, {
+            place: weather.place,
+            sky: pet.skyNames[weather.sky],
+            temperature: degrees(weather.temperature),
+        });
     }
     return weather.problem ?? `${weather.place}: ${pet.weatherUnknown}`;
 }
@@ -84,9 +88,9 @@ export function nowText(date, lunar, weather) {
             day: date.getDate(),
             shortMonth: calendar.shortMonths[date.getMonth()],
         }),
-        fill(pet.lunar, { day: lunar.day, month: lunar.month, leap: lunar.leap ? pet.leap : "" }),
+        fill(pet.lunar, { day: lunar.day, month: lunar.month, leap: lunar.leap ? pet.leap : '' }),
     ];
     if (weather)
         lines.push(weatherLine(weather));
-    return lines.join("\n");
+    return lines.join('\n');
 }

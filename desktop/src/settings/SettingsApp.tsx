@@ -1,19 +1,23 @@
-import { useEffect, useState } from "react";
-import { errorMessage, fill, messages, type Language, type Messages, type Settings } from "@tinyworld/core";
-import { api } from "../api";
-import { LangContext, guessLang } from "../i18n";
-import { listPacks, resolvePacks, setUserPets, type PackInfo } from "../sprites/sprites";
-import { ChatIcon, CubeIcon, GaugeIcon, GlobeIcon, InfoIcon, RunnerIcon, WindowsIcon } from "./icons";
-import { PetPicker } from "./PetPicker";
-import { PetPreview } from "./PetPreview";
-import { CornerDecor, HILL_SPOT, NightScene, PineDecor } from "./scenery";
-import { FishArea } from "./Fishing";
-import { AssistantSettings } from "./AssistantSettings";
-import { HealthSettings } from "./HealthSettings";
-import { Panels } from "./Panels";
-import { Toggle } from "./Toggle";
-import { UpdateCard, UpdateCheck, useUpdate } from "./Update";
-import { WorldSettings } from "./WorldSettings";
+import { useEffect, useState } from 'react';
+
+import { errorMessage, fill, messages, type Language, type Messages, type Settings } from '@tinyworld/core';
+
+import { api } from '../api';
+import { guessLang, LangContext } from '../i18n';
+import { listPacks, resolvePacks, setUserPets, type PackInfo } from '../sprites/sprites';
+import { AssistantSettings } from './AssistantSettings';
+import { FishArea } from './Fishing';
+import { HealthSettings } from './HealthSettings';
+import { ChatIcon, CubeIcon, GaugeIcon, GlobeIcon, InfoIcon, RunnerIcon, WindowsIcon } from './icons';
+import { Panels } from './Panels';
+import { PetPicker } from './PetPicker';
+import { PetPreview } from './PetPreview';
+import { HILL_SPOT } from './sceneGeometry';
+import { CornerDecor, NightScene, PineDecor } from './scenery';
+import { Toggle } from './Toggle';
+import { UpdateCard, UpdateCheck } from './Update';
+import { useUpdate } from './useUpdate';
+import { WorldSettings } from './WorldSettings';
 
 interface Option<T> {
   value: T;
@@ -25,23 +29,23 @@ const SIZES: Option<number>[] = [0.5, 0.75, 1, 1.5, 2].map((value) => ({
   label: `${value * 100}%`,
 }));
 
-const SPEEDS: { value: number; key: keyof Messages["settings"]["speeds"] }[] = [
-  { value: 0.5, key: "slow" },
-  { value: 1, key: "normal" },
-  { value: 1.5, key: "fast" },
+const SPEEDS: { value: number; key: keyof Messages['settings']['speeds'] }[] = [
+  { value: 0.5, key: 'slow' },
+  { value: 1, key: 'normal' },
+  { value: 1.5, key: 'fast' },
 ];
 
 /** `0` là theo nhịp màn hình. */
-const FPS: { value: number; key: keyof Messages["settings"]["fpsChoices"] }[] = [
-  { value: 30, key: "low" },
-  { value: 60, key: "high" },
-  { value: 0, key: "display" },
+const FPS: { value: number; key: keyof Messages['settings']['fpsChoices'] }[] = [
+  { value: 30, key: 'low' },
+  { value: 60, key: 'high' },
+  { value: 0, key: 'display' },
 ];
 
-const LANGUAGES: Language[] = ["auto", "vi", "en"];
+const LANGUAGES: Language[] = ['auto', 'vi', 'en'];
 
-type Tab = "pet" | "world" | "health" | "fishbook";
-const TABS: Tab[] = ["pet", "world", "health", "fishbook"];
+type Tab = 'pet' | 'world' | 'health' | 'fishbook';
+const TABS: Tab[] = ['pet', 'world', 'health', 'fishbook'];
 
 /** Dòng dưới tiêu đề: bản Release chỉ có số version, bản build khi push lên `main` kèm số lần chạy và commit. */
 function versionLabel(version: string, m: Messages): string {
@@ -57,7 +61,7 @@ export function SettingsApp() {
   const [autostart, setAutostart] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("pet");
+  const [tab, setTab] = useState<Tab>('pet');
   // Pack đóng gói sẵn và pet nhập; `null` tới lúc đọc xong pet nhập (trước đó pet nhập đang chọn bị coi là không còn).
   const [packs, setPacks] = useState<PackInfo[] | null>(null);
   const updater = useUpdate();
@@ -76,7 +80,7 @@ export function SettingsApp() {
     api
       .version()
       .then(setVersion)
-      .catch((e: unknown) => console.warn("Không đọc được version:", errorMessage(e)));
+      .catch((e: unknown) => console.warn('Không đọc được version:', errorMessage(e)));
   }, []);
 
   useEffect(() => {
@@ -86,7 +90,7 @@ export function SettingsApp() {
       api
         .listUserPets()
         .then(setUserPets)
-        .catch((e: unknown) => console.warn("Không đọc được pet nhập:", errorMessage(e)))
+        .catch((e: unknown) => console.warn('Không đọc được pet nhập:', errorMessage(e)))
         .finally(() => {
           if (alive) setPacks(listPacks());
         });
@@ -140,7 +144,7 @@ export function SettingsApp() {
           <NightScene />
           {settings && packs && (
             <PetPreview
-              key={`${pets[0]}:${shown?.version ?? ""}`}
+              key={`${pets[0]}:${shown?.version ?? ''}`}
               pet={pets[0] ?? null}
               footX={HILL_SPOT.x}
               footY={HILL_SPOT.y}
@@ -164,7 +168,7 @@ export function SettingsApp() {
                   type="button"
                   role="tab"
                   aria-selected={tab === id}
-                  className={tab === id ? "tab tab--active" : "tab"}
+                  className={tab === id ? 'tab tab--active' : 'tab'}
                   onClick={() => setTab(id)}
                 >
                   {m.settings.tabs[id]}
@@ -174,11 +178,11 @@ export function SettingsApp() {
             {/* Tab đã mở thì giữ lại (chỉ ẩn), tab chưa mở thì dựng sẵn lúc rảnh: chuyển tab không giật. */}
             <Panels ids={TABS} active={tab}>
               {(id) =>
-                id === "world" ? (
+                id === 'world' ? (
                   <WorldSettings settings={settings} onChange={update} />
-                ) : id === "health" ? (
+                ) : id === 'health' ? (
                   <HealthSettings settings={settings} onChange={update} />
-                ) : id === "fishbook" ? (
+                ) : id === 'fishbook' ? (
                   <FishArea />
                 ) : (
                   <>
@@ -190,12 +194,7 @@ export function SettingsApp() {
                         <CubeIcon />
                         {m.settings.size}
                       </h2>
-                      <Choices
-                        options={SIZES}
-                        value={settings.size}
-                        onChange={(size) => update({ size })}
-                        sparkle
-                      />
+                      <Choices options={SIZES} value={settings.size} onChange={(size) => update({ size })} sparkle />
                     </section>
                     <section className="field">
                       <h2 className="field__label">
@@ -304,7 +303,7 @@ function Choices<T extends number | string>({
   /** Chữ nhỏ hơn cho nút có chữ dài. */
   compact?: boolean;
 }) {
-  const className = ["choices", sparkle && "choices--sparkle", compact && "choices--compact"].filter(Boolean).join(" ");
+  const className = ['choices', sparkle && 'choices--sparkle', compact && 'choices--compact'].filter(Boolean).join(' ');
   return (
     <div className={className} role="radiogroup">
       {options.map((option) => {
@@ -315,7 +314,7 @@ function Choices<T extends number | string>({
             type="button"
             role="radio"
             aria-checked={active}
-            className={active ? "choice choice--active" : "choice"}
+            className={active ? 'choice choice--active' : 'choice'}
             onClick={() => onChange(option.value)}
           >
             {option.label}

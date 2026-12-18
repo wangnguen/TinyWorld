@@ -13,7 +13,10 @@ impl Rng {
     }
 
     /// Số thực trong [0, 1). Trùng tên với `Rng.next` của bản TS, không phải iterator.
-    #[allow(clippy::should_implement_trait)]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "This generator always returns a sample, with no end of sequence"
+    )]
     pub fn next(&mut self) -> f64 {
         self.state = self.state.wrapping_add(0x6d2b_79f5);
         let mut t = self.state;
@@ -60,7 +63,10 @@ mod tests {
     fn giong_het_ban_javascript() {
         // `new Rng(42)` trong packages/sim cho ra đúng các số này.
         let mut rng = Rng::new(42);
-        assert_eq!([rng.next(), rng.next(), rng.next()], [0.6011037519201636, 0.44829055899754167, 0.8524657934904099]);
+        assert_eq!(
+            [rng.next(), rng.next(), rng.next()],
+            [0.6011037519201636, 0.44829055899754167, 0.8524657934904099]
+        );
         // `seed >>> 0`: chỉ lấy 32 bit thấp, như `new Rng(Date.now())`.
         assert_eq!(Rng::new(1_760_000_000_123).state, 3_358_376_059);
     }

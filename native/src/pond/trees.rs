@@ -164,19 +164,32 @@ impl Pixels {
             }
         }
         for &(x, y) in &mine {
-            let n = hash(seed.wrapping_mul(31) ^ (x as u32).wrapping_mul(73_856_093) ^ (y as u32).wrapping_mul(19_349_663));
-            let border = [(-1, 0), (1, 0), (0, -1), (0, 1)].iter().any(|(dx, dy)| !inside(x + dx, y + dy));
+            let n =
+                hash(seed.wrapping_mul(31) ^ (x as u32).wrapping_mul(73_856_093) ^ (y as u32).wrapping_mul(19_349_663));
+            let border = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+                .iter()
+                .any(|(dx, dy)| !inside(x + dx, y + dy));
             let tone = if border {
                 // Giáp chùm phía sau thì chỉ tối đi, giáp khoảng trống mới là viền.
-                let behind = [(-1, 0), (1, 0), (0, -1), (0, 1)].iter().any(|(dx, dy)| !inside(x + dx, y + dy) && self.has(x + dx, y + dy));
-                if behind { leaves.dark } else { leaves.edge }
+                let behind = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+                    .iter()
+                    .any(|(dx, dy)| !inside(x + dx, y + dy) && self.has(x + dx, y + dy));
+                if behind {
+                    leaves.dark
+                } else {
+                    leaves.edge
+                }
             } else {
                 // Sáng tối theo hướng: trên trái sáng; pha ngẫu nhiên cho ra từng đốm lá.
                 let v = (-(x as f32 + 0.5 - cx) * 0.55 - (y as f32 + 0.5 - cy) * 0.85) / r + (n - 0.5) * 0.45;
                 if v > 0.38 {
                     leaves.light
                 } else if v > -0.3 {
-                    if n < 0.07 { leaves.light } else { leaves.mid }
+                    if n < 0.07 {
+                        leaves.light
+                    } else {
+                        leaves.mid
+                    }
                 } else {
                     leaves.dark
                 }
@@ -207,7 +220,9 @@ impl Pixels {
                     x1 += 1;
                     i += 1;
                 }
-                scene.canvas.fill_rect(x0 as f32, y as f32, (x1 - x0 + 1) as f32, 1.0, &brush);
+                scene
+                    .canvas
+                    .fill_rect(x0 as f32, y as f32, (x1 - x0 + 1) as f32, 1.0, &brush);
                 i += 1;
             }
         }
@@ -229,7 +244,13 @@ impl Scene<'_> {
         for (i, &(dx, dy, r)) in crown.iter().enumerate() {
             let i = i as u32;
             let sx = sway(self.now, i + seed, 0.7);
-            px.blob((top.0 + dx + sx).round(), (top.1 + dy).round(), r, tones[i as usize % tones.len()], seed + i * 17);
+            px.blob(
+                (top.0 + dx + sx).round(),
+                (top.1 + dy).round(),
+                r,
+                tones[i as usize % tones.len()],
+                seed + i * 17,
+            );
         }
     }
 
@@ -243,10 +264,34 @@ impl Scene<'_> {
         px.bough((top.0, top.1 + 4.0), (top.0 - 6.0, top.1 - 26.0), 2.0, 3.0, 1.5);
         px.wood_pass(SAKURA_BARK, 11);
         let pink = [
-            Leaves { edge: 0x8e3e62, dark: 0xd8709a, mid: 0xf2a2c2, light: 0xffd6e6 },
-            Leaves { edge: 0x8e3e62, dark: 0xe07ea6, mid: 0xf6b6d0, light: 0xfff0f6 },
+            Leaves {
+                edge: 0x8e3e62,
+                dark: 0xd8709a,
+                mid: 0xf2a2c2,
+                light: 0xffd6e6,
+            },
+            Leaves {
+                edge: 0x8e3e62,
+                dark: 0xe07ea6,
+                mid: 0xf6b6d0,
+                light: 0xfff0f6,
+            },
         ];
-        self.crown(&mut px, top, &[(-14.0, -24.0, 10.0), (2.0, -30.0, 11.0), (16.0, -22.0, 9.0), (-28.0, -14.0, 8.0), (-6.0, -16.0, 11.0), (12.0, -12.0, 8.0), (-20.0, -6.0, 7.0)], &pink, 3);
+        self.crown(
+            &mut px,
+            top,
+            &[
+                (-14.0, -24.0, 10.0),
+                (2.0, -30.0, 11.0),
+                (16.0, -22.0, 9.0),
+                (-28.0, -14.0, 8.0),
+                (-6.0, -16.0, 11.0),
+                (12.0, -12.0, 8.0),
+                (-20.0, -6.0, 7.0),
+            ],
+            &pink,
+            3,
+        );
         px.draw(self, self.light)
     }
 
@@ -259,11 +304,40 @@ impl Scene<'_> {
         px.bough(top, (top.0 + 10.0, top.1 - 18.0), -3.0, 3.0, 1.5);
         px.wood_pass(MAPLE_BARK, 23);
         let tones = [
-            Leaves { edge: 0x5a160c, dark: 0xa82a18, mid: 0xd8462a, light: 0xf28a4a },
-            Leaves { edge: 0x5a2a0c, dark: 0xc8601a, mid: 0xf0922e, light: 0xffc860 },
-            Leaves { edge: 0x5a160c, dark: 0xb8381e, mid: 0xe86030, light: 0xf8b050 },
+            Leaves {
+                edge: 0x5a160c,
+                dark: 0xa82a18,
+                mid: 0xd8462a,
+                light: 0xf28a4a,
+            },
+            Leaves {
+                edge: 0x5a2a0c,
+                dark: 0xc8601a,
+                mid: 0xf0922e,
+                light: 0xffc860,
+            },
+            Leaves {
+                edge: 0x5a160c,
+                dark: 0xb8381e,
+                mid: 0xe86030,
+                light: 0xf8b050,
+            },
         ];
-        self.crown(&mut px, top, &[(-14.0, -32.0, 11.0), (4.0, -34.0, 11.0), (-24.0, -20.0, 10.0), (13.0, -20.0, 9.0), (-5.0, -22.0, 12.0), (-15.0, -8.0, 9.0), (6.0, -8.0, 9.0)], &tones, 5);
+        self.crown(
+            &mut px,
+            top,
+            &[
+                (-14.0, -32.0, 11.0),
+                (4.0, -34.0, 11.0),
+                (-24.0, -20.0, 10.0),
+                (13.0, -20.0, 9.0),
+                (-5.0, -22.0, 12.0),
+                (-15.0, -8.0, 9.0),
+                (6.0, -8.0, 9.0),
+            ],
+            &tones,
+            5,
+        );
         px.draw(self, self.light)
     }
 
@@ -273,7 +347,13 @@ impl Scene<'_> {
         let trunk = px.trunk((x, floor), 62.0, -6.0, 8.0, 3.0);
         let at = |j: usize| trunk[j.min(trunk.len() - 1)];
         // (gốc trên thân, hướng, dài): mỗi cành rẽ thêm hai nhánh con, nhánh con rẽ tiếp một lần nữa.
-        for (j, ang, len, w) in [(30usize, -2.5f32, 26.0f32, 3.0f32), (44, -1.0, 11.0, 2.5), (52, -2.1, 20.0, 2.5), (61, -1.6, 14.0, 2.0), (20, -2.8, 14.0, 2.0)] {
+        for (j, ang, len, w) in [
+            (30usize, -2.5f32, 26.0f32, 3.0f32),
+            (44, -1.0, 11.0, 2.5),
+            (52, -2.1, 20.0, 2.5),
+            (61, -1.6, 14.0, 2.0),
+            (20, -2.8, 14.0, 2.0),
+        ] {
             branch(&mut px, at(j), ang, len, w, 2, j as u32);
         }
         px.wood_pass(DEAD_BARK, 31);
@@ -292,14 +372,35 @@ impl Scene<'_> {
         px.bough((top.0, top.1 + 8.0), (top.0 + 16.0, top.1 - 6.0), -3.0, 3.0, 1.5);
         px.wood_pass(JUNGLE_BARK, 41);
         let greens = [
-            Leaves { edge: 0x0e2e12, dark: 0x1e5a22, mid: 0x2e7e2e, light: 0x56a83e },
-            Leaves { edge: 0x0e2e12, dark: 0x24642a, mid: 0x3a8c34, light: 0x6ab84a },
+            Leaves {
+                edge: 0x0e2e12,
+                dark: 0x1e5a22,
+                mid: 0x2e7e2e,
+                light: 0x56a83e,
+            },
+            Leaves {
+                edge: 0x0e2e12,
+                dark: 0x24642a,
+                mid: 0x3a8c34,
+                light: 0x6ab84a,
+            },
         ];
-        let crown: [(f32, f32, f32); 8] =
-            [(-34.0, -14.0, 10.0), (-18.0, -22.0, 13.0), (2.0, -24.0, 13.0), (18.0, -16.0, 10.0), (-44.0, -4.0, 8.0), (-26.0, -6.0, 11.0), (-6.0, -8.0, 12.0), (12.0, -2.0, 9.0)];
+        let crown: [(f32, f32, f32); 8] = [
+            (-34.0, -14.0, 10.0),
+            (-18.0, -22.0, 13.0),
+            (2.0, -24.0, 13.0),
+            (18.0, -16.0, 10.0),
+            (-44.0, -4.0, 8.0),
+            (-26.0, -6.0, 11.0),
+            (-6.0, -8.0, 12.0),
+            (12.0, -2.0, 9.0),
+        ];
         self.crown(&mut px, top, &crown, &greens, 7);
         // Dây leo rủ từ tán xuống, lắc nhẹ phần đuôi.
-        for (i, (vx, len)) in [(-40.0, 40.0), (-28.0, 54.0), (-16.0, 34.0), (-4.0, 46.0)].into_iter().enumerate() {
+        for (i, (vx, len)) in [(-40.0, 40.0), (-28.0, 54.0), (-16.0, 34.0), (-4.0, 46.0)]
+            .into_iter()
+            .enumerate()
+        {
             for j in 0..len as i32 {
                 let k = j as f32 / len;
                 let s = ((self.now * 0.8 + i as f32).sin() * 2.0 * k).round();
@@ -357,7 +458,13 @@ impl Scene<'_> {
         }
         // Chùm quả dưới gốc tàu lá: quả sáng ở trên trái, tối ở dưới phải.
         let (tx, ty) = (top.0.round() as i32, top.1.round() as i32);
-        for (dx, dy, hex) in [(-2, 2, 0xa8643a), (0, 3, 0x8a4a2a), (2, 2, 0x8a4a2a), (-1, 4, 0x6a3420), (1, 4, 0x5a2c1a)] {
+        for (dx, dy, hex) in [
+            (-2, 2, 0xa8643a),
+            (0, 3, 0x8a4a2a),
+            (2, 2, 0x8a4a2a),
+            (-1, 4, 0x6a3420),
+            (1, 4, 0x5a2c1a),
+        ] {
             px.set(tx + dx, ty + dy, hex);
         }
         px.draw(self, self.light)
@@ -384,12 +491,28 @@ fn frond(px: &mut Pixels, top: (f32, f32), end: (f32, f32), lift: f32, leaves: L
         n += 1;
         let (ix, iy) = at;
         // Lá chét: nghiêng theo hướng tàu; tàu dựng đứng thì xoè hai bên.
-        let out = if dx.abs() < 5.0 { if n % 2 == 0 { 1 } else { -1 } } else if dx < 0.0 { -1 } else { 1 };
+        let out = if dx.abs() < 5.0 {
+            if n % 2 == 0 {
+                1
+            } else {
+                -1
+            }
+        } else if dx < 0.0 {
+            -1
+        } else {
+            1
+        };
         if n > 2 && n % 3 != 0 {
             let jag = hash(seed.wrapping_mul(131) ^ (n as u32).wrapping_mul(7919));
             let len = ((1.0 + 4.0 * (1.0 - k)) * (0.75 + 0.5 * jag)).round().max(1.0) as i32;
             for j in 1..=len {
-                let tone = if j == len && len >= 3 { leaves.edge } else if j * 2 <= len { leaves.mid } else { leaves.dark };
+                let tone = if j == len && len >= 3 {
+                    leaves.edge
+                } else if j * 2 <= len {
+                    leaves.mid
+                } else {
+                    leaves.dark
+                };
                 let x = ix + (j / 2) * out;
                 if !px.has(x, iy + j) || tone != leaves.edge {
                     px.set(x, iy + j, tone);
@@ -411,15 +534,66 @@ fn branch(px: &mut Pixels, from: (f32, f32), ang: f32, len: f32, w: f32, depth: 
     }
     let tip = points[points.len() - 1];
     let mid = points[points.len() / 2 + 1];
-    branch(px, tip, ang - 0.5 - hash(seed + 1) * 0.3, len * 0.55, (w * 0.6).max(1.0), depth - 1, seed * 3 + 1);
-    branch(px, mid, ang + 0.6 + hash(seed + 2) * 0.3, len * 0.5, (w * 0.5).max(1.0), depth - 1, seed * 3 + 2);
+    branch(
+        px,
+        tip,
+        ang - 0.5 - hash(seed + 1) * 0.3,
+        len * 0.55,
+        (w * 0.6).max(1.0),
+        depth - 1,
+        seed * 3 + 1,
+    );
+    branch(
+        px,
+        mid,
+        ang + 0.6 + hash(seed + 2) * 0.3,
+        len * 0.5,
+        (w * 0.5).max(1.0),
+        depth - 1,
+        seed * 3 + 2,
+    );
 }
 
-const SAKURA_BARK: Bark = Bark { edge: 0x2a1610, dark: 0x4a2a20, mid: 0x6a4434, light: 0x8a624c };
-const MAPLE_BARK: Bark = Bark { edge: 0x24160c, dark: 0x3e2818, mid: 0x5a3a26, light: 0x7a5636 };
-const DEAD_BARK: Bark = Bark { edge: 0x16121a, dark: 0x3a3442, mid: 0x564e5e, light: 0x7a7284 };
-const JUNGLE_BARK: Bark = Bark { edge: 0x1a1008, dark: 0x3e2a16, mid: 0x5a3e22, light: 0x7e5a34 };
-const PALM_BARK: Bark = Bark { edge: 0x3a2410, dark: 0x6a4626, mid: 0x9a6a3a, light: 0xbe8e56 };
+const SAKURA_BARK: Bark = Bark {
+    edge: 0x2a1610,
+    dark: 0x4a2a20,
+    mid: 0x6a4434,
+    light: 0x8a624c,
+};
+const MAPLE_BARK: Bark = Bark {
+    edge: 0x24160c,
+    dark: 0x3e2818,
+    mid: 0x5a3a26,
+    light: 0x7a5636,
+};
+const DEAD_BARK: Bark = Bark {
+    edge: 0x16121a,
+    dark: 0x3a3442,
+    mid: 0x564e5e,
+    light: 0x7a7284,
+};
+const JUNGLE_BARK: Bark = Bark {
+    edge: 0x1a1008,
+    dark: 0x3e2a16,
+    mid: 0x5a3e22,
+    light: 0x7e5a34,
+};
+const PALM_BARK: Bark = Bark {
+    edge: 0x3a2410,
+    dark: 0x6a4626,
+    mid: 0x9a6a3a,
+    light: 0xbe8e56,
+};
 /// Lá cọ: tàu phía trước, tàu phía sau (tối hơn cho có chiều sâu).
-const PALM_FRONT: Leaves = Leaves { edge: 0x1e4a26, dark: 0x2e6a34, mid: 0x4a8c40, light: 0x78b85c };
-const PALM_BACK: Leaves = Leaves { edge: 0x183c20, dark: 0x245a2c, mid: 0x3a7636, light: 0x5a9a4a };
+const PALM_FRONT: Leaves = Leaves {
+    edge: 0x1e4a26,
+    dark: 0x2e6a34,
+    mid: 0x4a8c40,
+    light: 0x78b85c,
+};
+const PALM_BACK: Leaves = Leaves {
+    edge: 0x183c20,
+    dark: 0x245a2c,
+    mid: 0x3a7636,
+    light: 0x5a9a4a,
+};

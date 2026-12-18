@@ -159,7 +159,8 @@ pub struct Stretch {
 /// Các quãng thời tiết trong giờ `hour` ngày `year-month-day` (giờ địa phương), theo thứ tự thời gian.
 pub fn stretches(year: i32, month: u32, day: u32, hour: u32) -> [Stretch; 5] {
     std::array::from_fn(|i| {
-        let seed = (((i64::from(year) * 13 + i64::from(month)) * 32 + i64::from(day)) * 24 + i64::from(hour)) * 8 + i as i64;
+        let seed =
+            (((i64::from(year) * 13 + i64::from(month)) * 32 + i64::from(day)) * 24 + i64::from(hour)) * 8 + i as i64;
         let mut state = seed as u64 ^ SALT;
         let mut next = || {
             state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
@@ -170,7 +171,11 @@ pub fn stretches(year: i32, month: u32, day: u32, hour: u32) -> [Stretch; 5] {
         };
         let kinds: &[Weather] = if i % 2 == 0 { &Weather::NIGHT } else { &Weather::DAY };
         let weather = kinds[((next() * kinds.len() as f64) as usize).min(kinds.len() - 1)];
-        Stretch { weather, start: BOUNDS[i], end: BOUNDS[i + 1] }
+        Stretch {
+            weather,
+            start: BOUNDS[i],
+            end: BOUNDS[i + 1],
+        }
     })
 }
 
@@ -212,8 +217,16 @@ mod tests {
             assert!((share(w) - 1.0 / 12.0).abs() < 0.01, "{w:?} {}", share(w));
         }
         // Kiểu chỉ ban ngày (2 trên 5 quãng) hay chỉ ban đêm (3 trên 5 quãng).
-        assert!((share(Weather::Rainbow) - 0.4 / 12.0).abs() < 0.008, "{}", share(Weather::Rainbow));
-        assert!((share(Weather::Meteor) - 0.6 / 12.0).abs() < 0.008, "{}", share(Weather::Meteor));
+        assert!(
+            (share(Weather::Rainbow) - 0.4 / 12.0).abs() < 0.008,
+            "{}",
+            share(Weather::Rainbow)
+        );
+        assert!(
+            (share(Weather::Meteor) - 0.6 / 12.0).abs() < 0.008,
+            "{}",
+            share(Weather::Meteor)
+        );
         assert_eq!(seen.len(), Weather::ALL.len());
     }
 

@@ -3,13 +3,13 @@
 Thư mục này chứa **file gốc** của logo và hình nhân vật. Không sửa trực tiếp icon hay sprite đã tạo
 ra; thay file gốc ở đây rồi chạy lại lệnh tạo.
 
-| File | Dùng cho |
-|---|---|
-| `icon.png` | Logo TinyWorld nền trong suốt: pet màu kem ôm hành tinh xanh, có mầm cây; dùng cho app, tray, setup và portable |
-| `branding/logo-prompt.txt` | Prompt gốc để tạo logo bằng imagegen |
-| `sprites/<pack>/` | Sprite pack chạy trong app: `pet.json` + ảnh WebP, do `scripts/prepare-sprites.mjs` tạo ra |
-| `sprite-sources/` | Bốn sheet tư thế, prompt của Boggo và trang xem animation ([README](sprite-sources/README.md)) |
-| `pet-imports/` | Cách nhập pet từ Petdex vào bản cài; hiện không kèm pet nhập nào ([README](pet-imports/README.md)) |
+| File                       | Dùng cho                                                                                                        |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `icon.png`                 | Logo TinyWorld nền trong suốt: pet màu kem ôm hành tinh xanh, có mầm cây; dùng cho app, tray, setup và portable |
+| `branding/logo-prompt.txt` | Prompt gốc để tạo logo bằng imagegen                                                                            |
+| `sprites/<pack>/`          | Sprite pack chạy trong app: `pet.json` + ảnh WebP, do `scripts/prepare-sprites.mjs` tạo ra                      |
+| `sprite-sources/`          | Bốn sheet tư thế, prompt của Boggo và trang xem animation ([README](sprite-sources/README.md))                  |
+| `pet-imports/`             | Cách nhập pet từ Petdex vào bản cài; hiện không kèm pet nhập nào ([README](pet-imports/README.md))              |
 
 ## Sprite pack
 
@@ -76,27 +76,27 @@ Nhiều animation chung một sheet thì dùng `row` (như pet nhập):
 "walk": { "image": "atlas.webp", "row": 1, "frames": 4, "fps": 8 }
 ```
 
-| Trường | Bắt buộc | Mặc định | Ý nghĩa |
-|---|---|---|---|
-| `frameWidth`, `frameHeight` | có | | Kích thước một frame (pixel của ảnh gốc) |
-| `name` | | `"pet"` | Tên hiển thị |
-| `scale` | | `2` | Tỉ lệ vẽ ở cỡ 100%: frame 192×192 với scale 0.5 thành 96×96 CSS pixel |
-| `pixelArt` | | `true` | Phóng to kiểu pixel art, không làm mờ. Hình vẽ mượt thì đặt `false` |
-| `facing` | | `"right"` | Hướng nhân vật nhìn trong ảnh gốc; đi ngược hướng thì app tự lật |
-| `anchor` | | giữa mép dưới frame | Điểm chân nhân vật trong frame. Frame có khoảng trống dưới chân thì giảm `y` cho pet chạm đất |
-| `mouthY` | | tự đoán | Hàng pixel của miệng ở frame đầu của `idle`: lúc trời lạnh pet thở ra khói từ mép mặt ở hàng này. Không ghi thì app lấy chỗ nhô ra trước nhất của phần mặt, dễ nhầm với tay, mũ, tai nghe |
-| `animations` | có | | Mỗi animation của engine ứng với một ảnh |
+| Trường                      | Bắt buộc | Mặc định            | Ý nghĩa                                                                                                                                                                                   |
+| --------------------------- | -------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `frameWidth`, `frameHeight` | có       |                     | Kích thước một frame (pixel của ảnh gốc)                                                                                                                                                  |
+| `name`                      |          | `"pet"`             | Tên hiển thị                                                                                                                                                                              |
+| `scale`                     |          | `2`                 | Tỉ lệ vẽ ở cỡ 100%: frame 192×192 với scale 0.5 thành 96×96 CSS pixel                                                                                                                     |
+| `pixelArt`                  |          | `true`              | Phóng to kiểu pixel art, không làm mờ. Hình vẽ mượt thì đặt `false`                                                                                                                       |
+| `facing`                    |          | `"right"`           | Hướng nhân vật nhìn trong ảnh gốc; đi ngược hướng thì app tự lật                                                                                                                          |
+| `anchor`                    |          | giữa mép dưới frame | Điểm chân nhân vật trong frame. Frame có khoảng trống dưới chân thì giảm `y` cho pet chạm đất                                                                                             |
+| `mouthY`                    |          | tự đoán             | Hàng pixel của miệng ở frame đầu của `idle`: lúc trời lạnh pet thở ra khói từ mép mặt ở hàng này. Không ghi thì app lấy chỗ nhô ra trước nhất của phần mặt, dễ nhầm với tay, mũ, tai nghe |
+| `animations`                | có       |                     | Mỗi animation của engine ứng với một ảnh                                                                                                                                                  |
 
 Mỗi animation:
 
-| Trường | Bắt buộc | Mặc định | Ý nghĩa |
-|---|---|---|---|
-| `image` | có | | File ảnh (PNG/WebP), đường dẫn tương đối so với `pet.json`. Không phân biệt hoa thường |
-| `fps` | có | | Tốc độ animation (0.5–60) |
-| `frames` | | hết ảnh | Số frame. Bỏ trống thì lấy hết các frame từ `start` tới cuối ảnh |
-| `start` | | `0` | Frame bắt đầu, đếm từ trái sang phải rồi xuống hàng |
-| `row` | | `0` | Hàng bắt đầu, khi nhiều animation nằm chung một sheet |
-| `loop` | | `true` | `false`: chạy một lần rồi dừng ở frame cuối |
+| Trường   | Bắt buộc | Mặc định | Ý nghĩa                                                                                |
+| -------- | -------- | -------- | -------------------------------------------------------------------------------------- |
+| `image`  | có       |          | File ảnh (PNG/WebP), đường dẫn tương đối so với `pet.json`. Không phân biệt hoa thường |
+| `fps`    | có       |          | Tốc độ animation (0.5–60)                                                              |
+| `frames` |          | hết ảnh  | Số frame. Bỏ trống thì lấy hết các frame từ `start` tới cuối ảnh                       |
+| `start`  |          | `0`      | Frame bắt đầu, đếm từ trái sang phải rồi xuống hàng                                    |
+| `row`    |          | `0`      | Hàng bắt đầu, khi nhiều animation nằm chung một sheet                                  |
+| `loop`   |          | `true`   | `false`: chạy một lần rồi dừng ở frame cuối                                            |
 
 Tên animation engine dùng: `idle` (bắt buộc), `walk`, `run`, `sleep`, `dragged` (bị nhấc lên),
 `fall`, `land` (vừa tiếp đất), `react` (bị click), `dizzy` (choáng khi rơi từ cao), `climb` (leo cạnh
@@ -104,14 +104,14 @@ cửa sổ, mặt quay vào tường, tay chạm mép frame phía trước), `pe
 giữa cửa sổ: đúng 4 frame lấy đà, bay, chạm chân, đứng dậy; app tự chọn frame theo cú nhảy nên `fps`
 không dùng tới). Pack thiếu animation vẫn chạy được, animation thiếu được thay như sau:
 
-| Thiếu | Dùng thay |
-|---|---|
-| `walk` / `run` | cái còn lại trong hai cái, không có thì `idle` |
+| Thiếu              | Dùng thay                                      |
+| ------------------ | ---------------------------------------------- |
+| `walk` / `run`     | cái còn lại trong hai cái, không có thì `idle` |
 | `dragged` / `fall` | cái còn lại trong hai cái, không có thì `idle` |
-| `climb` | `dragged`, không có thì `idle` |
-| `jump` | `react` |
-| `sleep`, `dizzy` | đứng yên ở frame đầu của `idle` |
-| khác | `idle` |
+| `climb`            | `dragged`, không có thì `idle`                 |
+| `jump`             | `react`                                        |
+| `sleep`, `dizzy`   | đứng yên ở frame đầu của `idle`                |
+| khác               | `idle`                                         |
 
 Lúc leo, app đặt pet cách tường đúng khoảng từ điểm chân tới pixel xa nhất về phía trước trong
 `climb`, nên tay nhân vật chạm vào cạnh cửa sổ.

@@ -18,7 +18,9 @@ pub fn due_at(when: When, now: &Zoned) -> Option<i64> {
         When::At { hour, minute } => {
             let mut date = now.date();
             let at = |date: jiff::civil::Date| {
-                date.at(hour as i8, minute as i8, 0, 0).to_zoned(now.time_zone().clone()).ok()
+                date.at(hour as i8, minute as i8, 0, 0)
+                    .to_zoned(now.time_zone().clone())
+                    .ok()
             };
             if at(date)?.timestamp() <= now.timestamp() {
                 date = date.tomorrow().ok()?;
@@ -136,7 +138,12 @@ mod tests {
     fn late_alarms_say_the_clock() {
         let now = at("2026-12-09T10:15:00");
         let ms = now.timestamp().as_millisecond();
-        let alarm = |at: i64, text: &str| Alarm { id: "a".into(), at, text: text.into(), created: 0 };
+        let alarm = |at: i64, text: &str| Alarm {
+            id: "a".into(),
+            at,
+            text: text.into(),
+            created: 0,
+        };
         assert!(!due_line(&alarm(ms - 1000, "họp"), &now, Lang::En).contains("10:"));
         assert!(due_line(&alarm(ms - 3_600_000, "họp"), &now, Lang::En).contains("09:15"));
     }

@@ -8,8 +8,15 @@ fn main() {
         eprintln!("tinyworld-native: không có thư mục APPDATA");
         std::process::exit(1);
     };
-    let ui_exe = std::env::current_exe().ok().map(|exe| exe.with_file_name("tinyworld.exe")).filter(|exe| exe.exists());
-    let config = tinyworld_native::Config { version: env!("CARGO_PKG_VERSION").to_owned(), data_dir, ui_exe };
+    let ui_exe = std::env::current_exe()
+        .ok()
+        .map(|exe| exe.with_file_name("tinyworld.exe"))
+        .filter(|exe| exe.exists());
+    let config = tinyworld_native::Config {
+        version: env!("CARGO_PKG_VERSION").to_owned(),
+        data_dir,
+        ui_exe,
+    };
     if let Err(err) = tinyworld_native::run(config) {
         eprintln!("tinyworld-native: {err:#}");
         std::process::exit(1);

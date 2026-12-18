@@ -33,7 +33,14 @@ pub fn set_small_icon(window: &WebviewWindow) {
     // giải phóng handle, gọi nhiều lần cũng không rò. `hwnd` là cửa sổ còn sống của app.
     unsafe {
         let resource = WINDOWS_APP_ICON_RESOURCE_ID as usize as *const u16;
-        let icon = LoadImageW(GetModuleHandleW(std::ptr::null()), resource, IMAGE_ICON, size, size, LR_SHARED);
+        let icon = LoadImageW(
+            GetModuleHandleW(std::ptr::null()),
+            resource,
+            IMAGE_ICON,
+            size,
+            size,
+            LR_SHARED,
+        );
         if !icon.is_null() {
             SendMessageW(hwnd.0 as _, WM_SETICON, ICON_SMALL as usize, icon as isize);
         }

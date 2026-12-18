@@ -82,9 +82,18 @@ const FADE_SECONDS: f32 = 0.15;
 /// Một dòng của tờ giấy (Markdown đã rút gọn).
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Line {
-    Text { text: Inline, bold: bool, muted: bool, indent: u8 },
+    Text {
+        text: Inline,
+        bold: bool,
+        muted: bool,
+        indent: u8,
+    },
     /// Ô tích ở dòng `source` (đếm từ 0) của chữ gốc.
-    Check { text: Inline, done: bool, source: usize },
+    Check {
+        text: Inline,
+        done: bool,
+        source: usize,
+    },
     Image(String),
     /// Bảng: hàng đầu là tiêu đề, mọi hàng cùng số ô.
     Table(Vec<Vec<Inline>>),
@@ -119,7 +128,12 @@ fn lines_of(markdown: &str) -> Vec<Line> {
             continue;
         }
         if fence {
-            out.push(Line::Text { text: Inline::text(raw), bold: false, muted: true, indent: 0 });
+            out.push(Line::Text {
+                text: Inline::text(raw),
+                bold: false,
+                muted: true,
+                indent: 0,
+            });
             continue;
         }
         if is_table_rule(trimmed) {
@@ -128,12 +142,18 @@ fn lines_of(markdown: &str) -> Vec<Line> {
         // Bảng: dòng `| a | b |` ngay trên dòng `|---|---|`. Vẽ thành bảng như cửa sổ Ghi chú, kể cả bảng to có từ trước
         // (ô sửa chỉ không cho tạo bảng to hơn giới hạn).
         if trimmed.starts_with('|') && raws.get(i + 1).is_some_and(|next| is_table_rule(next.trim())) {
-            let end = raws[i + 2..].iter().position(|r| !r.trim().starts_with('|')).map_or(raws.len(), |n| i + 2 + n);
+            let end = raws[i + 2..]
+                .iter()
+                .position(|r| !r.trim().starts_with('|'))
+                .map_or(raws.len(), |n| i + 2 + n);
             let columns = table_cells(trimmed).len();
             let rows = std::iter::once(trimmed)
                 .chain(raws[i + 2..end].iter().map(|r| r.trim()))
                 .map(|row| {
-                    let mut cells: Vec<Inline> = table_cells(row).into_iter().map(|cell| Inline::parse("", cell)).collect();
+                    let mut cells: Vec<Inline> = table_cells(row)
+                        .into_iter()
+                        .map(|cell| Inline::parse("", cell))
+                        .collect();
                     cells.resize(columns, Inline::default());
                     cells
                 })
@@ -142,23 +162,59 @@ fn lines_of(markdown: &str) -> Vec<Line> {
             skip_to = end;
             continue;
         }
-        let indent = u8::try_from((raw.len() - raw.trim_start().len()) / 2).unwrap_or(0).min(3);
+        let indent = u8::try_from((raw.len() - raw.trim_start().len()) / 2)
+            .unwrap_or(0)
+            .min(3);
         let mut line = if trimmed.is_empty() || is_rule(trimmed) {
             Line::Gap
         } else if let Some((done, text)) = check_item(raw) {
-            Line::Check { text: Inline::parse("", text), done, source: i }
+            Line::Check {
+                text: Inline::parse("", text),
+                done,
+                source: i,
+            }
         } else if let Some(text) = heading(trimmed) {
-            Line::Text { text: Inline::parse("", text), bold: true, muted: false, indent: 0 }
+            Line::Text {
+                text: Inline::parse("", text),
+                bold: true,
+                muted: false,
+                indent: 0,
+            }
         } else if let Some(text) = ["- ", "* ", "+ "].iter().find_map(|b| trimmed.strip_prefix(b)) {
-            Line::Text { text: Inline::parse("• ", text), bold: false, muted: false, indent }
+            Line::Text {
+                text: Inline::parse("• ", text),
+                bold: false,
+                muted: false,
+                indent,
+            }
         } else if let Some((n, text)) = ordered(trimmed) {
-            Line::Text { text: Inline::parse(&format!("{n}. "), text), bold: false, muted: false, indent }
+            Line::Text {
+                text: Inline::parse(&format!("{n}. "), text),
+                bold: false,
+                muted: false,
+                indent,
+            }
         } else if let Some(text) = trimmed.strip_prefix('>') {
-            Line::Text { text: Inline::parse("", text.trim_start()), bold: false, muted: true, indent: 0 }
+            Line::Text {
+                text: Inline::parse("", text.trim_start()),
+                bold: false,
+                muted: true,
+                indent: 0,
+            }
         } else if trimmed.starts_with('|') {
-            Line::Text { text: Inline::parse("", &table_cells(trimmed).join("  ·  ")), bold: false, muted: false, indent: 0 }
+            Line::Text {
+                text: Inline::parse("", &table_cells(trimmed).join("  ·  ")),
+                bold: false,
+                muted: false,
+                indent: 0,
+            }
         } else {
-            Line::Text { text: Inline::parse("", trimmed), bold: false, muted: false, indent: 0 }
+            Line::Text {
+                text: Inline::parse("", trimmed),
+                bold: false,
+                muted: false,
+                indent: 0,
+            }
         };
         let images = match &mut line {
             Line::Text { text, .. } | Line::Check { text, .. } => std::mem::take(&mut text.images),
@@ -196,7 +252,11 @@ fn is_table_rule(line: &str) -> bool {
 /// chia ô; để nguyên cho `Inline::parse` bỏ dấu `\`.
 fn table_cells(line: &str) -> Vec<&str> {
     let inner = line.trim().strip_prefix('|').unwrap_or(line);
-    let inner = if inner.ends_with('|') && !inner.ends_with("\\|") { &inner[..inner.len() - 1] } else { inner };
+    let inner = if inner.ends_with('|') && !inner.ends_with("\\|") {
+        &inner[..inner.len() - 1]
+    } else {
+        inner
+    };
     let mut cells = Vec::new();
     let mut start = 0;
     let mut escaped = false;
@@ -219,7 +279,10 @@ fn table_cells(line: &str) -> Vec<&str> {
 
 fn heading(line: &str) -> Option<&str> {
     let hashes = line.chars().take_while(|&c| c == '#').count();
-    (1..=6).contains(&hashes).then(|| line[hashes..].strip_prefix(' ')).flatten()
+    (1..=6)
+        .contains(&hashes)
+        .then(|| line[hashes..].strip_prefix(' '))
+        .flatten()
 }
 
 fn ordered(line: &str) -> Option<(&str, &str)> {
@@ -263,7 +326,10 @@ struct Inline {
 
 impl Inline {
     fn text(value: &str) -> Self {
-        Self { value: value.to_owned(), ..Self::default() }
+        Self {
+            value: value.to_owned(),
+            ..Self::default()
+        }
     }
 
     fn parse(prefix: &str, markdown: &str) -> Self {
@@ -293,7 +359,11 @@ impl Inline {
                     let start = position;
                     out.value.push_str(&text);
                     position += text.encode_utf16().count() as u32;
-                    out.styles.push(Span { start, end: position, style: Style::Code });
+                    out.styles.push(Span {
+                        start,
+                        end: position,
+                        style: Style::Code,
+                    });
                 }
                 Event::Start(Tag::Link { dest_url, .. })
                     if dest_url.starts_with("https://") || dest_url.starts_with("http://") =>
@@ -302,7 +372,11 @@ impl Inline {
                 }
                 Event::End(TagEnd::Link) => {
                     if let Some((start, url)) = link.take().filter(|(start, _)| *start < position) {
-                        out.links.push(Link { start, end: position, url });
+                        out.links.push(Link {
+                            start,
+                            end: position,
+                            url,
+                        });
                     }
                 }
                 Event::Start(Tag::Image { dest_url, .. }) if is_note_image_reference(&dest_url) => {
@@ -323,7 +397,10 @@ impl Inline {
     /// Đặt kiểu chữ (đậm, nghiêng, gạch, code) lên `layout` dàn từ `value`.
     fn apply_styles(&self, layout: &IDWriteTextLayout) -> Result<()> {
         for span in &self.styles {
-            let range = DWRITE_TEXT_RANGE { startPosition: span.start, length: span.end - span.start };
+            let range = DWRITE_TEXT_RANGE {
+                startPosition: span.start,
+                length: span.end - span.start,
+            };
             unsafe {
                 match span.style {
                     Style::Bold => layout.SetFontWeight(DWRITE_FONT_WEIGHT_BOLD, range)?,
@@ -368,11 +445,22 @@ impl Row {
         let (layout, _, height) = gfx.layout(&text.value, format, (width * px) as f32)?;
         // Kiểu chữ trước khi đo lại chiều cao: chữ đậm, chữ code rộng hơn có thể xuống dòng khác.
         text.apply_styles(&layout)?;
-        let height = if text.styles.is_empty() { height } else { measured_height(&layout)? };
+        let height = if text.styles.is_empty() {
+            height
+        } else {
+            measured_height(&layout)?
+        };
         for link in &text.links {
             unsafe { layout.SetUnderline(true, link.range())? };
         }
-        Ok(Self { x, y, height: f64::from(height) / px, layout: Some(layout), links: text.links.clone(), ..Self::default() })
+        Ok(Self {
+            x,
+            y,
+            height: f64::from(height) / px,
+            layout: Some(layout),
+            links: text.links.clone(),
+            ..Self::default()
+        })
     }
 }
 
@@ -385,7 +473,10 @@ fn measured_height(layout: &IDWriteTextLayout) -> Result<f32> {
 
 impl Link {
     fn range(&self) -> DWRITE_TEXT_RANGE {
-        DWRITE_TEXT_RANGE { startPosition: self.start, length: self.end - self.start }
+        DWRITE_TEXT_RANGE {
+            startPosition: self.start,
+            length: self.end - self.start,
+        }
     }
 }
 
@@ -456,7 +547,14 @@ impl Images {
     fn get(&mut self, reference: &str) -> &ImageSlot {
         if !self.slots.contains_key(reference) {
             let size = is_note_image_reference(reference)
-                .then(|| image::ImageReader::open(self.data_dir.join(reference)).ok()?.with_guessed_format().ok()?.into_dimensions().ok())
+                .then(|| {
+                    image::ImageReader::open(self.data_dir.join(reference))
+                        .ok()?
+                        .with_guessed_format()
+                        .ok()?
+                        .into_dimensions()
+                        .ok()
+                })
                 .flatten();
             self.slots.insert(reference.to_owned(), ImageSlot::Loading(size));
             let (dir, reference, ready) = (self.data_dir.clone(), reference.to_owned(), self.ready.clone());
@@ -504,7 +602,11 @@ impl Stickies {
             hot: None,
             places,
             data_dir: data_dir.to_owned(),
-            images: Images { slots: HashMap::new(), data_dir: data_dir.to_owned(), ready },
+            images: Images {
+                slots: HashMap::new(),
+                data_dir: data_dir.to_owned(),
+                ready,
+            },
         })
     }
 
@@ -573,7 +675,11 @@ impl Stickies {
                 .and_then(|id| state.groups.iter().find(|g| &g.id == id))
                 .and_then(|g| u32::from_str_radix(g.color.trim_start_matches('#'), 16).ok())
                 .unwrap_or(0x8ab4ff);
-            let look = Look { title: note.title.trim().to_owned(), color, text: note.text.clone() };
+            let look = Look {
+                title: note.title.trim().to_owned(),
+                color,
+                text: note.text.clone(),
+            };
             if let Some(card) = self.cards.iter_mut().find(|c| c.id == note.id) {
                 if card.look != look {
                     card.look = look;
@@ -583,7 +689,10 @@ impl Stickies {
             }
             // Chưa có chỗ đã lưu: tìm chỗ trống lúc đã biết chiều cao (`place`).
             let saved = self.places.get(&note.id).map(|&(x, y)| Point { x, y });
-            let at = saved.unwrap_or(Point { x: bounds.right - WIDTH - MARGIN, y: bounds.top + MARGIN });
+            let at = saved.unwrap_or(Point {
+                x: bounds.right - WIDTH - MARGIN,
+                y: bounds.top + MARGIN,
+            });
             let mut layer = gfx.layer(Some(&self.group))?;
             layer.set_visible(true)?;
             gfx.fade_in(&layer, FADE_SECONDS)?;
@@ -626,8 +735,12 @@ impl Stickies {
             if self.cards[i].placed {
                 continue;
             }
-            let taken: Vec<(Point, f64)> =
-                self.cards.iter().filter(|c| c.placed).map(|c| (c.at, c.height)).collect();
+            let taken: Vec<(Point, f64)> = self
+                .cards
+                .iter()
+                .filter(|c| c.placed)
+                .map(|c| (c.at, c.height))
+                .collect();
             let card = &mut self.cards[i];
             card.at = free_spot(&taken, card.height, bounds, i);
             card.placed = true;
@@ -638,7 +751,11 @@ impl Stickies {
         }
         for card in &mut self.cards {
             card.at = clamp(card.at, card.height, bounds);
-            let hot = self.hot.as_ref().filter(|(id, _)| *id == card.id).map(|(_, part)| *part);
+            let hot = self
+                .hot
+                .as_ref()
+                .filter(|(id, _)| *id == card.id)
+                .map(|(_, part)| *part);
             let resized = card.layer.resize(
                 gfx,
                 (WIDTH * px).ceil() as u32,
@@ -649,18 +766,32 @@ impl Stickies {
                 card.drawn = look;
                 card.draw(hot, px)?;
             }
-            card.layer.move_to((card.at.x * px).round() as f32, (card.at.y * px).round() as f32)?;
+            card.layer
+                .move_to((card.at.x * px).round() as f32, (card.at.y * px).round() as f32)?;
         }
         Ok(())
     }
 
     /// Tờ và phần dưới `point` (tờ trên cùng trước).
     pub fn hit(&self, point: Point) -> Option<(String, Part)> {
-        self.cards.iter().rev().find_map(|card| card.hit(point).map(|part| (card.id.clone(), part)))
+        self.cards
+            .iter()
+            .rev()
+            .find_map(|card| card.hit(point).map(|part| (card.id.clone(), part)))
     }
 
     pub fn link(&self, id: &str, row: usize, link: usize) -> Option<&str> {
-        Some(&self.cards.iter().find(|card| card.id == id)?.rows.get(row)?.links.get(link)?.url)
+        Some(
+            &self
+                .cards
+                .iter()
+                .find(|card| card.id == id)?
+                .rows
+                .get(row)?
+                .links
+                .get(link)?
+                .url,
+        )
     }
 
     /// Đổi phần đang sáng; `true` nếu có đổi.
@@ -668,7 +799,10 @@ impl Stickies {
         let mut changed = hot != self.hot;
         // Chuột rời nút "Xoá?": thôi hỏi, về lại thùng rác.
         for card in self.cards.iter_mut().filter(|card| card.confirm_delete) {
-            if hot.as_ref().is_none_or(|(id, part)| *id != card.id || *part != Part::Delete) {
+            if hot
+                .as_ref()
+                .is_none_or(|(id, part)| *id != card.id || *part != Part::Delete)
+            {
                 card.confirm_delete = false;
                 changed = true;
             }
@@ -709,8 +843,12 @@ impl Stickies {
 
     /// Ghi chỗ đặt của các tờ đang dán ra `stickies.json` (tờ đã gỡ xuống thì bỏ).
     fn save_places(&mut self) {
-        self.places =
-            self.cards.iter().filter(|c| c.placed).map(|c| (c.id.clone(), (c.at.x.round(), c.at.y.round()))).collect();
+        self.places = self
+            .cards
+            .iter()
+            .filter(|c| c.placed)
+            .map(|c| (c.id.clone(), (c.at.x.round(), c.at.y.round())))
+            .collect();
         let path = self.data_dir.join("stickies.json");
         let result = serde_json::to_vec(&self.places)
             .map_err(|e| tinyworld_backend::error::AppError::internal(e.to_string()))
@@ -726,7 +864,10 @@ impl Stickies {
 fn free_spot(taken: &[(Point, f64)], height: f64, bounds: &Bounds, index: usize) -> Point {
     let overlaps = |x: f64, y: f64| {
         taken.iter().any(|(at, h)| {
-            x < at.x + WIDTH + SPACING && at.x < x + WIDTH + SPACING && y < at.y + h + SPACING && at.y < y + height + SPACING
+            x < at.x + WIDTH + SPACING
+                && at.x < x + WIDTH + SPACING
+                && y < at.y + h + SPACING
+                && at.y < y + height + SPACING
         })
     };
     let mut x = bounds.right - MARGIN - WIDTH;
@@ -741,7 +882,10 @@ fn free_spot(taken: &[(Point, f64)], height: f64, bounds: &Bounds, index: usize)
         x -= WIDTH + SPACING;
     }
     let shift = (index % 10) as f64 * CASCADE;
-    Point { x: bounds.right - MARGIN - WIDTH - shift, y: bounds.top + MARGIN + shift }
+    Point {
+        x: bounds.right - MARGIN - WIDTH - shift,
+        y: bounds.top + MARGIN + shift,
+    }
 }
 
 /// Giữ tờ giấy cao `height` nằm trọn trong `bounds`.
@@ -778,7 +922,11 @@ impl Card {
             let (layout, _, _) = gfx.layout(&self.look.title, &head, (title_width * px) as f32)?;
             unsafe {
                 layout.SetWordWrapping(windows::Win32::Graphics::DirectWrite::DWRITE_WORD_WRAPPING_NO_WRAP)?;
-                let trimming = DWRITE_TRIMMING { granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER, delimiter: 0, delimiterCount: 0 };
+                let trimming = DWRITE_TRIMMING {
+                    granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER,
+                    delimiter: 0,
+                    delimiterCount: 0,
+                };
                 let sign = gfx.ellipsis(&head)?;
                 layout.SetTrimming(&trimming, &sign)?;
             }
@@ -786,7 +934,11 @@ impl Card {
         };
         // Không có tiêu đề: chữ bắt đầu ngay hàng đầu, chừa chỗ cho hai nút bên phải.
         let header_y = BORDER + STRIP + 4.0;
-        let top = if self.title.is_some() { header_y + HEADER } else { header_y + 1.0 };
+        let top = if self.title.is_some() {
+            header_y + HEADER
+        } else {
+            header_y + 1.0
+        };
         let beside_buttons = |y: f64| if y < header_y + HEADER { BUTTONS_WIDTH } else { 0.0 };
         let mut y = top;
         let mut rows = Vec::new();
@@ -812,12 +964,24 @@ impl Card {
             }
             let row = match line {
                 Line::Table(_) => unreachable!("bảng đã dàn ở trên"),
-                Line::Gap => Row { y, height: GAP, ..Row::default() },
-                Line::Text { text, bold: strong, muted, indent } => {
+                Line::Gap => Row {
+                    y,
+                    height: GAP,
+                    ..Row::default()
+                },
+                Line::Text {
+                    text,
+                    bold: strong,
+                    muted,
+                    indent,
+                } => {
                     let x = Self::content_x() + f64::from(*indent) * INDENT;
                     let width = Self::content_width() - f64::from(*indent) * INDENT - beside_buttons(y);
                     let format = if *strong { &bold } else { &body };
-                    Row { muted: *muted, ..Row::text(gfx, text, format, x, y, width, px)? }
+                    Row {
+                        muted: *muted,
+                        ..Row::text(gfx, text, format, x, y, width, px)?
+                    }
                 }
                 Line::Check { text, done, source } => {
                     let x = Self::content_x() + BOX + BOX_GAP;
@@ -825,13 +989,20 @@ impl Card {
                     let row = Row::text(gfx, text, &body, x, y, width, px)?;
                     if let Some(layout) = row.layout.as_ref().filter(|_| *done) {
                         unsafe {
-                            layout.SetStrikethrough(true, DWRITE_TEXT_RANGE {
-                                startPosition: 0,
-                                length: text.value.encode_utf16().count() as u32,
-                            })?;
+                            layout.SetStrikethrough(
+                                true,
+                                DWRITE_TEXT_RANGE {
+                                    startPosition: 0,
+                                    length: text.value.encode_utf16().count() as u32,
+                                },
+                            )?;
                         }
                     }
-                    Row { muted: *done, check: Some((*source, *done)), ..row }
+                    Row {
+                        muted: *done,
+                        check: Some((*source, *done)),
+                        ..row
+                    }
                 }
                 Line::Image(reference) => {
                     let x = Self::content_x();
@@ -843,17 +1014,31 @@ impl Card {
                             let thumb = image::imageops::thumbnail(image, w, h);
                             let bitmap = gfx.bitmap(w, h, &crate::sprites::premultiplied_bgra(thumb))?;
                             let size = (f64::from(w) / px, f64::from(h) / px);
-                            Row { x, y, height: size.1 + GAP, image: Some((bitmap, size.0, size.1)), ..Row::default() }
+                            Row {
+                                x,
+                                y,
+                                height: size.1 + GAP,
+                                image: Some((bitmap, size.0, size.1)),
+                                ..Row::default()
+                            }
                         }
                         // Đang giải mã: chừa đúng chỗ của ảnh (theo cỡ ảnh gốc), ảnh hiện ra thì không xô tờ.
                         ImageSlot::Loading(Some((iw, ih))) => {
                             let (_, h) = fit_image(*iw, *ih, width, px);
-                            Row { x, y, height: f64::from(h) / px + GAP, ..Row::default() }
+                            Row {
+                                x,
+                                y,
+                                height: f64::from(h) / px + GAP,
+                                ..Row::default()
+                            }
                         }
                         // Không đọc được: chữ "Ảnh ghi chú".
                         _ => {
                             let label = tinyworld_backend::i18n::t("notes.format.image");
-                            Row { muted: true, ..Row::text(gfx, &Inline::text(&label), &body, x, y, width, px)? }
+                            Row {
+                                muted: true,
+                                ..Row::text(gfx, &Inline::text(&label), &body, x, y, width, px)?
+                            }
                         }
                     }
                 }
@@ -872,7 +1057,11 @@ impl Card {
 
     /// Phần chữ nhìn thấy (từ trên xuống, CSS pixel của tờ giấy). Đã cuộn thì chữ không chui lên cạnh hai nút trên cùng.
     fn view(&self) -> (f64, f64) {
-        let top = if self.scroll > 0.0 { self.top.max(BORDER + STRIP + 4.0 + HEADER) } else { self.top };
+        let top = if self.scroll > 0.0 {
+            self.top.max(BORDER + STRIP + 4.0 + HEADER)
+        } else {
+            self.top
+        };
         (top, self.height - BORDER - PAD + 2.0)
     }
 
@@ -895,7 +1084,12 @@ impl Card {
     }
 
     fn close_rect(&self) -> (f64, f64, f64, f64) {
-        (WIDTH - BORDER - PAD - CLOSE + 4.0, BORDER + STRIP + 4.0 + (HEADER - CLOSE) / 2.0, CLOSE, CLOSE)
+        (
+            WIDTH - BORDER - PAD - CLOSE + 4.0,
+            BORDER + STRIP + 4.0 + (HEADER - CLOSE) / 2.0,
+            CLOSE,
+            CLOSE,
+        )
     }
 
     /// Một hàng bảng ở `y`: các cột chia đều bề ngang tờ giấy, chữ trong ô tự xuống dòng; hàng tiêu đề chữ đậm.
@@ -919,7 +1113,11 @@ impl Card {
         for (i, cell) in cells.iter().enumerate() {
             let (layout, _, h) = gfx.layout(&cell.value, format, ((column - 2.0 * pad) * px).max(1.0) as f32)?;
             cell.apply_styles(&layout)?;
-            let h = if cell.styles.is_empty() { h } else { measured_height(&layout)? };
+            let h = if cell.styles.is_empty() {
+                h
+            } else {
+                measured_height(&layout)?
+            };
             height = height.max(f64::from(h) / px);
             layouts.push((left + i as f64 * column + pad, layout));
         }
@@ -928,7 +1126,13 @@ impl Card {
             y,
             height: height.max(f64::from(LINE)) + 2.0 * CELL_PAD_Y,
             cells: layouts,
-            table: Some(TableEdge { left, width, splits, header, last }),
+            table: Some(TableEdge {
+                left,
+                width,
+                splits,
+                header,
+                last,
+            }),
             ..Row::default()
         })
     }
@@ -936,7 +1140,11 @@ impl Card {
     /// Nút thùng rác bên trái nút ×; đang hỏi "Xoá?" thì rộng ra theo chữ.
     fn delete_rect(&self) -> (f64, f64, f64, f64) {
         let (x, y, width, height) = self.close_rect();
-        let wide = self.delete_label.as_ref().filter(|_| self.confirm_delete).map(|(_, label)| label + 12.0);
+        let wide = self
+            .delete_label
+            .as_ref()
+            .filter(|_| self.confirm_delete)
+            .map(|(_, label)| label + 12.0);
         let width = wide.unwrap_or(width);
         (x - width - BUTTON_GAP, y, width, height)
     }
@@ -968,10 +1176,20 @@ impl Card {
                 let mut inside = BOOL::default();
                 let mut metrics = DWRITE_HIT_TEST_METRICS::default();
                 let result = unsafe {
-                    layout.HitTestPoint(((x - row.x) * px) as f32, ((y - row.y) * px) as f32, &mut trailing, &mut inside, &mut metrics)
+                    layout.HitTestPoint(
+                        ((x - row.x) * px) as f32,
+                        ((y - row.y) * px) as f32,
+                        &mut trailing,
+                        &mut inside,
+                        &mut metrics,
+                    )
                 };
                 if result.is_ok() && inside.as_bool() {
-                    if let Some(link) = row.links.iter().position(|link| (link.start..link.end).contains(&metrics.textPosition)) {
+                    if let Some(link) = row
+                        .links
+                        .iter()
+                        .position(|link| (link.start..link.end).contains(&metrics.textPosition))
+                    {
                         return Some(Part::Link(index, link));
                     }
                 }
@@ -987,7 +1205,11 @@ impl Card {
         let k = px as f32;
         let s = |v: f64| (v * px) as f32;
         let (w, h) = (WIDTH, self.height);
-        let (r, g, b) = ((self.look.color >> 16) as u8, (self.look.color >> 8) as u8, self.look.color as u8);
+        let (r, g, b) = (
+            (self.look.color >> 16) as u8,
+            (self.look.color >> 8) as u8,
+            self.look.color as u8,
+        );
         self.layer.draw(|canvas| {
             let ink = canvas.brush(INK)?;
             let paper = canvas.brush(PAPER)?;
@@ -1004,7 +1226,9 @@ impl Card {
                 radiusY: s(radius),
             };
             unsafe {
-                canvas.dc.FillRoundedRectangle(&rounded(0.0, SHADOW, w, h, RADIUS), &shadow);
+                canvas
+                    .dc
+                    .FillRoundedRectangle(&rounded(0.0, SHADOW, w, h, RADIUS), &shadow);
                 canvas.dc.FillRoundedRectangle(&rounded(0.0, 0.0, w, h, RADIUS), &ink);
                 canvas.dc.FillRoundedRectangle(
                     &rounded(BORDER, BORDER, w - 2.0 * BORDER, h - 2.0 * BORDER, RADIUS - BORDER),
@@ -1071,18 +1295,30 @@ impl Card {
                         let head = canvas.brush(TABLE_HEAD)?;
                         canvas.fill_rect(s(edge.left), s(row.y), s(edge.width), s(row.height), &head);
                     }
-                    let line = |a: (f64, f64), b: (f64, f64), width: f32| canvas.line((s(a.0), s(a.1)), (s(b.0), s(b.1)), &muted, width);
-                    line((edge.left, row.y), (right, row.y), if edge.header { 1.2 * k } else { 0.8 * k });
+                    let line = |a: (f64, f64), b: (f64, f64), width: f32| {
+                        canvas.line((s(a.0), s(a.1)), (s(b.0), s(b.1)), &muted, width)
+                    };
+                    line(
+                        (edge.left, row.y),
+                        (right, row.y),
+                        if edge.header { 1.2 * k } else { 0.8 * k },
+                    );
                     if edge.last {
                         line((edge.left, bottom), (right, bottom), 1.2 * k);
                     }
-                    for x in std::iter::once(edge.left).chain(edge.splits.iter().copied()).chain(std::iter::once(right)) {
+                    for x in std::iter::once(edge.left)
+                        .chain(edge.splits.iter().copied())
+                        .chain(std::iter::once(right))
+                    {
                         line((x, row.y), (x, bottom), 0.8 * k);
                     }
                     for (x, layout) in &row.cells {
                         unsafe {
                             canvas.dc.DrawTextLayout(
-                                crate::gfx::point(s(*x), s(row.y + CELL_PAD_Y)), layout, &ink, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+                                crate::gfx::point(s(*x), s(row.y + CELL_PAD_Y)),
+                                layout,
+                                &ink,
+                                D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
                             );
                         }
                     }
@@ -1090,7 +1326,14 @@ impl Card {
                 }
                 if let Some((bitmap, width, height)) = &row.image {
                     unsafe {
-                        canvas.dc.DrawBitmap(bitmap, Some(&rect(s(row.x), s(row.y), s(*width), s(*height))), 1.0, D2D1_INTERPOLATION_MODE_LINEAR, None, None);
+                        canvas.dc.DrawBitmap(
+                            bitmap,
+                            Some(&rect(s(row.x), s(row.y), s(*width), s(*height))),
+                            1.0,
+                            D2D1_INTERPOLATION_MODE_LINEAR,
+                            None,
+                            None,
+                        );
                     }
                 }
                 let Some(layout) = &row.layout else { continue };
@@ -1116,12 +1359,19 @@ impl Card {
                 }
                 let brush = if row.muted { &muted } else { &ink };
                 for (i, span) in row.links.iter().enumerate() {
-                    let effect = if hot == Some(Part::Link(index, i)) { &link_hot } else { &link };
+                    let effect = if hot == Some(Part::Link(index, i)) {
+                        &link_hot
+                    } else {
+                        &link
+                    };
                     unsafe { layout.SetDrawingEffect(effect, span.range())? };
                 }
                 unsafe {
                     canvas.dc.DrawTextLayout(
-                        crate::gfx::point(s(row.x), s(row.y)), layout, brush, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+                        crate::gfx::point(s(row.x), s(row.y)),
+                        layout,
+                        brush,
+                        D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
                     );
                 }
             }
@@ -1130,7 +1380,11 @@ impl Card {
             // Thanh cuộn: chữ dài hơn tờ giấy, lăn chuột để xem tiếp.
             if let Some((x, y, width, height)) = self.scrollbar() {
                 let thumb = canvas.brush(Color::rgba(42, 35, 64, 0.35))?;
-                unsafe { canvas.dc.FillRoundedRectangle(&rounded(x, y, width, height, width / 2.0), &thumb) };
+                unsafe {
+                    canvas
+                        .dc
+                        .FillRoundedRectangle(&rounded(x, y, width, height, width / 2.0), &thumb)
+                };
             }
             Ok(())
         })
@@ -1142,11 +1396,22 @@ mod tests {
     use super::*;
 
     fn text(t: &str) -> Line {
-        Line::Text { text: Inline::text(t), bold: false, muted: false, indent: 0 }
+        Line::Text {
+            text: Inline::text(t),
+            bold: false,
+            muted: false,
+            indent: 0,
+        }
     }
 
     fn styled(t: &str, spans: &[(u32, u32, Style)]) -> Inline {
-        Inline { styles: spans.iter().map(|&(start, end, style)| Span { start, end, style }).collect(), ..Inline::text(t) }
+        Inline {
+            styles: spans
+                .iter()
+                .map(|&(start, end, style)| Span { start, end, style })
+                .collect(),
+            ..Inline::text(t)
+        }
     }
 
     #[test]
@@ -1156,14 +1421,18 @@ mod tests {
         // Vị trí theo UTF-16, tính cả "• " phía trước.
         assert_eq!(
             parsed.styles,
-            styled("", &[
-                (2, 5, Style::Bold),
-                (6, 13, Style::Italic),
-                (14, 18, Style::Strike),
-                (19, 20, Style::Code),
-                (24, 30, Style::Bold),
-                (24, 30, Style::Italic),
-            ]).styles
+            styled(
+                "",
+                &[
+                    (2, 5, Style::Bold),
+                    (6, 13, Style::Italic),
+                    (14, 18, Style::Strike),
+                    (19, 20, Style::Code),
+                    (24, 30, Style::Bold),
+                    (24, 30, Style::Italic),
+                ]
+            )
+            .styles
         );
         // Dấu chưa đóng thì không có kiểu nào.
         assert!(Inline::parse("", "**chưa đóng").styles.is_empty());
@@ -1175,22 +1444,53 @@ mod tests {
         assert_eq!(
             lines_of(md),
             vec![
-                Line::Text { text: Inline::text("Đi chợ"), bold: true, muted: false, indent: 0 },
+                Line::Text {
+                    text: Inline::text("Đi chợ"),
+                    bold: true,
+                    muted: false,
+                    indent: 0
+                },
                 Line::Gap,
-                Line::Check { text: styled("sữa tươi", &[(0, 3, Style::Bold)]), done: false, source: 2 },
-                Line::Check { text: Inline::text("trứng"), done: true, source: 3 },
+                Line::Check {
+                    text: styled("sữa tươi", &[(0, 3, Style::Bold)]),
+                    done: false,
+                    source: 2
+                },
+                Line::Check {
+                    text: Inline::text("trứng"),
+                    done: true,
+                    source: 3
+                },
                 Line::Gap,
                 text("• rau"),
-                Line::Text { text: Inline::text("• cải"), bold: false, muted: false, indent: 1 },
+                Line::Text {
+                    text: Inline::text("• cải"),
+                    bold: false,
+                    muted: false,
+                    indent: 1
+                },
                 text("1. một"),
-                Line::Text { text: Inline::text("nhớ mang túi"), bold: false, muted: true, indent: 0 },
+                Line::Text {
+                    text: Inline::text("nhớ mang túi"),
+                    bold: false,
+                    muted: true,
+                    indent: 0
+                },
                 Line::Gap,
                 Line::Text {
                     text: Inline {
                         value: "link và code".into(),
-                        links: vec![Link { start: 0, end: 4, url: "https://a.b".into() }],
+                        links: vec![Link {
+                            start: 0,
+                            end: 4,
+                            url: "https://a.b".into()
+                        }],
                         images: vec![],
-                        styles: vec![Span { start: 8, end: 12, style: Style::Code }],
+                        styles: vec![Span {
+                            start: 8,
+                            end: 12,
+                            style: Style::Code
+                        }],
                     },
                     bold: false,
                     muted: false,
@@ -1218,7 +1518,11 @@ mod tests {
                 Line::Check {
                     text: Inline {
                         value: "🐟 190446".into(),
-                        links: vec![Link { start: 3, end: 9, url: "https://a.b/t(1)".into() }],
+                        links: vec![Link {
+                            start: 3,
+                            end: 9,
+                            url: "https://a.b/t(1)".into()
+                        }],
                         images: vec![],
                         styles: vec![],
                     },
@@ -1240,8 +1544,18 @@ mod tests {
 
         let hwnd = unsafe {
             CreateWindowExW(
-                WINDOW_EX_STYLE::default(), w!("STATIC"), PCWSTR::null(), WS_POPUP,
-                0, 0, 640, 480, None, None, None, None,
+                WINDOW_EX_STYLE::default(),
+                w!("STATIC"),
+                PCWSTR::null(),
+                WS_POPUP,
+                0,
+                0,
+                640,
+                480,
+                None,
+                None,
+                None,
+                None,
             )?
         };
         let dir = std::env::temp_dir().join(format!("tinyworld-sticky-draw-{}", std::process::id()));
@@ -1258,11 +1572,18 @@ mod tests {
                 .write_to(&mut png, image::ImageFormat::Png)?;
             let reference = store.store_image(&png.into_inner())?;
             let note = store.add("Task Priority", None)?.unwrap();
-            let state = store.patch(&note.id, |note| {
-                note.sticky = true;
-                note.text = format!("- [x] [190446](https://example.test/190446)\n&nbsp;\n![ảnh]({reference})");
-            })?.unwrap();
-            let bounds = Bounds { left: 0.0, right: 640.0, top: 0.0, floor: 480.0 };
+            let state = store
+                .patch(&note.id, |note| {
+                    note.sticky = true;
+                    note.text = format!("- [x] [190446](https://example.test/190446)\n&nbsp;\n![ảnh]({reference})");
+                })?
+                .unwrap();
+            let bounds = Bounds {
+                left: 0.0,
+                right: 640.0,
+                top: 0.0,
+                floor: 480.0,
+            };
             stickies.sync(&gfx, &state, &bounds)?;
             stickies.place(&gfx, &bounds, 1.0)?;
             // Ảnh đọc ở luồng nền: lúc đầu chỉ có chữ, đọc xong thì dàn lại có ảnh.
@@ -1277,13 +1598,23 @@ mod tests {
             let card = &stickies.cards[0];
             let row = &card.rows[0];
             assert!(card.rows.iter().any(|row| row.image.is_some()));
-            for ((x, y, width, height), part) in [(card.delete_rect(), Part::Delete), (card.close_rect(), Part::Close)] {
-                let point = Point { x: card.at.x + x + width / 2.0, y: card.at.y + y + height / 2.0 };
+            for ((x, y, width, height), part) in [(card.delete_rect(), Part::Delete), (card.close_rect(), Part::Close)]
+            {
+                let point = Point {
+                    x: card.at.x + x + width / 2.0,
+                    y: card.at.y + y + height / 2.0,
+                };
                 assert_eq!(stickies.hit(point), Some((note.id.clone(), part)));
             }
-            let link = Point { x: card.at.x + row.x + 2.0, y: card.at.y + row.y + 4.0 };
+            let link = Point {
+                x: card.at.x + row.x + 2.0,
+                y: card.at.y + row.y + 4.0,
+            };
             assert_eq!(stickies.hit(link), Some((note.id.clone(), Part::Link(0, 0))));
-            let checkbox = Point { x: card.at.x + Card::content_x() + 2.0, y: link.y };
+            let checkbox = Point {
+                x: card.at.x + Card::content_x() + 2.0,
+                y: link.y,
+            };
             assert_eq!(stickies.hit(checkbox), Some((note.id.clone(), Part::Check(0))));
 
             // Thùng rác: bấm lần đầu chỉ hỏi "Xoá?" (nút rộng ra), lần hai mới xoá; chuột rời nút thì thôi hỏi.
@@ -1293,31 +1624,46 @@ mod tests {
             stickies.set_hot(Some((note.id.clone(), Part::Delete)));
             assert!(stickies.confirm_delete(&note.id));
             stickies.set_hot(Some((note.id.clone(), Part::Body)));
-            assert_eq!(stickies.cards[0].delete_rect(), (x, y, width, stickies.cards[0].delete_rect().3));
+            assert_eq!(
+                stickies.cards[0].delete_rect(),
+                (x, y, width, stickies.cards[0].delete_rect().3)
+            );
             assert!(!stickies.confirm_delete(&note.id));
             stickies.place(&gfx, &bounds, 1.0)?;
 
             // Chữ dài: tờ cao tối đa MAX_HEIGHT, có thanh cuộn, lăn chuột thì cuộn, ô tích bấm theo chỗ đã cuộn.
             let long = store.add("Dài", None)?.unwrap();
             let text: Vec<String> = (0..40).map(|i| format!("- [ ] việc {i}")).collect();
-            let state = store.patch(&long.id, |note| {
-                note.sticky = true;
-                note.text = text.join("\n");
-            })?.unwrap();
+            let state = store
+                .patch(&long.id, |note| {
+                    note.sticky = true;
+                    note.text = text.join("\n");
+                })?
+                .unwrap();
             stickies.sync(&gfx, &state, &bounds)?;
             stickies.place(&gfx, &bounds, 1.0)?;
             let card = stickies.cards.iter().find(|card| card.id == long.id).unwrap();
             assert_eq!(card.height, MAX_HEIGHT);
             assert!(card.max_scroll() > 0.0 && card.scrollbar().is_some());
             let (at, first) = (card.at, card.rows[0].y);
-            let inside = Point { x: at.x + Card::content_x() + 2.0, y: at.y + first + 4.0 };
+            let inside = Point {
+                x: at.x + Card::content_x() + 2.0,
+                y: at.y + first + 4.0,
+            };
             assert_eq!(stickies.hit(inside), Some((long.id.clone(), Part::Check(0))));
             assert!(!stickies.scroll(inside, 120.0), "đang ở đầu, lăn lên không cuộn");
             assert!(stickies.scroll(inside, -120.0));
             let card = stickies.cards.iter().find(|card| card.id == long.id).unwrap();
             assert_eq!(card.scroll, SCROLL_STEP);
-            let shown = card.rows.iter().position(|row| row.y >= card.scroll + card.view().0).unwrap();
-            let point = Point { x: inside.x, y: at.y + card.rows[shown].y - card.scroll + 4.0 };
+            let shown = card
+                .rows
+                .iter()
+                .position(|row| row.y >= card.scroll + card.view().0)
+                .unwrap();
+            let point = Point {
+                x: inside.x,
+                y: at.y + card.rows[shown].y - card.scroll + 4.0,
+            };
             assert_eq!(stickies.hit(point), Some((long.id.clone(), Part::Check(shown))));
             for _ in 0..100 {
                 stickies.scroll(inside, -120.0);
@@ -1340,7 +1686,12 @@ mod tests {
         assert_eq!(
             lines_of(md),
             vec![
-                Line::Text { text: Inline::text("let a = **1**;"), bold: false, muted: true, indent: 0 },
+                Line::Text {
+                    text: Inline::text("let a = **1**;"),
+                    bold: false,
+                    muted: true,
+                    indent: 0
+                },
                 Line::Table(vec![
                     vec![Inline::text("a"), Inline::text("b")],
                     vec![Inline::text("1"), Inline::text("2")],
@@ -1369,7 +1720,10 @@ mod tests {
         let wide = "| 1 | 2 | 3 | 4 | 5 |\n|---|---|---|---|---|\n| a | b | c | d | e |";
         // Bảng to có từ trước (quá giới hạn của ô sửa) cũng vẽ thành bảng, như cửa sổ Ghi chú.
         let cells = |row: &str| row.split(' ').map(Inline::text).collect::<Vec<_>>();
-        assert_eq!(lines_of(wide), vec![Line::Table(vec![cells("1 2 3 4 5"), cells("a b c d e")])]);
+        assert_eq!(
+            lines_of(wide),
+            vec![Line::Table(vec![cells("1 2 3 4 5"), cells("a b c d e")])]
+        );
         // Một dòng có `|` mà không có dòng kẻ bên dưới thì chỉ là chữ.
         assert_eq!(lines_of("| chỉ là chữ |"), vec![text("chỉ là chữ")]);
     }
@@ -1403,7 +1757,11 @@ mod tests {
             let lines = lines_of(md);
             for line in &lines {
                 if let Line::Text { text, .. } | Line::Check { text, .. } = line {
-                    assert!(text.links.iter().all(|link| link.url.starts_with("http")), "{md}: link {:?}", text.links);
+                    assert!(
+                        text.links.iter().all(|link| link.url.starts_with("http")),
+                        "{md}: link {:?}",
+                        text.links
+                    );
                 }
                 assert!(!matches!(line, Line::Image(_)), "{md}: ảnh không phải của ghi chú");
             }
@@ -1413,9 +1771,20 @@ mod tests {
 
     #[test]
     fn to_moi_tim_cho_trong_theo_cot() {
-        let bounds = Bounds { left: 0.0, right: 1000.0, top: 0.0, floor: 600.0 };
+        let bounds = Bounds {
+            left: 0.0,
+            right: 1000.0,
+            top: 0.0,
+            floor: 600.0,
+        };
         let first = free_spot(&[], 200.0, &bounds, 0);
-        assert_eq!(first, Point { x: 1000.0 - MARGIN - WIDTH, y: MARGIN });
+        assert_eq!(
+            first,
+            Point {
+                x: 1000.0 - MARGIN - WIDTH,
+                y: MARGIN
+            }
+        );
         let second = free_spot(&[(first, 200.0)], 200.0, &bounds, 1);
         assert_eq!(second.x, first.x, "cùng cột, bên dưới");
         assert!(second.y >= first.y + 200.0 + SPACING);
@@ -1426,8 +1795,25 @@ mod tests {
 
     #[test]
     fn khong_ra_khoi_man_hinh() {
-        let bounds = Bounds { left: 0.0, right: 1000.0, top: 0.0, floor: 600.0 };
-        assert_eq!(clamp(Point { x: 950.0, y: -20.0 }, 100.0, &bounds), Point { x: 1000.0 - WIDTH, y: 0.0 });
-        assert_eq!(clamp(Point { x: -5.0, y: 590.0 }, 100.0, &bounds), Point { x: 0.0, y: 600.0 - 100.0 - SHADOW });
+        let bounds = Bounds {
+            left: 0.0,
+            right: 1000.0,
+            top: 0.0,
+            floor: 600.0,
+        };
+        assert_eq!(
+            clamp(Point { x: 950.0, y: -20.0 }, 100.0, &bounds),
+            Point {
+                x: 1000.0 - WIDTH,
+                y: 0.0
+            }
+        );
+        assert_eq!(
+            clamp(Point { x: -5.0, y: 590.0 }, 100.0, &bounds),
+            Point {
+                x: 0.0,
+                y: 600.0 - 100.0 - SHADOW
+            }
+        );
     }
 }

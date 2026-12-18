@@ -53,10 +53,7 @@ mod tests {
     use serde_json::json;
 
     fn temp_storage(name: &str) -> (Storage, PathBuf) {
-        let dir = std::env::temp_dir().join(format!(
-            "tinyworld-storage-{}-{name}",
-            std::process::id()
-        ));
+        let dir = std::env::temp_dir().join(format!("tinyworld-storage-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         (Storage::new(dir.clone()), dir)

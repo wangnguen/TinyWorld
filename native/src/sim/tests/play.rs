@@ -21,7 +21,13 @@ fn walk(world: &mut World, i: usize, facing: i8) {
 }
 
 fn asleep_at(id: &str, x: f64, since_interaction: f64) -> PetSnapshot {
-    PetSnapshot { id: id.into(), x, facing: 1, asleep: true, since_interaction }
+    PetSnapshot {
+        id: id.into(),
+        x,
+        facing: 1,
+        asleep: true,
+        since_interaction,
+    }
 }
 
 #[test]
@@ -129,10 +135,13 @@ fn ban_dem_di_cham_hon_va_buon_ngu_som_hon() {
     let mut world = setup(&[500.0], 1);
     world.night = true;
     assert!(close(world.pace(), t::NIGHT_PACE));
-    assert!(run_until(&mut world, t::SLEEP_AFTER_NIGHT + 30.0, |w| w.pets[0].state() == PetState::Sleep));
+    assert!(run_until(&mut world, t::SLEEP_AFTER_NIGHT + 30.0, |w| w.pets[0]
+        .state()
+        == PetState::Sleep));
     // Ban ngày thì chưa ngủ sau chừng ấy thời gian.
     let mut day = setup(&[500.0], 1);
-    assert!(!run_until(&mut day, t::SLEEP_AFTER_NIGHT + 30.0, |w| w.pets[0].state() == PetState::Sleep));
+    assert!(!run_until(&mut day, t::SLEEP_AFTER_NIGHT + 30.0, |w| w.pets[0].state()
+        == PetState::Sleep));
 }
 
 #[test]
@@ -153,7 +162,9 @@ fn dang_chat_thi_dung_yen_quay_ve_phia_khung_chat_dong_chat_thi_di_lai() {
     let x = world.pets[0].x;
     // Con kia đi ngang qua cũng không dừng lại chào con đang chat.
     walk(&mut world, 1, -1);
-    run_until(&mut world, t::SLEEP_AFTER + 30.0, |w| w.pets[0].state() != PetState::Idle);
+    run_until(&mut world, t::SLEEP_AFTER + 30.0, |w| {
+        w.pets[0].state() != PetState::Idle
+    });
     assert_eq!(world.pets[0].state(), PetState::Idle);
     assert_eq!(world.pets[0].facing, -1);
     assert_eq!(world.pets[0].x, x);
@@ -164,7 +175,9 @@ fn dang_chat_thi_dung_yen_quay_ve_phia_khung_chat_dong_chat_thi_di_lai() {
 #[test]
 fn dang_chat_ma_dang_ngu_thi_day() {
     let mut world = setup(&[300.0], 1);
-    run_until(&mut world, t::SLEEP_AFTER + 30.0, |w| w.pets[0].state() == PetState::Sleep);
+    run_until(&mut world, t::SLEEP_AFTER + 30.0, |w| {
+        w.pets[0].state() == PetState::Sleep
+    });
     assert_eq!(world.pets[0].state(), PetState::Sleep);
     world.pet(0).listen(1);
     run(&mut world, 5.0);

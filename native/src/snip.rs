@@ -7,7 +7,9 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use tinyworld_backend::chat;
 use windows::Win32::Foundation::{HANDLE, HGLOBAL};
-use windows::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, GetClipboardSequenceNumber, OpenClipboard};
+use windows::Win32::System::DataExchange::{
+    CloseClipboard, GetClipboardData, GetClipboardSequenceNumber, OpenClipboard,
+};
 use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
 
 /// Chờ người dùng cắt ảnh lâu nhất chừng này (bỏ ngang thì thôi, không báo gì).
@@ -30,11 +32,13 @@ fn known_folder(id: &windows::core::GUID, fallback: &str) -> Option<PathBuf> {
     use windows::Win32::UI::Shell::{SHGetKnownFolderPath, KNOWN_FOLDER_FLAG};
 
     let found = unsafe {
-        SHGetKnownFolderPath(id, KNOWN_FOLDER_FLAG(0), None).ok().and_then(|path| {
-            let text = path.to_string().ok();
-            CoTaskMemFree(Some(path.0 as *const _));
-            text
-        })
+        SHGetKnownFolderPath(id, KNOWN_FOLDER_FLAG(0), None)
+            .ok()
+            .and_then(|path| {
+                let text = path.to_string().ok();
+                CoTaskMemFree(Some(path.0 as *const _));
+                text
+            })
     };
     let base = found
         .map(PathBuf::from)
@@ -102,7 +106,10 @@ fn clipboard_dib() -> Result<Option<Vec<u8>>, ()> {
 
 /// File BMP từ `CF_DIB`: thêm phần đầu file (14 byte) chỉ chỗ bắt đầu điểm ảnh.
 fn bmp_file(dib: &[u8]) -> Option<Vec<u8>> {
-    let u32_at = |at: usize| dib.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+    let u32_at = |at: usize| {
+        dib.get(at..at + 4)
+            .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+    };
     let header = u32_at(0)? as usize;
     let bits = u16::from_le_bytes([*dib.get(14)?, *dib.get(15)?]);
     let compression = u32_at(16)?;
@@ -143,7 +150,10 @@ fn save(dib: &[u8]) -> Option<Shot> {
         log!("Không lưu được ảnh chụp màn hình vào {}: {e}", path.display());
         return None;
     }
-    let src = format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(&png));
+    let src = format!(
+        "data:image/png;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(&png)
+    );
     Some(Shot { path, src })
 }
 
@@ -163,7 +173,9 @@ mod tests {
         dib.extend_from_slice(&[0; 24]);
         dib.extend_from_slice(&[0, 0, 255, 0, 0, 255, 0, 0]);
         let file = bmp_file(&dib).expect("đủ phần đầu");
-        let image = image::load_from_memory_with_format(&file, image::ImageFormat::Bmp).expect("BMP hợp lệ").to_rgb8();
+        let image = image::load_from_memory_with_format(&file, image::ImageFormat::Bmp)
+            .expect("BMP hợp lệ")
+            .to_rgb8();
         assert_eq!(image.dimensions(), (2, 1));
         assert_eq!(image.get_pixel(0, 0).0, [255, 0, 0]);
         assert_eq!(image.get_pixel(1, 0).0, [0, 255, 0]);

@@ -1,5 +1,6 @@
-import type { Occasion } from "@tinyworld/core";
-import { toLunar } from "./lunar";
+import type { Occasion } from '@tinyworld/core';
+
+import { toLunar } from './lunar';
 
 /**
  * Giờ đồng hồ ở múi giờ `timeZone` (IANA, của thành phố đã chọn): trả về một `Date` mà `getHours()`,
@@ -8,18 +9,18 @@ import { toLunar } from "./lunar";
 export function wallClock(now: Date, timeZone: string | null | undefined): Date {
   if (!timeZone) return now;
   try {
-    const parts = new Intl.DateTimeFormat("en-US", {
+    const parts = new Intl.DateTimeFormat('en-US', {
       timeZone,
-      hourCycle: "h23",
-      year: "numeric",
-      month: "numeric",
-      day: "numeric",
-      hour: "numeric",
-      minute: "numeric",
-      second: "numeric",
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
     }).formatToParts(now);
     const get = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value);
-    const wall = new Date(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
+    const wall = new Date(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
     return Number.isNaN(wall.getTime()) ? now : wall;
   } catch {
     return now;

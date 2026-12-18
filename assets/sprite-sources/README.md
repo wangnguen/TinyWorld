@@ -6,11 +6,11 @@ Thư mục này giữ file nguồn của nhân vật vẽ riêng cho dự án th
 vẽ lại theo bố cục bốn sheet ngày 2026-11-11 (cách tạo nhân vật mới: [CREATE_PET.md](../../CREATE_PET.md)). Ảnh nguồn đặt
 ở đây, ngoài `assets/sprites/`, để Vite không nhúng ảnh lớn vào app.
 
-| Nhân vật | Thiết kế | Pack chạy trong app |
-|---|---|---|
-| Boggo | Ếch coder xanh rêu, mắt mệt, hoodie than, ly cà phê nâu | `../sprites/c-boggo/` (mặc định) |
-| Cụt | Chim cánh cụt tím than, mặt kem, má hồng, hoodie xanh ngọc; vẽ bằng Codex từ ảnh mẫu ngày 2026-12-10 | `../sprites/c-cut/` |
-| Rơm | Thú trắng đội mũ rơm nơ xanh, chuột xám ngồi trên mũ, áo cam, quần yếm xanh; vẽ bằng Codex từ ảnh mẫu ngày 2026-12-10 | `../sprites/c-rom/` |
+| Nhân vật | Thiết kế                                                                                                              | Pack chạy trong app              |
+| -------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Boggo    | Ếch coder xanh rêu, mắt mệt, hoodie than, ly cà phê nâu                                                               | `../sprites/c-boggo/` (mặc định) |
+| Cụt      | Chim cánh cụt tím than, mặt kem, má hồng, hoodie xanh ngọc; vẽ bằng Codex từ ảnh mẫu ngày 2026-12-10                  | `../sprites/c-cut/`              |
+| Rơm      | Thú trắng đội mũ rơm nơ xanh, chuột xám ngồi trên mũ, áo cam, quần yếm xanh; vẽ bằng Codex từ ảnh mẫu ngày 2026-12-10 | `../sprites/c-rom/`              |
 
 Nhân vật mặc định (chưa chọn gì, hoặc pack đã chọn không còn) là Boggo: hằng `DEFAULT_PACK` trong
 `native/src/sprites.rs` và `desktop/src/sprites/sprites.ts`, `--check` so cả hai.
@@ -19,14 +19,14 @@ Nhân vật mặc định (chưa chọn gì, hoặc pack đã chọn không còn
 
 Mọi thư mục nhân vật có cùng một bộ file, không giữ bản cũ hay bản đánh số:
 
-| File | Nội dung |
-|---|---|
-| `idle-walk-run.png` | 4 cột × 3 hàng: `idle`, `walk`, `run`. Đây cũng là mẫu nhận diện khi vẽ các sheet còn lại |
-| `sleep-react-fall.png` | 4 cột × 4 hàng: `ref`, `sleep`, `react`, `fall` |
-| `dragged-land-dizzy.png` | 4 cột × 4 hàng: `ref`, `dragged`, `land`, `dizzy` |
-| `climb-perch-jump.png` | 4 cột × 4 hàng: `ref`, `climb`, `perch`, `jump` |
-| `prompt.txt` | Prompt đã dùng cho từng sheet |
-| `palette.json` | Bảng màu 24 màu của pack, script ghi lại mỗi lần tạo pack |
+| File                     | Nội dung                                                                                  |
+| ------------------------ | ----------------------------------------------------------------------------------------- |
+| `idle-walk-run.png`      | 4 cột × 3 hàng: `idle`, `walk`, `run`. Đây cũng là mẫu nhận diện khi vẽ các sheet còn lại |
+| `sleep-react-fall.png`   | 4 cột × 4 hàng: `ref`, `sleep`, `react`, `fall`                                           |
+| `dragged-land-dizzy.png` | 4 cột × 4 hàng: `ref`, `dragged`, `land`, `dizzy`                                         |
+| `climb-perch-jump.png`   | 4 cột × 4 hàng: `ref`, `climb`, `perch`, `jump`                                           |
+| `prompt.txt`             | Prompt đã dùng cho từng sheet                                                             |
+| `palette.json`           | Bảng màu 24 màu của pack, script ghi lại mỗi lần tạo pack                                 |
 
 Hàng `ref` chép lại tư thế đứng yên, chỉ dùng để đo cỡ, không xuất vào pack. Ô của mỗi sheet là hình
 vuông, nền trong suốt; các pose cách nhau bằng khoảng trong suốt (script cắt theo khoảng trống, không
@@ -109,16 +109,16 @@ màu: bảng màu tính lại có thể làm lệch màu nhỏ như vòng cổ, 
 
 Lỗi nhỏ thì sửa bằng tùy chọn trong `PETS` thay vì sinh lại. Các trường của mỗi nhân vật:
 
-| Trường | Tác dụng |
-|---|---|
-| `source`, `folder`, `name`, `mouthY` | Thư mục nguồn, thư mục pack, tên hiển thị, hàng miệng (bong bóng chat) |
-| `height` | Chiều cao tư thế đứng yên trong khung 192px; mọi sheet được thu về cỡ này |
-| `palette` | Bảng màu cố định thay vì tính lại, để các hàng không đổi giữ nguyên từng byte (Boggo, và 11 nhân vật thêm ngày 2026-11-11 từ khi vẽ lại hàng `climb`/`sleep`) |
-| `singleSheet` | Gộp 12 hàng vào một `atlas.webp` trong pack |
-| `dizzy` | Cột có pose choáng rõ nhất, được đưa vào slot đầu |
-| `reuse` | Thứ tự cột của một hàng để thay frame hỏng bằng frame tốt cùng hàng, ví dụ `{ fall: [0, 3, 0, 3] }` |
-| `recolor` | `{ rows, frames?, box?, colors }`: đổi màu trong các hàng, có thể chỉ vài frame và một ô `[trái, trên, phải, dưới]` (toạ độ trong frame 192px). Nhiều luật thì dùng mảng |
-| `fill` | `[{ row, frame, at: [x, y], box?, color }]`: tô vùng được viền bao quanh điểm `at` |
+| Trường                               | Tác dụng                                                                                                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `source`, `folder`, `name`, `mouthY` | Thư mục nguồn, thư mục pack, tên hiển thị, hàng miệng (bong bóng chat)                                                                                                   |
+| `height`                             | Chiều cao tư thế đứng yên trong khung 192px; mọi sheet được thu về cỡ này                                                                                                |
+| `palette`                            | Bảng màu cố định thay vì tính lại, để các hàng không đổi giữ nguyên từng byte (Boggo, và 11 nhân vật thêm ngày 2026-11-11 từ khi vẽ lại hàng `climb`/`sleep`)            |
+| `singleSheet`                        | Gộp 12 hàng vào một `atlas.webp` trong pack                                                                                                                              |
+| `dizzy`                              | Cột có pose choáng rõ nhất, được đưa vào slot đầu                                                                                                                        |
+| `reuse`                              | Thứ tự cột của một hàng để thay frame hỏng bằng frame tốt cùng hàng, ví dụ `{ fall: [0, 3, 0, 3] }`                                                                      |
+| `recolor`                            | `{ rows, frames?, box?, colors }`: đổi màu trong các hàng, có thể chỉ vài frame và một ô `[trái, trên, phải, dưới]` (toạ độ trong frame 192px). Nhiều luật thì dùng mảng |
+| `fill`                               | `[{ row, frame, at: [x, y], box?, color }]`: tô vùng được viền bao quanh điểm `at`                                                                                       |
 
 Màu trong `recolor` / `fill` được so với màu gần nhất của bảng màu pack (lệch tối đa 24), nên luật
 vẫn chạy khi bảng màu xê dịch nhẹ sau khi thêm sheet mới; lệch xa hơn thì script báo lỗi để cập nhật luật.

@@ -38,9 +38,7 @@ pub enum Intent {
         hints: Vec<String>,
     },
     /// Mở một ứng dụng trên máy theo tên người dùng nói/gõ (`"vscode"`, `"zalo"`, `"máy tính"`...).
-    OpenApp {
-        query: String,
-    },
+    OpenApp { query: String },
     /// Lệnh điều khiển hệ thống hoặc điều khiển chính pet.
     System(SysAction),
     /// Ghi nhanh `text` vào ghi chú, nhóm tên `group` (`/ghichu #muasam trứng`, "ghi lại: ...").
@@ -109,7 +107,11 @@ pub enum Resolved {
     Launch(LaunchTarget),
     /// Gọi mở ứng dụng `query` mà không chắc là app nào (`matching::pick`): đưa `choices` (tên app) cho người dùng chọn.
     /// `close`: có app khớp hẳn, chỉ là vài app sát điểm nhau; không thì chỉ là app gần giống.
-    Choose { query: String, choices: Vec<String>, close: bool },
+    Choose {
+        query: String,
+        choices: Vec<String>,
+        close: bool,
+    },
     /// Lệnh hệ thống hoặc lệnh cho pet.
     System(SysAction),
     /// Ghi nhanh một ghi chú.
@@ -161,12 +163,24 @@ pub struct TaskOption {
 impl CommandOutcome {
     /// Không phải việc giao (khung chat gợi ý lệnh gần giống).
     pub fn not_handled() -> Self {
-        Self { handled: false, reply: String::new(), failed: false, choices: Vec::new(), options: Vec::new() }
+        Self {
+            handled: false,
+            reply: String::new(),
+            failed: false,
+            choices: Vec::new(),
+            options: Vec::new(),
+        }
     }
 
     /// Đã làm xong, pet trả lời `reply`.
     pub fn done(reply: String) -> Self {
-        Self { handled: true, reply, failed: false, choices: Vec::new(), options: Vec::new() }
+        Self {
+            handled: true,
+            reply,
+            failed: false,
+            choices: Vec::new(),
+            options: Vec::new(),
+        }
     }
 }
 
@@ -202,12 +216,24 @@ pub struct AppIndex {
 impl AppIndex {
     /// Đọc số lần mở app đã lưu ở `path` (chưa có hay hỏng thì bắt đầu từ đầu).
     pub fn with_usage(path: PathBuf) -> Self {
-        let usage = fs::read(&path).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
-        Self { usage: Mutex::new(usage), usage_path: Some(path), ..Self::default() }
+        let usage = fs::read(&path)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default();
+        Self {
+            usage: Mutex::new(usage),
+            usage_path: Some(path),
+            ..Self::default()
+        }
     }
 
     fn usage_of(&self, folded: &str) -> Usage {
-        self.usage.lock().unwrap_or_else(|e| e.into_inner()).get(folded).copied().unwrap_or_default()
+        self.usage
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(folded)
+            .copied()
+            .unwrap_or_default()
     }
 
     /// Ghi thêm một lần mở app `folded`; lưu file ở luồng riêng (không chặn vòng lặp của pet).
@@ -285,7 +311,10 @@ impl AppIndex {
                 self.record(&entry.folded);
                 Pick::One(target(entry))
             }
-            Pick::Several { choices, close } => Pick::Several { choices: choices.into_iter().map(target).collect(), close },
+            Pick::Several { choices, close } => Pick::Several {
+                choices: choices.into_iter().map(target).collect(),
+                close,
+            },
             Pick::None => Pick::None,
         }
     }
@@ -330,7 +359,12 @@ pub fn task_targets(index: &Arc<AppIndex>) -> TaskTargets {
         .map(|entry| (index.usage_of(&entry.folded), entry))
         .filter(|(usage, _)| usage.count > 0)
         .collect();
-    used.sort_by_key(|(usage, _)| (std::cmp::Reverse(matching::usage_bonus(usage.count)), std::cmp::Reverse(usage.last)));
+    used.sort_by_key(|(usage, _)| {
+        (
+            std::cmp::Reverse(matching::usage_bonus(usage.count)),
+            std::cmp::Reverse(usage.last),
+        )
+    });
     let mut scanned: Vec<String> = entries.iter().map(|entry| entry.name.clone()).collect();
     scanned.sort_by_key(|name| name.to_lowercase());
     let mut apps: Vec<String> = used.iter().map(|(_, entry)| entry.name.clone()).collect();
@@ -344,7 +378,11 @@ pub fn task_targets(index: &Arc<AppIndex>) -> TaskTargets {
             apps.push(name);
         }
     }
-    TaskTargets { apps, sites: KNOWN_SITES.iter().map(|&(_, label, ..)| label.to_owned()).collect(), ready: index.ready() }
+    TaskTargets {
+        apps,
+        sites: KNOWN_SITES.iter().map(|&(_, label, ..)| label.to_owned()).collect(),
+        ready: index.ready(),
+    }
 }
 
 /// Bỏ dấu tiếng Việt, chuyển chữ thường, gộp khoảng trắng và bỏ dấu câu hai đầu để so khớp lệnh dễ dàng.
@@ -353,7 +391,8 @@ pub fn fold_vi(input: &str) -> String {
     let mut prev_space = true;
     for ch in input.chars() {
         let mapped = map_vi_char(ch);
-        if mapped.is_whitespace() || matches!(mapped, ',' | ';' | '!' | '?' | '"' | '\'' | '“' | '”' | '‘' | '’') {
+        if mapped.is_whitespace() || matches!(mapped, ',' | ';' | '!' | '?' | '"' | '\'' | '“' | '”' | '‘' | '’')
+        {
             if !prev_space {
                 out.push(' ');
                 prev_space = true;
@@ -370,15 +409,19 @@ pub fn fold_vi(input: &str) -> String {
 
 fn map_vi_char(ch: char) -> char {
     match ch {
-        'à' | 'á' | 'ả' | 'ã' | 'ạ' | 'ă' | 'ằ' | 'ắ' | 'ẳ' | 'ẵ' | 'ặ' | 'â' | 'ầ' | 'ấ' | 'ẩ' | 'ẫ' | 'ậ'
-        | 'À' | 'Á' | 'Ả' | 'Ã' | 'Ạ' | 'Ă' | 'Ằ' | 'Ắ' | 'Ẳ' | 'Ẵ' | 'Ặ' | 'Â' | 'Ầ' | 'Ấ' | 'Ẩ' | 'Ẫ' | 'Ậ' => 'a',
-        'è' | 'é' | 'ẻ' | 'ẽ' | 'ẹ' | 'ê' | 'ề' | 'ế' | 'ể' | 'ễ' | 'ệ' | 'È' | 'É' | 'Ẻ' | 'Ẽ' | 'Ẹ' | 'Ê'
-        | 'Ề' | 'Ế' | 'Ể' | 'Ễ' | 'Ệ' => 'e',
+        'à' | 'á' | 'ả' | 'ã' | 'ạ' | 'ă' | 'ằ' | 'ắ' | 'ẳ' | 'ẵ' | 'ặ' | 'â' | 'ầ' | 'ấ' | 'ẩ' | 'ẫ' | 'ậ' | 'À'
+        | 'Á' | 'Ả' | 'Ã' | 'Ạ' | 'Ă' | 'Ằ' | 'Ắ' | 'Ẳ' | 'Ẵ' | 'Ặ' | 'Â' | 'Ầ' | 'Ấ' | 'Ẩ' | 'Ẫ' | 'Ậ' => {
+            'a'
+        }
+        'è' | 'é' | 'ẻ' | 'ẽ' | 'ẹ' | 'ê' | 'ề' | 'ế' | 'ể' | 'ễ' | 'ệ' | 'È' | 'É' | 'Ẻ' | 'Ẽ' | 'Ẹ' | 'Ê' | 'Ề'
+        | 'Ế' | 'Ể' | 'Ễ' | 'Ệ' => 'e',
         'ì' | 'í' | 'ỉ' | 'ĩ' | 'ị' | 'Ì' | 'Í' | 'Ỉ' | 'Ĩ' | 'Ị' => 'i',
-        'ò' | 'ó' | 'ỏ' | 'õ' | 'ọ' | 'ô' | 'ồ' | 'ố' | 'ổ' | 'ỗ' | 'ộ' | 'ơ' | 'ờ' | 'ớ' | 'ở' | 'ỡ' | 'ợ'
-        | 'Ò' | 'Ó' | 'Ỏ' | 'Õ' | 'Ọ' | 'Ô' | 'Ồ' | 'Ố' | 'Ổ' | 'Ỗ' | 'Ộ' | 'Ơ' | 'Ờ' | 'Ớ' | 'Ở' | 'Ỡ' | 'Ợ' => 'o',
-        'ù' | 'ú' | 'ủ' | 'ũ' | 'ụ' | 'ư' | 'ừ' | 'ứ' | 'ử' | 'ữ' | 'ự' | 'Ù' | 'Ú' | 'Ủ' | 'Ũ' | 'Ụ' | 'Ư'
-        | 'Ừ' | 'Ứ' | 'Ử' | 'Ữ' | 'Ự' => 'u',
+        'ò' | 'ó' | 'ỏ' | 'õ' | 'ọ' | 'ô' | 'ồ' | 'ố' | 'ổ' | 'ỗ' | 'ộ' | 'ơ' | 'ờ' | 'ớ' | 'ở' | 'ỡ' | 'ợ' | 'Ò'
+        | 'Ó' | 'Ỏ' | 'Õ' | 'Ọ' | 'Ô' | 'Ồ' | 'Ố' | 'Ổ' | 'Ỗ' | 'Ộ' | 'Ơ' | 'Ờ' | 'Ớ' | 'Ở' | 'Ỡ' | 'Ợ' => {
+            'o'
+        }
+        'ù' | 'ú' | 'ủ' | 'ũ' | 'ụ' | 'ư' | 'ừ' | 'ứ' | 'ử' | 'ữ' | 'ự' | 'Ù' | 'Ú' | 'Ủ' | 'Ũ' | 'Ụ' | 'Ư' | 'Ừ'
+        | 'Ứ' | 'Ử' | 'Ữ' | 'Ự' => 'u',
         'ỳ' | 'ý' | 'ỷ' | 'ỹ' | 'ỵ' | 'Ỳ' | 'Ý' | 'Ỷ' | 'Ỹ' | 'Ỵ' => 'y',
         'đ' | 'Đ' => 'd',
         other => other,
@@ -431,7 +474,11 @@ fn tokenize_spans(raw: &str) -> Vec<SpanToken> {
         let folded = fold_vi(slice);
         if !folded.is_empty() {
             let real_end = start + slice.len();
-            out.push(SpanToken { start, end: real_end, folded });
+            out.push(SpanToken {
+                start,
+                end: real_end,
+                folded,
+            });
         }
     }
     merge_spoken_aliases(out)
@@ -451,7 +498,11 @@ fn merge_spoken_aliases(tokens: Vec<SpanToken>) -> Vec<SpanToken> {
             && matches!(tokens[i + 3].folded.as_str(), "lai" | "lay" | "klai")
             && matches!(tokens[i + 4].folded.as_str(), "an" | "gan" | "in" | "den" | "en")
         {
-            out.push(SpanToken { start: tokens[i].start, end: tokens[i + 4].end, folded: "riot client".into() });
+            out.push(SpanToken {
+                start: tokens[i].start,
+                end: tokens[i + 4].end,
+                folded: "riot client".into(),
+            });
             i += 5;
             continue;
         }
@@ -462,7 +513,11 @@ fn merge_spoken_aliases(tokens: Vec<SpanToken>) -> Vec<SpanToken> {
             && matches!(tokens[i + 2].folded.as_str(), "p" | "pi" | "bi")
             && matches!(tokens[i + 3].folded.as_str(), "t" | "ti")
         {
-            out.push(SpanToken { start: tokens[i].start, end: tokens[i + 3].end, folded: "chatgpt".into() });
+            out.push(SpanToken {
+                start: tokens[i].start,
+                end: tokens[i + 3].end,
+                folded: "chatgpt".into(),
+            });
             i += 4;
             continue;
         }
@@ -472,7 +527,11 @@ fn merge_spoken_aliases(tokens: Vec<SpanToken>) -> Vec<SpanToken> {
             && matches!(tokens[i + 2].folded.as_str(), "lai" | "lay" | "klai")
             && matches!(tokens[i + 3].folded.as_str(), "an" | "gan" | "in" | "den" | "en")
         {
-            out.push(SpanToken { start: tokens[i].start, end: tokens[i + 3].end, folded: "riot client".into() });
+            out.push(SpanToken {
+                start: tokens[i].start,
+                end: tokens[i + 3].end,
+                folded: "riot client".into(),
+            });
             i += 4;
             continue;
         }
@@ -487,12 +546,20 @@ fn merge_spoken_aliases(tokens: Vec<SpanToken>) -> Vec<SpanToken> {
                 && matches!(b, "te" | "ti" | "t")
                 && matches!(c, "be" | "bi" | "b")
             {
-                out.push(SpanToken { start: tokens[i].start, end: tokens[i + 2].end, folded: "youtube".into() });
+                out.push(SpanToken {
+                    start: tokens[i].start,
+                    end: tokens[i + 2].end,
+                    folded: "youtube".into(),
+                });
                 i += 3;
                 continue;
             }
             if matches!(a, "v" | "vi") && matches!(b, "s" | "es" | "et") && matches!(c, "code" | "cot") {
-                out.push(SpanToken { start: tokens[i].start, end: tokens[i + 2].end, folded: "vscode".into() });
+                out.push(SpanToken {
+                    start: tokens[i].start,
+                    end: tokens[i + 2].end,
+                    folded: "vscode".into(),
+                });
                 i += 3;
                 continue;
             }
@@ -500,11 +567,10 @@ fn merge_spoken_aliases(tokens: Vec<SpanToken>) -> Vec<SpanToken> {
         // Cụm 2 từ: "du túp", "diu túp", "iu túp", "you tube", "gu gồ", "phây búc", "da lô"...
         if rem >= 2 {
             let (a, b) = (tokens[i].folded.as_str(), tokens[i + 1].folded.as_str());
-            let merged = if matches!(a, "you" | "u" | "yu" | "du" | "diu" | "iu" | "giu" | "ju")
-                && matches!(b, "tube" | "tup" | "tub" | "tu" | "to" | "top")
+            let merged = if (matches!(a, "you" | "u" | "yu" | "du" | "diu" | "iu" | "giu" | "ju")
+                && matches!(b, "tube" | "tup" | "tub" | "tu" | "to" | "top"))
+                || (matches!(a, "youtube" | "ytb" | "yt") && matches!(b, "com" | "vn"))
             {
-                Some("youtube")
-            } else if matches!(a, "youtube" | "ytb" | "yt") && matches!(b, "com" | "vn") {
                 Some("youtube")
             } else if matches!(a, "gu" | "goo") && matches!(b, "go" | "gol" | "gle") {
                 Some("google")
@@ -534,7 +600,11 @@ fn merge_spoken_aliases(tokens: Vec<SpanToken>) -> Vec<SpanToken> {
                 None
             };
             if let Some(canon) = merged {
-                out.push(SpanToken { start: tokens[i].start, end: tokens[i + 1].end, folded: canon.into() });
+                out.push(SpanToken {
+                    start: tokens[i].start,
+                    end: tokens[i + 1].end,
+                    folded: canon.into(),
+                });
                 i += 2;
                 continue;
             }
@@ -575,7 +645,9 @@ fn join_tokens(tokens: &[SpanToken]) -> String {
 
 fn raw_span<'a>(raw: &'a str, tokens: &[SpanToken]) -> &'a str {
     match (tokens.first(), tokens.last()) {
-        (Some(first), Some(last)) if first.start <= last.end && last.end <= raw.len() => raw[first.start..last.end].trim(),
+        (Some(first), Some(last)) if first.start <= last.end && last.end <= raw.len() => {
+            raw[first.start..last.end].trim()
+        }
         _ => "",
     }
 }
@@ -785,7 +857,9 @@ fn strip_mid_helpers(mut tokens: &[SpanToken]) -> &[SpanToken] {
 
 fn strip_trailing_particles(mut tokens: &[SpanToken]) -> &[SpanToken] {
     while tokens.len() > 1 {
-        let Some(last) = tokens.last().map(|t| t.folded.as_str()) else { break };
+        let Some(last) = tokens.last().map(|t| t.folded.as_str()) else {
+            break;
+        };
         // Giữ lại "đi" nếu đi ngay sau "ổ"/"ủ"/"đĩa"/"drive" vì người dùng đang phát âm chữ cái tiếng Anh "D" ("ổ đi" = ổ D).
         if last == "di"
             && matches!(
@@ -868,7 +942,9 @@ static SLASH: LazyLock<SlashCatalog> = LazyLock::new(|| {
 /// `None` (khung chat gợi ý lệnh gần giống).
 fn parse_slash(rest: &str) -> Option<Intent> {
     let rest = rest.trim();
-    let (name, arg) = rest.split_once(char::is_whitespace).map_or((rest, ""), |(name, arg)| (name, arg.trim()));
+    let (name, arg) = rest
+        .split_once(char::is_whitespace)
+        .map_or((rest, ""), |(name, arg)| (name, arg.trim()));
     let folded = fold_vi(arg);
     let site = |key: &str| {
         known_website(key).map(|(label, url, hint)| Intent::OpenUrl {
@@ -877,7 +953,11 @@ fn parse_slash(rest: &str) -> Option<Intent> {
             hints: browser_hints(hint),
         })
     };
-    let Some(command) = SLASH.commands.iter().find(|c| c.called(&fold_vi(name).replace(' ', ""))) else {
+    let Some(command) = SLASH
+        .commands
+        .iter()
+        .find(|c| c.called(&fold_vi(name).replace(' ', "")))
+    else {
         let query = fold_vi(rest);
         return (!query.is_empty()).then(|| site(&query).unwrap_or(Intent::OpenApp { query }));
     };
@@ -895,19 +975,29 @@ fn parse_slash(rest: &str) -> Option<Intent> {
         }),
         "web" if arg.is_empty() => None,
         "web" => parse_explicit_domain(arg)
-            .map(|(host, url)| Intent::OpenUrl { label: host, url, hints: browser_hints("chrome") })
+            .map(|(host, url)| Intent::OpenUrl {
+                label: host,
+                url,
+                hints: browser_hints("chrome"),
+            })
             .or_else(|| site(&folded))
             .or_else(|| site(&format!("{folded} web")))
             .or_else(|| Some(google_search(arg))),
         "app" => (!folded.is_empty()).then_some(Intent::OpenApp { query: folded }),
-        "vscode" => Some(Intent::OpenApp { query: "visual studio code".to_owned() }),
+        "vscode" => Some(Intent::OpenApp {
+            query: "visual studio code".to_owned(),
+        }),
         // Dấu `+`, `-` bị `fold_vi` bỏ (dấu câu hai đầu) nên xét trước.
         "vol" => match (arg.trim_end_matches('%'), folded.as_str()) {
             ("+", _) | (_, "len" | "tang" | "to" | "up") => system(SysAction::VolumeUp),
             ("-", _) | (_, "xuong" | "giam" | "nho" | "down") => system(SysAction::VolumeDown),
             (_, "tat" | "bat" | "mute" | "im") => system(SysAction::VolumeMute),
             ("", _) => system(SysAction::VolumeShow),
-            (level, _) => level.parse::<u8>().ok().filter(|&n| n <= 100).and_then(|n| system(SysAction::VolumeSet(n))),
+            (level, _) => level
+                .parse::<u8>()
+                .ok()
+                .filter(|&n| n <= 100)
+                .and_then(|n| system(SysAction::VolumeSet(n))),
         },
         "music" => match (arg, folded.as_str()) {
             (">", _) | (_, "tiep" | "bai tiep" | "next") => system(SysAction::MediaNext),
@@ -936,11 +1026,18 @@ fn parse_slash(rest: &str) -> Option<Intent> {
 /// Ghi chú từ chữ sau `/ghichu`: `#nhóm` ở đầu là tên nhóm, phần còn lại giữ nguyên như người dùng gõ.
 fn note_intent(arg: &str) -> Intent {
     let arg = arg.trim();
-    match arg.strip_prefix('#').map(|rest| rest.split_once(char::is_whitespace).unwrap_or((rest, ""))) {
-        Some((group, text)) if !group.is_empty() && !text.trim().is_empty() => {
-            Intent::Note { text: text.trim().to_owned(), group: Some(group.to_owned()) }
-        }
-        _ => Intent::Note { text: arg.to_owned(), group: None },
+    match arg
+        .strip_prefix('#')
+        .map(|rest| rest.split_once(char::is_whitespace).unwrap_or((rest, "")))
+    {
+        Some((group, text)) if !group.is_empty() && !text.trim().is_empty() => Intent::Note {
+            text: text.trim().to_owned(),
+            group: Some(group.to_owned()),
+        },
+        _ => Intent::Note {
+            text: arg.to_owned(),
+            group: None,
+        },
     }
 }
 
@@ -949,14 +1046,25 @@ fn note_intent(arg: &str) -> Intent {
 fn parse_note(raw: &str) -> Option<Intent> {
     if let Some((head, body)) = raw.split_once(':') {
         let head = fold_vi(head);
-        if matches!(head.as_str(), "ghi lai" | "ghi chu" | "ghi nho" | "note" | "take a note" | "jot down") && !body.trim().is_empty() {
+        if matches!(
+            head.as_str(),
+            "ghi lai" | "ghi chu" | "ghi nho" | "note" | "take a note" | "jot down"
+        ) && !body.trim().is_empty()
+        {
             return Some(note_intent(body));
         }
     }
     let folded = fold_vi(raw);
     matches!(
         folded.as_str(),
-        "mo ghi chu" | "xem ghi chu" | "ghi chu" | "so ghi chu" | "mo so ghi chu" | "open notes" | "show notes" | "my notes"
+        "mo ghi chu"
+            | "xem ghi chu"
+            | "ghi chu"
+            | "so ghi chu"
+            | "mo so ghi chu"
+            | "open notes"
+            | "show notes"
+            | "my notes"
     )
     .then_some(Intent::System(SysAction::OpenNotes))
 }
@@ -1032,12 +1140,29 @@ pub fn parse(raw: &str) -> Option<Intent> {
 }
 
 fn looks_like_question(folded: &str) -> bool {
-    let question_words = ["la gi", "nhu the nao", "bao nhieu", "tai sao", "vi sao", "o dau", "khi nao", "can gi", "khong nhi", "how to", "what is", "why "];
+    let question_words = [
+        "la gi",
+        "nhu the nao",
+        "bao nhieu",
+        "tai sao",
+        "vi sao",
+        "o dau",
+        "khi nao",
+        "can gi",
+        "khong nhi",
+        "how to",
+        "what is",
+        "why ",
+    ];
     question_words.iter().any(|q| folded.contains(q))
 }
 
 fn parse_system(folded: &str) -> Option<SysAction> {
-    let exact_or_prefix = |patterns: &[&str]| patterns.iter().any(|p| folded == *p || folded.starts_with(&format!("{p} ")));
+    let exact_or_prefix = |patterns: &[&str]| {
+        patterns
+            .iter()
+            .any(|p| folded == *p || folded.starts_with(&format!("{p} ")))
+    };
 
     if exact_or_prefix(&[
         "tang am luong",
@@ -1096,16 +1221,46 @@ fn parse_system(folded: &str) -> Option<SysAction> {
     ) {
         return Some(SysAction::MediaPlayPause);
     }
-    if exact_or_prefix(&["bai tiep", "bai tiep theo", "qua bai", "chuyen bai", "bai ke tiep", "next song", "next track", "skip song"]) {
+    if exact_or_prefix(&[
+        "bai tiep",
+        "bai tiep theo",
+        "qua bai",
+        "chuyen bai",
+        "bai ke tiep",
+        "next song",
+        "next track",
+        "skip song",
+    ]) {
         return Some(SysAction::MediaNext);
     }
-    if exact_or_prefix(&["bai truoc", "lui bai", "quay lai bai truoc", "previous song", "previous track", "prev track"]) {
+    if exact_or_prefix(&[
+        "bai truoc",
+        "lui bai",
+        "quay lai bai truoc",
+        "previous song",
+        "previous track",
+        "prev track",
+    ]) {
         return Some(SysAction::MediaPrev);
     }
-    if exact_or_prefix(&["chup man hinh", "chup anh man hinh", "cap man hinh", "screenshot", "take screenshot", "take a screenshot"]) {
+    if exact_or_prefix(&[
+        "chup man hinh",
+        "chup anh man hinh",
+        "cap man hinh",
+        "screenshot",
+        "take screenshot",
+        "take a screenshot",
+    ]) {
         return Some(SysAction::Screenshot);
     }
-    if exact_or_prefix(&["khoa man hinh", "khoa may", "khoa may tinh", "lock screen", "lock pc", "lock computer"]) {
+    if exact_or_prefix(&[
+        "khoa man hinh",
+        "khoa may",
+        "khoa may tinh",
+        "lock screen",
+        "lock pc",
+        "lock computer",
+    ]) {
         return Some(SysAction::LockScreen);
     }
     if exact_or_prefix(&[
@@ -1135,13 +1290,24 @@ fn parse_system(folded: &str) -> Option<SysAction> {
     ]) {
         return Some(SysAction::TellTime);
     }
-    if exact_or_prefix(&["di cau ca", "ra ao cau ca", "ra cau ca", "cau ca di", "cau ca", "go fishing", "start fishing"]) {
+    if exact_or_prefix(&[
+        "di cau ca",
+        "ra ao cau ca",
+        "ra cau ca",
+        "cau ca di",
+        "cau ca",
+        "go fishing",
+        "start fishing",
+    ]) {
         return Some(SysAction::StartFishing);
     }
     if exact_or_prefix(&["thoi cau ca", "dung cau ca", "nghi cau ca", "nghi cau", "stop fishing"]) {
         return Some(SysAction::StopFishing);
     }
-    if matches!(folded, "di ngu" | "di ngu di" | "ngu di" | "ngu thoi" | "go to sleep" | "sleep now") {
+    if matches!(
+        folded,
+        "di ngu" | "di ngu di" | "ngu di" | "ngu thoi" | "go to sleep" | "sleep now"
+    ) {
         return Some(SysAction::Sleep);
     }
     if matches!(folded, "thuc day" | "thuc day di" | "day di" | "wake up") {
@@ -1149,7 +1315,12 @@ fn parse_system(folded: &str) -> Option<SysAction> {
     }
     if matches!(
         folded,
-        "mo cai dat" | "mo cai dat pet" | "cai dat pet" | "mo cai dat tinyworld" | "open pet settings" | "tinyworld settings"
+        "mo cai dat"
+            | "mo cai dat pet"
+            | "cai dat pet"
+            | "mo cai dat tinyworld"
+            | "open pet settings"
+            | "tinyworld settings"
     ) {
         return Some(SysAction::OpenSettings);
     }
@@ -1175,7 +1346,17 @@ fn parse_system(folded: &str) -> Option<SysAction> {
 
 fn browser_hints(first: &str) -> Vec<String> {
     let mut out = vec![first.to_owned()];
-    for b in ["chrome", "google chrome", "edge", "microsoft edge", "brave", "firefox", "coc coc", "opera", "browser"] {
+    for b in [
+        "chrome",
+        "google chrome",
+        "edge",
+        "microsoft edge",
+        "brave",
+        "firefox",
+        "coc coc",
+        "opera",
+        "browser",
+    ] {
         if b != first {
             out.push(b.to_owned());
         }
@@ -1229,7 +1410,10 @@ fn parse_web_or_search(raw: &str, tokens: &[SpanToken]) -> Option<Intent> {
                     break;
                 }
             }
-            let q_tokens = strip_trailing_platform_tokens(q_tokens, &[&["tren", "youtube"], &["o", "youtube"], &["on", "youtube"]]);
+            let q_tokens = strip_trailing_platform_tokens(
+                q_tokens,
+                &[&["tren", "youtube"], &["o", "youtube"], &["on", "youtube"]],
+            );
             let q = raw_span(raw, q_tokens);
             if !q.is_empty() {
                 return Some(youtube_search(q));
@@ -1237,13 +1421,20 @@ fn parse_web_or_search(raw: &str, tokens: &[SpanToken]) -> Option<Intent> {
         }
         if !rest.is_empty() && rest[0].folded == "google" && rest.len() > 1 {
             let mut q_tokens = &rest[1..];
-            for search_verb in [&["tim", "kiem"][..], &["search", "for"][..], &["tim"][..], &["search"][..], &["tra"][..]] {
+            for search_verb in [
+                &["tim", "kiem"][..],
+                &["search", "for"][..],
+                &["tim"][..],
+                &["search"][..],
+                &["tra"][..],
+            ] {
                 if q_tokens.len() > search_verb.len() && starts_with_words(q_tokens, search_verb) {
                     q_tokens = &q_tokens[search_verb.len()..];
                     break;
                 }
             }
-            let q_tokens = strip_trailing_platform_tokens(q_tokens, &[&["tren", "google"], &["o", "google"], &["on", "google"]]);
+            let q_tokens =
+                strip_trailing_platform_tokens(q_tokens, &[&["tren", "google"], &["o", "google"], &["on", "google"]]);
             let q = raw_span(raw, q_tokens);
             if !q.is_empty() {
                 return Some(google_search(q));
@@ -1383,7 +1574,17 @@ fn parse_web_or_search(raw: &str, tokens: &[SpanToken]) -> Option<Intent> {
     let bare_f = join_tokens(bare);
     if matches!(
         bare_f.as_str(),
-        "youtube" | "google" | "facebook" | "messenger" | "github" | "gmail" | "chatgpt" | "tiktok" | "netflix" | "zalo web" | "youtube music"
+        "youtube"
+            | "google"
+            | "facebook"
+            | "messenger"
+            | "github"
+            | "gmail"
+            | "chatgpt"
+            | "tiktok"
+            | "netflix"
+            | "zalo web"
+            | "youtube music"
     ) {
         if let Some((label, url, hint)) = known_website(&bare_f) {
             return Some(Intent::OpenUrl {
@@ -1417,28 +1618,81 @@ fn google_search(query: &str) -> Intent {
 
 /// Trang web quen: các tên gọi (đã bỏ dấu), tên hiện ra, địa chỉ, gợi ý tìm icon. `/web` liệt kê theo thứ tự này.
 const KNOWN_SITES: &[(&[&str], &str, &str, &str)] = &[
-    (&["youtube", "ytb", "yt", "you tube"], "YouTube", "https://www.youtube.com", "youtube"),
+    (
+        &["youtube", "ytb", "yt", "you tube"],
+        "YouTube",
+        "https://www.youtube.com",
+        "youtube",
+    ),
     (&["google", "gg"], "Google", "https://www.google.com", "chrome"),
-    (&["facebook", "fb", "face"], "Facebook", "https://www.facebook.com", "facebook"),
-    (&["messenger", "mess"], "Messenger", "https://www.messenger.com", "messenger"),
+    (
+        &["facebook", "fb", "face"],
+        "Facebook",
+        "https://www.facebook.com",
+        "facebook",
+    ),
+    (
+        &["messenger", "mess"],
+        "Messenger",
+        "https://www.messenger.com",
+        "messenger",
+    ),
     (&["zalo web"], "Zalo Web", "https://chat.zalo.me", "zalo"),
-    (&["gmail", "mail", "hom thu", "email"], "Gmail", "https://mail.google.com", "gmail"),
-    (&["google maps", "maps", "ban do"], "Google Maps", "https://www.google.com/maps", "maps"),
-    (&["google dich", "dich", "google translate", "translate"], "Google Translate", "https://translate.google.com", "chrome"),
-    (&["chatgpt", "chat gpt", "gpt"], "ChatGPT", "https://chatgpt.com", "chatgpt"),
+    (
+        &["gmail", "mail", "hom thu", "email"],
+        "Gmail",
+        "https://mail.google.com",
+        "gmail",
+    ),
+    (
+        &["google maps", "maps", "ban do"],
+        "Google Maps",
+        "https://www.google.com/maps",
+        "maps",
+    ),
+    (
+        &["google dich", "dich", "google translate", "translate"],
+        "Google Translate",
+        "https://translate.google.com",
+        "chrome",
+    ),
+    (
+        &["chatgpt", "chat gpt", "gpt"],
+        "ChatGPT",
+        "https://chatgpt.com",
+        "chatgpt",
+    ),
     (&["claude", "claude ai"], "Claude", "https://claude.ai", "claude"),
-    (&["gemini", "google gemini"], "Gemini", "https://gemini.google.com", "chrome"),
+    (
+        &["gemini", "google gemini"],
+        "Gemini",
+        "https://gemini.google.com",
+        "chrome",
+    ),
     // Không gọi "telegram" để "mở telegram" vẫn là mở app trên máy (máy không có thì báo không có).
-    (&["telegram web", "tele web"], "Telegram Web", "https://web.telegram.org", "telegram"),
+    (
+        &["telegram web", "tele web"],
+        "Telegram Web",
+        "https://web.telegram.org",
+        "telegram",
+    ),
     (&["github", "git hub"], "GitHub", "https://github.com", "github"),
     (&["tiktok", "tik tok"], "TikTok", "https://www.tiktok.com", "tiktok"),
-    (&["youtube music", "yt music"], "YouTube Music", "https://music.youtube.com", "youtube"),
+    (
+        &["youtube music", "yt music"],
+        "YouTube Music",
+        "https://music.youtube.com",
+        "youtube",
+    ),
     (&["netflix"], "Netflix", "https://www.netflix.com", "netflix"),
     (&["reddit"], "Reddit", "https://www.reddit.com", "chrome"),
 ];
 
 fn known_website(folded: &str) -> Option<(&'static str, &'static str, &'static str)> {
-    KNOWN_SITES.iter().find(|(names, label, ..)| names.contains(&folded) || fold_vi(label) == folded).map(|&(_, label, url, hint)| (label, url, hint))
+    KNOWN_SITES
+        .iter()
+        .find(|(names, label, ..)| names.contains(&folded) || fold_vi(label) == folded)
+        .map(|&(_, label, url, hint)| (label, url, hint))
 }
 
 fn parse_explicit_domain(token: &str) -> Option<(String, String)> {
@@ -1450,9 +1704,14 @@ fn parse_explicit_domain(token: &str) -> Option<(String, String)> {
         let host = t.split("//").nth(1)?.split('/').next()?.to_owned();
         return (!host.is_empty()).then(|| (host, t.to_owned()));
     }
-    let common_tlds = [".com", ".vn", ".net", ".org", ".io", ".dev", ".edu", ".gov", ".app", ".ai", ".me", ".tv"];
-    if common_tlds.iter().any(|tld| t.to_ascii_lowercase().ends_with(tld) || t.to_ascii_lowercase().contains(&format!("{tld}/")))
-        && t.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'/' | b'_' | b'?' | b'=' | b'&'))
+    let common_tlds = [
+        ".com", ".vn", ".net", ".org", ".io", ".dev", ".edu", ".gov", ".app", ".ai", ".me", ".tv",
+    ];
+    if common_tlds
+        .iter()
+        .any(|tld| t.to_ascii_lowercase().ends_with(tld) || t.to_ascii_lowercase().contains(&format!("{tld}/")))
+        && t.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'/' | b'_' | b'?' | b'=' | b'&'))
     {
         let host = t.split('/').next()?.to_owned();
         return Some((host, format!("https://{t}")));
@@ -1480,8 +1739,12 @@ fn find_drive_or_folder(folded: &str) -> Option<LaunchTarget> {
     if let Some(profile) = std::env::var_os("USERPROFILE").map(PathBuf::from) {
         let special = match folded {
             "download" | "downloads" | "tai xuong" | "tai ve" | "muc tai xuong" | "thu muc tai xuong"
-            | "thu muc download" | "thu muc downloads" | "file tai ve" => Some(("Downloads", profile.join("Downloads"))),
-            "document" | "documents" | "tai lieu" | "thu muc tai lieu" => Some(("Documents", profile.join("Documents"))),
+            | "thu muc download" | "thu muc downloads" | "file tai ve" => {
+                Some(("Downloads", profile.join("Downloads")))
+            }
+            "document" | "documents" | "tai lieu" | "thu muc tai lieu" => {
+                Some(("Documents", profile.join("Documents")))
+            }
             "picture" | "pictures" | "thu muc anh" | "thu muc hinh anh" => Some(("Pictures", profile.join("Pictures"))),
             "video" | "videos" | "thu muc video" => Some(("Videos", profile.join("Videos"))),
             "music" | "thu muc nhac" => Some(("Music", profile.join("Music"))),
@@ -1547,7 +1810,9 @@ fn find_drive_or_folder(folded: &str) -> Option<LaunchTarget> {
         "f" | "ep" | "ef" | "eph" | "pho" => Some('F'),
         "g" | "go" | "gi" | "zi" | "ji" => Some('G'),
         "h" | "hat" | "ho" | "ech" => Some('H'),
-        s if s.len() == 1 && s.as_bytes()[0].is_ascii_alphabetic() => Some((s.as_bytes()[0] as char).to_ascii_uppercase()),
+        s if s.len() == 1 && s.as_bytes()[0].is_ascii_alphabetic() => {
+            Some((s.as_bytes()[0] as char).to_ascii_uppercase())
+        }
         _ => None,
     }?;
     Some(drive_target(letter))
@@ -1563,24 +1828,76 @@ fn drive_target(letter: char) -> LaunchTarget {
 
 /// Công cụ có sẵn của Windows: các tên gọi (đã bỏ dấu), tên hiện ra, lệnh chạy, gợi ý tìm icon. `/app` liệt kê đầu tiên.
 const BUILTIN_TOOLS: &[(&[&str], &str, &str, &[&str])] = &[
-    (&["may tinh", "may tinh bo tui", "calculator", "calc"], "Calculator", "calc.exe", &["calculator", "may tinh"]),
-    (&["notepad", "ghi chu", "so tay"], "Notepad", "notepad.exe", &["notepad"]),
+    (
+        &["may tinh", "may tinh bo tui", "calculator", "calc"],
+        "Calculator",
+        "calc.exe",
+        &["calculator", "may tinh"],
+    ),
+    (
+        &["notepad", "ghi chu", "so tay"],
+        "Notepad",
+        "notepad.exe",
+        &["notepad"],
+    ),
     (&["paint", "ve", "ms paint"], "Paint", "mspaint.exe", &["paint"]),
-    (&["this pc", "my computer"], "This PC", "shell:MyComputerFolder", &["this pc", "file explorer", "explorer"]),
-    (&["explorer", "file explorer", "thu muc"], "File Explorer", "explorer.exe", &["file explorer", "explorer", "this pc"]),
-    (&["task manager", "quan ly tac vu"], "Task Manager", "taskmgr.exe", &["task manager"]),
-    (&["cmd", "command prompt"], "Command Prompt", "cmd.exe", &["command prompt", "cmd", "terminal"]),
-    (&["powershell", "terminal", "windows terminal"], "Terminal", "powershell.exe", &["terminal", "windows terminal", "powershell"]),
-    (&["control panel", "bang dieu khien"], "Control Panel", "control.exe", &["control panel"]),
-    (&["cai dat windows", "cai dat may", "windows settings", "system settings"], "Windows Settings", "ms-settings:", &["settings", "cai dat"]),
-    (&["snipping tool", "cong cu cat"], "Snipping Tool", "ms-screenclip:", &["snipping tool"]),
+    (
+        &["this pc", "my computer"],
+        "This PC",
+        "shell:MyComputerFolder",
+        &["this pc", "file explorer", "explorer"],
+    ),
+    (
+        &["explorer", "file explorer", "thu muc"],
+        "File Explorer",
+        "explorer.exe",
+        &["file explorer", "explorer", "this pc"],
+    ),
+    (
+        &["task manager", "quan ly tac vu"],
+        "Task Manager",
+        "taskmgr.exe",
+        &["task manager"],
+    ),
+    (
+        &["cmd", "command prompt"],
+        "Command Prompt",
+        "cmd.exe",
+        &["command prompt", "cmd", "terminal"],
+    ),
+    (
+        &["powershell", "terminal", "windows terminal"],
+        "Terminal",
+        "powershell.exe",
+        &["terminal", "windows terminal", "powershell"],
+    ),
+    (
+        &["control panel", "bang dieu khien"],
+        "Control Panel",
+        "control.exe",
+        &["control panel"],
+    ),
+    (
+        &["cai dat windows", "cai dat may", "windows settings", "system settings"],
+        "Windows Settings",
+        "ms-settings:",
+        &["settings", "cai dat"],
+    ),
+    (
+        &["snipping tool", "cong cu cat"],
+        "Snipping Tool",
+        "ms-screenclip:",
+        &["snipping tool"],
+    ),
 ];
 
 fn find_builtin_tool(folded: &str) -> Option<LaunchTarget> {
     if let Some(drive_or_dir) = find_drive_or_folder(folded) {
         return Some(drive_or_dir);
     }
-    let &(_, label, target, hints) = BUILTIN_TOOLS.iter().find(|(names, label, ..)| names.contains(&folded) || fold_vi(label) == folded)?;
+    let &(_, label, target, hints) = BUILTIN_TOOLS
+        .iter()
+        .find(|(names, label, ..)| names.contains(&folded) || fold_vi(label) == folded)?;
     Some(LaunchTarget {
         label: label.to_owned(),
         target: target.to_owned(),
@@ -1673,8 +1990,8 @@ fn is_noise(folded: &str) -> bool {
 fn scan_apps_folder() -> Vec<AppEntry> {
     use windows::Win32::System::Com::{CoInitializeEx, CoTaskMemFree, COINIT_APARTMENTTHREADED};
     use windows::Win32::UI::Shell::{
-        BHID_EnumItems, IEnumShellItems, IShellItem, SHGetKnownFolderItem, FOLDERID_AppsFolder, KF_FLAG_DEFAULT,
-        SIGDN, SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING,
+        BHID_EnumItems, FOLDERID_AppsFolder, IEnumShellItems, IShellItem, SHGetKnownFolderItem, KF_FLAG_DEFAULT, SIGDN,
+        SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING,
     };
 
     let text = |item: &IShellItem, kind: SIGDN| unsafe {
@@ -1702,15 +2019,21 @@ fn scan_apps_folder() -> Vec<AppEntry> {
             let Some(item) = batch[0].take() else {
                 break;
             };
-            let (Some(name), Some(id)) = (text(&item, SIGDN_NORMALDISPLAY), text(&item, SIGDN_PARENTRELATIVEPARSING))
-            else {
+            let (Some(name), Some(id)) = (
+                text(&item, SIGDN_NORMALDISPLAY),
+                text(&item, SIGDN_PARENTRELATIVEPARSING),
+            ) else {
                 continue;
             };
             let folded = fold_vi(&name);
             if is_noise(&folded) || out.iter().any(|existing: &AppEntry| existing.folded == folded) {
                 continue;
             }
-            out.push(AppEntry { name: name.trim().to_owned(), folded, path: PathBuf::from(format!(r"shell:AppsFolder\{id}")) });
+            out.push(AppEntry {
+                name: name.trim().to_owned(),
+                folded,
+                path: PathBuf::from(format!(r"shell:AppsFolder\{id}")),
+            });
         }
     }
     out
@@ -1758,12 +2081,18 @@ fn collect_shortcuts(dir: &Path, depth: usize, out: &mut Vec<AppEntry>) {
 /// Phân giải câu người dùng gõ thành hành động cụ thể (`Resolved`).
 pub fn resolve(raw: &str, index: &Arc<AppIndex>) -> Resolved {
     match parse(raw) {
-        Some(Intent::OpenUrl { label, url, hints }) => Resolved::Launch(LaunchTarget { label, target: url, hints }),
+        Some(Intent::OpenUrl { label, url, hints }) => Resolved::Launch(LaunchTarget {
+            label,
+            target: url,
+            hints,
+        }),
         Some(Intent::OpenApp { query }) => match index.find(&query) {
             Pick::One(target) => Resolved::Launch(target),
-            Pick::Several { choices, close } => {
-                Resolved::Choose { query, choices: choices.into_iter().map(|target| target.label).collect(), close }
-            }
+            Pick::Several { choices, close } => Resolved::Choose {
+                query,
+                choices: choices.into_iter().map(|target| target.label).collect(),
+                close,
+            },
             Pick::None => Resolved::AppNotFound(query),
         },
         Some(Intent::System(sys)) => Resolved::System(sys),
@@ -1855,7 +2184,12 @@ pub fn locate_icon(hints: &[String], geometry: &Geometry, windows: &[WindowInfo]
 
 fn covered_by_window(windows: &[WindowInfo], x: f64, y: f64) -> bool {
     windows.iter().any(|w| {
-        let Rect { x: rx, y: ry, width, height } = w.rect;
+        let Rect {
+            x: rx,
+            y: ry,
+            width,
+            height,
+        } = w.rect;
         x >= rx && x <= rx + width && y >= ry && y <= ry + height
     })
 }
@@ -1881,7 +2215,9 @@ fn query_screen_icons(hints: &[String], geometry: &Geometry, windows: &[WindowIn
                     for idx in 0..count {
                         let Ok(el) = items.GetElement(idx) else { continue };
                         let Ok(name) = el.CurrentName() else { continue };
-                        let Ok(rect) = el.CurrentBoundingRectangle() else { continue };
+                        let Ok(rect) = el.CurrentBoundingRectangle() else {
+                            continue;
+                        };
                         if rect.right <= rect.left || rect.bottom <= rect.top {
                             continue;
                         }
@@ -1896,7 +2232,14 @@ fn query_screen_icons(hints: &[String], geometry: &Geometry, windows: &[WindowIn
                         }
                         let score = best_hint_score(&fold_vi(&name.to_string()), hints);
                         if score > 0 && best_desktop.is_none_or(|(best, _)| score > best) {
-                            best_desktop = Some((score, IconSpot { x: lx, y: ly, desktop: true }));
+                            best_desktop = Some((
+                                score,
+                                IconSpot {
+                                    x: lx,
+                                    y: ly,
+                                    desktop: true,
+                                },
+                            ));
                         }
                     }
                     if let Some((score, spot)) = best_desktop {
@@ -1953,9 +2296,12 @@ unsafe fn find_desktop_listview() -> Option<windows::Win32::Foundation::HWND> {
     extern "system" fn enum_worker(hwnd: HWND, lparam: LPARAM) -> BOOL {
         unsafe {
             let out = &mut *(lparam.0 as *mut Option<HWND>);
-            if let Ok(defview) =
-                windows::Win32::UI::WindowsAndMessaging::FindWindowExW(Some(hwnd), None, windows::core::w!("SHELLDLL_DefView"), None)
-            {
+            if let Ok(defview) = windows::Win32::UI::WindowsAndMessaging::FindWindowExW(
+                Some(hwnd),
+                None,
+                windows::core::w!("SHELLDLL_DefView"),
+                None,
+            ) {
                 if !defview.is_invalid() {
                     if let Ok(lv) = windows::Win32::UI::WindowsAndMessaging::FindWindowExW(
                         Some(defview),
@@ -2003,7 +2349,9 @@ unsafe fn find_taskbar_icon(
             continue;
         }
         let Ok(name) = el.CurrentName() else { continue };
-        let Ok(rect) = el.CurrentBoundingRectangle() else { continue };
+        let Ok(rect) = el.CurrentBoundingRectangle() else {
+            continue;
+        };
         if rect.right <= rect.left || rect.bottom <= rect.top {
             continue;
         }
@@ -2056,7 +2404,10 @@ mod tests {
     #[test]
     fn bo_dau_tieng_viet_chuan() {
         assert_eq!(fold_vi("  Mở YouTube tìm Đen Vâu!! "), "mo youtube tim den vau");
-        assert_eq!(fold_vi("Ê Boggo, bật VS Code giùm mình nhé."), "ê boggo bat vs code gium minh nhe".replace('ê', "e"));
+        assert_eq!(
+            fold_vi("Ê Boggo, bật VS Code giùm mình nhé."),
+            "ê boggo bat vs code gium minh nhe".replace('ê', "e")
+        );
     }
 
     #[test]
@@ -2126,10 +2477,18 @@ mod tests {
     #[test]
     fn bat_lenh_mo_ung_dung_va_lenh_he_thong() {
         assert_eq!(parse("mở vscode"), Some(Intent::OpenApp { query: "vscode".into() }));
-        assert_eq!(parse("bật máy tính lên"), Some(Intent::OpenApp { query: "may tinh".into() }));
+        assert_eq!(
+            parse("bật máy tính lên"),
+            Some(Intent::OpenApp {
+                query: "may tinh".into()
+            })
+        );
         assert_eq!(parse("tăng âm lượng"), Some(Intent::System(SysAction::VolumeUp)));
         assert_eq!(parse("qua bài tiếp theo"), Some(Intent::System(SysAction::MediaNext)));
-        assert_eq!(parse("thu nhỏ hết cửa sổ"), Some(Intent::System(SysAction::ShowDesktop)));
+        assert_eq!(
+            parse("thu nhỏ hết cửa sổ"),
+            Some(Intent::System(SysAction::ShowDesktop))
+        );
         assert_eq!(parse("đi câu cá đi"), Some(Intent::System(SysAction::StartFishing)));
 
         let index = Arc::new(AppIndex::default());
@@ -2185,7 +2544,12 @@ mod tests {
         assert_eq!(parse("/vol 35"), Some(Intent::System(SysAction::VolumeSet(35))));
         assert_eq!(parse("/vol 80%"), Some(Intent::System(SysAction::VolumeSet(80))));
         assert_eq!(parse("/vol 180"), None);
-        assert_eq!(parse("/vscode"), Some(Intent::OpenApp { query: "visual studio code".into() }));
+        assert_eq!(
+            parse("/vscode"),
+            Some(Intent::OpenApp {
+                query: "visual studio code".into()
+            })
+        );
         assert_eq!(parse("/code"), parse("/vscode"));
         assert_eq!(parse("/nhac"), Some(Intent::System(SysAction::MediaPlayPause)));
         assert_eq!(parse("/nhạc tiếp"), Some(Intent::System(SysAction::MediaNext)));
@@ -2195,16 +2559,37 @@ mod tests {
         assert_eq!(parse("/music next"), Some(Intent::System(SysAction::MediaNext)));
         let music = |command| Some(Intent::Music(command));
         let id = "dQw4w9WgXcQ".to_owned();
-        assert_eq!(parse("https://youtu.be/dQw4w9WgXcQ"), music(MusicCommand::Open(id.clone())));
-        assert_eq!(parse("mở bài này https://www.youtube.com/watch?v=dQw4w9WgXcQ"), music(MusicCommand::Open(id.clone())));
+        assert_eq!(
+            parse("https://youtu.be/dQw4w9WgXcQ"),
+            music(MusicCommand::Open(id.clone()))
+        );
+        assert_eq!(
+            parse("mở bài này https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+            music(MusicCommand::Open(id.clone()))
+        );
         assert_eq!(
             parse("https://soundcloud.com/ai/bai"),
-            music(MusicCommand::OpenLink { url: "https://soundcloud.com/ai/bai".into(), site: "soundcloud.com".into() })
+            music(MusicCommand::OpenLink {
+                url: "https://soundcloud.com/ai/bai".into(),
+                site: "soundcloud.com".into()
+            })
         );
-        assert_eq!(parse("video này nói gì vậy https://youtu.be/dQw4w9WgXcQ"), None, "câu hỏi kèm link không phải lệnh");
+        assert_eq!(
+            parse("video này nói gì vậy https://youtu.be/dQw4w9WgXcQ"),
+            None,
+            "câu hỏi kèm link không phải lệnh"
+        );
         for removed in [
-            "/nhac ds", "/nhac 3", "/nhac xoá 2", "/nhac hết", "/nhac 1:20", "/nhac 50%", "/nhac to",
-            "/nhạc thêm https://youtu.be/dQw4w9WgXcQ", "/music list", "/music https://youtu.be/dQw4w9WgXcQ",
+            "/nhac ds",
+            "/nhac 3",
+            "/nhac xoá 2",
+            "/nhac hết",
+            "/nhac 1:20",
+            "/nhac 50%",
+            "/nhac to",
+            "/nhạc thêm https://youtu.be/dQw4w9WgXcQ",
+            "/music list",
+            "/music https://youtu.be/dQw4w9WgXcQ",
         ] {
             assert_eq!(parse(removed), None, "{removed}");
         }
@@ -2212,8 +2597,18 @@ mod tests {
         assert_eq!(parse("/fish stop"), Some(Intent::System(SysAction::StopFishing)));
         assert_eq!(parse("/shot"), Some(Intent::System(SysAction::Screenshot)));
         // Tên không phải lệnh: trang quen hay ứng dụng (máy không có app đó thì báo không có).
-        assert_eq!(parse("/telegram"), Some(Intent::OpenApp { query: "telegram".into() }));
-        assert_eq!(parse("/Visual Studio"), Some(Intent::OpenApp { query: "visual studio".into() }));
+        assert_eq!(
+            parse("/telegram"),
+            Some(Intent::OpenApp {
+                query: "telegram".into()
+            })
+        );
+        assert_eq!(
+            parse("/Visual Studio"),
+            Some(Intent::OpenApp {
+                query: "visual studio".into()
+            })
+        );
         assert_eq!(parse("/claude"), parse("mở claude"));
         assert_eq!(
             parse("/web vnexpress.net"),
@@ -2230,14 +2625,21 @@ mod tests {
             ("/web claude", "https://claude.ai"),
             ("/web telegram", "https://web.telegram.org"),
         ] {
-            assert!(matches!(parse(typed), Some(Intent::OpenUrl { url: u, .. }) if u == url), "{typed}");
+            assert!(
+                matches!(parse(typed), Some(Intent::OpenUrl { url: u, .. }) if u == url),
+                "{typed}"
+            );
         }
     }
 
     fn index_of(names: &[&str]) -> Arc<AppIndex> {
         let entries = names
             .iter()
-            .map(|name| AppEntry { name: (*name).to_owned(), folded: fold_vi(name), path: PathBuf::from(format!("{name}.lnk")) })
+            .map(|name| AppEntry {
+                name: (*name).to_owned(),
+                folded: fold_vi(name),
+                path: PathBuf::from(format!("{name}.lnk")),
+            })
             .collect();
         let index = AppIndex::default();
         *index.cache.lock().unwrap() = Some((Instant::now(), Arc::new(entries)));
@@ -2247,39 +2649,77 @@ mod tests {
     fn picked(pick: Pick<LaunchTarget>) -> Pick<String> {
         match pick {
             Pick::One(target) => Pick::One(target.label),
-            Pick::Several { choices, close } => Pick::Several { choices: choices.into_iter().map(|t| t.label).collect(), close },
+            Pick::Several { choices, close } => Pick::Several {
+                choices: choices.into_iter().map(|t| t.label).collect(),
+                close,
+            },
             Pick::None => Pick::None,
         }
     }
 
     #[test]
     fn chi_tu_mo_app_khi_chac_chan() {
-        let names = ["Visual Studio 2022", "Visual Studio Code", "Telegram", "Intel Graphics Command Center", "Zalo"];
+        let names = [
+            "Visual Studio 2022",
+            "Visual Studio Code",
+            "Telegram",
+            "Intel Graphics Command Center",
+            "Zalo",
+        ];
         // Chưa mở app nào qua pet: hai app sát điểm thì hỏi lại.
         let fresh = index_of(&names);
         assert_eq!(
             picked(fresh.find("visual studio")),
-            Pick::Several { choices: vec!["Visual Studio 2022".into(), "Visual Studio Code".into()], close: true }
+            Pick::Several {
+                choices: vec!["Visual Studio 2022".into(), "Visual Studio Code".into()],
+                close: true
+            }
         );
-        assert!(matches!(resolve("/app visual studio", &fresh), Resolved::Choose { close: true, .. }));
+        assert!(matches!(
+            resolve("/app visual studio", &fresh),
+            Resolved::Choose { close: true, .. }
+        ));
         // Gõ tắt: chỉ gợi ý, không tự mở.
-        assert_eq!(picked(fresh.find("vsco")), Pick::Several { choices: vec!["Visual Studio Code".into()], close: false });
+        assert_eq!(
+            picked(fresh.find("vsco")),
+            Pick::Several {
+                choices: vec!["Visual Studio Code".into()],
+                close: false
+            }
+        );
         assert_eq!(picked(fresh.find("teleg rm")), Pick::None);
         assert_eq!(picked(fresh.find("khong co app nay")), Pick::None);
 
         let index = index_of(&names);
         assert_eq!(picked(index.find("zalo")), Pick::One("Zalo".into()));
-        assert_eq!(picked(index.find("vscode")), Pick::One("Visual Studio Code".into()), "tên gọi khác");
-        assert_eq!(picked(index.find("tel")), Pick::One("Telegram".into()), "Intel chỉ khớp giữa chữ");
+        assert_eq!(
+            picked(index.find("vscode")),
+            Pick::One("Visual Studio Code".into()),
+            "tên gọi khác"
+        );
+        assert_eq!(
+            picked(index.find("tel")),
+            Pick::One("Telegram".into()),
+            "Intel chỉ khớp giữa chữ"
+        );
     }
 
     #[test]
     fn app_hay_mo_duoc_uu_tien() {
         let index = index_of(&["Visual Studio 2022", "Visual Studio Code"]);
-        assert_eq!(picked(index.find("visual studio code")), Pick::One("Visual Studio Code".into()));
+        assert_eq!(
+            picked(index.find("visual studio code")),
+            Pick::One("Visual Studio Code".into())
+        );
         // Đã mở VS Code một lần: "visual studio" giờ mở luôn VS Code, và nó lên đầu bảng `/app`.
-        assert_eq!(picked(index.find("visual studio")), Pick::One("Visual Studio Code".into()));
-        assert_eq!(task_targets(&index).apps.first().map(String::as_str), Some("Visual Studio Code"));
+        assert_eq!(
+            picked(index.find("visual studio")),
+            Pick::One("Visual Studio Code".into())
+        );
+        assert_eq!(
+            task_targets(&index).apps.first().map(String::as_str),
+            Some("Visual Studio Code")
+        );
     }
 
     #[test]
@@ -2294,7 +2734,10 @@ mod tests {
     #[test]
     fn hieu_cau_tieng_anh() {
         assert_eq!(parse("open youtube"), parse("mở youtube"));
-        assert_eq!(parse("search youtube for lofi music"), Some(youtube_search("lofi music")));
+        assert_eq!(
+            parse("search youtube for lofi music"),
+            Some(youtube_search("lofi music"))
+        );
         assert_eq!(parse("open vscode"), Some(Intent::OpenApp { query: "vscode".into() }));
         assert_eq!(parse("volume up"), Some(Intent::System(SysAction::VolumeUp)));
         assert_eq!(parse("take a screenshot"), Some(Intent::System(SysAction::Screenshot)));
@@ -2311,7 +2754,10 @@ mod tests {
                 "vol" => " +",
                 _ => "",
             };
-            for name in std::iter::once(&command.id).chain(command.names.values()).chain(&command.aliases) {
+            for name in std::iter::once(&command.id)
+                .chain(command.names.values())
+                .chain(&command.aliases)
+            {
                 assert!(parse(&format!("/{name}{arg}")).is_some(), "/{name}{arg}");
             }
         }
@@ -2319,11 +2765,23 @@ mod tests {
 
     #[test]
     fn ghi_chu_nhanh_va_mo_so_ghi_chu() {
-        let note = |text: &str, group: Option<&str>| Some(Intent::Note { text: text.into(), group: group.map(Into::into) });
+        let note = |text: &str, group: Option<&str>| {
+            Some(Intent::Note {
+                text: text.into(),
+                group: group.map(Into::into),
+            })
+        };
         let open = Some(Intent::System(SysAction::OpenNotes));
         assert_eq!(parse("/ghichu mua sữa"), note("mua sữa", None));
-        assert_eq!(parse("/note #Việc gửi báo cáo  thứ 6"), note("gửi báo cáo  thứ 6", Some("Việc")));
-        assert_eq!(parse("/gc #nhà"), note("#nhà", None), "chỉ có tên nhóm thì giữ nguyên làm nội dung");
+        assert_eq!(
+            parse("/note #Việc gửi báo cáo  thứ 6"),
+            note("gửi báo cáo  thứ 6", Some("Việc"))
+        );
+        assert_eq!(
+            parse("/gc #nhà"),
+            note("#nhà", None),
+            "chỉ có tên nhóm thì giữ nguyên làm nội dung"
+        );
         assert_eq!(parse("/ghichu"), open);
         assert_eq!(parse("ghi lại: gọi mẹ lúc 8h"), note("gọi mẹ lúc 8h", None));
         assert_eq!(parse("Ghi chú: #học ôn bài"), note("ôn bài", Some("học")));
@@ -2351,10 +2809,18 @@ mod tests {
     fn mo_o_dia() {
         let index = Arc::new(AppIndex::default());
         for d_cmd in ["mở ổ D", "mở ổ đĩa D cho tôi", "mở d:"] {
-            assert_eq!(resolve(d_cmd, &index), Resolved::Launch(drive_target('D')), "d_cmd={d_cmd}");
+            assert_eq!(
+                resolve(d_cmd, &index),
+                Resolved::Launch(drive_target('D')),
+                "d_cmd={d_cmd}"
+            );
         }
         for e_cmd in ["mở ổ E", "mở e:", "open drive e"] {
-            assert_eq!(resolve(e_cmd, &index), Resolved::Launch(drive_target('E')), "e_cmd={e_cmd}");
+            assert_eq!(
+                resolve(e_cmd, &index),
+                Resolved::Launch(drive_target('E')),
+                "e_cmd={e_cmd}"
+            );
         }
         assert_eq!(resolve("hôm nay trời đẹp ghê", &index), Resolved::NotCommand);
     }

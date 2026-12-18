@@ -1,13 +1,26 @@
-import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
-import { join } from "node:path";
-import { test } from "node:test";
-import { fileURLToPath } from "node:url";
-import {
-  PETS, ROWS, SHEETS, boundsOf, columnBoundaries, decodePng, emptyImage, extractCell, finishFrames, prepareFrames, resampleCell, rowBoundaries, smooth,
-} from "./prepare-sprites.mjs";
+import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
-const SOURCES = fileURLToPath(new URL("../assets/sprite-sources/", import.meta.url));
+import {
+  boundsOf,
+  columnBoundaries,
+  decodePng,
+  emptyImage,
+  extractCell,
+  finishFrames,
+  PETS,
+  prepareFrames,
+  resampleCell,
+  rowBoundaries,
+  ROWS,
+  SHEETS,
+  smooth,
+} from './prepare-sprites.mjs';
+
+const SOURCES = fileURLToPath(new URL('../assets/sprite-sources/', import.meta.url));
 // Buffer.equals, not deepEqual: a failing deepEqual on frame buffers builds a
 // diff big enough to exhaust the heap.
 const samePixels = (a, b) => a.pixels.equals(b.pixels);
@@ -20,7 +33,11 @@ function fill(image, left, top, width, height, color = [80, 160, 200, 255]) {
 
 function unevenAtlas() {
   const atlas = emptyImage(80, 90);
-  const poses = [{ top: 4, height: 18 }, { top: 26, height: 19 }, { top: 53, height: 25 }];
+  const poses = [
+    { top: 4, height: 18 },
+    { top: 26, height: 19 },
+    { top: 53, height: 25 },
+  ];
   for (let col = 0; col < 4; col++) {
     for (const pose of poses) fill(atlas, col * 20 + 5, pose.top, 10, pose.height);
   }
@@ -39,14 +56,14 @@ test("uneven animation rows keep every pose's full head and feet", () => {
   }
 });
 
-test("stray pixels in transparent gaps do not create animation rows", () => {
+test('stray pixels in transparent gaps do not create animation rows', () => {
   const { atlas } = unevenAtlas();
   const clean = rowBoundaries(atlas, 3);
   fill(atlas, 1, 48, 3, 1);
   assert.deepEqual(rowBoundaries(atlas, 3), clean);
 });
 
-test("meaningful detached parts survive while isolated speckles are removed", () => {
+test('meaningful detached parts survive while isolated speckles are removed', () => {
   const atlas = emptyImage(80, 45);
   for (let col = 0; col < 4; col++) {
     fill(atlas, col * 20 + 5, 15, 10, 20);
@@ -59,14 +76,19 @@ test("meaningful detached parts survive while isolated speckles are removed", ()
   assert.equal(cell.bounds.top, 6);
 });
 
-test("ambiguous row layouts fail instead of silently exporting damaged sprites", () => {
+test('ambiguous row layouts fail instead of silently exporting damaged sprites', () => {
   const { atlas } = unevenAtlas();
   assert.throws(() => rowBoundaries(atlas, 4), /expected 4 distinct pose rows, found 3/);
 });
 
-test("uneven columns do not cut an extended pose at a nominal cell edge", () => {
+test('uneven columns do not cut an extended pose at a nominal cell edge', () => {
   const atlas = emptyImage(120, 30);
-  const poses = [{ left: 3, width: 18 }, { left: 27, width: 22 }, { left: 55, width: 38 }, { left: 98, width: 18 }];
+  const poses = [
+    { left: 3, width: 18 },
+    { left: 27, width: 22 },
+    { left: 55, width: 38 },
+    { left: 98, width: 18 },
+  ];
   for (const pose of poses) fill(atlas, pose.left, 5, pose.width, 20);
   const rows = rowBoundaries(atlas, 1);
   const columns = columnBoundaries(atlas, 0, 30);
@@ -75,17 +97,21 @@ test("uneven columns do not cut an extended pose at a nominal cell edge", () => 
   }
 });
 
-test("source clipping is rejected before normalization can conceal it", () => {
+test('source clipping is rejected before normalization can conceal it', () => {
   const atlas = emptyImage(80, 30);
   for (let col = 0; col < 4; col++) fill(atlas, col * 20 + 5, 0, 10, 20);
   assert.throws(() => extractCell(atlas, 0, 0, rowBoundaries(atlas, 1)), /source pose touches crop boundary/);
 });
 
-test("every source folder holds only the four pose sheets, prompt.txt and palette.json", () => {
+test('every source folder holds only the four pose sheets, prompt.txt and palette.json', () => {
   for (const pet of PETS) {
     const files = readdirSync(join(SOURCES, pet.source)).sort();
-    const expected = [...SHEETS.map((sheet) => sheet.image), "palette.json", "prompt.txt"].sort();
-    assert.deepEqual(files, expected, `${pet.source}: overwrite a sheet when redrawing it instead of keeping -v2 copies`);
+    const expected = [...SHEETS.map((sheet) => sheet.image), 'palette.json', 'prompt.txt'].sort();
+    assert.deepEqual(
+      files,
+      expected,
+      `${pet.source}: overwrite a sheet when redrawing it instead of keeping -v2 copies`,
+    );
   }
 });
 
@@ -95,18 +121,24 @@ test("every sheet draws its poses at the idle's size", () => {
   for (const pet of PETS) {
     const frames = prepareFrames(pet);
     const idle = median(frames.slice(0, 4));
-    assert.ok(idle <= pet.height && idle >= pet.height * 0.8, `${pet.source}: idle ${idle}px, expected about ${pet.height}px`);
+    assert.ok(
+      idle <= pet.height && idle >= pet.height * 0.8,
+      `${pet.source}: idle ${idle}px, expected about ${pet.height}px`,
+    );
     for (const [row, [name]] of ROWS.entries()) {
       const height = median(frames.slice(row * 4, row * 4 + 4));
-      assert.ok(height >= idle * 0.5 && height <= idle * 1.5, `${pet.source}: ${name} is ${height}px next to a ${idle}px idle`);
+      assert.ok(
+        height >= idle * 0.5 && height <= idle * 1.5,
+        `${pet.source}: ${name} is ${height}px next to a ${idle}px idle`,
+      );
     }
   }
 });
 
-test("a 1:1 sheet reproduces its poses exactly", () => {
+test('a 1:1 sheet reproduces its poses exactly', () => {
   // Rows baked from an accepted pack (factor 1) must not be resampled.
-  const pet = PETS.find((p) => p.source === "boggo");
-  const sheet = decodePng(join(SOURCES, "boggo", "idle-walk-run.png"));
+  const pet = PETS.find((p) => p.source === 'boggo');
+  const sheet = decodePng(join(SOURCES, 'boggo', 'idle-walk-run.png'));
   const rows = rowBoundaries(sheet, 3);
   const frames = prepareFrames({ ...pet, palette: undefined });
   for (let col = 0; col < 4; col++) {
@@ -116,7 +148,7 @@ test("a 1:1 sheet reproduces its poses exactly", () => {
   }
 });
 
-test("resampling copies exactly at 1:1 and keeps 1px outlines when reducing", () => {
+test('resampling copies exactly at 1:1 and keeps 1px outlines when reducing', () => {
   const cell = emptyImage(40, 40);
   fill(cell, 4, 4, 32, 32, [240, 200, 80, 255]);
   for (let i = 4; i < 36; i++) {
@@ -129,8 +161,16 @@ test("resampling copies exactly at 1:1 and keeps 1px outlines when reducing", ()
     const small = resampleCell({ ...cell, bounds }, factor);
     const w = small.width;
     for (let i = 1; i < w - 1; i++) {
-      assert.deepEqual([...small.pixels.subarray(i * 4, i * 4 + 3)], [30, 20, 20], `factor ${factor}: top outline at ${i}`);
-      assert.deepEqual([...small.pixels.subarray(i * w * 4, i * w * 4 + 3)], [30, 20, 20], `factor ${factor}: left outline at ${i}`);
+      assert.deepEqual(
+        [...small.pixels.subarray(i * 4, i * 4 + 3)],
+        [30, 20, 20],
+        `factor ${factor}: top outline at ${i}`,
+      );
+      assert.deepEqual(
+        [...small.pixels.subarray(i * w * 4, i * w * 4 + 3)],
+        [30, 20, 20],
+        `factor ${factor}: left outline at ${i}`,
+      );
     }
   }
 });
@@ -138,7 +178,12 @@ test("resampling copies exactly at 1:1 and keeps 1px outlines when reducing", ()
 function extractRegion(image, b) {
   const out = Buffer.alloc(b.width * b.height * 4);
   for (let y = 0; y < b.height; y++) {
-    image.pixels.copy(out, y * b.width * 4, ((b.top + y) * image.width + b.left) * 4, ((b.top + y) * image.width + b.right + 1) * 4);
+    image.pixels.copy(
+      out,
+      y * b.width * 4,
+      ((b.top + y) * image.width + b.left) * 4,
+      ((b.top + y) * image.width + b.right + 1) * 4,
+    );
   }
   return out;
 }
@@ -151,18 +196,22 @@ test("the app's single dizzy frame is the chosen dazed pose", () => {
   }
 });
 
-test("dizzy smoothing flattens grain but keeps outlines and high-contrast detail", () => {
-  const teal = [40, 140, 150], tealLight = [52, 152, 160], white = [240, 240, 240], outline = [20, 20, 30];
+test('dizzy smoothing flattens grain but keeps outlines and high-contrast detail', () => {
+  const teal = [40, 140, 150],
+    tealLight = [52, 152, 160],
+    white = [240, 240, 240],
+    outline = [20, 20, 30];
   const palette = [teal, tealLight, white, outline];
   const frame = emptyImage(192, 192);
   // A grainy teal body: flecks of a close colour, with a 2px white bar and a dark line across it.
   for (let y = 40; y < 140; y++) {
-    for (let x = 40; x < 140; x++) frame.pixels.set([...((x * 7 + y * 13) % 4 ? teal : tealLight), 255], (y * 192 + x) * 4);
+    for (let x = 40; x < 140; x++)
+      frame.pixels.set([...((x * 7 + y * 13) % 4 ? teal : tealLight), 255], (y * 192 + x) * 4);
   }
   fill(frame, 60, 80, 40, 2, [...white, 255]);
   fill(frame, 60, 110, 40, 1, [...outline, 255]);
   const frames = Array.from({ length: ROWS.length * 4 }, () => emptyImage(192, 192));
-  const dizzy = ROWS.findIndex(([name]) => name === "dizzy") * 4;
+  const dizzy = ROWS.findIndex(([name]) => name === 'dizzy') * 4;
   frames[dizzy] = frame;
   frames[0] = { ...frame, pixels: Buffer.from(frame.pixels) };
   const idle = Buffer.from(frames[0].pixels);
@@ -170,51 +219,75 @@ test("dizzy smoothing flattens grain but keeps outlines and high-contrast detail
   const at = (x, y) => [...frame.pixels.subarray((y * 192 + x) * 4, (y * 192 + x) * 4 + 3)];
   const body = new Set();
   for (let y = 50; y < 70; y++) for (let x = 50; x < 130; x++) body.add(at(x, y).join());
-  assert.equal(body.size, 1, "grain is flattened to one colour");
+  assert.equal(body.size, 1, 'grain is flattened to one colour');
   for (let x = 60; x < 100; x++) {
     assert.deepEqual(at(x, 80), white, `white bar at ${x}`);
     assert.deepEqual(at(x, 110), outline, `dark line at ${x}`);
   }
-  assert.ok(frames[0].pixels.equals(idle), "other rows are untouched");
+  assert.ok(frames[0].pixels.equals(idle), 'other rows are untouched');
 });
 
-test("reused poses replay exactly without shifting the pack palette", () => {
+test('reused poses replay exactly without shifting the pack palette', () => {
   for (const pet of PETS.filter((p) => p.reuse)) {
-    const frames = prepareFrames(pet), plain = prepareFrames(pet);
-    assert.deepEqual(finishFrames(pet, frames), finishFrames({ ...pet, reuse: undefined, recolor: undefined, fill: undefined }, plain), `${pet.source}: palette`);
+    const frames = prepareFrames(pet),
+      plain = prepareFrames(pet);
+    assert.deepEqual(
+      finishFrames(pet, frames),
+      finishFrames({ ...pet, reuse: undefined, recolor: undefined, fill: undefined }, plain),
+      `${pet.source}: palette`,
+    );
     for (const [name, order] of Object.entries(pet.reuse)) {
       const first = ROWS.findIndex(([row]) => row === name) * 4;
-      order.forEach((from, col) => assert.ok(samePixels(frames[first + col], plain[first + from]), `${pet.source}: ${name} ${col} replays ${from}`));
+      order.forEach((from, col) =>
+        assert.ok(
+          samePixels(frames[first + col], plain[first + from]),
+          `${pet.source}: ${name} ${col} replays ${from}`,
+        ),
+      );
     }
   }
 });
 
-test("recolor and fill rules leave none of the wrong colour in their frames", () => {
+test('recolor and fill rules leave none of the wrong colour in their frames', () => {
   const nearest = (palette, wanted) => {
     const rgb = [1, 3, 5].map((start) => parseInt(wanted.slice(start, start + 2), 16));
-    return palette.reduce((best, c) => (Math.hypot(...c.map((v, i) => v - rgb[i])) < Math.hypot(...best.map((v, i) => v - rgb[i])) ? c : best));
+    return palette.reduce((best, c) =>
+      Math.hypot(...c.map((v, i) => v - rgb[i])) < Math.hypot(...best.map((v, i) => v - rgb[i])) ? c : best,
+    );
   };
   for (const pet of PETS.filter((p) => p.recolor || p.fill)) {
     const frames = prepareFrames(pet);
     const palette = finishFrames(pet, frames);
     for (const rule of [pet.recolor ?? []].flat()) {
       const [left, top, right, bottom] = rule.box ?? [0, 0, 191, 191];
-      const wrong = Object.keys(rule.colors).map((from) => Buffer.from(nearest(palette, from)).toString("hex"));
+      const wrong = Object.keys(rule.colors).map((from) => Buffer.from(nearest(palette, from)).toString('hex'));
       for (const name of rule.rows) {
         for (const col of rule.frames ?? [0, 1, 2, 3]) {
           const { pixels } = frames[ROWS.findIndex(([row]) => row === name) * 4 + col];
           for (let y = top; y <= bottom; y++) {
             for (let x = left; x <= right; x++) {
               const p = (y * 192 + x) * 4;
-              assert.ok(!pixels[p + 3] || !wrong.includes(pixels.subarray(p, p + 3).toString("hex")), `${pet.source}: ${name} ${col} keeps a recolored colour at ${x},${y}`);
+              assert.ok(
+                !pixels[p + 3] || !wrong.includes(pixels.subarray(p, p + 3).toString('hex')),
+                `${pet.source}: ${name} ${col} keeps a recolored colour at ${x},${y}`,
+              );
             }
           }
         }
       }
     }
-    for (const { row, frame, at: [x, y], color } of pet.fill ?? []) {
+    for (const {
+      row,
+      frame,
+      at: [x, y],
+      color,
+    } of pet.fill ?? []) {
       const { pixels } = frames[ROWS.findIndex(([name]) => name === row) * 4 + frame];
-      assert.equal(pixels.subarray((y * 192 + x) * 4, (y * 192 + x) * 4 + 3).toString("hex"), Buffer.from(nearest(palette, color)).toString("hex"), `${pet.source}: ${row} ${frame} fill`);
+      assert.equal(
+        pixels.subarray((y * 192 + x) * 4, (y * 192 + x) * 4 + 3).toString('hex'),
+        Buffer.from(nearest(palette, color)).toString('hex'),
+        `${pet.source}: ${row} ${frame} fill`,
+      );
     }
   }
 });

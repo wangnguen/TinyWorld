@@ -22,15 +22,15 @@ cũ, trừ khi đổi có chủ ý.
 
 Mỗi pet là một thư mục `<pack>/` chỉ gồm `import.json`:
 
-| Trường | Nội dung |
-|---|---|
-| `name` | Tên hiện trong Cài đặt |
-| `facing` | Hướng nhân vật nhìn trong frame đi: `"right"` (mặc định) hoặc `"left"`. Ghi vào `pet.json`, overlay lật theo đó; frame giữ như ảnh gốc |
-| `height` | Chiều cao dáng đứng trong khung 192 (mặc định 132, pet hiện cao khoảng 66 px ở cỡ 100%) |
-| `source` | Nguồn: trang, người vẽ, link ảnh, sha256. Ảnh gốc không lưu trong repo; `build` tải về `.cache/pets/<pack>/` (đã bỏ khỏi git) và báo lỗi nếu sha256 khác lúc nhập |
-| `measure` | Hàng dùng để đo `height` khi `idle` của nguồn không phải dáng đứng (Snorlax: `"waving"`) |
-| `sizes` | Chỉnh cỡ hàng vẽ to/nhỏ khác thường, xem dưới |
-| `pick` | Chọn frame cho từng trạng thái, xem dưới |
+| Trường    | Nội dung                                                                                                                                                          |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`    | Tên hiện trong Cài đặt                                                                                                                                            |
+| `facing`  | Hướng nhân vật nhìn trong frame đi: `"right"` (mặc định) hoặc `"left"`. Ghi vào `pet.json`, overlay lật theo đó; frame giữ như ảnh gốc                            |
+| `height`  | Chiều cao dáng đứng trong khung 192 (mặc định 132, pet hiện cao khoảng 66 px ở cỡ 100%)                                                                           |
+| `source`  | Nguồn: trang, người vẽ, link ảnh, sha256. Ảnh gốc không lưu trong repo; `build` tải về `.cache/pets/<pack>/` (đã bỏ khỏi git) và báo lỗi nếu sha256 khác lúc nhập |
+| `measure` | Hàng dùng để đo `height` khi `idle` của nguồn không phải dáng đứng (Snorlax: `"waving"`)                                                                          |
+| `sizes`   | Chỉnh cỡ hàng vẽ to/nhỏ khác thường, xem dưới                                                                                                                     |
+| `pick`    | Chọn frame cho từng trạng thái, xem dưới                                                                                                                          |
 
 ## Cách đổi
 
@@ -39,18 +39,18 @@ Sheet Petdex (định dạng pet của Codex) là lưới 8 cột, ô 192×208, 
 sạch (xem dưới), thu về cỡ `height`, đặt chân ở y=179; các frame của một trạng thái canh giữa chung nhưng giữ độ lệch
 giữa các frame.
 
-| Trạng thái | Mặc định lấy | Thường chọn lại thành |
-|---|---|---|
-| `idle`, `perch` | `idle` | |
-| `walk`, `run` | `running-right` (run nhanh hơn) | |
-| `react` | `waving` | |
-| `jump` | `jumping`: ngồi thụp, bay, chạm đất, đứng dậy | khi hàng `jumping` vẽ khác kiểu các hàng kia (Aurelion Sol): đúng 4 frame theo thứ tự đó, lấy ở hàng khác, không thêm `motion`. Frame bay hiện suốt lúc pet bay lên mép cửa sổ |
-| `land` | `jumping`, từ lúc chạm đất tới lúc đứng | vài frame từ lúc chạm đất tới lúc đứng; chọn nhiều hơn 4 thì fps tăng cho chạy hết trong 0,25 giây |
-| `sleep` | `waiting` | một frame nhắm mắt (thường ở `waiting`, `idle`, `review` hay một dáng nằm ở `failed`) + `"motion": "breathe"` |
-| `dizzy` | frame đầu của `failed` | frame mắt xoáy hay mặt ngơ ngác; app tự thêm lảo đảo và sao bay |
-| `climb` | `waving` | hai frame giơ tay về phía tường (phía nhân vật nhìn: bên phải, hay bên trái nếu `facing` là `left`); nhân vật đối xứng thì thêm hai frame đó lật ngang để giơ tay luân phiên |
-| `fall` | frame bay của `jumping` + `"motion": "tilt"` | vài frame dang tay của `jumping` + `tilt` |
-| `dragged` | frame bay của `jumping` + `"motion": "swing"` | một frame dang hay giơ tay + `swing` |
+| Trạng thái      | Mặc định lấy                                  | Thường chọn lại thành                                                                                                                                                          |
+| --------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `idle`, `perch` | `idle`                                        |                                                                                                                                                                                |
+| `walk`, `run`   | `running-right` (run nhanh hơn)               |                                                                                                                                                                                |
+| `react`         | `waving`                                      |                                                                                                                                                                                |
+| `jump`          | `jumping`: ngồi thụp, bay, chạm đất, đứng dậy | khi hàng `jumping` vẽ khác kiểu các hàng kia (Aurelion Sol): đúng 4 frame theo thứ tự đó, lấy ở hàng khác, không thêm `motion`. Frame bay hiện suốt lúc pet bay lên mép cửa sổ |
+| `land`          | `jumping`, từ lúc chạm đất tới lúc đứng       | vài frame từ lúc chạm đất tới lúc đứng; chọn nhiều hơn 4 thì fps tăng cho chạy hết trong 0,25 giây                                                                             |
+| `sleep`         | `waiting`                                     | một frame nhắm mắt (thường ở `waiting`, `idle`, `review` hay một dáng nằm ở `failed`) + `"motion": "breathe"`                                                                  |
+| `dizzy`         | frame đầu của `failed`                        | frame mắt xoáy hay mặt ngơ ngác; app tự thêm lảo đảo và sao bay                                                                                                                |
+| `climb`         | `waving`                                      | hai frame giơ tay về phía tường (phía nhân vật nhìn: bên phải, hay bên trái nếu `facing` là `left`); nhân vật đối xứng thì thêm hai frame đó lật ngang để giơ tay luân phiên   |
+| `fall`          | frame bay của `jumping` + `"motion": "tilt"`  | vài frame dang tay của `jumping` + `tilt`                                                                                                                                      |
+| `dragged`       | frame bay của `jumping` + `"motion": "swing"` | một frame dang hay giơ tay + `swing`                                                                                                                                           |
 
 ### `pick`
 
@@ -143,6 +143,8 @@ Lỗi hay gặp ở sheet ngoài, đã gặp trong lượt đầu:
 ## Ghi công
 
 <!-- credits -->
+
 | Pack | Tên | Nguồn | Người vẽ |
-|---|---|---|---|
+| ---- | --- | ----- | -------- |
+
 <!-- /credits -->

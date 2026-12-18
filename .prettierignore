@@ -1,0 +1,15 @@
+target/
+dist/
+node_modules/
+pnpm-lock.yaml
+Cargo.lock
+assets/sprites/
+assets/sprite-sources/gallery-data.js
+website/index.html
+website/en/index.html
+website/js/gen/
+website/pets/
+desktop/src-tauri/gen/
+packages/core/src/fish/
+PLAN.md
+website/img/fishing/

@@ -16,8 +16,8 @@ use tinyworld_backend::media::{self, Control};
 use windows::Win32::Graphics::Direct2D::{D2D1_ELLIPSE, D2D1_ROUNDED_RECT};
 use windows::Win32::Graphics::DirectWrite::{IDWriteTextLayout, DWRITE_WORD_WRAPPING_NO_WRAP};
 
-mod list;
 mod input;
+mod list;
 pub use input::LinkInput;
 
 use list::ListCard;
@@ -54,7 +54,11 @@ const BAR: f32 = 4.0;
 const KNOB: f32 = 5.0;
 /// Hàng nút: tâm theo chiều dọc; tâm x và bán kính của nút bài trước, phát/dừng, bài sau.
 const CONTROLS_Y: f32 = 53.0;
-const BUTTONS: [(Part, f32, f32); 3] = [(Part::Prev, 26.0, 10.0), (Part::Play, 53.0, 12.5), (Part::Next, 80.0, 10.0)];
+const BUTTONS: [(Part, f32, f32); 3] = [
+    (Part::Prev, 26.0, 10.0),
+    (Part::Play, 53.0, 12.5),
+    (Part::Next, 80.0, 10.0),
+];
 const ICON: f32 = 14.0;
 /// Hình loa và thanh âm lượng.
 const SPEAKER_X: f32 = 100.0;
@@ -169,7 +173,9 @@ pub fn clock(seconds: f64) -> String {
 /// Chỗ đặt bảng (góc trên trái, CSS pixel): giữa góc nhạc (`left`–`right`), đáy cách mái phòng (`roof`) `GAP`; không ra
 /// khỏi `bounds`.
 pub fn spot(left: f64, right: f64, roof: f64, bounds: &Bounds) -> Point {
-    let x = ((left + right - WIDTH) / 2.0).max(bounds.left + 4.0).min(bounds.right - 4.0 - WIDTH);
+    let x = ((left + right - WIDTH) / 2.0)
+        .max(bounds.left + 4.0)
+        .min(bounds.right - 4.0 - WIDTH);
     let y = (roof - GAP - HEIGHT).max(bounds.top + 4.0);
     Point { x, y }
 }
@@ -288,7 +294,8 @@ impl MusicPanel {
 
     /// `point` nằm trong bảng.
     pub fn contains(&self, point: Point) -> bool {
-        self.origin.is_some_and(|o| point.x >= o.x && point.x <= o.x + WIDTH && point.y >= o.y && point.y <= o.y + HEIGHT)
+        self.origin
+            .is_some_and(|o| point.x >= o.x && point.x <= o.x + WIDTH && point.y >= o.y && point.y <= o.y + HEIGHT)
             || self.over_list(point)
     }
 
@@ -362,7 +369,7 @@ impl MusicPanel {
         }
         self.place_title(gfx, &state.title, at, now, px)?;
         if self.list_open {
-            self.list.place(gfx, rows, at, HEIGHT, bounds, now, px)?;
+            self.list.place(gfx, rows, at, bounds, now, px)?;
         } else {
             self.list.hide()?;
         }
@@ -372,7 +379,11 @@ impl MusicPanel {
             (WIDTH * px).ceil() as u32,
             ((HEIGHT + f64::from(SHADOW)) * px).ceil() as u32,
         )?;
-        let seek = if state.duration > 0.0 { (state.position / state.duration * 1000.0).round() as i64 } else { 0 };
+        let seek = if state.duration > 0.0 {
+            (state.position / state.duration * 1000.0).round() as i64
+        } else {
+            0
+        };
         let drawn = Drawn {
             playing: state.playing,
             duration: state.duration.floor() as i64,
@@ -388,7 +399,10 @@ impl MusicPanel {
             self.draw(gfx, state, px)?;
             self.drawn = Some(drawn);
         }
-        self.layer.move_to((js_round(at.x) * px).round() as f32, (js_round(at.y) * px).round() as f32)
+        self.layer.move_to(
+            (js_round(at.x) * px).round() as f32,
+            (js_round(at.y) * px).round() as f32,
+        )
     }
 
     /// Tên bài ở lớp riêng: vừa khung thì đứng yên, dài hơn thì chạy chữ, lặp lại.
@@ -400,7 +414,13 @@ impl MusicPanel {
             unsafe { format.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)? };
             let (layout, width, _) = gfx.layout(text, &format, f32::MAX)?;
             let since = self.title.as_ref().filter(|t| t.text == text).map_or(now, |t| t.since);
-            self.title = Some(Title { text: text.to_owned(), px, layout, width: width / k, since });
+            self.title = Some(Title {
+                text: text.to_owned(),
+                px,
+                layout,
+                width: width / k,
+                since,
+            });
             self.title_drawn = None;
         }
         let Some(title) = &self.title else {
@@ -427,7 +447,8 @@ impl MusicPanel {
             })?;
         }
         let (x, y) = (js_round(at.x) + f64::from(PAD), js_round(at.y) + f64::from(TITLE_Y));
-        self.title_layer.move_to((x * px).round() as f32, (y * px).round() as f32)
+        self.title_layer
+            .move_to((x * px).round() as f32, (y * px).round() as f32)
     }
 
     fn draw(&self, gfx: &Gfx, state: &State, px: f64) -> Result<()> {
@@ -451,7 +472,11 @@ impl MusicPanel {
                 radiusX: r,
                 radiusY: r,
             };
-            let circle = |cx: f32, cy: f32, r: f32| D2D1_ELLIPSE { point: point(cx, cy), radiusX: r, radiusY: r };
+            let circle = |cx: f32, cy: f32, r: f32| D2D1_ELLIPSE {
+                point: point(cx, cy),
+                radiusX: r,
+                radiusY: r,
+            };
             let ink = canvas.brush(INK)?;
             let paper = canvas.brush(PAPER)?;
             let light = canvas.brush(HOT)?;
@@ -461,18 +486,24 @@ impl MusicPanel {
             let shadow = canvas.brush(Color::rgba(42, 35, 64, 0.35))?;
             // Thanh ngang từ `left` tới `right` ở `y`, phần đã qua tới `at` (0–1), núm ở đó (`None`: thanh tắt).
             let bar = |left: f32, right: f32, y: f32, at: Option<f32>| unsafe {
-                canvas.dc.FillRoundedRectangle(&rounded(left, y - BAR / 2.0, right - left, BAR, BAR / 2.0), &track);
+                canvas
+                    .dc
+                    .FillRoundedRectangle(&rounded(left, y - BAR / 2.0, right - left, BAR, BAR / 2.0), &track);
                 if let Some(at) = at {
                     let x = left + (right - left) * at;
                     if at > 0.0 {
-                        canvas.dc.FillRoundedRectangle(&rounded(left, y - BAR / 2.0, x - left, BAR, BAR / 2.0), &fill);
+                        canvas
+                            .dc
+                            .FillRoundedRectangle(&rounded(left, y - BAR / 2.0, x - left, BAR, BAR / 2.0), &fill);
                     }
                     canvas.dc.FillEllipse(&circle(x, y, KNOB), &ink);
                     canvas.dc.FillEllipse(&circle(x, y, KNOB - 1.5), &paper);
                 }
             };
             unsafe {
-                canvas.dc.FillRoundedRectangle(&rounded(0.0, SHADOW, w, h, RADIUS), &shadow);
+                canvas
+                    .dc
+                    .FillRoundedRectangle(&rounded(0.0, SHADOW, w, h, RADIUS), &shadow);
                 canvas.dc.FillRoundedRectangle(&rounded(0.0, 0.0, w, h, RADIUS), &ink);
                 canvas.dc.FillRoundedRectangle(
                     &rounded(BORDER, BORDER, w - 2.0 * BORDER, h - 2.0 * BORDER, RADIUS - BORDER),
@@ -488,7 +519,9 @@ impl MusicPanel {
             for (part, cx, r) in BUTTONS {
                 let fill = if hot == Some(part) { &light } else { &paper };
                 unsafe {
-                    canvas.dc.FillEllipse(&circle(cx, CONTROLS_Y + SHADOW / 2.0, r), &shadow);
+                    canvas
+                        .dc
+                        .FillEllipse(&circle(cx, CONTROLS_Y + SHADOW / 2.0, r), &shadow);
                     canvas.dc.FillEllipse(&circle(cx, CONTROLS_Y, r), &ink);
                     canvas.dc.FillEllipse(&circle(cx, CONTROLS_Y, r - BORDER), fill);
                 }
@@ -511,13 +544,31 @@ impl MusicPanel {
                 canvas.svg(&svg, (cx - ICON / 2.0) * k, (CONTROLS_Y - ICON / 2.0) * k, ICON * k)?;
             }
             unsafe {
-                canvas.dc.FillEllipse(&circle(LIST_X * k, (CONTROLS_Y + SHADOW / 2.0) * k, LIST_R * k), &shadow);
-                canvas.dc.FillEllipse(&circle(LIST_X * k, CONTROLS_Y * k, LIST_R * k), &ink);
-                let fill = if hot == Some(Part::List) { &light } else if list_open { &track } else { &paper };
-                canvas.dc.FillEllipse(&circle(LIST_X * k, CONTROLS_Y * k, (LIST_R - BORDER) * k), fill);
+                canvas.dc.FillEllipse(
+                    &circle(LIST_X * k, (CONTROLS_Y + SHADOW / 2.0) * k, LIST_R * k),
+                    &shadow,
+                );
+                canvas
+                    .dc
+                    .FillEllipse(&circle(LIST_X * k, CONTROLS_Y * k, LIST_R * k), &ink);
+                let fill = if hot == Some(Part::List) {
+                    &light
+                } else if list_open {
+                    &track
+                } else {
+                    &paper
+                };
+                canvas
+                    .dc
+                    .FillEllipse(&circle(LIST_X * k, CONTROLS_Y * k, (LIST_R - BORDER) * k), fill);
             }
             let size = ICON - 2.0;
-            canvas.svg(&list_svg(INK_HEX), (LIST_X - size / 2.0) * k, (CONTROLS_Y - size / 2.0) * k, size * k)?;
+            canvas.svg(
+                &list_svg(INK_HEX),
+                (LIST_X - size / 2.0) * k,
+                (CONTROLS_Y - size / 2.0) * k,
+                size * k,
+            )?;
             let speaker = speaker_svg(state.volume, if state.volume.is_some() { INK_HEX } else { MUTED_HEX });
             canvas.svg(&speaker, (SPEAKER_X - 8.0) * k, (CONTROLS_Y - 8.0) * k, 16.0 * k)?;
             Ok(())
@@ -546,7 +597,9 @@ fn button_svg(part: Part, playing: bool, ink: &str) -> String {
         (Part::Next, _) => format!(
             r##"<path d="M12.4 3.2v9.6" stroke="{ink}" stroke-width="1.8" stroke-linecap="round"/><path d="M3 3.4v9.2L10.4 8z" fill="{ink}" stroke="{ink}" stroke-width=".8" stroke-linejoin="round"/>"##
         ),
-        (_, true) => format!(r##"<rect x="3.6" y="3" width="3" height="10" rx=".8" fill="{ink}"/><rect x="9.4" y="3" width="3" height="10" rx=".8" fill="{ink}"/>"##),
+        (_, true) => format!(
+            r##"<rect x="3.6" y="3" width="3" height="10" rx=".8" fill="{ink}"/><rect x="9.4" y="3" width="3" height="10" rx=".8" fill="{ink}"/>"##
+        ),
         (_, false) => format!(
             r##"<path d="M4.6 2.8v10.4L13.2 8z" fill="{ink}" stroke="{ink}" stroke-width="1" stroke-linejoin="round"/>"##
         ),
@@ -564,11 +617,15 @@ fn list_svg(ink: &str) -> String {
 /// Hình loa (SVG 16×16): sóng theo âm lượng, tắt tiếng thì gạch chéo.
 fn speaker_svg(volume: Option<f32>, ink: &str) -> String {
     let level = volume.unwrap_or(0.5);
-    let cone = format!(r##"<path d="M2 6h2.6L8 3.2v9.6L4.6 10H2z" fill="{ink}" stroke="{ink}" stroke-width=".8" stroke-linejoin="round"/>"##);
+    let cone = format!(
+        r##"<path d="M2 6h2.6L8 3.2v9.6L4.6 10H2z" fill="{ink}" stroke="{ink}" stroke-width=".8" stroke-linejoin="round"/>"##
+    );
     let waves = if level <= 0.0 {
         format!(r##"<path d="M10.4 6l3.6 4M14 6l-3.6 4" stroke="{ink}" stroke-width="1.5" stroke-linecap="round"/>"##)
     } else if level < 0.5 {
-        format!(r##"<path d="M10.2 5.8a3 3 0 0 1 0 4.4" fill="none" stroke="{ink}" stroke-width="1.5" stroke-linecap="round"/>"##)
+        format!(
+            r##"<path d="M10.2 5.8a3 3 0 0 1 0 4.4" fill="none" stroke="{ink}" stroke-width="1.5" stroke-linecap="round"/>"##
+        )
     } else {
         format!(
             r##"<path d="M10.2 5.8a3 3 0 0 1 0 4.4M12.2 3.8a5.8 5.8 0 0 1 0 8.4" fill="none" stroke="{ink}" stroke-width="1.5" stroke-linecap="round"/>"##
@@ -602,7 +659,9 @@ impl Remote {
                 for (i, job) in jobs.iter().enumerate() {
                     let app = match job {
                         Job::SetVolume(app, level) => {
-                            let later = jobs[i + 1..].iter().any(|j| matches!(j, Job::SetVolume(a, _) if a == app));
+                            let later = jobs[i + 1..]
+                                .iter()
+                                .any(|j| matches!(j, Job::SetVolume(a, _) if a == app));
                             if !later {
                                 media::set_app_volume(app, *level);
                             }
@@ -662,7 +721,12 @@ mod tests {
 
     #[test]
     fn bang_nam_tren_mai_phong_trong_man_hinh() {
-        let bounds = Bounds { left: 0.0, right: 1000.0, top: 0.0, floor: 600.0 };
+        let bounds = Bounds {
+            left: 0.0,
+            right: 1000.0,
+            top: 0.0,
+            floor: 600.0,
+        };
         let at = spot(820.0, 1000.0, 530.0, &bounds);
         assert!(at.x + WIDTH <= 996.0, "sát mép phải thì dời vào");
         assert_eq!(at.y, 530.0 - GAP - HEIGHT);
@@ -684,13 +748,20 @@ mod tests {
 
     #[test]
     fn ten_dai_thi_chay_chu_lap_lai_ten_ngan_dung_yen() {
-        assert_eq!(marquee(TITLE_WIDTH - 1.0, TITLE_WIDTH, 5.0), 0.0, "vừa khung thì đứng yên");
+        assert_eq!(
+            marquee(TITLE_WIDTH - 1.0, TITLE_WIDTH, 5.0),
+            0.0,
+            "vừa khung thì đứng yên"
+        );
         let width = TITLE_WIDTH + 100.0;
         assert_eq!(marquee(width, TITLE_WIDTH, 1.0), 0.0, "đứng yên một lúc rồi mới chạy");
         let moved = marquee(width, TITLE_WIDTH, MARQUEE_PAUSE + 2.0);
         assert!((moved - 2.0 * MARQUEE_SPEED).abs() < 1e-6);
         let period = MARQUEE_PAUSE + f64::from(width + MARQUEE_GAP) / MARQUEE_SPEED;
-        assert!((marquee(width, TITLE_WIDTH, period + MARQUEE_PAUSE + 2.0) - moved).abs() < 1e-6, "hết vòng thì lặp lại");
+        assert!(
+            (marquee(width, TITLE_WIDTH, period + MARQUEE_PAUSE + 2.0) - moved).abs() < 1e-6,
+            "hết vòng thì lặp lại"
+        );
     }
 
     #[test]

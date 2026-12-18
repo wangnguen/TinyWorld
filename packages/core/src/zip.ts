@@ -15,7 +15,7 @@ export interface ZipEntry {
 export class ZipError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = "ZipError";
+    this.name = 'ZipError';
   }
 }
 
@@ -37,14 +37,14 @@ export function readZip(bytes: Uint8Array): ZipEntry[] {
       break;
     }
   }
-  if (end < 0) throw new ZipError("không phải file zip");
+  if (end < 0) throw new ZipError('không phải file zip');
   const count = view.getUint16(end + 10, true);
   let at = view.getUint32(end + 16, true);
   if (count > MAX_ENTRIES) throw new ZipError(`zip có quá ${MAX_ENTRIES} file`);
   const decoder = new TextDecoder();
   const entries: ZipEntry[] = [];
   for (let i = 0; i < count; i++) {
-    if (at + 46 > bytes.length || view.getUint32(at, true) !== CENTRAL) throw new ZipError("mục lục zip hỏng");
+    if (at + 46 > bytes.length || view.getUint32(at, true) !== CENTRAL) throw new ZipError('mục lục zip hỏng');
     const flags = view.getUint16(at + 8, true);
     const method = view.getUint16(at + 10, true);
     const compressed = view.getUint32(at + 20, true);
@@ -53,9 +53,9 @@ export function readZip(bytes: Uint8Array): ZipEntry[] {
     const extraLength = view.getUint16(at + 30, true);
     const commentLength = view.getUint16(at + 32, true);
     const local = view.getUint32(at + 42, true);
-    const name = decoder.decode(bytes.subarray(at + 46, at + 46 + nameLength)).replaceAll("\\", "/");
+    const name = decoder.decode(bytes.subarray(at + 46, at + 46 + nameLength)).replaceAll('\\', '/');
     at += 46 + nameLength + extraLength + commentLength;
-    if (name.endsWith("/")) continue;
+    if (name.endsWith('/')) continue;
     entries.push({
       name,
       size,
@@ -89,7 +89,7 @@ async function readEntry(bytes: Uint8Array, view: DataView, entry: Header): Prom
 
 /** Giải nén deflate, dừng ngay khi ra quá `size` byte (zip ghi cỡ sai để ngốn RAM). */
 async function inflate(name: string, data: Uint8Array<ArrayBuffer>, size: number): Promise<Uint8Array<ArrayBuffer>> {
-  const reader = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+  const reader = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
   const out = new Uint8Array(size);
   let length = 0;
   try {
@@ -115,9 +115,9 @@ const SHEET = /\.(webp|png)$/i;
 
 /** Trong danh sách file (zip, thư mục), `pet.json` nằm nông nhất (gần gốc nhất). */
 export function findPetJson(names: readonly string[]): string | undefined {
-  const depth = (name: string) => name.split("/").length;
+  const depth = (name: string) => name.split('/').length;
   return names
-    .filter((name) => name.split("/").pop()?.toLowerCase() === "pet.json")
+    .filter((name) => name.split('/').pop()?.toLowerCase() === 'pet.json')
     .sort((a, b) => depth(a) - depth(b) || a.localeCompare(b))[0];
 }
 
@@ -126,15 +126,15 @@ export function findPetJson(names: readonly string[]): string | undefined {
  * cùng thư mục với pet.json, rồi ảnh WebP/PNG nằm nông nhất.
  */
 export function findSheet(names: readonly string[], petJson?: string, spritesheetPath?: string): string | undefined {
-  const dir = petJson ? petJson.slice(0, petJson.lastIndexOf("/") + 1) : "";
+  const dir = petJson ? petJson.slice(0, petJson.lastIndexOf('/') + 1) : '';
   const lower = (name: string) => name.toLowerCase();
   if (spritesheetPath) {
-    const wanted = lower(dir + spritesheetPath.replaceAll("\\", "/").replace(/^\.\//, ""));
+    const wanted = lower(dir + spritesheetPath.replaceAll('\\', '/').replace(/^\.\//, ''));
     const found = names.find((name) => lower(name) === wanted);
     if (found) return found;
   }
   const images = names.filter((name) => SHEET.test(name));
-  const depth = (name: string) => name.split("/").length;
-  const near = images.filter((name) => name.startsWith(dir) && !name.slice(dir.length).includes("/"));
+  const depth = (name: string) => name.split('/').length;
+  const near = images.filter((name) => name.startsWith(dir) && !name.slice(dir.length).includes('/'));
   return (near.length ? near : images).sort((a, b) => depth(a) - depth(b) || a.localeCompare(b))[0];
 }

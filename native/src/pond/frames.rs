@@ -32,17 +32,47 @@ pub fn render(dir: &Path) -> Result<()> {
         let mut bytes = Vec::with_capacity((width * height * 4 * frames) as usize);
         for i in 0..frames {
             let now = i as f32 / FPS as f32;
-            let scene = |canvas: &_| Scene { canvas, s: &s, x0, y0, scale: 1.0, now, light, night, mutation: None, weather: None, style, rod, parts, pixel_scale: 1.0 }.draw();
+            let scene = |canvas: &_| {
+                Scene {
+                    canvas,
+                    s: &s,
+                    x0,
+                    y0,
+                    scale: 1.0,
+                    now,
+                    light,
+                    night,
+                    mutation: None,
+                    weather: None,
+                    style,
+                    rod,
+                    parts,
+                    pixel_scale: 1.0,
+                }
+                .draw()
+            };
             bytes.extend(screen.paint(scene)?);
         }
         std::fs::write(dir.join(format!("{name}.rgba")), bytes).with_context(|| name.clone())
     };
     for (night, suffix) in [(false, ""), (true, "-night")] {
         for style in Style::ALL {
-            shoot(format!("pond-{}{suffix}", style.key()), style, Rod::default(), Parts::Pond, night)?;
+            shoot(
+                format!("pond-{}{suffix}", style.key()),
+                style,
+                Rod::default(),
+                Parts::Pond,
+                night,
+            )?;
         }
         for rod in Rod::ALL {
-            shoot(format!("rod-{}{suffix}", rod.key()), Style::default(), rod, Parts::Rod, night)?;
+            shoot(
+                format!("rod-{}{suffix}", rod.key()),
+                Style::default(),
+                rod,
+                Parts::Rod,
+                night,
+            )?;
         }
     }
     let manifest = serde_json::json!({
@@ -73,8 +103,14 @@ mod tests {
     #[ignore]
     fn ve_goc_cau_theo_co_pet() {
         let dir = std::path::PathBuf::from(std::env::var("SOAT_DIR").expect("SOAT_DIR"));
-        let style = std::env::var("SOAT_POND").ok().and_then(|k| Style::from_key(&k)).unwrap_or_default();
-        let rod = std::env::var("SOAT_ROD").ok().and_then(|k| Rod::from_key(&k)).unwrap_or_default();
+        let style = std::env::var("SOAT_POND")
+            .ok()
+            .and_then(|k| Style::from_key(&k))
+            .unwrap_or_default();
+        let rod = std::env::var("SOAT_ROD")
+            .ok()
+            .and_then(|k| Rod::from_key(&k))
+            .unwrap_or_default();
         for k in [0.5_f64, 0.75, 1.0, 1.5, 2.0] {
             // Như `Pond::update` ở màn 100%.
             let zoom = k;
@@ -84,14 +120,28 @@ mod tests {
             s.fade = 1.0;
             s.time = 10.0;
             let (x0, y0) = (spot - LEFT * zoom, pond.floor - ABOVE * zoom);
-            let (width, height) = ((pond.right + RIGHT * zoom - x0).ceil() as u32, (ABOVE * zoom).ceil() as u32);
+            let (width, height) = (
+                (pond.right + RIGHT * zoom - x0).ceil() as u32,
+                (ABOVE * zoom).ceil() as u32,
+            );
             let screen = Offscreen::new(width, height).unwrap();
             let bytes = screen
                 .paint(|canvas| {
                     canvas.transform(&scale(zoom as f32, zoom as f32));
                     Scene {
-                        canvas, s: &s, x0, y0, scale: zoom, now: 0.0, light: 1.0, night: false,
-                        mutation: Some(Mutation::Rainbow), weather: None, style, rod, parts: Parts::All,
+                        canvas,
+                        s: &s,
+                        x0,
+                        y0,
+                        scale: zoom,
+                        now: 0.0,
+                        light: 1.0,
+                        night: false,
+                        mutation: Some(Mutation::Rainbow),
+                        weather: None,
+                        style,
+                        rod,
+                        parts: Parts::All,
                         pixel_scale: zoom as f32,
                     }
                     .draw()

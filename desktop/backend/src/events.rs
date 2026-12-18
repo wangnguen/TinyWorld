@@ -35,7 +35,10 @@ impl Event {
 
     /// Chỉ overlay cần (giờ ngồi máy, lời nhắc, cửa sổ); còn lại gửi mọi cửa sổ (Cài đặt cũng hiện).
     pub fn overlay_only(&self) -> bool {
-        matches!(self, Self::ActivityChanged(_) | Self::Reminder(_) | Self::WindowsChanged(_))
+        matches!(
+            self,
+            Self::ActivityChanged(_) | Self::Reminder(_) | Self::WindowsChanged(_)
+        )
     }
 
     /// Payload dạng JSON như frontend nhận.

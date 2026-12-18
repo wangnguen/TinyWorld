@@ -23,7 +23,10 @@ pub struct Said {
 
 impl Said {
     pub fn load(path: PathBuf) -> Self {
-        let file = std::fs::read(&path).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
+        let file = std::fs::read(&path)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default();
         Self { path, file }
     }
 
@@ -50,9 +53,9 @@ impl Said {
     }
 
     fn save(&self) {
-        let result = serde_json::to_vec(&self.file).map_err(|e| e.to_string()).and_then(|bytes| {
-            write_atomic(&self.path, &bytes).map_err(|e| e.message)
-        });
+        let result = serde_json::to_vec(&self.file)
+            .map_err(|e| e.to_string())
+            .and_then(|bytes| write_atomic(&self.path, &bytes).map_err(|e| e.message));
         if let Err(e) = result {
             log!("Không lưu được said.json: {e}");
         }

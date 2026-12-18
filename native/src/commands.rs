@@ -15,13 +15,13 @@ use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, PoisonError};
 use tinyworld_backend::activity::Activity;
 use tinyworld_backend::assistant::CommandOutcome;
-use tinyworld_backend::system;
 use tinyworld_backend::chat::{self, Chat};
 use tinyworld_backend::error::{AppError, AppResult};
 use tinyworld_backend::events::{self, Event, Host};
 use tinyworld_backend::notes::{NotesState, NotesStore, MAX_IMAGE_BYTES, MAX_IMAGE_SIDE};
 use tinyworld_backend::petdex::Petdex;
 use tinyworld_backend::settings::SettingsStore;
+use tinyworld_backend::system;
 use tinyworld_backend::update::Updater;
 use tinyworld_backend::user_pets;
 use tinyworld_backend::weather::{self, Weather};
@@ -118,7 +118,9 @@ fn save_user_pet(data_dir: &Path, tx: &Sender<Message>, args: &Value) -> AppResu
         return Err(AppError::internal(i18n::tf("errors.petSave", &[("error", &e.message)])));
     }
     sprites::reload();
-    let _ = tx.send(Message::UserPetsChanged { reload: Some(pet.clone()) });
+    let _ = tx.send(Message::UserPetsChanged {
+        reload: Some(pet.clone()),
+    });
     crate::window::wake();
     ok(json!({ "id": pet }))
 }
@@ -136,7 +138,9 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
         "idle_ms" => ok(tinyworld_backend::activity::idle_ms()),
         "preview_weather" => arg(&args, "preview").and_then(|p| app.preview_weather(p)).and_then(ok),
         "preview_ghost" => app.preview_ghost().and_then(ok),
-        "preview_mutation" => arg::<Option<String>>(&args, "mutation").and_then(|m| app.preview_mutation(m)).and_then(ok),
+        "preview_mutation" => arg::<Option<String>>(&args, "mutation")
+            .and_then(|m| app.preview_mutation(m))
+            .and_then(ok),
         "pond_schedule" => Ok(app.pond_schedule()),
         "get_preview" => ok(app.preview_state()),
         "chat_target" => ok(app.chat_target()),
@@ -164,9 +168,8 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
             Err(e) => Err(e),
         },
         "open_screenshots" => {
-            let opened = crate::snip::folder().is_some_and(|dir| {
-                std::fs::create_dir_all(&dir).is_ok() && chat::shell_open(&dir.to_string_lossy())
-            });
+            let opened = crate::snip::folder()
+                .is_some_and(|dir| std::fs::create_dir_all(&dir).is_ok() && chat::shell_open(&dir.to_string_lossy()));
             if opened {
                 ok(())
             } else {
@@ -179,7 +182,9 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
             ok(())
         }
         "get_notes" => ok(services.notes.get()),
-        "remove_note" => arg::<String>(&args, "id").and_then(|id| app.remove_note(&id)).and_then(ok),
+        "remove_note" => arg::<String>(&args, "id")
+            .and_then(|id| app.remove_note(&id))
+            .and_then(ok),
         "take_notes_focus" => ok(app.take_notes_focus()),
         "store_note_image" | "read_note_image" => {
             let store = name == "store_note_image";
@@ -195,7 +200,8 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
                     if png.len() > MAX_IMAGE_BYTES {
                         return Err(invalid());
                     }
-                    let mut reader = image::ImageReader::with_format(std::io::Cursor::new(&png), image::ImageFormat::Png);
+                    let mut reader =
+                        image::ImageReader::with_format(std::io::Cursor::new(&png), image::ImageFormat::Png);
                     let mut limits = image::Limits::default();
                     limits.max_image_width = Some(MAX_IMAGE_SIDE);
                     limits.max_image_height = Some(MAX_IMAGE_SIDE);
@@ -205,7 +211,10 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
                     ok(notes.store_image(&png)?)
                 } else {
                     let reference: String = arg(&args, "reference")?;
-                    ok(format!("data:image/png;base64,{}", STANDARD.encode(notes.read_image(&reference)?)))
+                    ok(format!(
+                        "data:image/png;base64,{}",
+                        STANDARD.encode(notes.read_image(&reference)?)
+                    ))
                 }
             });
         }
@@ -246,11 +255,19 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
         "fishbook" => Ok(app.fishbook()),
         "tackle" => Ok(app.tackle()),
         "sell_fish" => arg::<Vec<u64>>(&args, "keys").and_then(|keys| app.sell_fish(&keys)),
-        "buy_look" => arg(&args, "kind").and_then(|kind| arg::<String>(&args, "id").and_then(|id| app.set_look(kind, &id, true))),
-        "equip_look" => arg(&args, "kind").and_then(|kind| arg::<String>(&args, "id").and_then(|id| app.set_look(kind, &id, false))),
-        "preview_look" => arg(&args, "kind").and_then(|kind| arg::<String>(&args, "id").and_then(|id| app.preview_look(kind, &id))).and_then(ok),
+        "buy_look" => {
+            arg(&args, "kind").and_then(|kind| arg::<String>(&args, "id").and_then(|id| app.set_look(kind, &id, true)))
+        }
+        "equip_look" => {
+            arg(&args, "kind").and_then(|kind| arg::<String>(&args, "id").and_then(|id| app.set_look(kind, &id, false)))
+        }
+        "preview_look" => arg(&args, "kind")
+            .and_then(|kind| arg::<String>(&args, "id").and_then(|id| app.preview_look(kind, &id)))
+            .and_then(ok),
         "import_target" => ok(app.import_target()),
-        "open_link" => arg::<String>(&args, "url").and_then(|url| chat::open_link(&url)).and_then(ok),
+        "open_link" => arg::<String>(&args, "url")
+            .and_then(|url| chat::open_link(&url))
+            .and_then(ok),
         "open_log_folder" => {
             let opened = tinyworld_backend::log::dir().is_some_and(|dir| chat::shell_open(&dir.to_string_lossy()));
             if opened {
@@ -270,7 +287,9 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
                 Ok(query) => query,
                 Err(e) => return writer.reply(id, Err(e)),
             };
-            return later(&services, writer, id, async move { weather::search(&query).await.and_then(ok) });
+            return later(&services, writer, id, async move {
+                weather::search(&query).await.and_then(ok)
+            });
         }
         // Câu gợi ý của hôm nay (`today` "2026-10-01" và `date` "Thứ Năm 01/10/2026" theo giờ máy); rỗng thì khung chat
         // dùng câu có sẵn.
@@ -325,18 +344,27 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
             let (dir, tx) = (services.data_dir.clone(), services.tx.clone());
             return blocking(writer, id, move || save_user_pet(&dir, &tx, &args));
         }
-        "delete_user_pet" => arg::<String>(&args, "pet").and_then(|pet| app.delete_user_pet(&pet)).and_then(ok),
+        "delete_user_pet" => arg::<String>(&args, "pet")
+            .and_then(|pet| app.delete_user_pet(&pet))
+            .and_then(ok),
         "fetch_petdex" => {
             let query: String = match arg(&args, "query") {
                 Ok(query) => query,
                 Err(e) => return writer.reply(id, Err(e)),
             };
             let petdex = services.petdex.clone();
-            return later(&services, writer, id, async move { petdex.fetch(&query).await.and_then(ok) });
+            return later(
+                &services,
+                writer,
+                id,
+                async move { petdex.fetch(&query).await.and_then(ok) },
+            );
         }
         "check_update" => {
             let (updater, host) = (services.updater.clone(), Forward(services.tx.clone()));
-            return later(&services, writer, id, async move { updater.check_now(&host).await.and_then(ok) });
+            return later(&services, writer, id, async move {
+                updater.check_now(&host).await.and_then(ok)
+            });
         }
         // Tải và kiểm tra bộ cài rồi thoát app; bộ cài chạy lúc app thoát hẳn (`Updater::launch_pending`).
         "install_update" => {

@@ -37,7 +37,7 @@ body {
     linear-gradient(180deg, #10203f 0%, var(--bg) 38%, #0a1220 100%);
   background-color: var(--bg);
   color: var(--text);
-  font-family: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  font-family: 'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif;
   font-size: 16px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
@@ -521,7 +521,7 @@ dd,
 }
 
 .glyph--min::before {
-  content: "";
+  content: '';
   position: absolute;
   left: 0;
   right: 0;
@@ -537,7 +537,7 @@ dd,
 
 .glyph--close::before,
 .glyph--close::after {
-  content: "";
+  content: '';
   position: absolute;
   left: -2px;
   right: -2px;
@@ -554,7 +554,7 @@ dd,
 .win__body--notes {
   flex: 1;
   padding: 12px 16px;
-  font-family: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  font-family: 'Cascadia Mono', Consolas, ui-monospace, monospace;
   font-size: 13px;
   line-height: 1.75;
   color: #2a2f3a;
@@ -563,7 +563,7 @@ dd,
 .win__body--notes strong {
   display: block;
   margin-bottom: 2px;
-  font-family: "Be Vietnam Pro", "Segoe UI", sans-serif;
+  font-family: 'Be Vietnam Pro', 'Segoe UI', sans-serif;
   font-size: 14px;
 }
 
@@ -685,7 +685,7 @@ button.tb {
 }
 
 .tb::before {
-  content: "";
+  content: '';
   width: 20px;
   height: 20px;
   border-radius: 5px;
@@ -739,7 +739,7 @@ button.tb {
 
 /* Vạch dưới icon của cửa sổ đang mở. */
 .tb--open::after {
-  content: "";
+  content: '';
   position: absolute;
   bottom: 1px;
   left: 50%;
@@ -831,14 +831,18 @@ button.tb {
   border-radius: 10px;
   background: #fffaf0;
   color: #2a2340;
-  font: 600 13px/1.35 "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  font:
+    600 13px/1.35 'Be Vietnam Pro',
+    'Segoe UI',
+    system-ui,
+    sans-serif;
   white-space: pre-line;
   pointer-events: none;
   animation: bubble-in 0.15s ease-out;
 }
 
 .bubble::after {
-  content: "";
+  content: '';
   position: absolute;
   left: var(--tail, 50%);
   bottom: -7px;
@@ -865,7 +869,9 @@ button.tb {
   top: 0;
   z-index: 4;
   color: #cfe0ff;
-  font: 800 13px/1 "Be Vietnam Pro", sans-serif;
+  font:
+    800 13px/1 'Be Vietnam Pro',
+    sans-serif;
   pointer-events: none;
 }
 
@@ -1065,20 +1071,20 @@ button.tb {
   background: rgba(255, 255, 255, 0.08);
 }
 
-.chip[aria-pressed="true"] {
+.chip[aria-pressed='true'] {
   border-color: var(--accent);
   background: #23407a;
   color: #fff;
   box-shadow: 0 0 18px rgba(79, 134, 255, 0.3);
 }
 
-.chip--hot[aria-pressed="true"] {
+.chip--hot[aria-pressed='true'] {
   border-color: #ff8a4c;
   background: #6a3220;
   box-shadow: 0 0 18px rgba(255, 122, 48, 0.3);
 }
 
-.chip--cold[aria-pressed="true"] {
+.chip--cold[aria-pressed='true'] {
   border-color: #6cc4ff;
   background: #1d4a6e;
 }
@@ -1118,27 +1124,27 @@ button.tb {
   transition: background 0.6s;
 }
 
-.demo__stage[data-sky="sunny"],
-.demo__stage[data-sky="petals"] {
+.demo__stage[data-sky='sunny'],
+.demo__stage[data-sky='petals'] {
   background: linear-gradient(180deg, #3d78c9 0%, #5a96d8 55%, #8bb8e2 100%);
 }
 
-.demo__stage[data-sky="cloudy"],
-.demo__stage[data-sky="fog"] {
+.demo__stage[data-sky='cloudy'],
+.demo__stage[data-sky='fog'] {
   background: linear-gradient(180deg, #3a4a6e 0%, #4b5d82 60%, #63749a 100%);
 }
 
-.demo__stage[data-sky="rain"],
-.demo__stage[data-sky="storm"] {
+.demo__stage[data-sky='rain'],
+.demo__stage[data-sky='storm'] {
   background: linear-gradient(180deg, #1b2a48 0%, #24375c 60%, #2d4269 100%);
 }
 
-.demo__stage[data-sky="snow"] {
+.demo__stage[data-sky='snow'] {
   background: linear-gradient(180deg, #2a3f69 0%, #3e5684 60%, #5671a0 100%);
 }
 
 .demo__stage--flash::after {
-  content: "";
+  content: '';
   position: absolute;
   inset: 0;
   background: rgba(255, 255, 240, 0.35);
@@ -1167,13 +1173,13 @@ button.tb {
     radial-gradient(1.3px 1.3px at 6% 52%, #eef2ff 99%, transparent);
 }
 
-.demo__stage[data-sky="clear"] .demo__stars,
-.demo__stage[data-sky="rain"] .demo__stars,
-.demo__stage[data-sky="snow"] .demo__stars {
+.demo__stage[data-sky='clear'] .demo__stars,
+.demo__stage[data-sky='rain'] .demo__stars,
+.demo__stage[data-sky='snow'] .demo__stars {
   opacity: 0.7;
 }
 
-.demo__stage[data-sky="clear"] .demo__stars {
+.demo__stage[data-sky='clear'] .demo__stars {
   opacity: 1;
 }
 
@@ -1324,17 +1330,20 @@ button.tb {
   border-radius: 9px;
   background: #fffaf0;
   color: #2a2340;
-  font: 700 11px/1.35 "Be Vietnam Pro", "Segoe UI", sans-serif;
+  font:
+    700 11px/1.35 'Be Vietnam Pro',
+    'Segoe UI',
+    sans-serif;
   white-space: nowrap;
   pointer-events: none;
   box-shadow: 0 2px 0 rgba(42, 35, 64, 0.35);
 }
 
-.temperature[data-warmth="hot"] {
+.temperature[data-warmth='hot'] {
   color: #d9480f;
 }
 
-.temperature[data-warmth="cold"] {
+.temperature[data-warmth='cold'] {
   color: #1c64d8;
 }
 
@@ -1381,7 +1390,7 @@ button.tb {
   transform: translateY(-2px);
 }
 
-.pet-card[aria-pressed="true"] {
+.pet-card[aria-pressed='true'] {
   border-color: var(--accent);
   box-shadow: 0 0 22px rgba(79, 134, 255, 0.22);
 }
@@ -1395,7 +1404,7 @@ button.tb {
 }
 
 .pet-card__stage::before {
-  content: "";
+  content: '';
   position: absolute;
   left: 50%;
   bottom: 10px;
@@ -1459,7 +1468,7 @@ button.tb {
   transition: opacity 0.15s;
 }
 
-.pet-card[aria-pressed="true"] .pet-card__badge {
+.pet-card[aria-pressed='true'] .pet-card__badge {
   opacity: 1;
 }
 
@@ -1503,7 +1512,9 @@ kbd {
   border-radius: 8px;
   background: #1b2a4a;
   color: var(--text);
-  font: 600 13.5px/1.5 "Be Vietnam Pro", sans-serif;
+  font:
+    600 13.5px/1.5 'Be Vietnam Pro',
+    sans-serif;
   white-space: nowrap;
 }
 
@@ -1634,7 +1645,7 @@ kbd {
 }
 
 .footer__ground::before {
-  content: "";
+  content: '';
   position: absolute;
   left: 0;
   right: 0;

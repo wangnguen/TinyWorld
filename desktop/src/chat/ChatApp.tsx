@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+
 import {
   errorMessage,
   fill,
@@ -9,78 +10,76 @@ import {
   type FollowUp,
   type Lang,
   type Settings,
-} from "@tinyworld/core";
-import { ClearScreen, isClearCommand } from "./ClearScreen";
-import { api } from "../api";
-import { LangContext, guessLang, useMessages } from "../i18n";
-import { setSmoothing } from "../sprites/spriteSet";
-import { listPacks, loadThumbnail, setUserPets } from "../sprites/sprites";
-import { ChatScene, HILL_FOOT } from "./ChatScene";
-import { parseReply, type Inline } from "./markdown";
-import { TaskPanel } from "./TaskPanel";
-import { MESSAGE_MAX, buildPrompt, dayKey, dayText, personaOf, pickSuggestions, turnsOf, type Line } from "./prompt";
+} from '@tinyworld/core';
 
-/** Chiều cao frame của pet ở đầu khung chat (CSS pixel); frame có chừa khoảng trống quanh nhân vật. */
+import { api } from '../api';
+import { guessLang, LangContext, useMessages } from '../i18n';
+import { listPacks, loadThumbnail, setUserPets } from '../sprites/sprites';
+import { setSmoothing } from '../sprites/spriteSet';
+import { HILL_FOOT } from './chatGeometry';
+import { ChatScene } from './ChatScene';
+import { isClearCommand } from './clearCommand';
+import { ClearScreen } from './ClearScreen';
+import { parseReply, type Inline } from './markdown';
+import { buildPrompt, dayKey, dayText, MESSAGE_MAX, personaOf, pickSuggestions, turnsOf, type Line } from './prompt';
+import { TaskPanel } from './TaskPanel';
+
+/** Header frame height in CSS pixels, including padding around the pet. */
 const AVATAR_HEIGHT = 76;
-/** Chữ "Đã chép" hiện chừng này ms. */
+/** Duration of the copy confirmation in milliseconds. */
 const COPIED_MS = 1500;
-/**
- * Câu của pet chạy ra dần: mỗi khung hình thêm ít nhất chừng này ký tự, và thêm phần chữ chưa hiện chia cho số này để
- * không tụt xa câu trả lời đang nhận (Google gửi dần khoảng 1000 ký tự mỗi giây).
- */
+/** Reveal at least this many characters per frame and a fraction of the backlog to keep up with streaming. */
 const REVEAL_MIN = 3;
 const REVEAL_CATCH_UP = 15;
-/** Tab đang mở lần trước (Trò chuyện hay Giao việc), lưu trên máy. */
-const MODE_KEY = "tinyworld.chat.mode";
+/** Last tab selected on this device. */
+const MODE_KEY = 'tinyworld.chat.mode';
 
-type Mode = "chat" | "tasks";
+type Mode = 'chat' | 'tasks';
 
-/** Tab nào bật trong Cài đặt: Trò chuyện (`chat`), Giao việc (`assistant`). */
+/** Settings flags for the chat and local task tabs. */
 type Features = { chat: boolean; tasks: boolean };
 const featuresOf = (settings: Settings): Features => ({ chat: settings.chat, tasks: settings.assistant });
 
 function loadMode(): Mode {
   try {
-    return localStorage.getItem(MODE_KEY) === "tasks" ? "tasks" : "chat";
+    return localStorage.getItem(MODE_KEY) === 'tasks' ? 'tasks' : 'chat';
   } catch {
-    return "chat";
+    return 'chat';
   }
 }
 
-/**
- * Một dòng trong khung chat: câu của người dùng, câu của pet, ghi chú (mất mạng, gửi nhanh quá...), hoặc câu
- * pet nói khi Google trả lời lâu quá giữa đoạn chat (`restart`, xem `turnsOf`).
- */
+/** A chat row can also be a notice or a restart marker after a long conversation times out. See turnsOf. */
 interface Entry extends Line {
   id: number;
-  /** Câu hỏi tiếp Gemini gợi ý (chỉ câu của pet), hiện thành nút khi đây là lượt chat mới nhất. */
+  /** Show suggested questions only under the most recent pet reply. */
   followUps?: FollowUp[];
-  /** Ảnh Google tìm được (chỉ câu của pet), hiện dưới câu trả lời. */
+  /** Show Google image results below the reply. */
   images?: ChatImage[];
-  /** Câu của pet đang nhận dần (`onChatPartial`), chưa có câu trả lời cuối. */
+  /** Partial reply received via onChatPartial, still waiting for the final result. */
   streaming?: boolean;
 }
 
-/**
- * Cửa sổ chat với một pet (click chuột phải vào pet), hai tab: Trò chuyện (hỏi AI) và Giao việc (`TaskPanel`, làm
- * ngay trên máy), mỗi tab lịch sử riêng; tab nào tắt trong Cài đặt thì ẩn. Lịch sử chỉ giữ trong lúc cửa sổ còn mở;
- * đổi sang con khác thì bắt đầu đoạn chat mới.
- */
+/** Each enabled tab keeps its own in-memory history. Closing the window or changing pets starts a new session. */
 export function ChatApp() {
   const [target, setTarget] = useState<ChatTarget | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
-  /** Ngôn ngữ theo Cài đặt (đổi trong lúc đang mở thì đổi theo); chưa đọc được thì đoán theo Windows. */
+  /** Follow Settings and fall back to the Windows locale until it loads. */
   const [lang, setLang] = useState<Lang>(guessLang);
   const m = messages(lang);
   const [features, setFeatures] = useState<Features | null>(null);
   const [mode, setMode] = useState<Mode>(loadMode);
-  /** Chữ gõ sẵn cho tab Giao việc (nút hẹn giờ cạnh pet); `key` đổi mỗi lần để bấm lại vẫn gõ lại. */
+  /** The timer button changes the key on every click so identical prefills still apply. */
   const [prefill, setPrefill] = useState<{ text: string; key: number } | null>(null);
-  /** Gợi ý lúc chưa hỏi gì (bấm là gửi luôn): câu Gemini viết cho hôm nay nếu có, không thì câu có sẵn. */
+  /** Prefer today's suggestions and fall back to built-in prompts. Clicking one sends it immediately. */
   const [suggestions, setSuggestions] = useState(() => pickSuggestions(m.prompt.suggestions));
-  /** Câu gợi ý Gemini viết cho hôm nay, theo ngôn ngữ đang dùng; rỗng là chưa có. */
+  const [suggestionLanguage, setSuggestionLanguage] = useState(lang);
+  if (suggestionLanguage !== lang) {
+    setSuggestionLanguage(lang);
+    setSuggestions(pickSuggestions(m.prompt.suggestions));
+  }
+  /** Daily suggestions for the current language, empty until available. */
   const written = useRef<string[]>([]);
   const nextId = useRef(1);
   const currentTarget = useRef<ChatTarget | null>(null);
@@ -96,7 +95,7 @@ export function ChatApp() {
         setLang(settings.lang);
         setFeatures(featuresOf(settings));
       })
-      .catch((e: unknown) => console.warn("Không đọc được cài đặt:", errorMessage(e)));
+      .catch((e: unknown) => console.warn('Không đọc được cài đặt:', errorMessage(e)));
     const unlisten = [
       api.onChatTarget((next) => {
         if (!alive) return;
@@ -117,26 +116,26 @@ export function ChatApp() {
       api.onChatPartial(({ request, text }) => {
         const active = activeRequest.current;
         if (alive && active?.request === request) {
-          setEntries((list) => upsert(list, { id: active.replyId, kind: "pet", text, streaming: true }));
+          setEntries((list) => upsert(list, { id: active.replyId, kind: 'pet', text, streaming: true }));
         }
       }),
       api.onChatPrefill(() => takePrefill()),
     ];
-    /** Lấy chữ gõ sẵn overlay để cho (nếu có): mở đúng tab, điền vào ô nhập. */
+    /** Apply any pending overlay prefill to its target tab. */
     const takePrefill = () => {
       api
         .takeChatPrefill()
         .then((next) => {
           if (!alive || !next) return;
           setMode(next.mode);
-          if (next.mode === "tasks") setPrefill((old) => ({ text: next.text, key: (old?.key ?? 0) + 1 }));
+          if (next.mode === 'tasks') setPrefill((old) => ({ text: next.text, key: (old?.key ?? 0) + 1 }));
           else setInput(next.text);
         })
-        .catch((e: unknown) => console.warn("Không lấy được chữ gõ sẵn:", errorMessage(e)));
+        .catch((e: unknown) => console.warn('Không lấy được chữ gõ sẵn:', errorMessage(e)));
     };
-    // Khung chat vừa dựng: event báo có thể tới trước khi nghe, nên hỏi một lần sau khi đã nghe.
+    // Read once after subscribing in case the prefill arrived during mount.
     unlisten[3].then(takePrefill).catch(() => {});
-    // Hỏi sau khi đã nghe event: trang dựng sẵn (chưa có pet nào) mà được mở đúng lúc đang tải thì không lỡ mất pet.
+    // Subscribe before reading the target so a preloaded window cannot miss a pet while loading.
     unlisten[0]
       .then(() => api.chatTarget())
       .then((t) => {
@@ -144,7 +143,7 @@ export function ChatApp() {
         currentTarget.current = t;
         setTarget(t);
       })
-      .catch((e: unknown) => console.warn("Không biết đang chat với ai:", errorMessage(e)));
+      .catch((e: unknown) => console.warn('Không biết đang chat với ai:', errorMessage(e)));
     return () => {
       alive = false;
       activeRequest.current = null;
@@ -152,13 +151,11 @@ export function ChatApp() {
     };
   }, []);
 
-  // Câu gợi ý theo ngôn ngữ: Rust chỉ hỏi Gemini mỗi ngày một lần cho mỗi ngôn ngữ, mở lại khung chat thì lấy
-  // lại danh sách đã có; chưa có thì dùng câu có sẵn.
+  // Rust caches suggestions per day and language across window opens.
   useEffect(() => {
     const text = messages(lang);
     let alive = true;
     written.current = [];
-    setSuggestions(pickSuggestions(text.prompt.suggestions));
     const now = new Date();
     api
       .chatSuggestions(dayKey(now), dayText(now, text))
@@ -167,7 +164,7 @@ export function ChatApp() {
         written.current = list;
         setSuggestions(pickSuggestions(list));
       })
-      .catch((e: unknown) => console.warn("Không lấy được câu gợi ý:", errorMessage(e)));
+      .catch((e: unknown) => console.warn('Không lấy được câu gợi ý:', errorMessage(e)));
     return () => {
       alive = false;
     };
@@ -178,18 +175,18 @@ export function ChatApp() {
   }, [lang]);
 
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" });
+    end.current?.scrollIntoView({ block: 'end' });
   }, [entries, sending]);
 
-  const add = (kind: Entry["kind"], text: string, extra?: Pick<Entry, "followUps" | "images">) =>
+  const add = (kind: Entry['kind'], text: string, extra?: Pick<Entry, 'followUps' | 'images'>) =>
     setEntries((list) => [...list, { id: nextId.current++, kind, text, ...extra }]);
 
   const clearScreen = () => {
-    // Bỏ qua cả phần đang stream và câu trả lời đến sau khi xoá.
+    // Discard pending chunks and the final response after clearing the conversation.
     activeRequest.current = null;
     setSending(false);
     setEntries([]);
-    setInput("");
+    setInput('');
     box.current?.focus();
   };
 
@@ -200,32 +197,32 @@ export function ChatApp() {
     const history = turnsOf(entries);
     const prompt = buildPrompt(personaOf(target.pet, target.name, m), history, message, new Date(), m);
     const id = nextId.current++;
-    setEntries((list) => [...list, { id, kind: "user", text: message }]);
-    setInput("");
+    setEntries((list) => [...list, { id, kind: 'user', text: message }]);
+    setInput('');
     setSending(true);
     const replyId = nextId.current++;
-    const active = { request: crypto.getRandomValues(new Uint32Array(4)).join("-"), replyId };
+    const active = { request: crypto.getRandomValues(new Uint32Array(4)).join('-'), replyId };
     activeRequest.current = active;
     try {
       const reply = await api.sendChat(prompt, active.request);
       if (activeRequest.current !== active) return;
       setEntries((list) =>
-        upsert(list, { id: replyId, kind: "pet", text: reply.text, followUps: reply.followUps, images: reply.images }),
+        upsert(list, { id: replyId, kind: 'pet', text: reply.text, followUps: reply.followUps, images: reply.images }),
       );
     } catch (e) {
       if (activeRequest.current !== active) return;
-      // Chữ đã nhận dần mà cuối cùng lỗi thì bỏ, để không gửi kèm câu dở vào lượt sau.
+      // Exclude incomplete replies from the context of future turns.
       setEntries((list) => list.filter((entry) => entry.id !== replyId));
-      if (isAppError(e) && e.code === "BUSY") {
-        // Chưa gửi đi: trả lại câu vào ô nhập để gửi lại sau.
+      if (isAppError(e) && e.code === 'BUSY') {
+        // Restore the unsent message so the user can retry.
         setEntries((list) => list.filter((entry) => entry.id !== id));
         setInput(message);
       }
-      if (isAppError(e) && e.code === "TIMEOUT" && history.length > 0) {
-        // Gửi kèm đoạn chat mà Google trả lời lâu quá: pet nói đoạn chat dài quá, lần sau bắt đầu lại.
-        add("restart", m.chat.restart);
+      if (isAppError(e) && e.code === 'TIMEOUT' && history.length > 0) {
+        // When a long conversation times out, mark the next turn as a fresh start.
+        add('restart', m.chat.restart);
       } else {
-        add("note", isAppError(e) && e.code === "OFFLINE" ? m.chat.offline : errorMessage(e));
+        add('note', isAppError(e) && e.code === 'OFFLINE' ? m.chat.offline : errorMessage(e));
       }
     } finally {
       if (activeRequest.current === active) {
@@ -237,7 +234,7 @@ export function ChatApp() {
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       void send(input);
     }
@@ -248,16 +245,16 @@ export function ChatApp() {
     try {
       localStorage.setItem(MODE_KEY, next);
     } catch (e) {
-      console.warn("Không lưu được tab đang mở:", e);
+      console.warn('Không lưu được tab đang mở:', e);
     }
   };
-  // Chỉ bật một trong hai thì chỉ có tab đó, không hiện thanh tab.
-  const shown: Mode = !features || (features.chat && features.tasks) ? mode : features.tasks ? "tasks" : "chat";
+  // Hide the tab bar when only one feature is enabled.
+  const shown: Mode = !features || (features.chat && features.tasks) ? mode : features.tasks ? 'tasks' : 'chat';
   const tabs = features?.chat === true && features.tasks;
 
-  const name = target?.name ?? "pet";
-  /** Lượt chat mới nhất (không tính ghi chú): là câu của pet có câu hỏi tiếp thì hiện nút dưới nó. */
-  const lastTurn = entries.filter((entry) => entry.kind !== "note").at(-1);
+  const name = target?.name ?? 'pet';
+  /** Find the latest turn excluding notices to place follow-up buttons. */
+  const lastTurn = entries.filter((entry) => entry.kind !== 'note').at(-1);
   return (
     <LangContext.Provider value={lang}>
       <main className="chat">
@@ -268,13 +265,13 @@ export function ChatApp() {
         </header>
         {tabs && (
           <nav className="chat__tabs" role="tablist">
-            {(["chat", "tasks"] as const).map((id) => (
+            {(['chat', 'tasks'] as const).map((id) => (
               <button
                 key={id}
                 type="button"
                 role="tab"
                 aria-selected={shown === id}
-                className={shown === id ? "chat__tab chat__tab--active" : "chat__tab"}
+                className={shown === id ? 'chat__tab chat__tab--active' : 'chat__tab'}
                 onClick={() => choose(id)}
               >
                 {m.chat.tabs[id]}
@@ -282,113 +279,118 @@ export function ChatApp() {
             ))}
           </nav>
         )}
-        {features?.tasks && <TaskPanel name={name} lang={lang} active={shown === "tasks"} ready={Boolean(target)} filled={prefill} />}
-        <div className="chat__pane" hidden={shown !== "chat"}>
-        <section className="chat__list" aria-live="polite">
-          {entries.length === 0 && (
-            <div className="chat__empty">
-              <div className="chat__hello">
-                <strong>{fill(m.chat.anything, { name })}</strong>
-                <span>{m.chat.examples}</span>
+        {features?.tasks && (
+          <TaskPanel name={name} lang={lang} active={shown === 'tasks'} ready={Boolean(target)} filled={prefill} />
+        )}
+        <div className="chat__pane" hidden={shown !== 'chat'}>
+          <section className="chat__list" aria-live="polite">
+            {entries.length === 0 && (
+              <div className="chat__empty">
+                <div className="chat__hello">
+                  <strong>{fill(m.chat.anything, { name })}</strong>
+                  <span>{m.chat.examples}</span>
+                </div>
+                <div className="chat__suggestions">
+                  {suggestions.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      className="chip"
+                      disabled={!target || sending}
+                      onClick={() => void send(s)}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="chat__suggestions">
-                {suggestions.map((s) => (
-                  <button key={s} type="button" className="chip" disabled={!target || sending} onClick={() => void send(s)}>
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {entries.map((entry) =>
-            entry.kind === "note" ? (
-              <p key={entry.id} className="note">
-                {entry.text}
+            )}
+            {entries.map((entry) =>
+              entry.kind === 'note' ? (
+                <p key={entry.id} className="note">
+                  {entry.text}
+                </p>
+              ) : (
+                <Message
+                  key={entry.id}
+                  entry={entry}
+                  name={name}
+                  onGrow={() => end.current?.scrollIntoView({ block: 'end' })}
+                  footer={
+                    entry === lastTurn &&
+                    entry.followUps &&
+                    entry.followUps.length > 0 && (
+                      <div className="chat__followups">
+                        {entry.followUps.map((followUp) => (
+                          <button
+                            key={followUp.label}
+                            type="button"
+                            className="chip"
+                            title={followUp.query}
+                            disabled={!target || sending}
+                            onClick={() => void send(followUp.query)}
+                          >
+                            {followUp.label}
+                          </button>
+                        ))}
+                      </div>
+                    )
+                  }
+                />
+              ),
+            )}
+            {sending && !entries.some((entry) => entry.streaming) && (
+              <p className="typing">
+                <span className="typing__name">{name}</span> {m.chat.thinking}
+                <span className="typing__dots" aria-hidden="true" />
               </p>
-            ) : (
-              <Message
-                key={entry.id}
-                entry={entry}
-                name={name}
-                onGrow={() => end.current?.scrollIntoView({ block: "end" })}
-                footer={
-                  entry === lastTurn &&
-                  entry.followUps &&
-                  entry.followUps.length > 0 && (
-                    <div className="chat__followups">
-                      {entry.followUps.map((followUp) => (
-                        <button
-                          key={followUp.label}
-                          type="button"
-                          className="chip"
-                          title={followUp.query}
-                          disabled={!target || sending}
-                          onClick={() => void send(followUp.query)}
-                        >
-                          {followUp.label}
-                        </button>
-                      ))}
-                    </div>
-                  )
-                }
-              />
-            ),
-          )}
-          {sending && !entries.some((entry) => entry.streaming) && (
-            <p className="typing">
-              <span className="typing__name">{name}</span> {m.chat.thinking}
-              <span className="typing__dots" aria-hidden="true" />
-            </p>
-          )}
-          <div ref={end} />
-        </section>
-        <form
-          className="composer"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void send(input);
-          }}
-        >
-          <ClearScreen onClear={clearScreen} />
-          <textarea
-            ref={box}
-            className="composer__input"
-            rows={1}
-            autoFocus
-            maxLength={MESSAGE_MAX}
-            placeholder={fill(m.chat.placeholder, { name })}
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            onKeyDown={onKeyDown}
-          />
-          <button
-            type="submit"
-            className="composer__send"
-            aria-label={m.chat.send}
-            title={m.chat.sendTitle}
-            disabled={!isClearCommand(input) && (!target || sending || !input.trim())}
+            )}
+            <div ref={end} />
+          </section>
+          <form
+            className="composer"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void send(input);
+            }}
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 12l16-8-6 16-2.5-6.5z" />
-              <path d="M11.5 13.5L20 4" />
-            </svg>
-          </button>
-        </form>
+            <ClearScreen onClear={clearScreen} />
+            <textarea
+              ref={box}
+              className="composer__input"
+              rows={1}
+              autoFocus
+              maxLength={MESSAGE_MAX}
+              placeholder={fill(m.chat.placeholder, { name })}
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              onKeyDown={onKeyDown}
+            />
+            <button
+              type="submit"
+              className="composer__send"
+              aria-label={m.chat.send}
+              title={m.chat.sendTitle}
+              disabled={!isClearCommand(input) && (!target || sending || !input.trim())}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 12l16-8-6 16-2.5-6.5z" />
+                <path d="M11.5 13.5L20 4" />
+              </svg>
+            </button>
+          </form>
         </div>
       </main>
     </LangContext.Provider>
   );
 }
 
-/** Thêm `entry`, hay thay câu cùng id nếu đã có (câu trả lời đang nhận dần). */
+/** Replace a streaming reply by ID or append a new entry. */
 function upsert(list: Entry[], entry: Entry): Entry[] {
   return list.some((e) => e.id === entry.id) ? list.map((e) => (e.id === entry.id ? entry : e)) : [...list, entry];
 }
 
-/**
- * Chữ chạy ra dần như đang gõ, tới hết `text` (chữ dài thêm thì chạy tiếp): mỗi khung hình thêm `REVEAL_MIN` ký tự, còn
- * nhiều chưa hiện thì thêm nhanh hơn. Trả về phần đã hiện và đã hiện hết chưa.
- */
+/** Reveal more characters per frame as the backlog grows. Continue when a streaming reply gets longer. */
 function useReveal(text: string, animate: boolean): [string, boolean] {
   const [shown, setShown] = useState(animate ? 0 : text.length);
   useEffect(() => {
@@ -399,16 +401,12 @@ function useReveal(text: string, animate: boolean): [string, boolean] {
     return () => cancelAnimationFrame(frame);
   }, [shown, text]);
   let n = Math.min(shown, text.length);
-  // Không cắt giữa cặp surrogate (emoji).
-  if (n < text.length && /[\uD800-\uDBFF]/.test(text[n - 1] ?? "")) n += 1;
+  // Keep surrogate pairs intact when revealing emoji.
+  if (n < text.length && /[\uD800-\uDBFF]/.test(text[n - 1] ?? '')) n += 1;
   return [text.slice(0, n), n >= text.length];
 }
 
-/**
- * Một câu trong đoạn chat; câu của pet có tên pet phía trên và nút Chép (câu bắt đầu lại thì không). Câu trả lời của
- * pet chạy ra dần (`useReveal`), hết chữ mới hiện ảnh, nút Chép và `footer` (nút hỏi tiếp); `onGrow` mỗi lần chữ dài
- * thêm.
- */
+/** Notify the parent as the reply grows. Wait for the final text before showing images, copy and follow-up actions. */
 function Message({
   entry,
   name,
@@ -422,14 +420,14 @@ function Message({
 }) {
   const m = useMessages();
   const [copied, setCopied] = useState(false);
-  const [shown, revealed] = useReveal(entry.text, entry.kind === "pet");
+  const [shown, revealed] = useReveal(entry.text, entry.kind === 'pet');
   const done = revealed && !entry.streaming;
+  const notifyGrowth = useEffectEvent(onGrow);
   useEffect(() => {
-    if (entry.kind === "pet") onGrow();
-    // Chỉ theo độ dài chữ đã hiện và lúc hiện hết (ảnh, nút); `onGrow` đổi mỗi lần vẽ lại.
-  }, [shown.length, done]);
-  if (entry.kind === "user") return <div className="msg msg--user">{entry.text}</div>;
-  if (entry.kind === "restart") {
+    if (entry.kind === 'pet') notifyGrowth();
+  }, [shown.length, done, entry.kind]);
+  if (entry.kind === 'user') return <div className="msg msg--user">{entry.text}</div>;
+  if (entry.kind === 'restart') {
     return (
       <div className="msg msg--pet">
         <span className="msg__name">{name}</span>
@@ -444,7 +442,7 @@ function Message({
         setCopied(true);
         window.setTimeout(() => setCopied(false), COPIED_MS);
       })
-      .catch((e: unknown) => console.warn("Không chép được:", e));
+      .catch((e: unknown) => console.warn('Không chép được:', e));
   };
   return (
     <>
@@ -460,10 +458,15 @@ function Message({
                 className="msg__image"
                 title={fill(m.chat.imageSource, { title: image.title, site: image.site }).trim()}
                 onClick={() =>
-                  api.openLink(image.page).catch((e: unknown) => console.warn("Không mở được link:", errorMessage(e)))
+                  api.openLink(image.page).catch((e: unknown) => console.warn('Không mở được link:', errorMessage(e)))
                 }
               >
-                <img src={image.src} alt={image.title} width={image.width || undefined} height={image.height || undefined} />
+                <img
+                  src={image.src}
+                  alt={image.title}
+                  width={image.width || undefined}
+                  height={image.height || undefined}
+                />
               </button>
             ))}
           </div>
@@ -484,19 +487,19 @@ function Reply({ text }: { text: string }) {
     <>
       {parseReply(text).map((block, i) => {
         switch (block.kind) {
-          case "heading":
+          case 'heading':
             return (
               <p key={i} className="md-heading">
                 <Inlines parts={block.content} />
               </p>
             );
-          case "code":
+          case 'code':
             return (
               <pre key={i} className="md-code">
                 {block.text}
               </pre>
             );
-          case "list": {
+          case 'list': {
             const items = block.items.map((item, j) => (
               <li key={j}>
                 <Inlines parts={item} />
@@ -524,13 +527,13 @@ function Reply({ text }: { text: string }) {
 function Inlines({ parts }: { parts: Inline[] }): ReactNode {
   return parts.map((part, i) => {
     switch (part.kind) {
-      case "bold":
+      case 'bold':
         return <strong key={i}>{part.text}</strong>;
-      case "italic":
+      case 'italic':
         return <em key={i}>{part.text}</em>;
-      case "code":
+      case 'code':
         return <code key={i}>{part.text}</code>;
-      case "link":
+      case 'link':
         return (
           <a
             key={i}
@@ -538,7 +541,7 @@ function Inlines({ parts }: { parts: Inline[] }): ReactNode {
             title={part.url}
             onClick={(event) => {
               event.preventDefault();
-              api.openLink(part.url).catch((e: unknown) => console.warn("Không mở được link:", errorMessage(e)));
+              api.openLink(part.url).catch((e: unknown) => console.warn('Không mở được link:', errorMessage(e)));
             }}
           >
             {part.text}
@@ -550,28 +553,25 @@ function Inlines({ parts }: { parts: Inline[] }): ReactNode {
   });
 }
 
-/**
- * Pet đứng trên đồi ở đầu khung chat, chạy animation `idle`, quay mặt sang trái (về phía tên và đoạn chat).
- * Chỉ nạp một ảnh `idle` của pack, không nạp cả bộ như overlay.
- */
+/** Only load the idle strip for the pet facing the conversation on the header hill. */
 function Avatar({ pet }: { pet: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let cancelled = false;
     let timer = 0;
-    // Pet nhập không đóng gói trong bản build: đọc danh sách pet nhập từ overlay trước.
+    // Imported pets live outside the bundle. Fetch their list from the overlay first.
     const known = listPacks().some((pack) => pack.id === pet);
     (known ? Promise.resolve() : api.listUserPets().then(setUserPets))
       .then(() => loadThumbnail(pet))
       .then(({ image, frames, fps, anchor, pixelArt, facing }) => {
         const canvas = ref.current;
-        const ctx = canvas?.getContext("2d");
+        const ctx = canvas?.getContext('2d');
         if (cancelled || !canvas || !ctx) return;
         const { width, height } = frames[0];
-        // Ảnh lớn thu về đúng cỡ; ảnh nhỏ phóng theo số nguyên để giữ nét pixel.
+        // Use integer upscaling to preserve pixel edges and fit oversized images to the frame.
         const fit = AVATAR_HEIGHT / height;
         const scale = fit >= 1 ? Math.round(fit) : fit;
-        const flip = facing === "right";
+        const flip = facing === 'right';
         const footX = (flip ? width - anchor.x : anchor.x) * scale;
         const dpr = window.devicePixelRatio || 1;
         canvas.width = Math.round(width * scale * dpr);

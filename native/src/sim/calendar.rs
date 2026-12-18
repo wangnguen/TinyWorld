@@ -9,7 +9,9 @@ use tinyworld_backend::settings::Occasion;
 /// Giờ đồng hồ lúc `now` ở múi giờ `time_zone` (IANA, của thành phố đã chọn). Không có hoặc sai múi giờ thì dùng
 /// giờ máy.
 pub fn wall_clock(now: Timestamp, time_zone: Option<&str>) -> DateTime {
-    let zone = time_zone.and_then(|name| TimeZone::get(name).ok()).unwrap_or_else(TimeZone::system);
+    let zone = time_zone
+        .and_then(|name| TimeZone::get(name).ok())
+        .unwrap_or_else(TimeZone::system);
     now.to_zoned(zone).datetime()
 }
 
@@ -31,7 +33,10 @@ fn happening(occasion: &Occasion, today: Date) -> bool {
 /// Các dịp đang diễn ra hôm nay (`today` theo giờ ở thành phố đã chọn, `wall_clock`), theo thứ tự trong lịch. Ngày
 /// không có trong năm đó (30 âm lịch tháng thiếu, 29/2 năm không nhuận) thì năm đó không có.
 pub fn active_occasions(occasions: &[Occasion], today: Date) -> Vec<&Occasion> {
-    occasions.iter().filter(|occasion| occasion.enabled && happening(occasion, today)).collect()
+    occasions
+        .iter()
+        .filter(|occasion| occasion.enabled && happening(occasion, today))
+        .collect()
 }
 
 #[cfg(test)]
@@ -53,7 +58,10 @@ mod tests {
     }
 
     fn names(today: Date, list: &[Occasion]) -> Vec<String> {
-        active_occasions(list, today).into_iter().map(|o| o.name.clone()).collect()
+        active_occasions(list, today)
+            .into_iter()
+            .map(|o| o.name.clone())
+            .collect()
     }
 
     #[test]
@@ -99,12 +107,27 @@ mod tests {
 
     #[test]
     fn nhieu_dip_cung_ngay_theo_thu_tu_trong_lich_dip_tat_thi_khong_tinh() {
-        let birthday = Occasion { message: "Chúc mừng sinh nhật".into(), ..occasion("Sinh nhật", 17, 2, false, 1) };
+        let birthday = Occasion {
+            message: "Chúc mừng sinh nhật".into(),
+            ..occasion("Sinh nhật", 17, 2, false, 1)
+        };
         let tet = occasion("Tết Nguyên Đán", 1, 1, true, 5);
         let list = [occasion("Trung thu", 15, 8, true, 1), birthday.clone(), tet.clone()];
         let today = date(2026, 2, 17);
         assert_eq!(names(today, &list), ["Sinh nhật", "Tết Nguyên Đán"]);
-        assert_eq!(names(today, &[Occasion { enabled: false, ..birthday }, tet]), ["Tết Nguyên Đán"]);
+        assert_eq!(
+            names(
+                today,
+                &[
+                    Occasion {
+                        enabled: false,
+                        ..birthday
+                    },
+                    tet
+                ]
+            ),
+            ["Tết Nguyên Đán"]
+        );
         assert!(names(date(2026, 5, 5), &list).is_empty());
     }
 }

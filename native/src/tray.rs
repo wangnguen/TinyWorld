@@ -83,7 +83,9 @@ fn icon() -> Option<Icon> {
     if let Ok(icon) = Icon::from_resource(ICON_RESOURCE, Some((size, size))) {
         return Some(icon);
     }
-    let image = image::load_from_memory(include_bytes!("../../desktop/src-tauri/icons/32x32.png")).ok()?.into_rgba8();
+    let image = image::load_from_memory(include_bytes!("../../desktop/src-tauri/icons/32x32.png"))
+        .ok()?
+        .into_rgba8();
     let (width, height) = image.dimensions();
     Icon::from_rgba(image.into_raw(), width, height).ok()
 }
@@ -115,7 +117,15 @@ struct Items {
 
 /// Chữ của các mục: Tạm dừng, Im lặng, Đi câu cá, Ẩn / hiện pet, Cài đặt…, Thoát.
 fn labels(lang: Lang) -> [String; 6] {
-    ["tray.pause", "tray.quiet", "tray.fishing", "tray.toggle", "tray.settings", "tray.quit"].map(|key| lang.t(key))
+    [
+        "tray.pause",
+        "tray.quiet",
+        "tray.fishing",
+        "tray.toggle",
+        "tray.settings",
+        "tray.quit",
+    ]
+    .map(|key| lang.t(key))
 }
 
 impl Tray {
@@ -133,7 +143,12 @@ impl Tray {
         let opened = Arc::new(AtomicBool::new(false));
         let clicked = opened.clone();
         TrayIconEvent::set_event_handler(Some(move |event| {
-            if let TrayIconEvent::Click { button, button_state: MouseButtonState::Up, .. } = event {
+            if let TrayIconEvent::Click {
+                button,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
                 if matches!(button, MouseButton::Left | MouseButton::Right) {
                     clicked.store(true, Ordering::Relaxed);
                     on_open();
@@ -148,7 +163,12 @@ impl Tray {
             serve(lang, wake, &opened, &tx, &received, &ready_tx);
         });
         let hwnd = ready.recv().context("luồng khay dừng trước khi tạo icon")??;
-        Ok(Self { hwnd, commands, events, done })
+        Ok(Self {
+            hwnd,
+            commands,
+            events,
+            done,
+        })
     }
 
     /// Các mục vừa được bấm (và lần menu đóng) từ lần gọi trước.
@@ -249,24 +269,49 @@ impl Items {
     fn new(lang: Lang) -> Result<Self> {
         let [pause, quiet, fishing, toggle, settings, quit] = labels(lang);
         let pause = CheckMenuItem::with_id("pause", pause, true, false, None);
-        let quiet_items: Vec<CheckMenuItem> =
-            QUIET.iter().map(|(id, key, _)| CheckMenuItem::with_id(*id, lang.t(key), true, false, None)).collect();
-        let refs: Vec<&dyn tray_icon::menu::IsMenuItem> =
-            quiet_items.iter().map(|item| item as &dyn tray_icon::menu::IsMenuItem).collect();
+        let quiet_items: Vec<CheckMenuItem> = QUIET
+            .iter()
+            .map(|(id, key, _)| CheckMenuItem::with_id(*id, lang.t(key), true, false, None))
+            .collect();
+        let refs: Vec<&dyn tray_icon::menu::IsMenuItem> = quiet_items
+            .iter()
+            .map(|item| item as &dyn tray_icon::menu::IsMenuItem)
+            .collect();
         let quiet = Submenu::with_items(quiet, true, &refs)?;
         let fishing = MenuItem::with_id("fishing", fishing, true, None);
         let toggle = MenuItem::with_id("toggle", toggle, true, None);
         let settings = MenuItem::with_id("settings", settings, true, None);
         let quit = MenuItem::with_id("quit", quit, true, None);
-        let menu = Menu::with_items(&[&pause, &quiet, &fishing, &toggle, &settings, &PredefinedMenuItem::separator(), &quit])?;
-        let mut builder =
-            TrayIconBuilder::new().with_tooltip("TinyWorld").with_menu(Box::new(menu)).with_menu_on_left_click(true);
+        let menu = Menu::with_items(&[
+            &pause,
+            &quiet,
+            &fishing,
+            &toggle,
+            &settings,
+            &PredefinedMenuItem::separator(),
+            &quit,
+        ])?;
+        let mut builder = TrayIconBuilder::new()
+            .with_tooltip("TinyWorld")
+            .with_menu(Box::new(menu))
+            .with_menu_on_left_click(true);
         if let Some(icon) = icon() {
             builder = builder.with_icon(icon);
         }
         let icon = builder.build()?;
         let (lang, fishing_now) = (std::cell::Cell::new(lang), std::cell::Cell::new(false));
-        Ok(Self { icon, pause, quiet, quiet_items, fishing, toggle, settings, quit, lang, fishing_now })
+        Ok(Self {
+            icon,
+            pause,
+            quiet,
+            quiet_items,
+            fishing,
+            toggle,
+            settings,
+            quit,
+            lang,
+            fishing_now,
+        })
     }
 
     fn set_quiet(&self, choice: Option<usize>) {
@@ -278,7 +323,11 @@ impl Items {
     fn retitle(&self, lang: Lang) {
         self.lang.set(lang);
         let [pause, quiet, fishing, toggle, settings, quit] = labels(lang);
-        let fishing = if self.fishing_now.get() { lang.t("tray.fishingStop") } else { fishing };
+        let fishing = if self.fishing_now.get() {
+            lang.t("tray.fishingStop")
+        } else {
+            fishing
+        };
         self.pause.set_text(pause);
         self.quiet.set_text(quiet);
         for (item, (_, key, _)) in self.quiet_items.iter().zip(QUIET) {

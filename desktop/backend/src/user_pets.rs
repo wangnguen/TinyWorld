@@ -50,7 +50,9 @@ pub fn is_user_id(id: &str) -> bool {
             !rest.is_empty()
                 && !rest.starts_with('-')
                 && !rest.ends_with('-')
-                && rest.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+                && rest
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
         })
 }
 
@@ -99,7 +101,10 @@ fn fold(c: char) -> char {
     if c == 'đ' || c == 'Đ' {
         return 'd';
     }
-    GROUPS.iter().find(|(group, _)| group.contains(c)).map_or(c, |(_, plain)| *plain)
+    GROUPS
+        .iter()
+        .find(|(group, _)| group.contains(c))
+        .map_or(c, |(_, plain)| *plain)
 }
 
 /// Một pet nhập gửi cho Cài đặt: manifest, atlas (base64) và `import.json` (nguồn, người vẽ; `null` nếu thiếu).
@@ -136,7 +141,11 @@ pub struct Files {
 impl Files {
     /// Kiểm tra cỡ và giải mã các phần cửa sổ Nhập pet gửi. Tên pet (`manifest.name`) phải có, tối đa `NAME_MAX` ký tự.
     pub fn decode(manifest: &Value, atlas: &str, source: Option<(&str, &str)>, info: &Value) -> AppResult<Self> {
-        let name = manifest.get("name").and_then(Value::as_str).map(str::trim).unwrap_or_default();
+        let name = manifest
+            .get("name")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .unwrap_or_default();
         if name.is_empty() || name.chars().count() > NAME_MAX {
             return Err(AppError::bad_request(i18n::tf("errors.petName", &[("max", &NAME_MAX)])));
         }
@@ -152,7 +161,12 @@ impl Files {
                 Some((base64_limited(data, MAX_SOURCE_BYTES)?, ext))
             }
         };
-        Ok(Self { manifest, atlas: base64_limited(atlas, MAX_ATLAS_BYTES)?, source, info })
+        Ok(Self {
+            manifest,
+            atlas: base64_limited(atlas, MAX_ATLAS_BYTES)?,
+            source,
+            info,
+        })
     }
 }
 
@@ -169,7 +183,9 @@ fn base64_limited(data: &str, max: usize) -> AppResult<Vec<u8>> {
     if data.len() > max.div_ceil(3) * 4 {
         return Err(too_big());
     }
-    let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(|_| invalid())?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data)
+        .map_err(|_| invalid())?;
     if bytes.is_empty() {
         return Err(invalid());
     }
@@ -223,7 +239,12 @@ fn read(data_dir: &Path, id: &str) -> AppResult<UserPet> {
     let path = dir(data_dir).join(id);
     let manifest = serde_json::from_slice(&read_limited(&path.join(MANIFEST), MAX_MANIFEST_BYTES)?)?;
     let atlas = encode(&read_limited(&path.join(ATLAS), MAX_ATLAS_BYTES)?);
-    Ok(UserPet { id: id.to_owned(), manifest, atlas, info: read_info(&path) })
+    Ok(UserPet {
+        id: id.to_owned(),
+        manifest,
+        atlas,
+        info: read_info(&path),
+    })
 }
 
 fn read_info(path: &Path) -> Value {
@@ -235,14 +256,21 @@ fn read_info(path: &Path) -> Value {
 
 /// File sheet gốc trong thư mục `path`, nếu có.
 fn source_file(path: &Path) -> Option<(PathBuf, &'static str)> {
-    SOURCE_EXTS.into_iter().map(|ext| (path.join(format!("source.{ext}")), ext)).find(|(file, _)| file.is_file())
+    SOURCE_EXTS
+        .into_iter()
+        .map(|ext| (path.join(format!("source.{ext}")), ext))
+        .find(|(file, _)| file.is_file())
 }
 
 /// Sheet gốc và `import.json` của pet `id`, để mở lại chọn frame.
 pub fn source(data_dir: &Path, id: &str) -> AppResult<Source> {
     let path = existing(data_dir, id)?;
     let (file, ext) = source_file(&path).ok_or_else(|| AppError::bad_request(i18n::t("errors.petNoSource")))?;
-    Ok(Source { data: encode(&read_limited(&file, MAX_SOURCE_BYTES)?), ext: ext.to_owned(), info: read_info(&path) })
+    Ok(Source {
+        data: encode(&read_limited(&file, MAX_SOURCE_BYTES)?),
+        ext: ext.to_owned(),
+        info: read_info(&path),
+    })
 }
 
 /// Thư mục của pet nhập `id` đang có.
@@ -264,7 +292,10 @@ pub fn stage(data_dir: &Path, id: &str, files: &Files) -> AppResult<PathBuf> {
     let target = root.join(id);
     recover_pack(&target, &root.join(format!("{OLD}{id}")))?;
     if !target.exists() && ids(data_dir).len() >= MAX_USER_PETS {
-        return Err(AppError::bad_request(i18n::tf("errors.petTooMany", &[("max", &MAX_USER_PETS)])));
+        return Err(AppError::bad_request(i18n::tf(
+            "errors.petTooMany",
+            &[("max", &MAX_USER_PETS)],
+        )));
     }
     let staged = root.join(format!("{STAGING}{id}"));
     let _ = fs::remove_dir_all(&staged);
@@ -387,7 +418,18 @@ mod tests {
         for id in ["u-boba", "u-meo-2", "u-a"] {
             assert!(is_user_id(id), "{id}");
         }
-        for id in ["", "u-", "boba", "p-boba", "u-Boba", "u-../x", "u-a/b", "u--a", "u-a-", &format!("u-{}", "a".repeat(60))] {
+        for id in [
+            "",
+            "u-",
+            "boba",
+            "p-boba",
+            "u-Boba",
+            "u-../x",
+            "u-a/b",
+            "u--a",
+            "u-a-",
+            &format!("u-{}", "a".repeat(60)),
+        ] {
             assert!(!is_user_id(id), "{id}");
         }
     }
@@ -417,7 +459,10 @@ mod tests {
         save(&dir, "u-boba", &files("Boba 2", false)).unwrap();
         assert_eq!(list(&dir)[0].manifest["name"], "Boba 2");
         assert_eq!(source(&dir, "u-boba").unwrap().data, encode(b"\x89PNG...."));
-        assert!(fs::read_dir(super::dir(&dir)).unwrap().count() == 1, "không còn thư mục tạm");
+        assert!(
+            fs::read_dir(super::dir(&dir)).unwrap().count() == 1,
+            "không còn thư mục tạm"
+        );
         delete(&dir, "u-boba").unwrap();
         assert!(list(&dir).is_empty());
         assert_eq!(delete(&dir, "u-boba").unwrap_err().code, "BAD_REQUEST");
@@ -427,7 +472,10 @@ mod tests {
     #[test]
     fn pet_moi_phai_co_sheet_goc() {
         let dir = temp_dir("no-source");
-        assert_eq!(stage(&dir, "u-boba", &files("Boba", false)).unwrap_err().code, "BAD_REQUEST");
+        assert_eq!(
+            stage(&dir, "u-boba", &files("Boba", false)).unwrap_err().code,
+            "BAD_REQUEST"
+        );
         assert!(!super::dir(&dir).join(format!("{STAGING}u-boba")).exists());
         fs::remove_dir_all(dir).unwrap();
     }

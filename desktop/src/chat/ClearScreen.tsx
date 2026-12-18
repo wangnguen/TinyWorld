@@ -1,8 +1,4 @@
-import { useMessages } from "../i18n";
-
-export function isClearCommand(input: string) {
-  return /^\/(clear|cls)$/i.test(input.trim());
-}
+import { useMessages } from '../i18n';
 
 export function ClearScreen({ onClear }: { onClear: () => void }) {
   const m = useMessages();

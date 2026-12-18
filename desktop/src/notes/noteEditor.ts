@@ -1,28 +1,33 @@
-import { Extension, type AnyExtension, type Editor } from "@tiptap/react";
-import type { Node as ProseNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
-import { canJoin } from "@tiptap/pm/transform";
-import StarterKit from "@tiptap/starter-kit";
-import { Markdown } from "@tiptap/markdown";
-import { TaskItem, TaskList } from "@tiptap/extension-list";
-import { Table, TableCell, TableHeader, TableRow, renderTableToMarkdown } from "@tiptap/extension-table";
-import { Placeholder } from "@tiptap/extensions";
-import { NOTE_LIMITS } from "@tinyworld/core";
-import { NoteImageExtension, NoteParagraph } from "./NoteImage";
+import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { renderTableToMarkdown, Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
+import { Placeholder } from '@tiptap/extensions';
+import { Markdown } from '@tiptap/markdown';
+import type { Node as ProseNode } from '@tiptap/pm/model';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { canJoin } from '@tiptap/pm/transform';
+import { Extension, type AnyExtension, type Editor } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+
+import { NOTE_LIMITS } from '@tinyworld/core';
+
+import { NoteImageExtension, NoteParagraph } from './imageExtensions';
 
 /** Mỗi ô bảng là một đoạn chữ: Markdown không ghi được danh sách hay tiêu đề trong ô bảng. */
-const NoteTableCell = TableCell.extend({ content: "paragraph" });
-const NoteTableHeader = TableHeader.extend({ content: "paragraph" });
+const NoteTableCell = TableCell.extend({ content: 'paragraph' });
+const NoteTableHeader = TableHeader.extend({ content: 'paragraph' });
 /** Tiptap ghi bảng kèm dòng trống đầu và cuối, cộng với dòng trống giữa các khối thành 2–3 dòng trống thừa: bỏ đi. */
 const NoteTable = Table.extend({
-  renderMarkdown: (node, helpers) => renderTableToMarkdown(node, helpers).replace(/^\n+|\n+$/g, ""),
+  renderMarkdown: (node, helpers) => renderTableToMarkdown(node, helpers).replace(/^\n+|\n+$/g, ''),
 });
 
 /** Chữ dán vào có bảng Markdown (`| a | b |` ngay trên `|---|---|`): đọc cả đoạn như Markdown để thành bảng thật. */
 export function hasMarkdownTable(text: string): boolean {
   const lines = text.split(/\r?\n/).map((line) => line.trim());
   return lines.some(
-    (line, i) => line.startsWith("|") && /^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$/.test(lines[i + 1] ?? "") && lines[i + 1]!.includes("|"),
+    (line, i) =>
+      line.startsWith('|') &&
+      /^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$/.test(lines[i + 1] ?? '') &&
+      lines[i + 1]!.includes('|'),
   );
 }
 
@@ -30,7 +35,7 @@ export function hasMarkdownTable(text: string): boolean {
 export function tableExcess(doc: ProseNode): number {
   let excess = 0;
   doc.descendants((node) => {
-    if (node.type.name !== "table") return true;
+    if (node.type.name !== 'table') return true;
     let columns = 0;
     node.forEach((row) => {
       columns = Math.max(columns, row.childCount);
@@ -46,13 +51,13 @@ export function tableExcess(doc: ProseNode): number {
  * vẫn mở và sửa chữ được, chỉ không to thêm.
  */
 export const TableLimit = Extension.create<{ onTooBig: () => void }>({
-  name: "tableLimit",
+  name: 'tableLimit',
   addOptions: () => ({ onTooBig: () => {} }),
   addProseMirrorPlugins() {
     const onTooBig = () => this.options.onTooBig();
     return [
       new Plugin({
-        key: new PluginKey("tableLimit"),
+        key: new PluginKey('tableLimit'),
         filterTransaction: (tr, state) => {
           if (!tr.docChanged || tableExcess(tr.doc) <= tableExcess(state.doc)) return true;
           onTooBig();
@@ -68,21 +73,21 @@ export const TableLimit = Extension.create<{ onTooBig: () => void }>({
  * khác, hay dán từ trang web/Excel (có HTML), vẫn dán như cũ. Bảng to quá thì `TableLimit` chặn và báo.
  */
 export const MarkdownTablePaste = Extension.create({
-  name: "markdownTablePaste",
+  name: 'markdownTablePaste',
   addProseMirrorPlugins() {
     const editor = this.editor;
     return [
       new Plugin({
-        key: new PluginKey("markdownTablePaste"),
+        key: new PluginKey('markdownTablePaste'),
         props: {
           handlePaste: (view, event) => {
             const data = event.clipboardData;
-            const text = data?.getData("text/plain") ?? "";
-            if (!data || data.getData("text/html") || data.files.length || !hasMarkdownTable(text)) return false;
+            const text = data?.getData('text/plain') ?? '';
+            if (!data || data.getData('text/html') || data.files.length || !hasMarkdownTable(text)) return false;
             // Chỉ ở hàng ngoài cùng (như nút chèn bảng): trong danh sách, trích dẫn, ô bảng, khối code thì dán chữ như
             // thường vì Markdown không ghi được bảng ở đó.
-            if (view.state.selection.$from.depth !== 1 || editor.isActive("codeBlock")) return false;
-            editor.commands.insertContent(text, { contentType: "markdown" });
+            if (view.state.selection.$from.depth !== 1 || editor.isActive('codeBlock')) return false;
+            editor.commands.insertContent(text, { contentType: 'markdown' });
             return true;
           },
         },
@@ -91,7 +96,7 @@ export const MarkdownTablePaste = Extension.create({
   },
 });
 
-const LISTS = new Set(["bulletList", "orderedList", "taskList"]);
+const LISTS = new Set(['bulletList', 'orderedList', 'taskList']);
 
 /** Chỗ nối của các cặp danh sách cùng loại nằm sát nhau trong `node` (nội dung bắt đầu ở `start`), cả danh sách lồng. */
 function listSeams(node: ProseNode, start: number, out: number[]) {
@@ -110,11 +115,11 @@ function listSeams(node: ProseNode, start: number, out: number[]) {
  * bằng Enter rồi gõ `[ ] ` lại, xoá đoạn chữ giữa hai danh sách...). Chỉ gộp lúc sửa: mở ghi chú không tính là sửa.
  */
 export const JoinLists = Extension.create({
-  name: "joinLists",
+  name: 'joinLists',
   addProseMirrorPlugins() {
     return [
       new Plugin({
-        key: new PluginKey("joinLists"),
+        key: new PluginKey('joinLists'),
         appendTransaction: (transactions, _old, state) => {
           if (!transactions.some((tr) => tr.docChanged)) return null;
           const seams: number[] = [];
@@ -135,7 +140,7 @@ export const JoinLists = Extension.create({
  * Có sẵn giao thức (`mailto:`, cả `javascript:` để `setLink` từ chối) thì giữ; `localhost:3000` là cổng, không phải giao thức.
  */
 export function linkHref(input: string): string {
-  const href = input.trim().replace(/\s+/g, "%20");
+  const href = input.trim().replace(/\s+/g, '%20');
   if (!href || /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(href)) return href;
   return `https://${href}`;
 }
@@ -151,11 +156,11 @@ export function applyLink(editor: Editor, at: { from: number; to: number }, addr
   if (!href || !editor.can().chain().setTextSelection(at).setLink({ href }).run()) return false;
   const chain = editor.chain().focus().setTextSelection(at);
   if (text !== undefined) {
-    const content = { type: "text", text: text.trim() || href, marks: [{ type: "link", attrs: { href } }] };
-    return chain.insertContentAt(at, content).unsetMark("link").run();
+    const content = { type: 'text', text: text.trim() || href, marks: [{ type: 'link', attrs: { href } }] };
+    return chain.insertContentAt(at, content).unsetMark('link').run();
   }
   if (at.from !== at.to) return chain.setLink({ href }).run();
-  return chain.extendMarkRange("link").setLink({ href }).setTextSelection(at.to).run();
+  return chain.extendMarkRange('link').setLink({ href }).setTextSelection(at.to).run();
 }
 
 /** Bỏ link ở chỗ `at` (con trỏ trong link thì bỏ cả link đó), giữ nguyên chữ. */
@@ -171,7 +176,7 @@ export function noteExtensions(placeholder: string, onTableTooBig: () => void = 
       paragraph: false,
       underline: false,
       // `markdownLinks`: gõ hay dán `[chữ](https://...)` thành link ngay (gõ thì đổi lúc gõ dấu `)` đóng).
-      link: { openOnClick: false, autolink: true, defaultProtocol: "https", markdownLinks: true },
+      link: { openOnClick: false, autolink: true, defaultProtocol: 'https', markdownLinks: true },
     }),
     NoteParagraph,
     TaskList,

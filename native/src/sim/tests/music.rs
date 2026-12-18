@@ -21,7 +21,11 @@ fn goc_mo_thi_mot_con_ra_ngoi_nghe() {
     assert!(run_until(&mut world, 30.0, listening), "không ai ra góc nhạc");
     let pet = world.pets.iter().find(|p| p.music).unwrap();
     let side = world.music_side;
-    let spot = if side > 0 { BOUNDS.right - PLAYER_ROOM - 30.0 } else { BOUNDS.left + PLAYER_ROOM + 30.0 };
+    let spot = if side > 0 {
+        BOUNDS.right - PLAYER_ROOM - 30.0
+    } else {
+        BOUNDS.left + PLAYER_ROOM + 30.0
+    };
     assert_eq!(pet.x, spot);
     assert_eq!(pet.y, BOUNDS.floor);
     assert_eq!(pet.facing, side);
@@ -74,7 +78,10 @@ fn uu_tien_con_ranh_nhung_goi_dich_danh_thi_con_dang_chat_di() {
     assert!(run_until(&mut world, 30.0, listening));
     assert!(world.pets[1].music);
     assert!(world.call_music(uid));
-    assert!(run_until(&mut world, 3.0, |w| matches!(w.pets[0].state(), PetState::Walk | PetState::Run)));
+    assert!(run_until(&mut world, 3.0, |w| matches!(
+        w.pets[0].state(),
+        PetState::Walk | PetState::Run
+    )));
     world.pet(0).listen(-1);
     assert!(run_until(&mut world, 30.0, |w| w.pets[0].music));
     assert_eq!(world.listener(), Some(uid));

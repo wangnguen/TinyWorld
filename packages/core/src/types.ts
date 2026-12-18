@@ -1,5 +1,5 @@
-import type { PetImportInfo } from "./petImport";
-import type { OpenMode } from "./tasks";
+import type { PetImportInfo } from './petImport';
+import type { OpenMode } from './tasks';
 
 export interface Point {
   x: number;
@@ -89,7 +89,7 @@ export const OCCASION_DAYS_MAX = 10;
  * Thời tiết quanh pet, khớp `Sky` trong preview.rs. Trời không mây: ban ngày là `sunny` (mùa xuân thì
  * `petals`), ban đêm là `clear` (sao), xem `daySky` trong packages/sim.
  */
-export type Sky = "sunny" | "clear" | "cloudy" | "fog" | "rain" | "snow" | "storm" | "petals";
+export type Sky = 'sunny' | 'clear' | 'cloudy' | 'fog' | 'rain' | 'snow' | 'storm' | 'petals';
 
 /**
  * Xem thử thời tiết, nhiệt độ (mục Xem thử trong Cài đặt), khớp `WeatherPreview` trong preview.rs: `null` là
@@ -113,8 +113,8 @@ export interface PreviewState extends WeatherPreview {
 }
 
 /** Đột biến của ao câu (native/src/sim/mutation.rs): sáu kiểu thời tiết kỳ ảo của ao (cùng tên trong `PondWeather`). */
-export type Mutation = "mist" | "rainbow" | "meteor" | "aurora" | "bubbles" | "gold";
-export const MUTATIONS: Mutation[] = ["mist", "rainbow", "meteor", "aurora", "bubbles", "gold"];
+export type Mutation = 'mist' | 'rainbow' | 'meteor' | 'aurora' | 'bubbles' | 'gold';
+export const MUTATIONS: Mutation[] = ['mist', 'rainbow', 'meteor', 'aurora', 'bubbles', 'gold'];
 
 /** Một quãng thời tiết kỳ ảo trong lịch (command `pond_schedule`); `start`, `end`: ms từ 1970; `preview`: đang xem thử. */
 export interface PondSpell {
@@ -128,27 +128,17 @@ export interface PondSpell {
  * Thời tiết riêng của ao câu (native/src/sim/pond_weather.rs), không theo trời thật: đổi theo quãng ngày đêm của ao.
  * Sáu kiểu cuối là thời tiết kỳ ảo, cũng là đột biến của ao (`Mutation`).
  */
-export type PondWeather =
-  | "sunny"
-  | "cloudy"
-  | "rain"
-  | "clear"
-  | "snow"
-  | "storm"
-  | "fog"
-  | "heat"
-  | "wind"
-  | Mutation;
+export type PondWeather = 'sunny' | 'cloudy' | 'rain' | 'clear' | 'snow' | 'storm' | 'fog' | 'heat' | 'wind' | Mutation;
 export const POND_WEATHERS: PondWeather[] = [
-  "sunny",
-  "cloudy",
-  "rain",
-  "clear",
-  "snow",
-  "storm",
-  "fog",
-  "heat",
-  "wind",
+  'sunny',
+  'cloudy',
+  'rain',
+  'clear',
+  'snow',
+  'storm',
+  'fog',
+  'heat',
+  'wind',
   ...MUTATIONS,
 ];
 
@@ -174,14 +164,14 @@ export const PREVIEW_HOT = 36;
 export const PREVIEW_COLD = 8;
 
 /** Ngôn ngữ chọn trong Cài đặt, khớp `Language` trong i18n.rs: theo Windows, tiếng Việt, tiếng Anh. */
-export type Language = "auto" | "vi" | "en";
+export type Language = 'auto' | 'vi' | 'en';
 
 /** Ngôn ngữ đang dùng, khớp `Lang` trong i18n.rs. */
-export type Lang = "vi" | "en";
+export type Lang = 'vi' | 'en';
 
 /** Cài đặt người dùng (command `get_settings` / `set_settings`), khớp `Settings` trong settings.rs. */
 /** Góc nghe nhạc nằm bên nào: `auto` mỗi lần mở bốc một bên (góc câu cá đang dùng thì bên phải). */
-export type MusicSide = "auto" | "left" | "right";
+export type MusicSide = 'auto' | 'left' | 'right';
 
 export interface Settings {
   /** Cỡ nhân vật so với cỡ gốc của sprite pack, 0.5–2. */
@@ -222,8 +212,8 @@ export interface Settings {
     waves: boolean;
     hearts: boolean;
     stars: boolean;
-    speed: "0.5" | "1" | "1.5" | "2";
-    intensity: "low" | "medium" | "high";
+    speed: '0.5' | '1' | '1.5' | '2';
+    intensity: 'low' | 'medium' | 'high';
   };
   /** Tự phát tiếp: bài trên trình duyệt sắp hết thì mở danh sách nhạc (nút trên thẻ danh sách của overlay). */
   musicAutoplay: boolean;
@@ -254,7 +244,7 @@ export interface Settings {
 
 /** Chữ gõ sẵn khi mở khung chat (nút hẹn giờ cạnh pet): mở tab nào, ô nhập có sẵn chữ gì. */
 export interface ChatPrefill {
-  mode: "chat" | "tasks";
+  mode: 'chat' | 'tasks';
   text: string;
 }
 
@@ -300,10 +290,7 @@ export const WATER_MINUTES = { min: 20, max: 180 } as const;
 
 /** Event `reminder`, khớp `Reminder` trong activity.rs. */
 export type Reminder =
-  | { kind: "break"; minutes: number }
-  | { kind: "water" }
-  | { kind: "bedtime" }
-  | { kind: "saveSpam" };
+  { kind: 'break'; minutes: number } | { kind: 'water' } | { kind: 'bedtime' } | { kind: 'saveSpam' };
 
 /** Giờ ngồi máy một ngày (giờ máy), khớp `Day` trong activity.rs. */
 export interface DayStats {
@@ -419,7 +406,7 @@ export interface UserPet {
 export interface UserPetSource {
   /** Base64. */
   data: string;
-  ext: "webp" | "png";
+  ext: 'webp' | 'png';
   info: PetImportInfo | null;
 }
 
@@ -433,7 +420,7 @@ export interface SaveUserPet {
   /** `atlas.webp`, base64. */
   atlas: string;
   /** Sheet gốc; bỏ trống khi sửa pet mà không đổi sheet. */
-  source?: { data: string; ext: "webp" | "png" };
+  source?: { data: string; ext: 'webp' | 'png' };
   info: PetImportInfo;
 }
 
@@ -448,7 +435,7 @@ export interface PetdexPet {
   image: string;
   /** Sheet, base64. */
   sheet: string;
-  ext: "webp" | "png";
+  ext: 'webp' | 'png';
 }
 
 export interface AppError {
@@ -459,15 +446,10 @@ export interface AppError {
 /** `OFFLINE`: mất mạng hoặc máy chủ không trả lời (thời tiết, chat). */
 /** `BUSY`: app tự chặn để không gửi dồn dập; `UNAVAILABLE`: dịch vụ bên ngoài lỗi hay đang chặn. */
 /** `TIMEOUT`: dịch vụ bên ngoài không trả lời kịp (chat). */
-export type ErrorCode = "BAD_REQUEST" | "NO_WINDOW" | "INTERNAL" | "OFFLINE" | "BUSY" | "UNAVAILABLE" | "TIMEOUT";
+export type ErrorCode = 'BAD_REQUEST' | 'NO_WINDOW' | 'INTERNAL' | 'OFFLINE' | 'BUSY' | 'UNAVAILABLE' | 'TIMEOUT';
 
 export function isAppError(value: unknown): value is AppError {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "code" in value &&
-    "message" in value
-  );
+  return typeof value === 'object' && value !== null && 'code' in value && 'message' in value;
 }
 
 export function errorMessage(value: unknown): string {

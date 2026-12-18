@@ -70,8 +70,9 @@ fn volume(lang: Lang, change: Volume) -> String {
     let result = unsafe {
         (|| -> windows::core::Result<(f32, bool)> {
             let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
-            let speaker: IAudioEndpointVolume =
-                devices.GetDefaultAudioEndpoint(eRender, eConsole)?.Activate(CLSCTX_ALL, None)?;
+            let speaker: IAudioEndpointVolume = devices
+                .GetDefaultAudioEndpoint(eRender, eConsole)?
+                .Activate(CLSCTX_ALL, None)?;
             let level = speaker.GetMasterVolumeLevelScalar()? * 100.0;
             let muted = speaker.GetMute()?.as_bool();
             let next = next_level(level, change);
@@ -93,7 +94,11 @@ fn volume(lang: Lang, change: Volume) -> String {
     match result {
         Ok((level, muted)) => {
             let level = level.round() as u32;
-            let key = if muted { "assistant.replies.volumeMuted" } else { "assistant.replies.volumeLevel" };
+            let key = if muted {
+                "assistant.replies.volumeMuted"
+            } else {
+                "assistant.replies.volumeLevel"
+            };
             lang.tf(key, &[("level", &level)])
         }
         Err(e) => {

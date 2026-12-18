@@ -7,9 +7,9 @@
 //! có gì thay đổi thì luồng ngủ; cứ 2 giây đọc lại một lần phòng khi sót.
 
 use crate::events::{Event, Host};
-use crate::geometry::{Geometry, Overlay, PhysicalRect, Rect};
 #[cfg(test)]
 use crate::geometry::Display;
+use crate::geometry::{Geometry, Overlay, PhysicalRect, Rect};
 use serde::Serialize;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -148,10 +148,7 @@ impl Departures {
 fn intersects(a: PhysicalRect, b: PhysicalRect) -> bool {
     let right = |r: PhysicalRect| i64::from(r.x) + i64::from(r.width);
     let bottom = |r: PhysicalRect| i64::from(r.y) + i64::from(r.height);
-    i64::from(a.x) < right(b)
-        && i64::from(b.x) < right(a)
-        && i64::from(a.y) < bottom(b)
-        && i64::from(b.y) < bottom(a)
+    i64::from(a.x) < right(b) && i64::from(b.x) < right(a) && i64::from(a.y) < bottom(b) && i64::from(b.y) < bottom(a)
 }
 
 /// Overlay vừa đổi chỗ hoặc đổi cỡ: đọc lại danh sách ngay theo toạ độ mới, không chờ lần đọc lại 2 giây.
@@ -233,22 +230,18 @@ mod win32 {
     use std::time::Duration;
     use windows_sys::core::BOOL;
     use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT};
-    use windows_sys::Win32::Graphics::Dwm::{
-        DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS,
-    };
+    use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS};
+    use windows_sys::Win32::System::Threading::GetCurrentThreadId;
     use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        DispatchMessageW, EnumWindows, FindWindowExW, GetAncestor, GetClassNameW, GetWindowLongPtrW,
-        GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
-        MsgWaitForMultipleObjects,
-        PeekMessageW, PostThreadMessageW, CHILDID_SELF, EVENT_OBJECT_CLOAKED, EVENT_OBJECT_CREATE,
-        EVENT_OBJECT_DESTROY, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_REORDER,
-        EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND,
-        EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART,
-        GA_ROOT, GWL_EXSTYLE, MSG, OBJID_WINDOW, PM_REMOVE, QS_ALLINPUT, WINEVENT_OUTOFCONTEXT,
-        WM_NULL, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+        DispatchMessageW, EnumWindows, FindWindowExW, GetAncestor, GetClassNameW, GetWindowLongPtrW, GetWindowRect,
+        GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, MsgWaitForMultipleObjects, PeekMessageW,
+        PostThreadMessageW, CHILDID_SELF, EVENT_OBJECT_CLOAKED, EVENT_OBJECT_CREATE, EVENT_OBJECT_DESTROY,
+        EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_REORDER, EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_FOREGROUND,
+        EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART,
+        GA_ROOT, GWL_EXSTYLE, MSG, OBJID_WINDOW, PM_REMOVE, QS_ALLINPUT, WINEVENT_OUTOFCONTEXT, WM_NULL,
+        WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
     };
-    use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 
     /// Có cửa sổ vừa thay đổi, chưa đọc lại danh sách.
     static DIRTY: AtomicBool = AtomicBool::new(true);
@@ -300,7 +293,11 @@ mod win32 {
             let explorer = if taskbar_only { explorer_process() } else { 0 };
             let mut hooks = Vec::with_capacity(EVENTS.len());
             for (min, max) in EVENTS {
-                let process = if min == EVENT_OBJECT_LOCATIONCHANGE { explorer } else { 0 };
+                let process = if min == EVENT_OBJECT_LOCATIONCHANGE {
+                    explorer
+                } else {
+                    0
+                };
                 // SAFETY: `on_event` đúng chữ ký WINEVENTPROC; WINEVENT_OUTOFCONTEXT không cần DLL.
                 let hook = unsafe {
                     SetWinEventHook(
@@ -320,10 +317,7 @@ mod win32 {
                 }
             }
             DIRTY.store(true, Ordering::Relaxed);
-            Self {
-                hooks,
-                taskbar_only,
-            }
+            Self { hooks, taskbar_only }
         }
 
         pub fn taskbar_only(&self) -> bool {
@@ -421,9 +415,7 @@ mod win32 {
             let mut after: HWND = std::ptr::null_mut();
             loop {
                 // SAFETY: `class` là chuỗi UTF-16 kết thúc bằng 0, còn sống suốt lúc gọi.
-                after = unsafe {
-                    FindWindowExW(std::ptr::null_mut(), after, class.as_ptr(), std::ptr::null())
-                };
+                after = unsafe { FindWindowExW(std::ptr::null_mut(), after, class.as_ptr(), std::ptr::null()) };
                 if after.is_null() {
                     break;
                 }
@@ -557,12 +549,7 @@ mod tests {
     fn raw(id: isize, x: i32, y: i32, width: u32, height: u32) -> RawWindow {
         RawWindow {
             id,
-            rect: PhysicalRect {
-                x,
-                y,
-                width,
-                height,
-            },
+            rect: PhysicalRect { x, y, width, height },
         }
     }
 
@@ -624,12 +611,7 @@ mod tests {
     }
 
     fn physical(x: i32, y: i32, width: u32, height: u32) -> PhysicalRect {
-        PhysicalRect {
-            x,
-            y,
-            width,
-            height,
-        }
+        PhysicalRect { x, y, width, height }
     }
 
     /// Màn hình 1920×1080, taskbar tự ẩn: vùng làm việc trùng cả màn hình (overlay bớt 1 pixel).

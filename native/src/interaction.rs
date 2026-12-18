@@ -106,9 +106,16 @@ impl Interaction {
         self.press = Some(Press {
             pet,
             start: point,
-            offset: Point { x: foot.x - point.x, y: foot.y - point.y },
+            offset: Point {
+                x: foot.x - point.x,
+                y: foot.y - point.y,
+            },
             dragging: false,
-            samples: VecDeque::from([Sample { x: point.x, y: point.y, t: time }]),
+            samples: VecDeque::from([Sample {
+                x: point.x,
+                y: point.y,
+                t: time,
+            }]),
         });
         host.hold(true);
     }
@@ -117,7 +124,11 @@ impl Interaction {
         let Some(press) = &mut self.press else {
             return;
         };
-        press.samples.push_back(Sample { x: point.x, y: point.y, t: time });
+        press.samples.push_back(Sample {
+            x: point.x,
+            y: point.y,
+            t: time,
+        });
         while press.samples.len() > 2 && time - press.samples[0].t > THROW_WINDOW {
             press.samples.pop_front();
         }
@@ -147,7 +158,9 @@ impl Interaction {
             return;
         }
         host.poke(pet);
-        let double = self.last_click.is_some_and(|(last, at)| last == pet && time - at < DOUBLE_CLICK_MS);
+        let double = self
+            .last_click
+            .is_some_and(|(last, at)| last == pet && time - at < DOUBLE_CLICK_MS);
         // Bấm đúp xong thì lần click sau tính lại từ đầu, không thành bấm ba.
         self.last_click = if double { None } else { Some((pet, time)) };
         if double {
@@ -297,7 +310,13 @@ mod tests {
 
     #[test]
     fn bat_pet_dang_bay_giu_dung_cho_dang_ve() {
-        let (mut interaction, mut host) = (Interaction::default(), Fake { foot: Some(at(80.0, 170.0)), ..Fake::default() });
+        let (mut interaction, mut host) = (
+            Interaction::default(),
+            Fake {
+                foot: Some(at(80.0, 170.0)),
+                ..Fake::default()
+            },
+        );
         interaction.down(&mut host, at(50.0, 190.0), 0.0);
         interaction.moved(&mut host, at(70.0, 100.0), 20.0);
         assert_eq!(host.positions[&1], (100.0, 80.0));
@@ -349,8 +368,9 @@ mod tests {
 
     #[test]
     fn van_toc_nem_tu_doan_cuoi() {
-        let samples: VecDeque<Sample> =
-            [(0.0, 0.0, 0.0), (10.0, 0.0, 950.0), (60.0, 20.0, 1000.0)].map(|(x, y, t)| Sample { x, y, t }).into();
+        let samples: VecDeque<Sample> = [(0.0, 0.0, 0.0), (10.0, 0.0, 950.0), (60.0, 20.0, 1000.0)]
+            .map(|(x, y, t)| Sample { x, y, t })
+            .into();
         assert_eq!(throw_velocity(&samples, 1000.0), (1000.0, 400.0));
         // Dừng tay rồi mới buông.
         assert_eq!(throw_velocity(&samples, 1200.0), (0.0, 0.0));

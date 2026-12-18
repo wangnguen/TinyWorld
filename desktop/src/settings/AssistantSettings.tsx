@@ -1,9 +1,10 @@
-import type { OpenMode, Settings } from "@tinyworld/core";
-import { useMessages } from "../i18n";
-import { TaskIcon } from "./icons";
-import { Toggle } from "./Toggle";
+import type { OpenMode, Settings } from '@tinyworld/core';
 
-const OPEN_MODES: OpenMode[] = ["walk", "fast"];
+import { useMessages } from '../i18n';
+import { TaskIcon } from './icons';
+import { Toggle } from './Toggle';
+
+const OPEN_MODES: OpenMode[] = ['walk', 'fast'];
 
 /** Mục Giao việc trong tab Pet: bật tab Giao việc của khung chat, chọn cách mở trang web, ứng dụng. */
 export function AssistantSettings({
@@ -38,7 +39,7 @@ export function AssistantSettings({
                 type="button"
                 role="radio"
                 aria-checked={settings.openMode === mode}
-                className={settings.openMode === mode ? "choice choice--active" : "choice"}
+                className={settings.openMode === mode ? 'choice choice--active' : 'choice'}
                 onClick={() => onChange({ openMode: mode })}
               >
                 {m.assistant.openModes[mode]}

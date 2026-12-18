@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { Rng } from "./rng";
+import { describe, expect, it } from 'vitest';
 
-describe("Rng", () => {
-  it("cùng seed cho cùng chuỗi số", () => {
+import { Rng } from './rng';
+
+describe('Rng', () => {
+  it('cùng seed cho cùng chuỗi số', () => {
     const a = new Rng(42);
     const b = new Rng(42);
     const seqA = Array.from({ length: 5 }, () => a.next());
@@ -10,7 +11,7 @@ describe("Rng", () => {
     expect(new Rng(43).next()).not.toBe(seqA[0]);
   });
 
-  it("nằm trong khoảng", () => {
+  it('nằm trong khoảng', () => {
     const rng = new Rng(1);
     for (let i = 0; i < 1000; i++) {
       const v = rng.range(-2, 3);
@@ -18,6 +19,6 @@ describe("Rng", () => {
       expect(v).toBeLessThan(3);
     }
     expect(() => rng.pick([])).toThrow();
-    expect(["a", "b"]).toContain(rng.pick(["a", "b"]));
+    expect(['a', 'b']).toContain(rng.pick(['a', 'b']));
   });
 });

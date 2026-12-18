@@ -10,9 +10,8 @@ use crate::actions::{Action, PetActions};
 use crate::alarm;
 use crate::ambience::{self, Ambience};
 use crate::clock::now_ms;
-use crate::tackle::{self, Tackle};
-use crate::ghost::Ghost;
 use crate::gfx::Gfx;
+use crate::ghost::Ghost;
 use crate::interaction::{self, Interaction};
 use crate::ipc::{self, Ipc, Writer};
 use crate::member::Member;
@@ -23,8 +22,6 @@ use crate::pond::{self, Pond};
 use crate::random::random;
 use crate::said::Said;
 use crate::screens;
-use crate::snip;
-use crate::stickies::{self, Stickies};
 use crate::sim::fishing::{self, FishEvent, Session};
 use crate::sim::lines::CatchText;
 use crate::sim::music::{self as music, Corner, Effect, Props};
@@ -36,7 +33,10 @@ use crate::sim::terrain::Bounds;
 use crate::sim::tuning as t;
 use crate::sim::world::{FishCall, World};
 use crate::sim::{lines, Point, Rect};
+use crate::snip;
 use crate::sprites;
+use crate::stickies::{self, Stickies};
+use crate::tackle::{self, Tackle};
 use crate::tag::TemperatureTag;
 use crate::tray::{self, Tray};
 use crate::view;
@@ -53,7 +53,6 @@ use tinyworld_backend::alarms::{Alarm, AlarmCommand, AlarmsStore};
 use tinyworld_backend::assistant::{
     self, AppIndex, CommandOutcome, IconSpot, LaunchTarget, MusicCommand, Resolved, SysAction, TaskOption,
 };
-use tinyworld_backend::playlist::Playlist;
 use tinyworld_backend::chat::{self, Chat, ChatTarget, PetBox};
 use tinyworld_backend::events::{Event, Host};
 use tinyworld_backend::geometry::{Geometry, Overlay, ScreenChange, ScreenInfo};
@@ -61,6 +60,7 @@ use tinyworld_backend::i18n;
 use tinyworld_backend::media::{self, Control, Meter, NowPlaying};
 use tinyworld_backend::notes::NotesStore;
 use tinyworld_backend::petdex::Petdex;
+use tinyworld_backend::playlist::Playlist;
 use tinyworld_backend::preview::Preview;
 use tinyworld_backend::settings::{OpenMode, Settings, SettingsStore};
 use tinyworld_backend::storage::Storage;
@@ -160,7 +160,11 @@ pub struct Config {
 
 /// Thư mục dữ liệu mặc định. Bản dev dùng thư mục riêng để chạy song song bản cài mà không đụng dữ liệu của nó.
 pub fn default_data_dir() -> Option<PathBuf> {
-    let name = if cfg!(debug_assertions) { "com.tinyworld.app.dev" } else { "com.tinyworld.app" };
+    let name = if cfg!(debug_assertions) {
+        "com.tinyworld.app.dev"
+    } else {
+        "com.tinyworld.app"
+    };
     Some(PathBuf::from(std::env::var_os("APPDATA")?).join(name))
 }
 
@@ -171,7 +175,10 @@ pub enum Message {
     Fullscreen(Vec<String>),
     Ui(ipc::Message),
     /// Frame cho cỡ mới đã làm xong ở luồng nền (`App::resize_members`), theo `uid` của từng con.
-    Resized { generation: u64, views: Vec<(u32, view::Prepared)> },
+    Resized {
+        generation: u64,
+        views: Vec<(u32, view::Prepared)>,
+    },
     /// Pack của các nhân vật mới chọn đã nạp xong ở luồng nền (`App::sync_pets_later`); `reload`: pack vừa sửa, con
     /// đang dùng nó được thay bằng con mới nạp.
     PetsLoaded {
@@ -181,9 +188,14 @@ pub enum Message {
         reload: Option<String>,
     },
     /// Vừa lưu (`reload`: mã pet vừa lưu) hay xoá một pet nhập; danh sách pack đã đọc lại (`sprites::reload`).
-    UserPetsChanged { reload: Option<String> },
+    UserPetsChanged {
+        reload: Option<String>,
+    },
     /// Đã tìm xong chỗ icon cho việc giao `task` (luồng nền, `assistant::locate_icon`): giao cho pet chạy tới.
-    IconLocated { task: u64, spot: IconSpot },
+    IconLocated {
+        task: u64,
+        spot: IconSpot,
+    },
     /// Việc giao chạy ở luồng nền (âm lượng, nhạc: `system::run`) đã xong: pet nói kết quả.
     TaskSaid(String),
     /// Pet báo chuyện tự xảy ra (Tự phát tiếp danh sách nhạc): Im lặng thì thôi.
@@ -195,7 +207,10 @@ pub enum Message {
     /// Cửa sổ Ghi chú vừa lưu cả bộ: vẽ lại các tờ dán trên màn hình.
     NotesSaved,
     /// Luồng nền đọc xong ảnh của tờ dán (`None`: không đọc được): dàn lại tờ có ảnh đó.
-    StickyImage { reference: String, image: Option<image::RgbaImage> },
+    StickyImage {
+        reference: String,
+        image: Option<image::RgbaImage>,
+    },
     /// Các hẹn của `/hen` vừa tới giờ (`alarm::watch`): pet nhắc.
     AlarmsDue(Vec<Alarm>),
     /// Bài đang phát trên máy vừa đổi (`media::spawn`); `None`: không có gì đang phát.
@@ -252,8 +267,16 @@ pub fn run(config: Config) -> Result<()> {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
-    let mutex_name: Vec<u16> =
-        format!("Local\\{}\0", if cfg!(debug_assertions) { "TinyWorld.Dev" } else { "TinyWorld" }).encode_utf16().collect();
+    let mutex_name: Vec<u16> = format!(
+        "Local\\{}\0",
+        if cfg!(debug_assertions) {
+            "TinyWorld.Dev"
+        } else {
+            "TinyWorld"
+        }
+    )
+    .encode_utf16()
+    .collect();
     let _mutex = unsafe { CreateMutexW(None, true, PCWSTR(mutex_name.as_ptr()))? };
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
         window::signal_running();
@@ -471,8 +494,8 @@ impl App {
             }
         });
         let debug = data_dir.join("ipc.json");
-        let ipc = Ipc::start(ui_tx, window::wake, config.ui_exe, Some(&debug))
-            .context("mở cổng cho cửa sổ giao diện")?;
+        let ipc =
+            Ipc::start(ui_tx, window::wake, config.ui_exe, Some(&debug)).context("mở cổng cho cửa sổ giao diện")?;
         let launcher = ipc.launcher();
         let tray = Tray::new(current_settings.lang, window::wake, move || launcher.warm_settings())?;
 
@@ -508,7 +531,7 @@ impl App {
             let _ = volume_tx.send(Message::MusicVolume(app, level));
             window::wake();
         });
-        #[allow(unused_mut)]
+        #[allow(unused_mut, reason = "Only debug builds seed the tackle inventory")]
         let mut tackle = Tackle::load(data_dir.join("tackle.json"));
         // Bản dev: sổ cá đủ, nhiều xu, đủ đồ, mỗi lần mở (xoá file cũng đủ lại).
         #[cfg(debug_assertions)]
@@ -547,7 +570,12 @@ impl App {
         });
         let ambience = Ambience::new(current_settings.clone(), said, tag, ghost);
         let timer = unsafe {
-            CreateWaitableTimerExW(None, PCWSTR::null(), CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS.0)?
+            CreateWaitableTimerExW(
+                None,
+                PCWSTR::null(),
+                CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                TIMER_ALL_ACCESS.0,
+            )?
         };
         let now = Instant::now();
         let mut app = Self {
@@ -678,7 +706,13 @@ impl App {
     fn with_ambience<R>(&mut self, f: impl FnOnce(&mut Ambience, &mut ambience::Ctx) -> R) -> R {
         let live = !self.hidden && !self.paused;
         let px = self.px();
-        let mut ctx = ambience::Ctx { gfx: &self.gfx, world: &mut self.world, members: &mut self.members, live, px };
+        let mut ctx = ambience::Ctx {
+            gfx: &self.gfx,
+            world: &mut self.world,
+            members: &mut self.members,
+            live,
+            px,
+        };
         f(&mut self.ambience, &mut ctx)
     }
 
@@ -772,7 +806,11 @@ impl App {
             let now = Instant::now();
             if flushed && now - start >= FLUSH_MIN {
                 if now + FLUSH_SLACK >= self.smooth_due {
-                    let gap = if self.fps == 0 { Duration::ZERO } else { Duration::from_secs(1) / u32::from(self.fps) };
+                    let gap = if self.fps == 0 {
+                        Duration::ZERO
+                    } else {
+                        Duration::from_secs(1) / u32::from(self.fps)
+                    };
                     // Không hẹn xa hơn một nhịp kể từ lần vẽ này (màn hình nhanh hơn nhịp đã chọn một chút thì vẫn vẽ mọi
                     // lần), cũng không hẹn về trước (vừa đứng yên một lúc thì không vẽ bù).
                     self.smooth_due = (self.smooth_due + gap).clamp(now, now + gap);
@@ -781,7 +819,11 @@ impl App {
                 return;
             }
         }
-        let mut due = self.next_poll.min(self.next_watch).min(self.next_save).min(self.ambience.next_due());
+        let mut due = self
+            .next_poll
+            .min(self.next_watch)
+            .min(self.next_save)
+            .min(self.ambience.next_due());
         if self.running {
             due = due.min(self.next_frame);
         }
@@ -808,12 +850,16 @@ impl App {
         self.ambience.flying()
             || self.world.session.is_some()
             || self.showcase.is_some()
-            || (self.world.pets.iter()).any(|p| !matches!(p.state(), PetState::Idle | PetState::Perch | PetState::Sleep))
+            || (self.world.pets.iter())
+                .any(|p| !matches!(p.state(), PetState::Idle | PetState::Perch | PetState::Sleep))
     }
 
     /// Góc nghe nhạc (`sim::music`) bước theo thời gian thật, cả lúc vòng vẽ đang dừng (cả nhóm ngủ).
     fn step_music(&mut self, now: Instant) {
-        let dt = now.saturating_duration_since(self.music_at).min(MUSIC_STEP_MAX).as_secs_f64();
+        let dt = now
+            .saturating_duration_since(self.music_at)
+            .min(MUSIC_STEP_MAX)
+            .as_secs_f64();
         self.music_at = now;
         let playing = self.now_playing.as_ref().is_some_and(|n| n.playing);
         self.music.step(dt, playing, self.world.music_on);
@@ -823,7 +869,11 @@ impl App {
             self.wake();
         }
         // Chỉ đo độ to lúc góc đang hiện.
-        let app = self.now_playing.as_ref().filter(|_| self.music.visible()).map(|n| n.app.as_str());
+        let app = self
+            .now_playing
+            .as_ref()
+            .filter(|_| self.music.visible())
+            .map(|n| n.app.as_str());
         self.meter.watch(app);
     }
 
@@ -844,7 +894,10 @@ impl App {
         let unix = media::unix_ms() / 1000;
         // Rê chuột vào góc (hay bảng điều khiển): cả góc mờ xuống còn `MUSIC_HOVER_ALPHA`, thấy (giữ Ctrl để bấm xuyên) cửa
         // sổ phía sau.
-        let inside = self.cursor.is_some_and(|c| self.over_music_corner(Point { x: c.x, y: c.y })) || self.music_panel_on;
+        let inside = self
+            .cursor
+            .is_some_and(|c| self.over_music_corner(Point { x: c.x, y: c.y }))
+            || self.music_panel_on;
         self.music_hover += ((if inside { 1.0 } else { 0.0 }) - self.music_hover) * 0.3;
         Some(music_corner::View {
             area,
@@ -887,7 +940,11 @@ impl App {
     fn music_state(&self) -> Option<music_panel::State> {
         let now = self.panel_playing()?;
         let seekable = now.can_seek && now.duration > 0.0;
-        let volume = self.music_volume.as_ref().filter(|(app, _)| *app == now.app).and_then(|(_, v)| *v);
+        let volume = self
+            .music_volume
+            .as_ref()
+            .filter(|(app, _)| *app == now.app)
+            .and_then(|(_, v)| *v);
         Some(music_panel::State {
             title: now.title.clone(),
             playing: now.playing,
@@ -903,16 +960,25 @@ impl App {
 
     /// Bài bảng điều khiển hiện: bài đang phát, hay bài vừa rồi lúc đang chuyển bài (`MUSIC_GAP`).
     fn panel_playing(&self) -> Option<&NowPlaying> {
-        let last = self.music_last.as_ref().filter(|(_, at)| at.elapsed() < MUSIC_GAP).map(|(last, _)| last);
+        let last = self
+            .music_last
+            .as_ref()
+            .filter(|(_, at)| at.elapsed() < MUSIC_GAP)
+            .map(|(last, _)| last);
         self.now_playing.as_ref().or(last)
     }
 
     /// Các bài của danh sách nhạc cho thẻ danh sách trên bảng điều khiển, bài đang phát (theo tên) được đánh dấu.
     fn music_rows(&self) -> Vec<music_panel::Row> {
         let tracks = self.playlist.list();
-        let current = self.panel_playing().and_then(|n| tinyworld_backend::playlist::find(&tracks, &n.title));
+        let current = self
+            .panel_playing()
+            .and_then(|n| tinyworld_backend::playlist::find(&tracks, &n.title));
         (tracks.iter().enumerate())
-            .map(|(i, t)| music_panel::Row { label: t.label(), current: current == Some(i) })
+            .map(|(i, t)| music_panel::Row {
+                label: t.label(),
+                current: current == Some(i),
+            })
             .collect()
     }
 
@@ -927,7 +993,10 @@ impl App {
                 music_list::fill_titles(&self.playlist, window::wake);
                 None
             }
-            Ok((i, false)) => Some(lang.tf("assistant.replies.musicAlready", &[("title", &self.playlist.list()[i].label())])),
+            Ok((i, false)) => Some(lang.tf(
+                "assistant.replies.musicAlready",
+                &[("title", &self.playlist.list()[i].label())],
+            )),
             Err(e) => Some(e.message),
         };
         self.music_input.close();
@@ -981,12 +1050,16 @@ impl App {
 
     /// Bài `title` sắp hết đúng là video (`check_autoplay`): còn đang phát bài đó thì dừng nó, mở danh sách nhạc.
     fn auto_next(&mut self, title: &str) {
-        let Some(now) = self.now_playing.clone().filter(|n| n.playing && n.title == title) else { return };
+        let Some(now) = self.now_playing.clone().filter(|n| n.playing && n.title == title) else {
+            return;
+        };
         let tracks = self.playlist.list();
         let Some(start) = tinyworld_backend::playlist::auto_start(&tracks, &self.playlist.session(), title) else {
             return;
         };
-        let Some(planned) = music_list::auto_continue(start, &self.playlist, Some(&now), self.world.lang) else { return };
+        let Some(planned) = music_list::auto_continue(start, &self.playlist, Some(&now), self.world.lang) else {
+            return;
+        };
         if let TaskRun::Later(job) = self.run_music(planned) {
             self.spawn_music(job, Message::EventSaid);
         }
@@ -1008,7 +1081,10 @@ impl App {
     /// Bảng điều khiển nhạc: hiện lúc con trỏ ở trên góc nhạc (góc đang hiện, có bài để điều khiển), ẩn sau khi con trỏ
     /// rời cả góc lẫn bảng `MUSIC_PANEL_LINGER`. Mỗi lần hiện thì đọc lại âm lượng của app.
     fn update_music_panel(&mut self, now: Instant) {
-        let cursor = self.cursor.filter(|c| !c.pass_through).map(|c| Point { x: c.x, y: c.y });
+        let cursor = self
+            .cursor
+            .filter(|c| !c.pass_through)
+            .map(|c| Point { x: c.x, y: c.y });
         let blocked = self.paused || self.hidden || self.held || !self.overlay.is_visible();
         let available = !blocked && self.music.visible() && self.panel_playing().is_some();
         if !available || !self.music_input.focused() {
@@ -1051,7 +1127,10 @@ impl App {
     fn music_input_origin(&self) -> Option<Point> {
         let origin = self.music_panel.input_origin()?;
         let window = self.overlay.geometry().window;
-        Some(Point { x: origin.x + f64::from(window.x) / self.px(), y: origin.y + f64::from(window.y) / self.px() })
+        Some(Point {
+            x: origin.x + f64::from(window.x) / self.px(),
+            y: origin.y + f64::from(window.y) / self.px(),
+        })
     }
 
     /// Bấm xuống trên bảng điều khiển nhạc ở `point`.
@@ -1092,7 +1171,9 @@ impl App {
             }
             _ => {}
         }
-        let Some(app) = self.now_playing.as_ref().map(|n| n.app.clone()) else { return };
+        let Some(app) = self.now_playing.as_ref().map(|n| n.app.clone()) else {
+            return;
+        };
         match hit {
             Some(MusicPart::Play) => {
                 self.music_remote.control(&app, Control::PlayPause);
@@ -1159,16 +1240,26 @@ impl App {
 
     /// Lăn chuột trên bảng điều khiển nhạc: chỉnh âm lượng app đang phát.
     fn wheel_music_panel(&mut self, delta: i32) {
-        let over_list = self.cursor.is_some_and(|c| self.music_panel.over_list(Point { x: c.x, y: c.y }));
+        let over_list = self
+            .cursor
+            .is_some_and(|c| self.music_panel.over_list(Point { x: c.x, y: c.y }));
         if over_list {
             if self.music_panel.scroll_list(delta) {
                 self.redraw_soon();
             }
             return;
         }
-        let Some(app) = self.now_playing.as_ref().map(|n| n.app.clone()) else { return };
-        let current = self.music_volume.as_ref().filter(|(a, _)| *a == app).and_then(|(_, v)| *v);
-        let Some(level) = current.map(|v| MusicPanel::wheel(v, delta)) else { return };
+        let Some(app) = self.now_playing.as_ref().map(|n| n.app.clone()) else {
+            return;
+        };
+        let current = self
+            .music_volume
+            .as_ref()
+            .filter(|(a, _)| *a == app)
+            .and_then(|(_, v)| *v);
+        let Some(level) = current.map(|v| MusicPanel::wheel(v, delta)) else {
+            return;
+        };
         self.music_remote.set_volume(&app, level);
         self.music_volume = Some((app, Some(level)));
         self.redraw_soon();
@@ -1177,7 +1268,9 @@ impl App {
     /// Con trỏ đang ở trên bảng điều khiển nhạc (overlay nhận chuột ở đó).
     fn over_music_panel(&self) -> bool {
         self.music_panel.shown()
-            && self.cursor.is_some_and(|c| !c.pass_through && self.music_panel.contains(Point { x: c.x, y: c.y }))
+            && self
+                .cursor
+                .is_some_and(|c| !c.pass_through && self.music_panel.contains(Point { x: c.x, y: c.y }))
     }
 
     /// Pet ngồi nghe ngồi trên thảm (`music_corner::RUG_LIFT`) và nhún lên 0–`MUSIC_BOB_MAX` px theo nhịp lúc đang phát,
@@ -1188,7 +1281,11 @@ impl App {
             return 0.0;
         }
         let playing = self.now_playing.as_ref().is_some_and(|n| n.playing);
-        let amp = if playing { (f64::from(self.music_level) * 2.5).min(MUSIC_BOB_MAX) } else { 0.0 };
+        let amp = if playing {
+            (f64::from(self.music_level) * 2.5).min(MUSIC_BOB_MAX)
+        } else {
+            0.0
+        };
         let beat = (now * MUSIC_BOB_HZ * std::f64::consts::TAU).sin().max(0.0);
         // Làm tròn tới điểm ảnh thật: pet 50%, 150% mà dời nửa điểm ảnh thì nhoè.
         let px = self.px();
@@ -1204,7 +1301,12 @@ impl App {
             }
             Message::Ui(message) => self.ui(message)?,
             Message::Resized { generation, views } => self.resized(generation, views)?,
-            Message::PetsLoaded { generation, packs, loaded, reload } => {
+            Message::PetsLoaded {
+                generation,
+                packs,
+                loaded,
+                reload,
+            } => {
                 self.pets_loaded(generation, &packs, loaded, reload.as_deref())?;
             }
             Message::UserPetsChanged { reload } => self.user_pets_changed(reload.as_deref()),
@@ -1270,7 +1372,11 @@ impl App {
     /// Báo Cài đặt thứ đang xem thử, chạy lại vòng lặp nếu ambience có gì đổi.
     fn flush_ambience(&mut self) {
         if let Some(state) = self.ambience.take_report() {
-            self.ipc.event(tinyworld_backend::events::PREVIEW_CHANGED, json!(state), Some("settings"));
+            self.ipc.event(
+                tinyworld_backend::events::PREVIEW_CHANGED,
+                json!(state),
+                Some("settings"),
+            );
             self.preview.set(state);
         }
         if self.ambience.take_wake() {
@@ -1359,7 +1465,11 @@ impl App {
             self.look_preview = None;
             self.look_restore = true;
             self.look_shown = LookShown::default();
-            self.ipc.event(tinyworld_backend::events::TACKLE_CHANGED, self.tackle(), Some("settings"));
+            self.ipc.event(
+                tinyworld_backend::events::TACKLE_CHANGED,
+                self.tackle(),
+                Some("settings"),
+            );
         }
         self.step_showcase(elapsed);
         let ms = now_ms();
@@ -1396,7 +1506,8 @@ impl App {
             let (uid, text, seconds) = match event {
                 FishEvent::Start { called: true, .. } => continue,
                 FishEvent::Start { uid, called: false } => {
-                    if let (Some(i), Some(text)) = (self.world.index_of(uid), pick(lines::fishing_lines(lang, "start"))) {
+                    if let (Some(i), Some(text)) = (self.world.index_of(uid), pick(lines::fishing_lines(lang, "start")))
+                    {
                         self.world.chat(i, &text);
                     }
                     continue;
@@ -1404,11 +1515,17 @@ impl App {
                 FishEvent::Bite { uid, big } => (uid, if big { "!!" } else { "!" }.to_owned(), fishing::BITE_WINDOW),
                 FishEvent::Fight { uid, auto } => {
                     let kind = if auto { "fightAuto" } else { "fight" };
-                    (uid, pick(lines::fishing_lines(lang, kind)).unwrap_or_default(), t::SPEECH_TIME)
+                    (
+                        uid,
+                        pick(lines::fishing_lines(lang, kind)).unwrap_or_default(),
+                        t::SPEECH_TIME,
+                    )
                 }
-                FishEvent::Snapped { uid } => {
-                    (uid, pick(lines::fishing_lines(lang, "snapped")).unwrap_or_default(), t::SPEECH_TIME)
-                }
+                FishEvent::Snapped { uid } => (
+                    uid,
+                    pick(lines::fishing_lines(lang, "snapped")).unwrap_or_default(),
+                    t::SPEECH_TIME,
+                ),
                 // Cá bốc lúc đang xem thử đột biến (`Catch::practice`): thả lại ao, không vào giỏ hay sổ cá, để xem thử
                 // không thành cách câu cá hiếm. Xem thử thời tiết không đổi cá nên không tính.
                 FishEvent::Caught { uid, catch } if catch.practice => {
@@ -1429,11 +1546,24 @@ impl App {
                 FishEvent::Caught { uid, catch } => {
                     let species = &fishing::TABLE.fish[catch.species];
                     let at = jiff::Zoned::now();
-                    let saved = self.tackle.keep(&species.id, &catch, at.timestamp().as_millisecond(), &at.date().to_string());
+                    let saved = self.tackle.keep(
+                        &species.id,
+                        &catch,
+                        at.timestamp().as_millisecond(),
+                        &at.date().to_string(),
+                    );
                     let mut text = match saved {
                         Ok(Some(added)) => {
-                            self.ipc.event(tinyworld_backend::events::TACKLE_CHANGED, self.tackle(), Some("settings"));
-                            self.ipc.event(tinyworld_backend::events::FISHBOOK_CHANGED, self.tackle.fishbook(), Some("settings"));
+                            self.ipc.event(
+                                tinyworld_backend::events::TACKLE_CHANGED,
+                                self.tackle(),
+                                Some("settings"),
+                            );
+                            self.ipc.event(
+                                tinyworld_backend::events::FISHBOOK_CHANGED,
+                                self.tackle.fishbook(),
+                                Some("settings"),
+                            );
                             let line = CatchText {
                                 id: &species.id,
                                 size: catch.size,
@@ -1461,8 +1591,16 @@ impl App {
                     }
                     (uid, text, t::SPEECH_TIME + 1.5)
                 }
-                FishEvent::Missed { uid } => (uid, pick(lines::fishing_lines(lang, "missed")).unwrap_or_default(), t::SPEECH_TIME),
-                FishEvent::Shoo { uid } => (uid, pick(lines::fishing_lines(lang, "shoo")).unwrap_or_default(), t::SPEECH_TIME),
+                FishEvent::Missed { uid } => (
+                    uid,
+                    pick(lines::fishing_lines(lang, "missed")).unwrap_or_default(),
+                    t::SPEECH_TIME,
+                ),
+                FishEvent::Shoo { uid } => (
+                    uid,
+                    pick(lines::fishing_lines(lang, "shoo")).unwrap_or_default(),
+                    t::SPEECH_TIME,
+                ),
                 FishEvent::End { .. } => continue,
             };
             if let Some(i) = self.world.index_of(uid).filter(|_| !text.is_empty()) {
@@ -1494,7 +1632,10 @@ impl App {
             FishCall::Nobody => {
                 // Không con nào đi được (đang bị kéo, đang bay): con đầu tiên báo một câu, khỏi im lặng.
                 let lines = lines::fishing_lines(self.world.lang, "busy");
-                if let (Some(pet), Some(text)) = (self.world.pets.first_mut(), lines.get((random() * lines.len() as f64) as usize % lines.len().max(1))) {
+                if let (Some(pet), Some(text)) = (
+                    self.world.pets.first_mut(),
+                    lines.get((random() * lines.len() as f64) as usize % lines.len().max(1)),
+                ) {
                     pet.say(text.clone(), t::SPEECH_TIME);
                     self.wake();
                 }
@@ -1530,13 +1671,26 @@ impl App {
         self.tackle.sell(keys)?;
         self.world.basket_full = self.tackle.full();
         let state = self.tackle();
-        self.ipc.event(tinyworld_backend::events::TACKLE_CHANGED, state.clone(), Some("settings"));
+        self.ipc.event(
+            tinyworld_backend::events::TACKLE_CHANGED,
+            state.clone(),
+            Some("settings"),
+        );
         Ok(state)
     }
 
     /// Mua (`buy`) hoặc dùng món đã có: kiểu cần, kiểu hồ. Ao đang hiện thì đổi ngay.
-    pub(crate) fn set_look(&mut self, kind: tackle::Kind, id: &str, buy: bool) -> tinyworld_backend::error::AppResult<Value> {
-        let result = if buy { self.tackle.buy(kind, id) } else { self.tackle.equip(kind, id) };
+    pub(crate) fn set_look(
+        &mut self,
+        kind: tackle::Kind,
+        id: &str,
+        buy: bool,
+    ) -> tinyworld_backend::error::AppResult<Value> {
+        let result = if buy {
+            self.tackle.buy(kind, id)
+        } else {
+            self.tackle.equip(kind, id)
+        };
         result.map_err(|r| tinyworld_backend::error::AppError::bad_request(tinyworld_backend::i18n::t(r.key())))?;
         self.look_preview = None;
         self.look_restore = false;
@@ -1544,7 +1698,11 @@ impl App {
         self.apply_look();
         self.praise_look(kind, id);
         let state = self.tackle();
-        self.ipc.event(tinyworld_backend::events::TACKLE_CHANGED, state.clone(), Some("settings"));
+        self.ipc.event(
+            tinyworld_backend::events::TACKLE_CHANGED,
+            state.clone(),
+            Some("settings"),
+        );
         Ok(state)
     }
 
@@ -1613,7 +1771,11 @@ impl App {
             self.look_preview = Some(Instant::now() + LOOK_PREVIEW);
             self.look_restore = false;
         }
-        self.ipc.event(tinyworld_backend::events::TACKLE_CHANGED, self.tackle(), Some("settings"));
+        self.ipc.event(
+            tinyworld_backend::events::TACKLE_CHANGED,
+            self.tackle(),
+            Some("settings"),
+        );
         self.wake();
         Ok(())
     }
@@ -1674,11 +1836,18 @@ impl App {
 
     /// `point` nằm trên mặt ao đang câu.
     fn on_pond(&self, point: Point) -> bool {
-        self.world.session.as_ref().is_some_and(|s| pond::hit(s, point.x, point.y))
+        self.world
+            .session
+            .as_ref()
+            .is_some_and(|s| pond::hit(s, point.x, point.y))
     }
 
     fn positions(&self) -> Vec<(u32, Point)> {
-        self.world.pets.iter().map(|p| (p.uid(), Point { x: p.x, y: p.y })).collect()
+        self.world
+            .pets
+            .iter()
+            .map(|p| (p.uid(), Point { x: p.x, y: p.y }))
+            .collect()
     }
 
     /// Cả nhóm đứng yên thì chờ tới lúc có con đổi frame; có con đi lại thì vẽ 30 lần mỗi giây (chọn nhịp cao hơn thì
@@ -1690,11 +1859,17 @@ impl App {
         // Đang mưa, tuyết quanh pet hay con ma đang bay thì vẽ đủ nhịp của hiệu ứng.
         let mut wait = self.ambience.frame_ms(&self.members) / 1000.0;
         if self.music.visible() {
-            wait = wait.min(if self.music_panel.scrolling() { MARQUEE_FRAME } else { MUSIC_FRAME });
+            wait = wait.min(if self.music_panel.scrolling() {
+                MARQUEE_FRAME
+            } else {
+                MUSIC_FRAME
+            });
         }
         let pace = self.world.pace();
         for member in &self.members {
-            let Some(i) = self.world.index_of(member.uid) else { continue };
+            let Some(i) = self.world.index_of(member.uid) else {
+                continue;
+            };
             let pet = &self.world.pets[i];
             if !matches!(pet.state(), PetState::Idle | PetState::Perch | PetState::Sleep) {
                 return FRAME;
@@ -1713,9 +1888,15 @@ impl App {
         // Vẽ trễ mô phỏng một bước, nội suy theo `alpha` (`StepBlend`).
         let lag = (1.0 - alpha) * self.step.dt;
         let music_view = self.music_view(ms / 1000.0);
-        let bobs: Vec<f64> = self.members.iter().map(|m| self.music_bob(m.uid, ms / 1000.0)).collect();
+        let bobs: Vec<f64> = self
+            .members
+            .iter()
+            .map(|m| self.music_bob(m.uid, ms / 1000.0))
+            .collect();
         for (member, bob) in self.members.iter_mut().zip(bobs) {
-            let Some(i) = self.world.index_of(member.uid) else { continue };
+            let Some(i) = self.world.index_of(member.uid) else {
+                continue;
+            };
             let pet = &self.world.pets[i];
             let occluders = self.world.occluders(i);
             let mut at = self.blend.at(member.uid, Point { x: pet.x, y: pet.y }, alpha);
@@ -1730,11 +1911,16 @@ impl App {
             }),
             _ => None,
         };
-        let rows = if self.music_panel.list_open() { self.music_rows() } else { Vec::new() };
+        let rows = if self.music_panel.list_open() {
+            self.music_rows()
+        } else {
+            Vec::new()
+        };
         let placed = panel.as_ref().map(|(state, at)| (state, *at));
         self.music_panel.set_editing(self.music_input.focused());
         self.music_panel.set_autoplay(self.ambience.music_autoplay());
-        self.music_panel.place(&self.gfx, placed, &rows, &bounds, ms / 1000.0, self.px())?;
+        self.music_panel
+            .place(&self.gfx, placed, &rows, &bounds, ms / 1000.0, self.px())?;
         if let Some(origin) = self.music_input_origin() {
             self.music_input.place(origin, self.px());
         } else {
@@ -1748,7 +1934,11 @@ impl App {
         let (minute, weather) = self.ambience.pond_now();
         let mutation = weather.mutation();
         let light = fishing::pond_light(minute);
-        let sky = pond::PondSky { light, mutation, weather: Some(weather) };
+        let sky = pond::PondSky {
+            light,
+            mutation,
+            weather: Some(weather),
+        };
         self.pond.update(&self.gfx, session, ms / 1000.0, sky, self.px())?;
         self.with_ambience(|ambience, ctx| ambience.place(ctx, ms))?;
         let actions_at = self.actions_pet.and_then(|uid| {
@@ -1757,7 +1947,13 @@ impl App {
         });
         let px = self.px();
         self.stickies.place(&self.gfx, &bounds, px)?;
-        self.actions.place(&self.gfx, actions_at.map(|(body, _)| body), actions_at.map_or(1, |(_, f)| f), &bounds, px)?;
+        self.actions.place(
+            &self.gfx,
+            actions_at.map(|(body, _)| body),
+            actions_at.map_or(1, |(_, f)| f),
+            &bounds,
+            px,
+        )?;
         self.gfx.commit()?;
         self.refresh_click_through();
         Ok(())
@@ -1778,11 +1974,15 @@ impl App {
     /// nằm trên pet không.
     fn refresh_click_through(&mut self) -> bool {
         let over = !self.paused
-            && self.cursor.is_some_and(|c| !c.pass_through && self.pick(Point { x: c.x, y: c.y }).is_some());
+            && self
+                .cursor
+                .is_some_and(|c| !c.pass_through && self.pick(Point { x: c.x, y: c.y }).is_some());
         // Nút cạnh pet cũng nhận chuột (khoảng trống giữa các nút thì vẫn đi xuyên).
         let button = !self.paused
             && self.actions.shown()
-            && self.cursor.is_some_and(|c| !c.pass_through && self.actions.hit(Point { x: c.x, y: c.y }).is_some());
+            && self
+                .cursor
+                .is_some_and(|c| !c.pass_through && self.actions.hit(Point { x: c.x, y: c.y }).is_some());
         if !over {
             self.hover_since = None;
         }
@@ -1790,23 +1990,33 @@ impl App {
             && self.cursor.is_some_and(|c| {
                 !c.pass_through && self.world.session.as_ref().is_some_and(|s| pond::hit(s, c.x, c.y))
             });
-        let sticky_hit = self.cursor
+        let sticky_hit = self
+            .cursor
             .filter(|c| !self.paused && !c.pass_through)
             .and_then(|c| self.stickies.hit(Point { x: c.x, y: c.y }));
         let sticky = !self.paused && (self.sticky_press.is_some() || sticky_hit.is_some());
         // Bảng điều khiển nhạc nhận chuột cả bảng (bấm vào chỗ trống không lọt xuống cửa sổ phía sau), cả lúc đang kéo.
         let panel = !self.paused && (self.music_drag.is_some() || self.over_music_panel());
-        let room = !self.paused && !self.hidden
-            && self.cursor.is_some_and(|c| !c.pass_through && self.on_music_room(Point { x: c.x, y: c.y }));
+        let room = !self.paused
+            && !self.hidden
+            && self
+                .cursor
+                .is_some_and(|c| !c.pass_through && self.on_music_room(Point { x: c.x, y: c.y }));
         let enabled = !over && !button && !pond && !sticky && !panel && !room && !self.held;
         if enabled != self.click_through {
             self.click_through = enabled;
             window::set_click_through(self.hwnd, enabled);
         }
-        let over_link = !self.hidden && !over && !button && !self.held
+        let over_link = !self.hidden
+            && !over
+            && !button
+            && !self.held
             && self.sticky_press.as_ref().is_none_or(|press| !press.moved)
             && matches!(sticky_hit, Some((_, stickies::Part::Link(_, _))));
-        window::set_link_cursor(self.hwnd, over_link || (room && !over && !button && !sticky && !panel && !self.held));
+        window::set_link_cursor(
+            self.hwnd,
+            over_link || (room && !over && !button && !sticky && !panel && !self.held),
+        );
         // Lăn chuột trên tờ dán: cuộn tờ, kể cả khi Windows tắt "Scroll inactive windows".
         // Trên bảng điều khiển nhạc: lăn chuột chỉnh âm lượng.
         window::set_wheel_hook(!self.hidden && (sticky_hit.is_some() && self.sticky_press.is_none() || panel));
@@ -1830,7 +2040,8 @@ impl App {
         if self.activity.save_spam_enabled() {
             let saving = pass_through && down(u16::from(b'S'));
             if saving && !self.saving && self.activity.save_pressed(now_ms() as u64) {
-                self.ambience.remind(&self.world, tinyworld_backend::activity::Reminder::SaveSpam);
+                self.ambience
+                    .remind(&self.world, tinyworld_backend::activity::Reminder::SaveSpam);
                 self.flush_ambience();
             }
             self.saving = saving;
@@ -1841,7 +2052,12 @@ impl App {
         }
         self.last_cursor = Some(raw);
         let (x, y) = self.overlay.to_local(f64::from(point.x), f64::from(point.y));
-        let info = Cursor { x, y, pass_through, pressed };
+        let info = Cursor {
+            x,
+            y,
+            pass_through,
+            pressed,
+        };
         // Vừa bấm chuột ở bất kỳ đâu (kể cả ngoài pet): các con đang ngủ đều thức dậy.
         let was_pressed = self.cursor.is_some_and(|c| c.pressed);
         if pressed && !was_pressed && !self.paused && self.world.pets.iter().any(|p| p.state() == PetState::Sleep) {
@@ -1862,13 +2078,20 @@ impl App {
 
     fn input(&mut self, input: Input) -> Result<()> {
         let px = self.px();
-        let css = |x: i32, y: i32| Point { x: f64::from(x) / px, y: f64::from(y) / px };
+        let css = |x: i32, y: i32| Point {
+            x: f64::from(x) / px,
+            y: f64::from(y) / px,
+        };
         let mut interaction = std::mem::take(&mut self.interaction);
         let mut pressed = None;
         match input {
             Input::Down { x, y, time } => {
                 let point = css(x, y);
-                let sticky = if self.pick(point).is_none() { self.stickies.hit(point) } else { None };
+                let sticky = if self.pick(point).is_none() {
+                    self.stickies.hit(point)
+                } else {
+                    None
+                };
                 if self.paused || self.hidden {
                 } else if self.music_panel.shown() && self.music_panel.contains(point) {
                     self.press_music_panel(point);
@@ -1899,7 +2122,10 @@ impl App {
             Input::Context { x, y } => self.context_menu(css(x, y))?,
             // Lăn chuột trên tờ ghi chú dán: cuộn chữ của tờ đó.
             Input::Wheel { delta } => {
-                let point = self.cursor.filter(|c| !c.pass_through).map(|c| Point { x: c.x, y: c.y });
+                let point = self
+                    .cursor
+                    .filter(|c| !c.pass_through)
+                    .map(|c| Point { x: c.x, y: c.y });
                 if self.over_music_panel() {
                     self.wheel_music_panel(delta);
                 } else if point.is_some_and(|point| self.stickies.scroll(point, f64::from(delta))) {
@@ -1956,9 +2182,19 @@ impl App {
             .pack
             .as_deref()
             .and_then(sprites::pack)
-            .map_or("Pet".to_owned(), |p| p.manifest.name.split(" — ").next().unwrap_or("Pet").to_owned());
-        let target = ChatTarget { pet: self.world.pets[i].id.clone(), name };
-        let pet = PetBox { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+            .map_or("Pet".to_owned(), |p| {
+                p.manifest.name.split(" — ").next().unwrap_or("Pet").to_owned()
+            });
+        let target = ChatTarget {
+            pet: self.world.pets[i].id.clone(),
+            name,
+        };
+        let pet = PetBox {
+            x: rect.x,
+            y: rect.y,
+            width: rect.width,
+            height: rect.height,
+        };
         let side = match self.open_chat(target, pet) {
             Ok(side) => side,
             Err(e) => {
@@ -2007,7 +2243,8 @@ impl App {
     /// `import_target`, cửa sổ đang mở nhận event `import-target`.
     pub(crate) fn open_import(&mut self, pet: Option<String>) {
         self.import_target = pet.clone();
-        self.ipc.open(json!({ "open": ipc::IMPORT, "pet": pet, "title": i18n::t("importer.title") }));
+        self.ipc
+            .open(json!({ "open": ipc::IMPORT, "pet": pet, "title": i18n::t("importer.title") }));
     }
 
     pub(crate) fn import_target(&self) -> Option<String> {
@@ -2037,7 +2274,10 @@ impl App {
     /// hàng nút `ACTIONS_LINGER` thì ẩn. Không hiện khi đang kéo pet, giữ Ctrl, tạm dừng, hay con đó đang ngủ, đang bay,
     /// đang câu cá, đang chạy đi mở app.
     fn update_actions(&mut self, now: Instant) {
-        let cursor = self.cursor.filter(|c| !c.pass_through).map(|c| Point { x: c.x, y: c.y });
+        let cursor = self
+            .cursor
+            .filter(|c| !c.pass_through)
+            .map(|c| Point { x: c.x, y: c.y });
         let blocked = self.paused || self.hidden || self.held || !self.overlay.is_visible();
         let under = cursor.and_then(|point| self.pick(point));
         match self.actions_pet {
@@ -2060,14 +2300,20 @@ impl App {
                 }
             }
         }
-        let hot = if self.actions.shown() { cursor.and_then(|point| self.actions.hit(point)) } else { None };
+        let hot = if self.actions.shown() {
+            cursor.and_then(|point| self.actions.hit(point))
+        } else {
+            None
+        };
         if self.actions.set_hot(hot) {
             self.redraw_soon();
         }
         let sticky_hot = match (&self.sticky_press, blocked) {
             (Some(press), _) => (!press.moved).then(|| (press.id.clone(), press.part)),
             (None, true) => None,
-            (None, false) => cursor.filter(|&point| self.pick(point).is_none()).and_then(|point| self.stickies.hit(point)),
+            (None, false) => cursor
+                .filter(|&point| self.pick(point).is_none())
+                .and_then(|point| self.stickies.hit(point)),
         };
         if self.stickies.set_hot(sticky_hot) {
             self.redraw_soon();
@@ -2094,7 +2340,13 @@ impl App {
             log!("Không đưa được ghi chú dán lên trên: {e:#}");
         }
         window::capture(self.hwnd, true);
-        self.sticky_press = Some(StickyPress { id, part, start: point, origin, moved: false });
+        self.sticky_press = Some(StickyPress {
+            id,
+            part,
+            start: point,
+            origin,
+            moved: false,
+        });
         self.refresh_click_through();
         self.redraw_soon();
     }
@@ -2109,7 +2361,10 @@ impl App {
             return;
         }
         press.moved = true;
-        let at = Point { x: press.origin.x + dx, y: press.origin.y + dy };
+        let at = Point {
+            x: press.origin.x + dx,
+            y: press.origin.y + dy,
+        };
         let id = press.id.clone();
         self.stickies.move_to(&id, at, &self.world.bounds());
         self.redraw_soon();
@@ -2136,9 +2391,9 @@ impl App {
                         Ok(None)
                     }
                 }
-                stickies::Part::Check(line) => {
-                    self.notes.patch(&press.id, |note| note.text = tinyworld_backend::notes::toggle_check(&note.text, line))
-                }
+                stickies::Part::Check(line) => self.notes.patch(&press.id, |note| {
+                    note.text = tinyworld_backend::notes::toggle_check(&note.text, line)
+                }),
                 stickies::Part::Link(row, link) => {
                     if let Some(url) = self.stickies.link(&press.id, row, link) {
                         tinyworld_backend::chat::open_link(url).map(|()| None)
@@ -2149,13 +2404,15 @@ impl App {
                 stickies::Part::Body => {
                     self.notes_focus = Some(press.id.clone());
                     self.open_notes();
-                    self.ipc.event(tinyworld_backend::events::NOTES_FOCUS, Value::Null, Some(ipc::NOTES));
+                    self.ipc
+                        .event(tinyworld_backend::events::NOTES_FOCUS, Value::Null, Some(ipc::NOTES));
                     Ok(None)
                 }
             };
             match changed {
                 Ok(Some(state)) => {
-                    self.ipc.event(tinyworld_backend::events::NOTES_CHANGED, json!(state), Some(ipc::NOTES));
+                    self.ipc
+                        .event(tinyworld_backend::events::NOTES_CHANGED, json!(state), Some(ipc::NOTES));
                     self.sync_stickies();
                 }
                 Ok(None) => {}
@@ -2171,7 +2428,8 @@ impl App {
         if self.notes_focus.as_deref() == Some(id) {
             self.notes_focus = None;
         }
-        self.ipc.event(tinyworld_backend::events::NOTE_REMOVED, json!(id), Some(ipc::NOTES));
+        self.ipc
+            .event(tinyworld_backend::events::NOTE_REMOVED, json!(id), Some(ipc::NOTES));
         self.sync_stickies();
         Ok(())
     }
@@ -2187,7 +2445,10 @@ impl App {
             return;
         };
         let pet = &self.world.pets[i];
-        let free = matches!(pet.state(), PetState::Idle | PetState::Walk | PetState::Run | PetState::Perch);
+        let free = matches!(
+            pet.state(),
+            PetState::Idle | PetState::Walk | PetState::Run | PetState::Perch
+        );
         if !free || self.world.fisher() == Some(uid) || self.world.on_icon_task(uid) {
             return;
         }
@@ -2236,7 +2497,8 @@ impl App {
                     // Mở thẳng tab Giao việc, gõ sẵn lệnh hẹn giờ. Khung chat mới tạo chưa kịp nghe event nên chữ để ở
                     // đây, event chỉ báo trang (đã mở) lấy về.
                     self.chat_prefill = Some(json!({ "mode": "tasks", "text": "/hen " }));
-                    self.ipc.event(tinyworld_backend::events::CHAT_PREFILL, Value::Null, Some(ipc::CHAT));
+                    self.ipc
+                        .event(tinyworld_backend::events::CHAT_PREFILL, Value::Null, Some(ipc::CHAT));
                 }
             }
         }
@@ -2274,7 +2536,8 @@ impl App {
 
     /// Mở cửa sổ Ghi chú.
     pub(crate) fn open_notes(&mut self) {
-        self.ipc.open(json!({ "open": ipc::NOTES, "title": i18n::t("notes.title") }));
+        self.ipc
+            .open(json!({ "open": ipc::NOTES, "title": i18n::t("notes.title") }));
     }
 
     /// Hàng nút vừa hiện, ẩn hay đổi nút sáng: vẽ lại ở lượt sau kể cả khi cả nhóm đang đứng yên.
@@ -2364,10 +2627,15 @@ impl App {
             .map(|d| geometry.rect_to_local(d.work_area))
             .collect();
         let same = |a: &Rect, b: &Rect| {
-            (a.x - b.x).abs() < 0.5 && (a.y - b.y).abs() < 0.5 && (a.width - b.width).abs() < 0.5
+            (a.x - b.x).abs() < 0.5
+                && (a.y - b.y).abs() < 0.5
+                && (a.width - b.width).abs() < 0.5
                 && (a.height - b.height).abs() < 0.5
         };
-        (self.current.neighbors.iter()).filter(|n| !blocked.iter().any(|b| same(b, n))).copied().collect()
+        (self.current.neighbors.iter())
+            .filter(|n| !blocked.iter().any(|b| same(b, n)))
+            .copied()
+            .collect()
     }
 
     /// Overlay ẩn (tray, app fullscreen) thì dừng hẳn, pet đứng nguyên chỗ cũ; hiện lại thì chạy tiếp.
@@ -2402,9 +2670,10 @@ impl App {
         if json == self.saved {
             return;
         }
-        match serde_json::to_value(&snapshot).map_err(|e| e.to_string()).and_then(|v| {
-            self.storage.save(&v).map_err(|e| e.message)
-        }) {
+        match serde_json::to_value(&snapshot)
+            .map_err(|e| e.to_string())
+            .and_then(|v| self.storage.save(&v).map_err(|e| e.message))
+        {
             // Lần sau thử lại.
             Err(e) => log!("Không lưu được trạng thái pet: {e}"),
             Ok(()) => self.saved = json,
@@ -2498,7 +2767,10 @@ impl App {
         if next.window != current.window {
             window::place(self.hwnd, next.window);
         }
-        let change = ScreenChange { remap: current.remap_to(&next), screen: next.screen.clone() };
+        let change = ScreenChange {
+            remap: current.remap_to(&next),
+            screen: next.screen.clone(),
+        };
         self.overlay.set_geometry(next);
         window_list::refresh();
         drop(_moving);
@@ -2600,7 +2872,12 @@ impl App {
         std::thread::spawn(move || {
             let prepared = view::prepare_all(&missing, size, px);
             let loaded = missing.into_iter().zip(prepared).collect();
-            let _ = tx.send(Message::PetsLoaded { generation, packs, loaded, reload });
+            let _ = tx.send(Message::PetsLoaded {
+                generation,
+                packs,
+                loaded,
+                reload,
+            });
             window::wake();
         });
         Ok(())
@@ -2631,7 +2908,11 @@ impl App {
     fn missing_packs(&self, packs: &[Option<String>], reload: Option<&str>) -> Vec<Option<String>> {
         let shown = |pack: &Option<String>| self.members.iter().any(|m| &m.pack == pack);
         let stale = |pack: &Option<String>| reload.is_some() && pack.as_deref() == reload;
-        packs.iter().filter(|pack| !shown(pack) || stale(pack)).cloned().collect()
+        packs
+            .iter()
+            .filter(|pack| !shown(pack) || stale(pack))
+            .cloned()
+            .collect()
     }
 
     /// Bỏ các con không còn trong `packs` (và con dùng pack `reload` vừa sửa) rồi thêm các con đã nạp (`loaded`): pack
@@ -2662,7 +2943,12 @@ impl App {
         Ok(())
     }
 
-    fn add_member(&mut self, pack: Option<String>, prepared: view::Prepared, spot: Option<(f64, Facing)>) -> Result<()> {
+    fn add_member(
+        &mut self,
+        pack: Option<String>,
+        prepared: view::Prepared,
+        spot: Option<(f64, Facing)>,
+    ) -> Result<()> {
         let mut member = Member::new(&self.gfx, pack.clone(), prepared)?;
         let view = &member.view;
         let x = spot.map_or_else(|| self.spawn_x(view.width), |(x, _)| x);
@@ -2682,7 +2968,13 @@ impl App {
         let previous = self
             .restoring
             .get(&id)
-            .or_else(|| if self.members.is_empty() { self.restoring.get(LEGACY_ID) } else { None })
+            .or_else(|| {
+                if self.members.is_empty() {
+                    self.restoring.get(LEGACY_ID)
+                } else {
+                    None
+                }
+            })
             .cloned();
         if let Some(previous) = previous {
             self.world.pet(i).restore(&previous);
@@ -2734,10 +3026,12 @@ impl App {
         if !settings.chat && !settings.assistant {
             self.ipc.send(json!({ "close": "chat" }));
         }
-        self.ipc.event(tinyworld_backend::events::SETTINGS_CHANGED, json!(settings), None);
+        self.ipc
+            .event(tinyworld_backend::events::SETTINGS_CHANGED, json!(settings), None);
         if settings.city != before.city {
             let report = self.weather.current(settings.city.as_ref());
-            self.ipc.event(tinyworld_backend::events::WEATHER_CHANGED, json!(report), None);
+            self.ipc
+                .event(tinyworld_backend::events::WEATHER_CHANGED, json!(report), None);
             self.weather.city_changed();
             self.apply_settings(&settings);
             self.with_ambience(|ambience, ctx| ambience.set_report(ctx, report));
@@ -2782,7 +3076,8 @@ impl App {
                 }
             }
         }
-        self.ipc.event(tinyworld_backend::events::USER_PETS_CHANGED, Value::Null, None);
+        self.ipc
+            .event(tinyworld_backend::events::USER_PETS_CHANGED, Value::Null, None);
     }
 
     /// Xoá pet nhập `id` (command `delete_user_pet`): bỏ khỏi các nhân vật đang chọn (hết con thì về pack mặc định).
@@ -2826,7 +3121,9 @@ impl App {
             return Ok(());
         }
         for (uid, prepared) in views {
-            let Some(member) = self.members.iter_mut().find(|m| m.uid == uid) else { continue };
+            let Some(member) = self.members.iter_mut().find(|m| m.uid == uid) else {
+                continue;
+            };
             member.view.apply(&self.gfx, prepared)?;
             if let Some(i) = self.world.index_of(uid) {
                 let view = &member.view;
@@ -2879,8 +3176,10 @@ impl App {
         if self.world.pets[i].state() == PetState::Sleep {
             self.world.pet(i).wake();
         }
-        if matches!(self.world.pets[i].state(), PetState::Idle | PetState::Walk | PetState::Run)
-            && self.world.pets[i].listening.is_none()
+        if matches!(
+            self.world.pets[i].state(),
+            PetState::Idle | PetState::Walk | PetState::Run
+        ) && self.world.pets[i].listening.is_none()
             && self.world.listener() != Some(self.world.pets[i].uid())
         {
             self.world.pet(i).poke();
@@ -2911,7 +3210,11 @@ impl App {
             Resolved::Choose { query, choices, close } => {
                 outcome.failed = true;
                 outcome.choices = choices;
-                let key = if close { "assistant.replies.appWhich" } else { "assistant.replies.appMaybe" };
+                let key = if close {
+                    "assistant.replies.appWhich"
+                } else {
+                    "assistant.replies.appMaybe"
+                };
                 let reply = lang.tf(key, &[("name", &query)]);
                 self.say_and_hop(&reply);
                 reply
@@ -2921,7 +3224,11 @@ impl App {
             Resolved::Note { text, group } => match self.notes.add(&text, group.as_deref()) {
                 Ok(_) => {
                     // Cửa sổ Ghi chú đang mở thì hiện luôn ghi chú mới.
-                    self.ipc.event(tinyworld_backend::events::NOTES_CHANGED, json!(self.notes.get()), Some(ipc::NOTES));
+                    self.ipc.event(
+                        tinyworld_backend::events::NOTES_CHANGED,
+                        json!(self.notes.get()),
+                        Some(ipc::NOTES),
+                    );
                     self.sync_stickies();
                     let reply = lang.t("assistant.replies.noteSaved");
                     self.say_and_hop(&reply);
@@ -3022,7 +3329,11 @@ impl App {
                 outcome.options = list
                     .iter()
                     .map(|a| TaskOption {
-                        label: if a.text.is_empty() { lang.t("assistant.replies.alarmNoText") } else { a.text.clone() },
+                        label: if a.text.is_empty() {
+                            lang.t("assistant.replies.alarmNoText")
+                        } else {
+                            a.text.clone()
+                        },
                         command: lang.tf("assistant.replies.alarmCancelCommand", &[("id", &a.id)]),
                         clock: Some(alarm::clock_label(a.at, &now, lang)),
                         detail: Some(alarm::left_label(a.at - now_ms, lang)),
@@ -3072,7 +3383,8 @@ impl App {
     /// Ảnh chụp của `/chup` đã lưu: khung chat hiện ảnh (chép, mở thư mục), pet báo.
     fn screenshot_saved(&mut self, shot: snip::Shot) {
         let payload = json!({ "path": shot.path.to_string_lossy(), "src": shot.src });
-        self.ipc.event(tinyworld_backend::events::TASK_IMAGE, payload, Some("chat"));
+        self.ipc
+            .event(tinyworld_backend::events::TASK_IMAGE, payload, Some("chat"));
         let reply = self.world.lang.t("assistant.replies.screenshotSaved");
         self.say_and_hop(&reply);
     }
@@ -3093,7 +3405,10 @@ impl App {
                 // Pet tự nói giờ, thời tiết (như hỏi giờ ở khay); khung chat ghi lại đúng câu đó.
                 self.ambience.tell_time(&mut self.world, i);
                 self.wake();
-                return self.world.pets[i].speech.as_ref().map_or(reply, |speech| speech.text.clone());
+                return self.world.pets[i]
+                    .speech
+                    .as_ref()
+                    .map_or(reply, |speech| speech.text.clone());
             }
             SysAction::StartFishing => {
                 // Chỉ còn con đang chat thì nó thôi nghe để đi (`toggle_fishing`).
@@ -3173,7 +3488,10 @@ impl App {
 
     /// Mở `target` ngay (ở luồng riêng, `open_detached`), trả về câu báo đã mở.
     fn open_now(&self, target: LaunchTarget) -> String {
-        let reply = self.world.lang.tf("assistant.replies.openedFast", &[("name", &target.label)]);
+        let reply = self
+            .world
+            .lang
+            .tf("assistant.replies.openedFast", &[("name", &target.label)]);
         self.open_detached(target);
         reply
     }
@@ -3189,7 +3507,9 @@ impl App {
             // SAFETY: khởi tạo COM cho luồng mới này, không truyền con trỏ nào.
             let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
             if !assistant::execute_launch(&target) {
-                let _ = tx.send(Message::TaskSaid(lang.tf("assistant.replies.openFailed", &[("name", &target.label)])));
+                let _ = tx.send(Message::TaskSaid(
+                    lang.tf("assistant.replies.openFailed", &[("name", &target.label)]),
+                ));
                 window::wake();
             }
         });
@@ -3209,7 +3529,10 @@ impl App {
         };
         match chosen {
             Some(i) => {
-                let line = self.world.lang.tf("assistant.replies.walkingToOpen", &[("name", &label)]);
+                let line = self
+                    .world
+                    .lang
+                    .tf("assistant.replies.walkingToOpen", &[("name", &label)]);
                 self.world.pets[i].say(line, t::SPEECH_TIME + 1.5);
             }
             None => {
@@ -3274,7 +3597,9 @@ impl App {
         if mutation.is_some() {
             tinyworld_backend::preview::ready(&self.overlay)?;
             if !self.world.fishing {
-                return Err(AppError::bad_request(tinyworld_backend::i18n::t("errors.previewFishingOff")));
+                return Err(AppError::bad_request(tinyworld_backend::i18n::t(
+                    "errors.previewFishingOff",
+                )));
             }
             self.world.call_fishing();
         }
@@ -3385,7 +3710,10 @@ impl App {
             self.music_panel_pin = pin;
         }
         // Bấm (rồi thả) ở `press` [x, y] (CSS pixel overlay) trên bảng, lăn chuột `wheel` nấc: như dùng chuột thật.
-        if let Some([x, y]) = args["press"].as_array().and_then(|a| Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?])) {
+        if let Some([x, y]) = args["press"]
+            .as_array()
+            .and_then(|a| Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?]))
+        {
             self.press_music_panel(Point { x, y });
             self.release_music_panel(true);
         }
@@ -3424,9 +3752,13 @@ impl App {
         let center = (self.members.iter())
             .find(|m| m.uid == uid)
             .and_then(|m| m.view.body())
-            .map(|b| Point { x: b.x + b.width / 2.0, y: b.y + b.height / 2.0 });
+            .map(|b| Point {
+                x: b.x + b.width / 2.0,
+                y: b.y + b.height / 2.0,
+            });
         if let Some(point) = center {
-            self.context_menu(point).map_err(tinyworld_backend::error::AppError::internal)?;
+            self.context_menu(point)
+                .map_err(tinyworld_backend::error::AppError::internal)?;
         }
         Ok(self.debug_state())
     }
@@ -3434,7 +3766,8 @@ impl App {
     /// Bản dev: tạo lại thiết bị GPU như lúc mất thiết bị.
     #[cfg(debug_assertions)]
     pub(crate) fn debug_rebuild(&mut self) -> tinyworld_backend::error::AppResult<Value> {
-        self.recreate_graphics().map_err(tinyworld_backend::error::AppError::internal)?;
+        self.recreate_graphics()
+            .map_err(tinyworld_backend::error::AppError::internal)?;
         Ok(self.debug_state())
     }
 
@@ -3487,7 +3820,13 @@ impl App {
                     let scale = s.pond.scale;
                     for f in &mut s.shadows {
                         let practice = f.catch.practice;
-                        f.catch = fishing::Catch { species, size: Some(150.0), variant: None, record: false, practice };
+                        f.catch = fishing::Catch {
+                            species,
+                            size: Some(150.0),
+                            variant: None,
+                            record: false,
+                            practice,
+                        };
                         f.length = f.catch.shadow_length() * scale;
                     }
                 }
@@ -3504,7 +3843,12 @@ impl App {
 fn bounds_of(screen: &ScreenInfo, taskbar_top: Option<f64>) -> Bounds {
     let Rect { x, y, width, height } = screen.work_area;
     let floor = taskbar_top.map_or(y + height, |top| (y + height).min(top));
-    Bounds { left: x, right: x + width, top: y, floor }
+    Bounds {
+        left: x,
+        right: x + width,
+        top: y,
+        floor,
+    }
 }
 
 /// Xử lý hết message đang chờ. `false` khi app phải thoát.
@@ -3532,7 +3876,12 @@ impl interaction::Host for App {
 
     fn foot(&self, pet: u32) -> Option<Point> {
         let member = self.members.iter().find(|m| m.uid == pet)?;
-        member.view.foot.or_else(|| self.world.index_of(pet).map(|i| Point { x: self.world.pets[i].x, y: self.world.pets[i].y }))
+        member.view.foot.or_else(|| {
+            self.world.index_of(pet).map(|i| Point {
+                x: self.world.pets[i].x,
+                y: self.world.pets[i].y,
+            })
+        })
     }
 
     fn grab_pointer(&mut self, pet: u32) {
@@ -3595,7 +3944,10 @@ impl interaction::Host for App {
     fn inside(&self, point: Point) -> bool {
         let window = self.overlay.geometry().window;
         let px = self.px();
-        point.x >= 0.0 && point.y >= 0.0 && point.x < f64::from(window.width) / px && point.y < f64::from(window.height) / px
+        point.x >= 0.0
+            && point.y >= 0.0
+            && point.x < f64::from(window.width) / px
+            && point.y < f64::from(window.height) / px
     }
 
     fn double_click(&mut self, pet: u32) {

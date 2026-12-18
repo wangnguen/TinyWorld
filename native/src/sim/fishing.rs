@@ -166,7 +166,13 @@ pub struct Env {
 
 impl Default for Env {
     fn default() -> Self {
-        Self { hour: 12.0, weather: None, mutation: None, pond: None, practice: false }
+        Self {
+            hour: 12.0,
+            weather: None,
+            mutation: None,
+            pond: None,
+            practice: false,
+        }
     }
 }
 
@@ -272,7 +278,11 @@ impl Species {
         };
         let rates = &TABLE.rates;
         match rates.ramps.get(v.key()) {
-            Some(ramp) => Cow::Owned(recolor(&self.palette, ramp, rates.eyes.get(v.key()).map(String::as_str))),
+            Some(ramp) => Cow::Owned(recolor(
+                &self.palette,
+                ramp,
+                rates.eyes.get(v.key()).map(String::as_str),
+            )),
             None => Cow::Borrowed(&self.palette),
         }
     }
@@ -301,7 +311,11 @@ fn luma(c: &str) -> f64 {
 /// Đổi mọi màu theo độ sáng sang dải `ramp` [tối, giữa, sáng], giữ lòng trắng mắt (`W`) và mắt (`E`, trừ khi có
 /// `eye`). Giống hệt `variant` trong scripts/fish/draw.mjs và `variantPalette` trong packages/core/src/fish.ts.
 pub fn recolor(palette: &BTreeMap<String, String>, ramp: &[String; 3], eye: Option<&str>) -> BTreeMap<String, String> {
-    let lumas: Vec<f64> = palette.iter().filter(|(k, _)| *k != "E" && *k != "W").map(|(_, c)| luma(c)).collect();
+    let lumas: Vec<f64> = palette
+        .iter()
+        .filter(|(k, _)| *k != "E" && *k != "W")
+        .map(|(_, c)| luma(c))
+        .collect();
     let lo = lumas.iter().copied().fold(f64::INFINITY, f64::min);
     let hi = lumas.iter().copied().fold(f64::NEG_INFINITY, f64::max);
     let [dark, mid, light] = ramp;
@@ -312,7 +326,11 @@ pub fn recolor(palette: &BTreeMap<String, String>, ramp: &[String; 3], eye: Opti
                 "E" => eye.map_or_else(|| c.clone(), str::to_owned),
                 _ => {
                     let t = if hi > lo { (luma(c) - lo) / (hi - lo) } else { 0.5 };
-                    if t < 0.5 { mix(dark, mid, t * 2.0) } else { mix(mid, light, (t - 0.5) * 2.0) }
+                    if t < 0.5 {
+                        mix(dark, mid, t * 2.0)
+                    } else {
+                        mix(mid, light, (t - 0.5) * 2.0)
+                    }
                 }
             };
             (k.clone(), out)
@@ -371,7 +389,8 @@ const GROUPS: [(&str, &str); 7] = [
 ];
 
 pub static TABLE: LazyLock<Table> = LazyLock::new(|| Table {
-    rates: serde_json::from_str(include_str!("../../../packages/core/src/fish/rates.json")).expect("fish/rates.json hỏng"),
+    rates: serde_json::from_str(include_str!("../../../packages/core/src/fish/rates.json"))
+        .expect("fish/rates.json hỏng"),
     fish: GROUPS
         .iter()
         .flat_map(|(name, json)| {
@@ -543,15 +562,13 @@ pub fn roll(table: &Table, env: &Env, rng: &mut Rng) -> Catch {
     };
     let spell = |s: &&Species| s.only.as_ref().is_some_and(|c| !c.mutation.is_empty());
     // Ao có đột biến: trúng `mutation_odds` thì ra một loài của đột biến đó.
-    if env.mutation.is_some() {
-        if rng.chance(mutation_odds(rates)) {
-            let (ids, weights): (Vec<usize>, Vec<f64>) = (table.fish.iter().enumerate())
-                .filter(|(_, s)| spell(s) && s.only.as_ref().is_some_and(|c| c.holds(env)))
-                .map(|(i, s)| (i, tier_weight(s.tier)))
-                .unzip();
-            if !ids.is_empty() {
-                return finish(table, env, ids[weighted(&weights, rng)], rng);
-            }
+    if env.mutation.is_some() && rng.chance(mutation_odds(rates)) {
+        let (ids, weights): (Vec<usize>, Vec<f64>) = (table.fish.iter().enumerate())
+            .filter(|(_, s)| spell(s) && s.only.as_ref().is_some_and(|c| c.holds(env)))
+            .map(|(i, s)| (i, tier_weight(s.tier)))
+            .unzip();
+        if !ids.is_empty() {
+            return finish(table, env, ids[weighted(&weights, rng)], rng);
         }
     }
     let tier = if rng.chance(rates.junk) {
@@ -567,7 +584,12 @@ pub fn roll(table: &Table, env: &Env, rng: &mut Rng) -> Catch {
     for t in &order[start..] {
         let (ids, weights): (Vec<usize>, Vec<f64>) = (table.fish.iter().enumerate())
             .filter(|(_, s)| s.tier == *t && !spell(s) && s.only.as_ref().is_none_or(|c| c.holds(env)))
-            .map(|(i, s)| (i, rates.boost.powi(s.more.iter().filter(|c| c.holds(env)).count() as i32)))
+            .map(|(i, s)| {
+                (
+                    i,
+                    rates.boost.powi(s.more.iter().filter(|c| c.holds(env)).count() as i32),
+                )
+            })
             .unzip();
         if !ids.is_empty() {
             species = ids[weighted(&weights, rng)];
@@ -603,7 +625,13 @@ fn finish(table: &Table, env: &Env, species: usize, rng: &mut Rng) -> Catch {
             env.weather.filter(|_| rng.chance(v.weather)).map(weather_variant)
         }
     };
-    Catch { species, size, variant, record, practice: env.practice }
+    Catch {
+        species,
+        size,
+        variant,
+        record,
+        practice: env.practice,
+    }
 }
 
 fn weighted(weights: &[f64], rng: &mut Rng) -> usize {
@@ -664,15 +692,22 @@ pub enum Phase {
     /// Quăng câu, phao đang bay ra.
     Cast,
     /// Phao nằm yên chờ cá.
-    Wait { until: f64 },
+    Wait {
+        until: f64,
+    },
     /// Cá rỉa phao, còn `left` lần nữa, lần tới sau `next` giây (tính trong phase).
-    Nibble { left: u32, next: f64 },
+    Nibble {
+        left: u32,
+        next: f64,
+    },
     /// Cá cắn câu, phao chìm.
     Bite,
     /// Kéo co với con to (`Session::fight`).
     Fight,
     /// Giật cần; `catch`: con đang bị kéo lên, `None` là xổng.
-    Reel { catch: Option<Catch> },
+    Reel {
+        catch: Option<Catch>,
+    },
     Show(Catch),
     Miss,
     /// Hết buổi: mờ dần rồi thôi.
@@ -709,18 +744,38 @@ impl Fight {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum FishEvent {
     /// Pet bắt đầu đi ra chỗ câu; `called`: người dùng gọi (khay), pet đã nói rồi.
-    Start { uid: u32, called: bool },
+    Start {
+        uid: u32,
+        called: bool,
+    },
     /// Cá cắn câu; `big`: con to, phải kéo co.
-    Bite { uid: u32, big: bool },
+    Bite {
+        uid: u32,
+        big: bool,
+    },
     /// Bắt đầu kéo co; `auto`: pet tự kéo (người dùng không bấm kịp).
-    Fight { uid: u32, auto: bool },
+    Fight {
+        uid: u32,
+        auto: bool,
+    },
     /// Đứt dây lúc kéo co.
-    Snapped { uid: u32 },
-    Caught { uid: u32, catch: Catch },
-    Missed { uid: u32 },
+    Snapped {
+        uid: u32,
+    },
+    Caught {
+        uid: u32,
+        catch: Catch,
+    },
+    Missed {
+        uid: u32,
+    },
     /// Bấm vào pet lúc chưa có cá cắn: cá sợ bỏ chạy.
-    Shoo { uid: u32 },
-    End { uid: u32 },
+    Shoo {
+        uid: u32,
+    },
+    End {
+        uid: u32,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -840,7 +895,11 @@ impl Session {
             return self.reel(false);
         };
         let clicks = FIGHT_CLICKS[usize::from(catch.shadow() > FIGHT_SHADOW)]
-            + if TABLE.fish[catch.species].tier == Tier::Legend { FIGHT_LEGEND } else { 0.0 };
+            + if TABLE.fish[catch.species].tier == Tier::Legend {
+                FIGHT_LEGEND
+            } else {
+                0.0
+            };
         self.go(Phase::Fight);
         // Vừa vào là cá vùng luôn một cái cho biết.
         let thrash = rng.range(THRASH_TIME.0, THRASH_TIME.1);
@@ -904,7 +963,10 @@ impl Session {
         let catch = roll(&TABLE, env, rng);
         let length = catch.shadow_length() * self.pond.scale;
         let half = length / 2.0;
-        let x = rng.range(self.pond.left + half, (self.pond.right - half).max(self.pond.left + half));
+        let x = rng.range(
+            self.pond.left + half,
+            (self.pond.right - half).max(self.pond.left + half),
+        );
         let dir = if rng.chance(0.5) { 1.0 } else { -1.0 };
         self.shadows.push(FishShadow {
             x,
@@ -932,7 +994,9 @@ impl Session {
     }
 
     fn hooked(&self) -> Option<usize> {
-        self.shadows.iter().position(|s| matches!(s.swim, Swim::Approach | Swim::Hooked))
+        self.shadows
+            .iter()
+            .position(|s| matches!(s.swim, Swim::Approach | Swim::Hooked))
     }
 
     /// Bóng đang bơi lại hoặc đang ở phao bỏ chạy.
@@ -940,7 +1004,11 @@ impl Session {
         if let Some(i) = self.hooked() {
             let s = &mut self.shadows[i];
             s.swim = Swim::Flee;
-            s.dir = if s.x - self.pond.left < self.pond.right - s.x { -1.0 } else { 1.0 };
+            s.dir = if s.x - self.pond.left < self.pond.right - s.x {
+                -1.0
+            } else {
+                1.0
+            };
         }
     }
 
@@ -962,7 +1030,9 @@ impl Session {
             }
             Phase::Wait { .. } | Phase::Nibble { .. } if self.hooked().is_some() => {
                 self.scare();
-                self.go(Phase::Wait { until: rng.range(WAIT_TIME.0, WAIT_TIME.1) });
+                self.go(Phase::Wait {
+                    until: rng.range(WAIT_TIME.0, WAIT_TIME.1),
+                });
                 events.push(FishEvent::Shoo { uid: self.uid });
                 true
             }
@@ -1019,7 +1089,10 @@ impl Session {
 
     /// Có con đang cắn câu, đang kéo co, đang được kéo lên hay đang khoe: con đó đã bốc xong, chưa nên thay cá dưới ao.
     pub fn fish_on_line(&self) -> bool {
-        matches!(self.phase, Phase::Bite | Phase::Fight | Phase::Reel { .. } | Phase::Show(_))
+        matches!(
+            self.phase,
+            Phase::Bite | Phase::Fight | Phase::Reel { .. } | Phase::Show(_)
+        )
     }
 
     /// Thay cá đang ở dưới ao và thả lại cần theo kiểu hồ vừa được dùng. Đang có con mắc câu (`fish_on_line`) thì để
@@ -1053,7 +1126,9 @@ impl Session {
         self.swim(dt, rng, env);
         let uid = self.uid;
         match self.phase {
-            Phase::Cast if self.time >= CAST_TIME => self.go(Phase::Wait { until: rng.range(WAIT_TIME.0, WAIT_TIME.1) }),
+            Phase::Cast if self.time >= CAST_TIME => self.go(Phase::Wait {
+                until: rng.range(WAIT_TIME.0, WAIT_TIME.1),
+            }),
             Phase::Wait { until } if self.time >= until && self.hooked().is_none() => {
                 // Con gần phao nhất bơi lại; bóng nó hiện dần lên lúc bơi lại.
                 let bobber = self.bobber;
@@ -1070,7 +1145,11 @@ impl Session {
                         let gap = rng.range(APPROACH_FROM.0, APPROACH_FROM.1) * pond.scale + half;
                         let room_left = bobber - gap - half >= pond.left;
                         let room_right = bobber + gap + half <= pond.right;
-                        let from_left = if room_left && room_right { rng.chance(0.5) } else { room_left };
+                        let from_left = if room_left && room_right {
+                            rng.chance(0.5)
+                        } else {
+                            room_left
+                        };
                         s.x = (if from_left { bobber - gap } else { bobber + gap })
                             .clamp(pond.left + half, (pond.right - half).max(pond.left + half));
                         s.alpha = 0.0;
@@ -1083,7 +1162,10 @@ impl Session {
             Phase::Wait { .. } => {
                 if self.hooked().is_some_and(|i| self.shadows[i].swim == Swim::Hooked) {
                     let left = NIBBLES.0 + rng.index((NIBBLES.1 - NIBBLES.0 + 1) as usize) as u32;
-                    self.go(Phase::Nibble { left, next: rng.range(NIBBLE_GAP.0, NIBBLE_GAP.1) });
+                    self.go(Phase::Nibble {
+                        left,
+                        next: rng.range(NIBBLE_GAP.0, NIBBLE_GAP.1),
+                    });
                 }
             }
             Phase::Nibble { left, next } if self.time >= next => {
@@ -1092,7 +1174,10 @@ impl Session {
                     self.go(Phase::Bite);
                     events.push(FishEvent::Bite { uid, big });
                 } else {
-                    self.phase = Phase::Nibble { left: left - 1, next: next + rng.range(NIBBLE_GAP.0, NIBBLE_GAP.1) };
+                    self.phase = Phase::Nibble {
+                        left: left - 1,
+                        next: next + rng.range(NIBBLE_GAP.0, NIBBLE_GAP.1),
+                    };
                 }
             }
             // Không ai bấm: bốc số 0–100, quá `AUTO_YANK` thì pet tự giật (con to thì tự kéo co), không thì cá xổng.
@@ -1153,7 +1238,11 @@ impl Session {
         }
         let pulled = f.from + (shore.min(f.from) - f.from) * (1.0 - f.hp) * FIGHT_DRAG;
         // Cá vùng thì phao giật ra xa một chút.
-        let jerk = if f.thrashing(time) { (time * 23.0).sin() * 3.0 + 3.0 } else { 0.0 };
+        let jerk = if f.thrashing(time) {
+            (time * 23.0).sin() * 3.0 + 3.0
+        } else {
+            0.0
+        };
         let give_up = f.idle >= FIGHT_GIVE_UP;
         self.bobber = pulled + jerk;
         if give_up {
@@ -1239,7 +1328,16 @@ pub fn layout(left: f64, right: f64, floor: f64, width: f64, scale: f64) -> (f64
     let spot = left + SPOT_MARGIN * scale + width / 2.0;
     let pond_left = spot + width / 2.0 + POND_GAP * scale;
     let right = (pond_left + POND_WIDTH * scale).min(right);
-    (spot, Pond { left: pond_left, right, top: floor - POND_DEPTH * scale, floor, scale })
+    (
+        spot,
+        Pond {
+            left: pond_left,
+            right,
+            top: floor - POND_DEPTH * scale,
+            floor,
+            scale,
+        },
+    )
 }
 
 #[cfg(test)]
@@ -1257,7 +1355,8 @@ mod tests {
             }
             seen
         };
-        let share = |seen: &HashMap<Option<Variant>, usize>, v: Variant| *seen.get(&Some(v)).unwrap_or(&0) as f64 / 20_000.0;
+        let share =
+            |seen: &HashMap<Option<Variant>, usize>, v: Variant| *seen.get(&Some(v)).unwrap_or(&0) as f64 / 20_000.0;
         let plain = |v: &Option<Variant>| matches!(v, None | Some(Variant::Albino | Variant::Gold));
         let v = &TABLE.rates.variants;
         // Mỗi kiểu thời tiết một biến thể riêng, không kiểu nào trùng nhau.
@@ -1270,7 +1369,12 @@ mod tests {
             // Chừng `weather` phần là biến thể của thời tiết đó (mưa vàng cộng thêm phần vàng kim lúc nào cũng có).
             // Rác không có biến thể.
             let mine_share = (1.0 - v.gold - v.albino) * v.weather;
-            let want = (1.0 - TABLE.rates.junk) * if w == Weather::Gold { v.gold + mine_share } else { mine_share };
+            let want = (1.0 - TABLE.rates.junk)
+                * if w == Weather::Gold {
+                    v.gold + mine_share
+                } else {
+                    mine_share
+                };
             let rate = share(&seen, mine);
             assert!((rate - want).abs() < 0.012, "{w:?} {rate}");
             assert!(seen.keys().all(|x| plain(x) || *x == Some(mine)), "{w:?}");
@@ -1286,8 +1390,15 @@ mod tests {
         // Kết quả của `variant()` trong scripts/fish/draw.mjs cho cá diếc, biến thể sấm sét.
         let diec = &TABLE.fish[index("diec")];
         let want = [
-            ("K", "#2a1a5a"), ("B", "#5c4ab2"), ("Y", "#aa99c1"), ("L", "#fff27a"), ("F", "#7765e3"),
-            ("H", "#d0c1a1"), ("G", "#7664e0"), ("M", "#2a1a5a"), ("E", "#fff27a"),
+            ("K", "#2a1a5a"),
+            ("B", "#5c4ab2"),
+            ("Y", "#aa99c1"),
+            ("L", "#fff27a"),
+            ("F", "#7765e3"),
+            ("H", "#d0c1a1"),
+            ("G", "#7664e0"),
+            ("M", "#2a1a5a"),
+            ("E", "#fff27a"),
         ];
         let got = diec.colors(Some(Variant::Thunder));
         for (k, c) in want {
@@ -1319,7 +1430,11 @@ mod tests {
     }
 
     fn env(hour: f64, weather: Option<Weather>) -> Env {
-        Env { hour, weather, ..Env::default() }
+        Env {
+            hour,
+            weather,
+            ..Env::default()
+        }
     }
 
     fn index(id: &str) -> usize {
@@ -1351,7 +1466,11 @@ mod tests {
         let n = 40_000;
         let counts = counts(&env(12.0, Some(Weather::Cloudy)), n);
         let share = |tier: Tier| {
-            let hits: usize = counts.iter().filter(|(i, _)| TABLE.fish[**i].tier == tier).map(|(_, c)| c).sum();
+            let hits: usize = counts
+                .iter()
+                .filter(|(i, _)| TABLE.fish[**i].tier == tier)
+                .map(|(_, c)| c)
+                .sum();
             hits as f64 / n as f64
         };
         let r = &TABLE.rates;
@@ -1377,8 +1496,14 @@ mod tests {
     #[test]
     fn ca_rieng_chi_ra_o_dung_ho() {
         let sen = index("sen");
-        let lotus = Env { pond: Some("lotus"), ..env(12.0, None) };
-        let lava = Env { pond: Some("lava"), ..lotus };
+        let lotus = Env {
+            pond: Some("lotus"),
+            ..env(12.0, None)
+        };
+        let lava = Env {
+            pond: Some("lava"),
+            ..lotus
+        };
         assert!(counts(&lotus, 20_000).contains_key(&sen));
         assert!(!counts(&lava, 20_000).contains_key(&sen));
         assert!(!counts(&env(12.0, None), 20_000).contains_key(&sen));
@@ -1444,7 +1569,10 @@ mod tests {
     #[test]
     fn ca_bay_sac_ra_ngang_ca_tim() {
         // Ao có đột biến: cá bảy sắc (của đột biến đang có) ra ngang cá tím (huyền thoại), chừng 5%, không hơn.
-        let e = Env { mutation: Some(Mutation::Aurora), ..env(22.0, Some(Weather::Clear)) };
+        let e = Env {
+            mutation: Some(Mutation::Aurora),
+            ..env(22.0, Some(Weather::Clear))
+        };
         let mut rng = Rng::new(5);
         let n = 60_000;
         let (mut rainbow, mut purple) = (0, 0);
@@ -1452,7 +1580,11 @@ mod tests {
             let s = &TABLE.fish[roll(&TABLE, &e, &mut rng).species];
             match s.rarity() {
                 Rarity::Rainbow => {
-                    assert!(s.only.as_ref().is_some_and(|o| o.mutation.contains(&Mutation::Aurora)), "{}", s.id);
+                    assert!(
+                        s.only.as_ref().is_some_and(|o| o.mutation.contains(&Mutation::Aurora)),
+                        "{}",
+                        s.id
+                    );
                     rainbow += 1;
                 }
                 Rarity::Purple => purple += 1,
@@ -1460,8 +1592,14 @@ mod tests {
             }
         }
         let (rainbow, purple) = (rainbow as f64 / f64::from(n), purple as f64 / f64::from(n));
-        assert!((rainbow - mutation_odds(&TABLE.rates)).abs() < 0.005, "bảy sắc {rainbow}");
-        assert!((rainbow - purple).abs() < 0.008 && rainbow < 0.06, "bảy sắc {rainbow}, tím {purple}");
+        assert!(
+            (rainbow - mutation_odds(&TABLE.rates)).abs() < 0.005,
+            "bảy sắc {rainbow}"
+        );
+        assert!(
+            (rainbow - purple).abs() < 0.008 && rainbow < 0.06,
+            "bảy sắc {rainbow}, tím {purple}"
+        );
     }
 
     #[test]
@@ -1469,7 +1607,9 @@ mod tests {
         let gold = |weather: Weather| {
             let mut rng = Rng::new(11);
             let e = env(12.0, Some(weather));
-            (0..40_000).filter(|_| roll(&TABLE, &e, &mut rng).variant == Some(Variant::Gold)).count() as f64
+            (0..40_000)
+                .filter(|_| roll(&TABLE, &e, &mut rng).variant == Some(Variant::Gold))
+                .count() as f64
         };
         let (calm, rain) = (gold(Weather::Sunny), gold(Weather::Gold));
         assert!(rain > calm * 3.5, "thường {calm}, mưa vàng {rain}");
@@ -1483,7 +1623,12 @@ mod tests {
         (s, rng)
     }
 
-    fn run(s: &mut Session, rng: &mut Rng, seconds: f64, mut each: impl FnMut(&Session, &[FishEvent])) -> Vec<FishEvent> {
+    fn run(
+        s: &mut Session,
+        rng: &mut Rng,
+        seconds: f64,
+        mut each: impl FnMut(&Session, &[FishEvent]),
+    ) -> Vec<FishEvent> {
         let mut all = Vec::new();
         let dt = 1.0 / 30.0;
         let mut t = 0.0;
@@ -1571,7 +1716,9 @@ mod tests {
         let fish = s.shadows[0].catch;
         s.go(Phase::Show(fish));
         s.finish_catch();
-        run(&mut s, &mut rng, SHOW_TIME - 0.25, |s, _| assert_eq!(s.phase, Phase::Show(fish)));
+        run(&mut s, &mut rng, SHOW_TIME - 0.25, |s, _| {
+            assert_eq!(s.phase, Phase::Show(fish))
+        });
         run(&mut s, &mut rng, 0.5, |_, _| {});
         assert_eq!(s.phase, Phase::End);
     }
@@ -1579,10 +1726,19 @@ mod tests {
     #[test]
     fn doi_ho_thay_ca_cu_va_tha_lai_can() {
         let (mut s, mut rng) = session(19);
-        let old = Catch { species: index("sen"), size: Some(12.0), variant: None, record: false, practice: false };
+        let old = Catch {
+            species: index("sen"),
+            size: Some(12.0),
+            variant: None,
+            record: false,
+            practice: false,
+        };
         s.shadows[0].catch = old;
         s.go(Phase::Wait { until: 5.0 });
-        let env = Env { pond: Some("stone"), ..Env::default() };
+        let env = Env {
+            pond: Some("stone"),
+            ..Env::default()
+        };
         s.change_pond(&mut rng, &env);
         assert_eq!(s.phase, Phase::Cast);
         assert_eq!(s.shadows.len(), 2);
@@ -1594,7 +1750,10 @@ mod tests {
 
     #[test]
     fn doi_ho_luc_dang_keo_ca_thi_keo_not_con_do() {
-        let env = Env { pond: Some("stone"), ..Env::default() };
+        let env = Env {
+            pond: Some("stone"),
+            ..Env::default()
+        };
         for phase in ["bite", "fight", "reel"] {
             let (mut s, mut rng) = session(19);
             bite_with(&mut s, &mut rng, big_one());
@@ -1627,7 +1786,10 @@ mod tests {
             assert_eq!(caught, Some(big_one()), "{phase}");
             // Cá còn bơi lững lờ đã bốc lại theo hồ mới.
             assert!(s.shadows.iter().filter(|f| f.swim == Swim::Roam).all(|f| {
-                TABLE.fish[f.catch.species].only.as_ref().is_none_or(|cond| cond.holds(&env))
+                TABLE.fish[f.catch.species]
+                    .only
+                    .as_ref()
+                    .is_none_or(|cond| cond.holds(&env))
             }));
         }
     }
@@ -1637,12 +1799,26 @@ mod tests {
         let (mut s, mut rng) = session(23);
         bite_with(&mut s, &mut rng, big_one());
         s.spawn(&mut rng, &Env::default());
-        let roaming: Vec<Catch> = s.shadows.iter().filter(|f| f.swim == Swim::Roam).map(|f| f.catch).collect();
+        let roaming: Vec<Catch> = s
+            .shadows
+            .iter()
+            .filter(|f| f.swim == Swim::Roam)
+            .map(|f| f.catch)
+            .collect();
         assert!(!roaming.is_empty());
-        let storm = Env { weather: Some(Weather::Storm), hour: 22.0, ..Env::default() };
+        let storm = Env {
+            weather: Some(Weather::Storm),
+            hour: 22.0,
+            ..Env::default()
+        };
         s.step(1.0 / 30.0, &mut rng, &storm, &mut Vec::new());
         assert_eq!(s.hooked_catch(), Some(big_one()));
-        let after: Vec<Catch> = s.shadows.iter().filter(|f| f.swim == Swim::Roam).map(|f| f.catch).collect();
+        let after: Vec<Catch> = s
+            .shadows
+            .iter()
+            .filter(|f| f.swim == Swim::Roam)
+            .map(|f| f.catch)
+            .collect();
         assert_eq!(after.len(), roaming.len());
         assert_ne!(after, roaming);
         for f in s.shadows.iter().filter(|f| f.swim == Swim::Roam) {
@@ -1656,7 +1832,11 @@ mod tests {
 
     #[test]
     fn ca_boc_luc_xem_thu_dot_bien_la_ca_cau_thu() {
-        let preview = Env { mutation: Some(Mutation::Aurora), practice: true, ..Env::default() };
+        let preview = Env {
+            mutation: Some(Mutation::Aurora),
+            practice: true,
+            ..Env::default()
+        };
         let mut rng = Rng::new(5);
         assert!(roll(&TABLE, &preview, &mut rng).practice);
         assert!(!roll(&TABLE, &Env::default(), &mut rng).practice);
@@ -1666,13 +1846,21 @@ mod tests {
         s.spawn(&mut rng, &Env::default());
         s.step(1.0 / 30.0, &mut rng, &preview, &mut Vec::new());
         assert_eq!(s.hooked_catch().map(|c| c.practice), Some(false));
-        assert!(s.shadows.iter().filter(|f| f.swim == Swim::Roam).all(|f| f.catch.practice));
+        assert!(s
+            .shadows
+            .iter()
+            .filter(|f| f.swim == Swim::Roam)
+            .all(|f| f.catch.practice));
         // Hết xem thử: con câu thử đang mắc câu vẫn là câu thử, cá bơi lững lờ thành cá thật.
         let i = s.hooked().unwrap();
         s.shadows[i].catch.practice = true;
         s.step(1.0 / 30.0, &mut rng, &Env::default(), &mut Vec::new());
         assert_eq!(s.hooked_catch().map(|c| c.practice), Some(true));
-        assert!(s.shadows.iter().filter(|f| f.swim == Swim::Roam).all(|f| !f.catch.practice));
+        assert!(s
+            .shadows
+            .iter()
+            .filter(|f| f.swim == Swim::Roam)
+            .all(|f| !f.catch.practice));
     }
 
     #[test]
@@ -1721,7 +1909,11 @@ mod tests {
             for _ in 0..60 {
                 s.step(1.0 / 30.0, &mut rng, &Env::default(), &mut events);
             }
-            assert!(matches!(s.phase, Phase::Nibble { .. } | Phase::Bite), "lệch {offset}: {:?}", s.phase);
+            assert!(
+                matches!(s.phase, Phase::Nibble { .. } | Phase::Bite),
+                "lệch {offset}: {:?}",
+                s.phase
+            );
         }
     }
 
@@ -1819,12 +2011,27 @@ mod tests {
     }
 
     fn big_one() -> Catch {
-        Catch { species: index("ho"), size: Some(150.0), variant: None, record: false, practice: false }
+        Catch {
+            species: index("ho"),
+            size: Some(150.0),
+            variant: None,
+            record: false,
+            practice: false,
+        }
     }
 
     #[test]
     fn co_bong_theo_co_that() {
-        let at = |cm: Option<f64>| Catch { species: 0, size: cm, variant: None, record: false, practice: false }.shadow();
+        let at = |cm: Option<f64>| {
+            Catch {
+                species: 0,
+                size: cm,
+                variant: None,
+                record: false,
+                practice: false,
+            }
+            .shadow()
+        };
         assert_eq!(at(Some(3.0)), 1);
         assert_eq!(at(Some(5.0)), 2);
         assert_eq!(at(Some(19.0)), 3);
@@ -1836,7 +2043,16 @@ mod tests {
         assert_eq!(at(Some(300.0)), 7);
         assert_eq!(at(None), JUNK_SHADOW);
         // Con dài hơn (cm) thì bóng dài hơn, liền mạch qua các mốc.
-        let length = |cm: f64| Catch { species: 0, size: Some(cm), variant: None, record: false, practice: false }.shadow_length();
+        let length = |cm: f64| {
+            Catch {
+                species: 0,
+                size: Some(cm),
+                variant: None,
+                record: false,
+                practice: false,
+            }
+            .shadow_length()
+        };
         let mut last = 0.0;
         for cm in 2..=300 {
             let now = length(f64::from(cm));
@@ -1848,7 +2064,10 @@ mod tests {
         // Khoảng một phần mười lần cá cắn là con to phải kéo co: không quá hiếm, không quá dày.
         let mut rng = Rng::new(5);
         let n = 40_000;
-        let big = (0..n).filter(|_| roll(&TABLE, &env(12.0, None), &mut rng).big()).count() as f64 / n as f64;
+        let big = (0..n)
+            .filter(|_| roll(&TABLE, &env(12.0, None), &mut rng).big())
+            .count() as f64
+            / n as f64;
         assert!(big > 0.05 && big < 0.16, "{big}");
     }
 
@@ -1905,7 +2124,13 @@ mod tests {
     #[test]
     fn con_nho_bam_mot_cai_la_len_va_bao_dau_mot_cham_than() {
         let (mut s, mut rng) = session(23);
-        let small = Catch { species: index("diec"), size: Some(10.0), variant: None, record: false, practice: false };
+        let small = Catch {
+            species: index("diec"),
+            size: Some(10.0),
+            variant: None,
+            record: false,
+            practice: false,
+        };
         let dt = 1.0 / 30.0;
         let mut bite = None;
         for _ in 0..(600.0 / dt) as usize {
@@ -1965,7 +2190,10 @@ mod tests {
         }
         // Khoảng nửa số lần pet tự kéo co; kéo thì quá nửa là được, phần còn lại đứt dây.
         assert!((15..=45).contains(&runs), "kéo co {runs}/60");
-        assert!(wins * 100 / runs >= 45 && wins * 100 / runs <= 85, "thắng {wins}/{runs}");
+        assert!(
+            wins * 100 / runs >= 45 && wins * 100 / runs <= 85,
+            "thắng {wins}/{runs}"
+        );
         assert_eq!(wins + snaps, runs);
     }
 

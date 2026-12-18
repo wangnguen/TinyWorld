@@ -56,14 +56,25 @@ pub fn parse_command(arg: &str) -> AlarmCommand {
     if arg.is_empty() {
         return AlarmCommand::List;
     }
-    let (head, rest) = arg.split_once(char::is_whitespace).map_or((arg, ""), |(h, r)| (h, r.trim()));
-    if matches!(crate::assistant::fold_vi(head).as_str(), "huy" | "xoa" | "bo" | "cancel" | "delete") {
+    let (head, rest) = arg
+        .split_once(char::is_whitespace)
+        .map_or((arg, ""), |(h, r)| (h, r.trim()));
+    if matches!(
+        crate::assistant::fold_vi(head).as_str(),
+        "huy" | "xoa" | "bo" | "cancel" | "delete"
+    ) {
         let target = rest.trim_start_matches('#').trim();
-        let all = matches!(crate::assistant::fold_vi(target).as_str(), "" | "het" | "tat ca" | "all");
+        let all = matches!(
+            crate::assistant::fold_vi(target).as_str(),
+            "" | "het" | "tat ca" | "all"
+        );
         return AlarmCommand::Cancel((!all).then(|| target.to_owned()));
     }
     match parse_when(arg) {
-        Some((when, text)) => AlarmCommand::Add { when, text: clip(text.trim(), MAX_TEXT) },
+        Some((when, text)) => AlarmCommand::Add {
+            when,
+            text: clip(text.trim(), MAX_TEXT),
+        },
         None => AlarmCommand::Help,
     }
 }
@@ -72,16 +83,23 @@ pub fn parse_command(arg: &str) -> AlarmCommand {
 /// (phút), hay số rồi đơn vị cách nhau (`15 phút`, `2 tiếng`).
 pub fn parse_when(arg: &str) -> Option<(When, &str)> {
     let arg = arg.trim();
-    let (first, rest) = arg.split_once(char::is_whitespace).map_or((arg, ""), |(f, r)| (f, r.trim_start()));
+    let (first, rest) = arg
+        .split_once(char::is_whitespace)
+        .map_or((arg, ""), |(f, r)| (f, r.trim_start()));
     if let Some((h, m)) = first.split_once(':') {
         let hour = h.parse::<u8>().ok().filter(|&h| h < 24)?;
-        let minute = (m.len() == 2).then(|| m.parse::<u8>().ok()).flatten().filter(|&m| m < 60)?;
+        let minute = (m.len() == 2)
+            .then(|| m.parse::<u8>().ok())
+            .flatten()
+            .filter(|&m| m < 60)?;
         return Some((When::At { hour, minute }, rest));
     }
     // Số trần rồi đơn vị ở chữ kế tiếp: "15 phút uống nước".
     if first.chars().all(|c| c.is_ascii_digit()) {
         let number: u64 = first.parse().ok()?;
-        let (unit, after) = rest.split_once(char::is_whitespace).map_or((rest, ""), |(u, a)| (u, a.trim_start()));
+        let (unit, after) = rest
+            .split_once(char::is_whitespace)
+            .map_or((rest, ""), |(u, a)| (u, a.trim_start()));
         if let Some(scale) = unit_seconds(&crate::assistant::fold_vi(unit).replace(' ', "")) {
             return in_seconds(number * scale, after);
         }
@@ -91,7 +109,9 @@ pub fn parse_when(arg: &str) -> Option<(When, &str)> {
 }
 
 fn in_seconds(seconds: u64, rest: &str) -> Option<(When, &str)> {
-    (1..=MAX_SECONDS).contains(&seconds).then_some((When::In(seconds), rest))
+    (1..=MAX_SECONDS)
+        .contains(&seconds)
+        .then_some((When::In(seconds), rest))
 }
 
 /// Khoảng thời gian viết liền: `1h30`, `1h30p`, `2g15`, `15p`, `90m`, `45s`. Số cuối không có đơn vị là phút khi đứng
@@ -154,7 +174,10 @@ fn unit_seconds(unit: &str) -> Option<u64> {
 
 /// Hai hẹn là một nếu cùng phút, cùng lời nhắc (không kể hoa thường, dấu cách thừa).
 fn same_key(at: i64, text: &str) -> (i64, String) {
-    (at.div_euclid(60_000), text.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase())
+    (
+        at.div_euclid(60_000),
+        text.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase(),
+    )
 }
 
 fn clip(text: &str, max: usize) -> String {
@@ -186,12 +209,18 @@ impl AlarmsStore {
         // Hẹn trùng (cùng phút, cùng lời nhắc) lưu từ bản cũ: giữ một.
         let mut seen = std::collections::HashSet::new();
         alarms.retain(|a| seen.insert(same_key(a.at, &a.text)));
-        Self { path: Some(path), alarms: Mutex::new(alarms) }
+        Self {
+            path: Some(path),
+            alarms: Mutex::new(alarms),
+        }
     }
 
     /// Kho chỉ nằm trong bộ nhớ (test).
     pub fn in_memory() -> Self {
-        Self { path: None, alarms: Mutex::new(Vec::new()) }
+        Self {
+            path: None,
+            alarms: Mutex::new(Vec::new()),
+        }
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Vec<Alarm>> {
@@ -221,7 +250,10 @@ impl AlarmsStore {
             return Ok((same.clone(), false));
         }
         if alarms.len() >= MAX_ALARMS {
-            return Err(AppError::bad_request(crate::i18n::tf("errors.alarmsFull", &[("max", &MAX_ALARMS)])));
+            return Err(AppError::bad_request(crate::i18n::tf(
+                "errors.alarmsFull",
+                &[("max", &MAX_ALARMS)],
+            )));
         }
         let created = now_ms();
         let id = (0..)
@@ -240,8 +272,10 @@ impl AlarmsStore {
     /// Huỷ hẹn mã `id` (`None`: huỷ hết). Trả về các hẹn đã huỷ.
     pub fn cancel(&self, id: Option<&str>) -> AppResult<Vec<Alarm>> {
         let mut alarms = self.lock();
-        let (gone, kept): (Vec<Alarm>, Vec<Alarm>) =
-            alarms.iter().cloned().partition(|a| id.is_none_or(|id| a.id.eq_ignore_ascii_case(id)));
+        let (gone, kept): (Vec<Alarm>, Vec<Alarm>) = alarms
+            .iter()
+            .cloned()
+            .partition(|a| id.is_none_or(|id| a.id.eq_ignore_ascii_case(id)));
         if !gone.is_empty() {
             self.write(&kept)?;
             *alarms = kept;
@@ -312,7 +346,10 @@ mod tests {
         assert_eq!(parse_command("họp lúc 5h"), AlarmCommand::Help);
         assert_eq!(
             parse_command("15p  uống nước "),
-            AlarmCommand::Add { when: When::In(900), text: "uống nước".into() }
+            AlarmCommand::Add {
+                when: When::In(900),
+                text: "uống nước".into()
+            }
         );
     }
 
@@ -322,7 +359,10 @@ mod tests {
         let (late, _) = store.add(181_000, "b").unwrap();
         let (early, _) = store.add(61_000, "a").unwrap();
         assert_ne!(late.id, early.id);
-        assert_eq!(store.list().iter().map(|a| a.text.as_str()).collect::<Vec<_>>(), ["a", "b"]);
+        assert_eq!(
+            store.list().iter().map(|a| a.text.as_str()).collect::<Vec<_>>(),
+            ["a", "b"]
+        );
         assert!(store.take_due(500).is_empty());
         assert_eq!(store.take_due(62_000), vec![early]);
         assert_eq!(store.cancel(Some(&late.id.to_uppercase())).unwrap(), vec![late]);
@@ -337,7 +377,10 @@ mod tests {
         let (again, new) = store.add(150_000, "đi chơi ").unwrap();
         assert!(!new, "cùng phút, cùng lời nhắc");
         assert_eq!(again, first);
-        assert!(store.add(150_000, "đi học").unwrap().1, "cùng phút, khác việc thì vẫn hẹn");
+        assert!(
+            store.add(150_000, "đi học").unwrap().1,
+            "cùng phút, khác việc thì vẫn hẹn"
+        );
         assert!(store.add(180_000, "đi chơi").unwrap().1, "khác phút thì vẫn hẹn");
         assert_eq!(store.list().len(), 3);
     }
@@ -346,8 +389,17 @@ mod tests {
     fn duplicates_saved_by_old_versions_collapse_on_load() {
         let dir = std::env::temp_dir().join(format!("tinyworld-alarms-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let alarm = |id: &str, at: i64, text: &str| Alarm { id: id.into(), at, text: text.into(), created: 0 };
-        let saved = vec![alarm("a", 60_000, "đi chơi"), alarm("b", 90_000, "Đi chơi"), alarm("c", 60_000, "đi học")];
+        let alarm = |id: &str, at: i64, text: &str| Alarm {
+            id: id.into(),
+            at,
+            text: text.into(),
+            created: 0,
+        };
+        let saved = vec![
+            alarm("a", 60_000, "đi chơi"),
+            alarm("b", 90_000, "Đi chơi"),
+            alarm("c", 60_000, "đi học"),
+        ];
         std::fs::write(dir.join("alarms.json"), serde_json::to_vec(&saved).unwrap()).unwrap();
         let ids: Vec<String> = AlarmsStore::load(&dir).list().into_iter().map(|a| a.id).collect();
         assert_eq!(ids, ["a", "c"]);

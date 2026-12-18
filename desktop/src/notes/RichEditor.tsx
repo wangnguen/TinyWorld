@@ -1,18 +1,16 @@
-import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
-import type { Transaction } from "@tiptap/pm/state";
-import { NOTE_LIMITS, fill } from "@tinyworld/core";
-import { api } from "../api";
-import { useMessages } from "../i18n";
-import { storeClipboardImage } from "./NoteImage";
-import { applyLink, noteExtensions, removeLink } from "./noteEditor";
-import { NoteEmojiPanel } from "./NoteEmojiPanel";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import type { Transaction } from '@tiptap/pm/state';
+import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 
-/**
- * Ô sửa chữ ghi chú kiểu Word (Tiptap), lưu ra Markdown: gõ `# ` thành tiêu đề, `- ` gạch đầu dòng, `1. ` danh sách số,
- * `[ ] ` ô tích, `> ` trích dẫn, `**đậm**`, `` `code` ``, `[chữ](https://...)` thành link; hay bấm nút trên thanh công cụ,
- * phím tắt như Word.
- */
+import { fill, NOTE_LIMITS } from '@tinyworld/core';
+
+import { api } from '../api';
+import { useMessages } from '../i18n';
+import { storeClipboardImage } from './imageExtensions';
+import { applyLink, noteExtensions, removeLink } from './noteEditor';
+import { NoteEmojiPanel } from './NoteEmojiPanel';
+
+/** Edit rich text in Tiptap and persist it as Markdown. */
 export function RichEditor({
   value,
   placeholder,
@@ -25,17 +23,17 @@ export function RichEditor({
   onChange: (markdown: string) => void;
 }) {
   const m = useMessages();
-  const [error, setError] = useState<"image" | "table" | null>(null);
+  const [error, setError] = useState<'image' | 'table' | null>(null);
   const editor = useEditor({
-    extensions: noteExtensions(placeholder, () => setError("table")),
+    extensions: noteExtensions(placeholder, () => setError('table')),
     content: value,
-    contentType: "markdown",
-    autofocus: "end",
-    // Gạch đỏ kiểm tra chính tả (từ điển tiếng Anh) dưới chữ tiếng Việt: tắt.
-    editorProps: { attributes: { spellcheck: "false" } },
+    contentType: 'markdown',
+    autofocus: 'end',
+    // Avoid false spelling errors from English dictionaries on Vietnamese text.
+    editorProps: { attributes: { spellcheck: 'false' } },
     onUpdate: ({ editor }) => {
-      // Sửa được (bảng đã nhỏ lại, hay gõ tiếp) thì thôi báo bảng to quá.
-      setError((current) => (current === "table" ? null : current));
+      // Clear the size warning once edits are accepted again.
+      setError((current) => (current === 'table' ? null : current));
       onChange(editor.getMarkdown());
     },
   });
@@ -43,10 +41,10 @@ export function RichEditor({
   useEffect(() => {
     if (!editor) return;
     const paste = (event: ClipboardEvent) => {
-      const images = Array.from(event.clipboardData?.files ?? []).filter((file) => file.type.startsWith("image/"));
+      const images = Array.from(event.clipboardData?.files ?? []).filter((file) => file.type.startsWith('image/'));
       if (!images.length) return;
-      // Copy từ Word hay trang web có cả chữ lẫn ảnh: để Tiptap dán chữ như thường, ảnh chèn sau chữ vừa dán.
-      const withText = Boolean(event.clipboardData?.getData("text/plain").trim());
+      // For mixed clipboard data, let Tiptap insert text before inserting the images.
+      const withText = Boolean(event.clipboardData?.getData('text/plain').trim());
       if (!withText) event.preventDefault();
       setError(null);
       const selection = editor.state.selection;
@@ -56,46 +54,47 @@ export function RichEditor({
         changed ||= transaction.docChanged;
         position = transaction.mapping.map(position, withText ? 1 : -1);
       };
-      editor.on("transaction", movePosition);
+      editor.on('transaction', movePosition);
       void (async () => {
         try {
           const refs: string[] = [];
           for (const image of images) refs.push(await storeClipboardImage(image));
           if (editor.isDestroyed) return;
-          const length = Array.from(editor.getMarkdown()).length + refs.reduce((size, ref) => size + ref.length + 12, 0);
-          if (length > NOTE_LIMITS.text) throw new Error("Note size limit");
-          const content = refs.map((src) => ({ type: "image", attrs: { src } }));
+          const length =
+            Array.from(editor.getMarkdown()).length + refs.reduce((size, ref) => size + ref.length + 12, 0);
+          if (length > NOTE_LIMITS.text) throw new Error('Note size limit');
+          const content = refs.map((src) => ({ type: 'image', attrs: { src } }));
           const sameSelection = !changed && editor.state.selection.eq(selection);
           const target = sameSelection ? { from: selection.from, to: selection.to } : position;
           if (!editor.commands.insertContentAt(target, content, { updateSelection: sameSelection })) {
-            throw new Error("Image insertion failed");
+            throw new Error('Image insertion failed');
           }
         } catch {
-          if (!editor.isDestroyed) setError("image");
+          if (!editor.isDestroyed) setError('image');
         } finally {
-          editor.off("transaction", movePosition);
+          editor.off('transaction', movePosition);
         }
       })();
     };
     const dom = editor.view.dom;
-    dom.addEventListener("paste", paste, true);
-    return () => dom.removeEventListener("paste", paste, true);
+    dom.addEventListener('paste', paste, true);
+    return () => dom.removeEventListener('paste', paste, true);
   }, [editor]);
 
-  // Ctrl+bấm vào link thì mở bằng trình duyệt (bấm thường là để sửa chữ).
+  // A plain click edits link text. Ctrl-click opens the browser.
   useEffect(() => {
     const dom = editor?.view.dom;
     if (!dom) return;
     const open = (event: MouseEvent) => {
-      const link = (event.target as HTMLElement).closest("a");
+      const link = (event.target as HTMLElement).closest('a');
       if (!link) return;
       event.preventDefault();
       if (event.ctrlKey && /^https?:\/\//.test(link.href)) {
-        api.openLink(link.href).catch((e: unknown) => console.warn("Không mở được link:", e));
+        api.openLink(link.href).catch((e: unknown) => console.warn('Không mở được link:', e));
       }
     };
-    dom.addEventListener("click", open);
-    return () => dom.removeEventListener("click", open);
+    dom.addEventListener('click', open);
+    return () => dom.removeEventListener('click', open);
   }, [editor]);
 
   return (
@@ -104,7 +103,7 @@ export function RichEditor({
       {title}
       {error && (
         <p className="rich__error" role="alert">
-          {error === "image"
+          {error === 'image'
             ? m.errors.noteImage
             : fill(m.errors.noteTable, { rows: NOTE_LIMITS.tableRows, columns: NOTE_LIMITS.tableColumns })}
         </p>
@@ -114,7 +113,7 @@ export function RichEditor({
   );
 }
 
-/** Hình trên nút (16×16, nét theo màu chữ). Vẽ tay, không lấy của bộ icon nào. */
+/** Hand-drawn 16px icons inherit the text color. */
 const ICONS: Record<string, ReactNode> = {
   heading: (
     <>
@@ -202,21 +201,21 @@ function Toolbar({ editor }: { editor: Editor }) {
   const s = useEditorState({
     editor,
     selector: ({ editor }) => ({
-      heading: editor.isActive("heading"),
-      bold: editor.isActive("bold"),
-      italic: editor.isActive("italic"),
-      strike: editor.isActive("strike"),
-      code: editor.isActive("code"),
-      link: editor.isActive("link"),
-      // Khối code, code trong dòng không gắn được link.
-      canLink: editor.isActive("link") || editor.can().setLink({ href: "https://example.com" }),
-      bullet: editor.isActive("bulletList"),
-      ordered: editor.isActive("orderedList"),
-      task: editor.isActive("taskList"),
-      quote: editor.isActive("blockquote"),
-      codeBlock: editor.isActive("codeBlock"),
-      table: editor.isActive("table"),
-      // Bảng chỉ chèn ở hàng ngoài cùng: Markdown không ghi được bảng trong danh sách hay trích dẫn.
+      heading: editor.isActive('heading'),
+      bold: editor.isActive('bold'),
+      italic: editor.isActive('italic'),
+      strike: editor.isActive('strike'),
+      code: editor.isActive('code'),
+      link: editor.isActive('link'),
+      // Code blocks and inline code cannot carry links.
+      canLink: editor.isActive('link') || editor.can().setLink({ href: 'https://example.com' }),
+      bullet: editor.isActive('bulletList'),
+      ordered: editor.isActive('orderedList'),
+      task: editor.isActive('taskList'),
+      quote: editor.isActive('blockquote'),
+      codeBlock: editor.isActive('codeBlock'),
+      table: editor.isActive('table'),
+      // Only top-level tables survive the Markdown round trip.
       canTable: editor.state.selection.$from.depth === 1,
       undo: editor.can().undo(),
       redo: editor.can().redo(),
@@ -224,37 +223,37 @@ function Toolbar({ editor }: { editor: Editor }) {
   });
   const chain = () => editor.chain().focus();
   const groups: Tool[][] = [
-    [{ key: "heading", title: t.heading, on: s.heading, run: () => chain().toggleHeading({ level: 2 }).run() }],
+    [{ key: 'heading', title: t.heading, on: s.heading, run: () => chain().toggleHeading({ level: 2 }).run() }],
     [
-      { key: "bold", title: t.bold, on: s.bold, run: () => chain().toggleBold().run() },
-      { key: "italic", title: t.italic, on: s.italic, run: () => chain().toggleItalic().run() },
-      { key: "strike", title: t.strike, on: s.strike, run: () => chain().toggleStrike().run() },
-      { key: "code", title: t.code, on: s.code, run: () => chain().toggleCode().run() },
+      { key: 'bold', title: t.bold, on: s.bold, run: () => chain().toggleBold().run() },
+      { key: 'italic', title: t.italic, on: s.italic, run: () => chain().toggleItalic().run() },
+      { key: 'strike', title: t.strike, on: s.strike, run: () => chain().toggleStrike().run() },
+      { key: 'code', title: t.code, on: s.code, run: () => chain().toggleCode().run() },
     ],
     [
-      { key: "bullet", title: t.bullet, on: s.bullet, run: () => chain().toggleBulletList().run() },
-      { key: "ordered", title: t.ordered, on: s.ordered, run: () => chain().toggleOrderedList().run() },
-      { key: "task", title: t.task, on: s.task, run: () => chain().toggleTaskList().run() },
+      { key: 'bullet', title: t.bullet, on: s.bullet, run: () => chain().toggleBulletList().run() },
+      { key: 'ordered', title: t.ordered, on: s.ordered, run: () => chain().toggleOrderedList().run() },
+      { key: 'task', title: t.task, on: s.task, run: () => chain().toggleTaskList().run() },
     ],
     [
-      { key: "quote", title: t.quote, on: s.quote, run: () => chain().toggleBlockquote().run() },
-      { key: "codeBlock", title: t.codeBlock, on: s.codeBlock, run: () => chain().toggleCodeBlock().run() },
+      { key: 'quote', title: t.quote, on: s.quote, run: () => chain().toggleBlockquote().run() },
+      { key: 'codeBlock', title: t.codeBlock, on: s.codeBlock, run: () => chain().toggleCodeBlock().run() },
     ],
   ];
   const history: Tool[] = [
-    { key: "undo", title: t.undo, disabled: !s.undo, run: () => chain().undo().run() },
-    { key: "redo", title: t.redo, disabled: !s.redo, run: () => chain().redo().run() },
+    { key: 'undo', title: t.undo, disabled: !s.undo, run: () => chain().undo().run() },
+    { key: 'redo', title: t.redo, disabled: !s.redo, run: () => chain().redo().run() },
   ];
   const button = (tool: Tool) => (
     <button
       key={tool.key}
       type="button"
-      className={tool.on ? "rich__tool rich__tool--on" : "rich__tool"}
+      className={tool.on ? 'rich__tool rich__tool--on' : 'rich__tool'}
       title={tool.title}
       aria-label={tool.title}
       aria-pressed={tool.on}
       disabled={tool.disabled}
-      // Giữ chỗ con trỏ trong ô chữ khi bấm nút.
+      // Keep the text selection while the toolbar handles a click.
       onMouseDown={(event) => event.preventDefault()}
       onClick={tool.run}
     >
@@ -282,49 +281,44 @@ function Toolbar({ editor }: { editor: Editor }) {
   );
 }
 
-/**
- * Một nút bảng (thanh công cụ không dài thêm): ngoài bảng thì bấm là chèn bảng 3×2; con trỏ trong bảng thì bấm mở menu
- * thêm, xoá hàng, cột, bảng.
- */
+/** Insert a 3 by 2 table or show row, column and table operations inside an existing table. */
 function TableMenu({ editor, inTable, canInsert }: { editor: Editor; inTable: boolean; canInsert: boolean }) {
   const t = useMessages().notes.format;
   const container = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (!inTable) setOpen(false);
-  }, [inTable]);
+  if (!inTable && open) setOpen(false);
   useEffect(() => {
     if (!open) return;
     const close = (event: PointerEvent) => {
       if (!container.current?.contains(event.target as Node)) setOpen(false);
     };
-    document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
   }, [open]);
   const chain = () => editor.chain().focus();
   const actions: { key: string; label: string; run: () => boolean }[] = [
-    { key: "addRow", label: t.addRow, run: () => chain().addRowAfter().run() },
-    { key: "addColumn", label: t.addColumn, run: () => chain().addColumnAfter().run() },
-    { key: "deleteRow", label: t.deleteRow, run: () => chain().deleteRow().run() },
-    { key: "deleteColumn", label: t.deleteColumn, run: () => chain().deleteColumn().run() },
-    { key: "deleteTable", label: t.deleteTable, run: () => chain().deleteTable().run() },
+    { key: 'addRow', label: t.addRow, run: () => chain().addRowAfter().run() },
+    { key: 'addColumn', label: t.addColumn, run: () => chain().addColumnAfter().run() },
+    { key: 'deleteRow', label: t.deleteRow, run: () => chain().deleteRow().run() },
+    { key: 'deleteColumn', label: t.deleteColumn, run: () => chain().deleteColumn().run() },
+    { key: 'deleteTable', label: t.deleteTable, run: () => chain().deleteTable().run() },
   ];
   return (
     <div
       ref={container}
       className="rich__menu-anchor"
       onKeyDown={(event) => {
-        if (!open || event.key !== "Escape") return;
+        if (!open || event.key !== 'Escape') return;
         event.stopPropagation();
         setOpen(false);
       }}
     >
       <button
         type="button"
-        className={inTable ? "rich__tool rich__tool--on" : "rich__tool"}
+        className={inTable ? 'rich__tool rich__tool--on' : 'rich__tool'}
         title={t.table}
         aria-label={t.table}
-        aria-haspopup={inTable ? "menu" : undefined}
+        aria-haspopup={inTable ? 'menu' : undefined}
         aria-expanded={inTable ? open : undefined}
         disabled={!inTable && !canInsert}
         onMouseDown={(event) => event.preventDefault()}
@@ -348,7 +342,7 @@ function TableMenu({ editor, inTable, canInsert }: { editor: Editor; inTable: bo
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 action.run();
-                // Xoá bảng thì con trỏ ra ngoài bảng: menu tự đóng (effect trên).
+                // Removing the table moves selection outside it and closes the menu.
               }}
             >
               <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -363,13 +357,10 @@ function TableMenu({ editor, inTable, canInsert }: { editor: Editor; inTable: bo
   );
 }
 
-/** Ô nhập link đang mở: chỗ chọn lúc mở, địa chỉ, chữ hiện (chỉ hỏi khi chèn link mới), có đang sửa link sẵn không. */
+/** Keep the original selection, URL, optional label and edit mode. */
 type LinkForm = { at: { from: number; to: number }; href: string; text?: string; editing: boolean };
 
-/**
- * Nút link (Ctrl+K như Word): chọn chữ rồi bấm thì gắn link cho chữ đó; con trỏ trong link thì sửa hay bỏ link; con trỏ ở
- * chỗ khác thì chèn link mới, hỏi thêm chữ hiện.
- */
+/** Ctrl+K links selected text, edits an existing link or requests a label for a new link. */
 function LinkMenu({ editor, on, disabled }: { editor: Editor; on: boolean; disabled: boolean }) {
   const t = useMessages().notes.format;
   const container = useRef<HTMLDivElement>(null);
@@ -379,10 +370,15 @@ function LinkMenu({ editor, on, disabled }: { editor: Editor; on: boolean; disab
 
   const start = useCallback(() => {
     const { from, to, empty } = editor.state.selection;
-    const editing = editor.isActive("link");
-    const href: unknown = editing ? editor.getAttributes("link").href : "";
+    const editing = editor.isActive('link');
+    const href: unknown = editing ? editor.getAttributes('link').href : '';
     setInvalid(false);
-    setForm({ at: { from, to }, href: typeof href === "string" ? href : "", text: empty && !editing ? "" : undefined, editing });
+    setForm({
+      at: { from, to },
+      href: typeof href === 'string' ? href : '',
+      text: empty && !editing ? '' : undefined,
+      editing,
+    });
   }, [editor]);
   const close = () => {
     setForm(null);
@@ -394,21 +390,22 @@ function LinkMenu({ editor, on, disabled }: { editor: Editor; on: boolean; disab
     const closeOutside = (event: PointerEvent) => {
       if (!container.current?.contains(event.target as Node)) setForm(null);
     };
-    document.addEventListener("pointerdown", closeOutside);
-    return () => document.removeEventListener("pointerdown", closeOutside);
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
   }, [open]);
 
-  // Ctrl+K trong ô chữ mở ô nhập link.
+  // Open the link editor from the text field.
   useEffect(() => {
     if (disabled) return;
     const dom = editor.view.dom;
     const shortcut = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "k") return;
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k')
+        return;
       event.preventDefault();
       start();
     };
-    dom.addEventListener("keydown", shortcut);
-    return () => dom.removeEventListener("keydown", shortcut);
+    dom.addEventListener('keydown', shortcut);
+    return () => dom.removeEventListener('keydown', shortcut);
   }, [editor, disabled, start]);
 
   return (
@@ -416,14 +413,14 @@ function LinkMenu({ editor, on, disabled }: { editor: Editor; on: boolean; disab
       ref={container}
       className="rich__menu-anchor"
       onKeyDown={(event) => {
-        if (!open || event.key !== "Escape") return;
+        if (!open || event.key !== 'Escape') return;
         event.stopPropagation();
         close();
       }}
     >
       <button
         type="button"
-        className={on ? "rich__tool rich__tool--on" : "rich__tool"}
+        className={on ? 'rich__tool rich__tool--on' : 'rich__tool'}
         title={t.link}
         aria-label={t.link}
         aria-haspopup="dialog"
@@ -451,7 +448,7 @@ function LinkMenu({ editor, on, disabled }: { editor: Editor; on: boolean; disab
             <input
               type="text"
               inputMode="url"
-              // Mở ô nhập là gõ (dán) địa chỉ được ngay.
+              // Focus the address field immediately for typing or pasting.
               autoFocus
               spellCheck={false}
               placeholder="https://"
@@ -514,14 +511,14 @@ function EmojiPicker({ editor }: { editor: Editor }) {
     const close = (event: PointerEvent) => {
       if (!container.current?.contains(event.target as Node)) setOpen(false);
     };
-    document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
   }, [open]);
   return (
     <div
       ref={container}
       onKeyDown={(event) => {
-        if (!open || event.key !== "Escape") return;
+        if (!open || event.key !== 'Escape') return;
         event.stopPropagation();
         setOpen(false);
         toggle.current?.focus();

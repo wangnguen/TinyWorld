@@ -1,56 +1,59 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type WheelEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type WheelEvent } from 'react';
+
 import {
-  TASK_COMMANDS,
   errorMessage,
   fold,
+  TASK_COMMANDS,
   taskNames,
   type Lang,
   type TaskCommand,
   type TaskOption,
   type TaskTargets,
-} from "@tinyworld/core";
-import { ClearScreen, isClearCommand } from "./ClearScreen";
-import { api } from "../api";
-import { useMessages } from "../i18n";
-import { MESSAGE_MAX } from "./prompt";
+} from '@tinyworld/core';
 
-/** Việc giao được gần đây (hàng Gần đây), lưu trên máy (WebView2 của khung chat). */
-const RECENT_KEY = "tinyworld.tasks.recent";
-/** Hàng Gần đây giữ chừng này việc khác nhau. */
+import { api } from '../api';
+import { useMessages } from '../i18n';
+import { isClearCommand } from './clearCommand';
+import { ClearScreen } from './ClearScreen';
+import { MESSAGE_MAX } from './prompt';
+
+/** Recent successful tasks stored in the chat WebView. */
+const RECENT_KEY = 'tinyworld.tasks.recent';
+/** Maximum number of distinct recent tasks. */
 const RECENT_MAX = 12;
-/** Câu đã gõ (cả câu không hiểu), ↑↓ trong ô nhập để gõ lại. */
-const HISTORY_KEY = "tinyworld.tasks.history";
-/** ↑ lùi lại được tối đa chừng này câu. */
+/** Up and Down recall all typed entries, including unrecognized commands. */
+const HISTORY_KEY = 'tinyworld.tasks.history';
+/** Maximum number of entries in the input history. */
 const HISTORY_MAX = 50;
-/** Bảng gợi ý hiện tối đa chừng này ứng dụng, trang web. */
+/** Maximum number of app and website matches. */
 const MENU_MAX = 8;
 const QUICK_COMMANDS = TASK_COMMANDS.filter((c) =>
-  ["yt", "web", "app", "vol", "music", "screenshot", "note", "remind"].includes(c.id),
+  ['yt', 'web', 'app', 'vol', 'music', 'screenshot', 'note', 'remind'].includes(c.id),
 );
-/** Gõ "/" kèm chừng này chữ trở lên thì bảng lệnh gợi ý cả ứng dụng, trang web trùng tên. */
+/** Minimum slash query length before including apps and websites. */
 const MENU_TARGET_QUERY = 2;
-/** Đọc lại danh sách ứng dụng trên máy sau chừng này ms. */
+/** Refresh the local app list after this many milliseconds. */
 const TARGETS_MS = 60_000;
-/** Chữ "Đã chép" hiện chừng này ms. */
+/** Duration of the copy confirmation in milliseconds. */
 const COPIED_MS = 1500;
 
 interface TaskEntry {
   id: number;
-  kind: "user" | "pet" | "note" | "image";
+  kind: 'user' | 'pet' | 'note' | 'image';
   text: string;
-  /** Câu pet không hiểu việc: lệnh gợi ý. */
+  /** Fallback commands for an unrecognized task. */
   suggest?: TaskCommand[];
-  /** Chưa rõ mở app nào: tên các app, bấm là mở app đó. */
+  /** Offer one launch button per ambiguous match. */
   choices?: string[];
-  /** Nút kèm câu trả lời (huỷ từng hẹn của `/hen`): bấm là giao luôn lệnh của nút. */
+  /** Each reply button runs its command immediately, including reminder cancellation. */
   options?: TaskOption[];
-  /** Lệnh của các nút đã bấm (hẹn đã huỷ): bỏ hàng đó khỏi danh sách. */
+  /** Hide rows for actions already taken. */
   used?: string[];
-  /** Ảnh chụp màn hình (`kind: "image"`): ảnh PNG dạng `data:`. */
+  /** Screenshots use PNG data URLs. */
   src?: string;
 }
 
-/** Một dòng trong bảng gợi ý: lệnh "/" hay ứng dụng, trang web. */
+/** One slash command, application or site in the suggestion menu. */
 type MenuItem = {
   key: string;
   label: string;
@@ -59,8 +62,8 @@ type MenuItem = {
 
 function loadList(key: string): string[] {
   try {
-    const list: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
-    return Array.isArray(list) ? list.filter((t): t is string => typeof t === "string") : [];
+    const list: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+    return Array.isArray(list) ? list.filter((t): t is string => typeof t === 'string') : [];
   } catch {
     return [];
   }
@@ -70,44 +73,42 @@ function saveList(key: string, list: string[]) {
   try {
     localStorage.setItem(key, JSON.stringify(list));
   } catch (e) {
-    console.warn("Không lưu được việc đã giao:", e);
+    console.warn('Không lưu được việc đã giao:', e);
   }
 }
 
-/** `text` lên đầu `list` (bỏ chỗ cũ), giữ tối đa `max` câu. */
-const pushFront = (list: string[], text: string, max: number) => [text, ...list.filter((t) => t !== text)].slice(0, max);
+/** Move the text to the front, deduplicate and trim to the limit. */
+const pushFront = (list: string[], text: string, max: number) =>
+  [text, ...list.filter((t) => t !== text)].slice(0, max);
 
-/** Lệnh gần giống câu `text` không hiểu: chung chữ với tên, mô tả lệnh; không có thì vài lệnh hay dùng nhất. */
+/** Match names or descriptions and fall back to common commands. */
 function suggestFor(text: string, lang: Lang, titleOf: (c: TaskCommand) => string): TaskCommand[] {
-  const words = fold(text.replace(/^\//, "")).split(" ").filter((w) => w.length >= 2);
+  const words = fold(text.replace(/^\//, ''))
+    .split(' ')
+    .filter((w) => w.length >= 2);
   const scored = TASK_COMMANDS.map((command) => {
-    const haystack = fold(`${taskNames(command).join(" ")} ${titleOf(command)} ${command.names[lang]}`);
+    const haystack = fold(`${taskNames(command).join(' ')} ${titleOf(command)} ${command.names[lang]}`);
     return { command, score: words.filter((w) => haystack.includes(w) || w.includes(command.names[lang])).length };
   }).filter((s) => s.score > 0);
   scored.sort((a, b) => b.score - a.score);
   const picked = scored.slice(0, 4).map((s) => s.command);
-  return picked.length > 0 ? picked : TASK_COMMANDS.filter((c) => ["yt", "app", "web", "vol"].includes(c.id));
+  return picked.length > 0 ? picked : TASK_COMMANDS.filter((c) => ['yt', 'app', 'web', 'vol'].includes(c.id));
 }
 
-/** Ảnh PNG dạng `data:` thành `Blob` để chép (không `fetch`: CSP chỉ cho `ipc:`). */
+/** Decode the PNG locally because the content security policy restricts fetch to IPC. */
 function pngBlob(src: string): Blob {
-  const bytes = atob(src.slice(src.indexOf(",") + 1));
+  const bytes = atob(src.slice(src.indexOf(',') + 1));
   const data = new Uint8Array(bytes.length);
   for (let i = 0; i < bytes.length; i++) data[i] = bytes.charCodeAt(i);
-  return new Blob([data], { type: "image/png" });
+  return new Blob([data], { type: 'image/png' });
 }
 
-/** Lăn chuột dọc trên hàng Gần đây thì cuộn ngang. */
+/** Map vertical wheel input to horizontal scrolling in the recent row. */
 function scrollSideways(event: WheelEvent<HTMLDivElement>) {
   if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) event.currentTarget.scrollLeft += event.deltaY;
 }
 
-/**
- * Tab Giao việc của khung chat: gõ lệnh "/" (bảng lệnh hiện ra, lọc theo chữ gõ) hay câu tự nhiên ("mở ytb"); `/app`,
- * `/web` gợi ý ứng dụng trên máy và trang web quen. Pet làm ngay trên máy (command `run_command`), không qua AI. Hàng
- * Gần đây nhớ các việc đã giao, bấm là làm lại; ↑↓ trong ô nhập gõ lại câu trước. `/chup` xong thì ảnh hiện ở đây để
- * chép.
- */
+/** Run tasks locally through run_command. Recent items repeat tasks, arrows recall drafts and screenshots can be copied. */
 export function TaskPanel({
   name,
   lang,
@@ -119,61 +120,74 @@ export function TaskPanel({
   lang: Lang;
   active: boolean;
   ready: boolean;
-  /** Chữ điền sẵn vào ô nhập (nút hẹn giờ cạnh pet); `key` mới là điền lại. */
+  /** Changing the key reapplies the timer prefill, even for identical text. */
   filled?: { text: string; key: number } | null;
 }) {
   const m = useMessages();
   const [entries, setEntries] = useState<TaskEntry[]>([]);
-  const [input, setInput] = useState("");
+  const [input, changeInput] = useState('');
+  function setInput(value: string) {
+    changeInput(value);
+    setHighlight(0);
+  }
   const [showAll, setShowAll] = useState(false);
   const screen = useRef(0);
   const [busy, setBusy] = useState(false);
   const [recent, setRecent] = useState(() => loadList(RECENT_KEY));
   const [targets, setTargets] = useState<TaskTargets | null>(null);
   const [highlight, setHighlight] = useState(0);
-  /** Đã bấm Esc đóng bảng gợi ý cho đúng chữ này (hay đang xem lại câu cũ bằng ↑↓). */
+  /** Suppress suggestions for this exact text after Escape or while browsing history. */
   const [dismissed, setDismissed] = useState<string | null>(null);
-  /** Ảnh vừa chép (id), hiện chữ "Đã chép"; `-id` là chép lỗi. */
+  /** A negative screenshot ID indicates a failed copy. */
   const [copied, setCopied] = useState<number | null>(null);
   const history = useRef(loadList(HISTORY_KEY));
-  /** Đang xem câu thứ mấy của `history` bằng ↑↓ (`null`: đang gõ câu mới, giữ ở `draft`). */
+  /** Keep the draft while browsing history. A null index means the user is editing the draft. */
   const browsing = useRef<number | null>(null);
-  const draft = useRef("");
+  const draft = useRef('');
   const targetsAt = useRef(0);
   const nextId = useRef(1);
   const box = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const options = useRef<(HTMLButtonElement | null)[]>([]);
   const argumentHintId = useId();
-  const titleOf = (command: TaskCommand) => m.tasks.commands[command.id as keyof typeof m.tasks.commands]?.title ?? command.id;
-  /** Chữ thêm sau lệnh ("từ khoá", "+ | - | tắt"); lệnh không cần thêm chữ thì rỗng. */
+  const titleOf = useCallback(
+    (command: TaskCommand) => m.tasks.commands[command.id as keyof typeof m.tasks.commands]?.title ?? command.id,
+    [m],
+  );
+  /** Argument hint, empty for commands without arguments. */
   const argsOf = (command: TaskCommand) => {
     const text = m.tasks.commands[command.id as keyof typeof m.tasks.commands];
-    return text && "args" in text ? text.args : "";
+    return text && 'args' in text ? text.args : '';
   };
-  const slash = (command: TaskCommand) => `/${command.names[lang]}`;
+  const slash = useCallback((command: TaskCommand) => `/${command.names[lang]}`, [lang]);
   const argumentSyntax = (command: TaskCommand) => {
     const args = argsOf(command);
-    if (!args || command.arg === "none") return "";
-    return command.arg === "required" ? `<${args}>` : `[${args}]`;
+    if (!args || command.arg === 'none') return '';
+    return command.arg === 'required' ? `<${args}>` : `[${args}]`;
   };
-  const commandSyntax = (command: TaskCommand) => [slash(command), argumentSyntax(command)].filter(Boolean).join(" ");
+  const commandSyntax = (command: TaskCommand) => [slash(command), argumentSyntax(command)].filter(Boolean).join(' ');
   const commandNamed = (typed: string) => TASK_COMMANDS.find((c) => taskNames(c).includes(fold(typed)));
   const bareName = /^\/(\S+)$/.exec(input.trim())?.[1];
   const bareCommand = bareName ? commandNamed(bareName) : undefined;
-  const argumentHint = bareCommand ? argumentSyntax(bareCommand) : "";
-  const argumentRequired = bareCommand?.arg === "required";
+  const argumentHint = bareCommand ? argumentSyntax(bareCommand) : '';
+  const argumentRequired = bareCommand?.arg === 'required';
 
   useEffect(() => {
     if (active) box.current?.focus();
   }, [active]);
 
+  const [lastFill, setLastFill] = useState<typeof filled>(null);
+  if (filled !== lastFill) {
+    setLastFill(filled);
+    if (filled) {
+      setDismissed(null);
+      setInput(filled.text);
+    }
+  }
   useEffect(() => {
     if (!filled) return;
     browsing.current = null;
-    setDismissed(null);
-    setInput(filled.text);
-    // Đặt con trỏ cuối chữ sau khi ô nhập đã có chữ mới.
+    // Wait until React commits the new input value before positioning the caret.
     requestAnimationFrame(() => {
       const el = box.current;
       if (!el) return;
@@ -183,15 +197,15 @@ export function TaskPanel({
   }, [filled]);
 
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" });
+    end.current?.scrollIntoView({ block: 'end' });
   }, [entries, busy]);
 
-  const add = (entry: Omit<TaskEntry, "id">) => setEntries((list) => [...list, { id: nextId.current++, ...entry }]);
+  const add = (entry: Omit<TaskEntry, 'id'>) => setEntries((list) => [...list, { id: nextId.current++, ...entry }]);
 
   useEffect(() => {
     let alive = true;
     const stop = api.onTaskImage((image) => {
-      if (alive) add({ kind: "image", text: image.path, src: image.src });
+      if (alive) add({ kind: 'image', text: image.path, src: image.src });
     });
     return () => {
       alive = false;
@@ -199,7 +213,7 @@ export function TaskPanel({
     };
   }, []);
 
-  /** Danh sách ứng dụng, trang web cho `/app`, `/web`, "mở ...": đọc khi cần, cũ quá thì đọc lại. */
+  /** Refresh cached targets on demand for app, web and natural language commands. */
   const wantTargets = () => {
     if (Date.now() - targetsAt.current < TARGETS_MS) return;
     targetsAt.current = Date.now();
@@ -207,84 +221,89 @@ export function TaskPanel({
       .taskTargets()
       .then((next) => {
         setTargets(next);
-        // Chưa quét xong ứng dụng trên máy: lần gõ sau hỏi lại.
+        // Retry on the next keystroke while the app scan is still running.
         if (!next.ready) targetsAt.current = 0;
       })
-      .catch((e: unknown) => console.warn("Không đọc được danh sách ứng dụng:", errorMessage(e)));
+      .catch((e: unknown) => console.warn('Không đọc được danh sách ứng dụng:', errorMessage(e)));
   };
 
-  /**
-   * Ứng dụng, trang web có một chữ trong tên bắt đầu bằng `query` ("tel": Telegram, không lấy Intel), gõ dài thì chứa
-   * `query` ở đâu cũng được; trùng đầu tên lên trước.
-   */
+  /** Prefer name prefixes, then word prefixes. Allow substring matches for longer queries. */
   const matching = (pool: { name: string; group: string }[], query: string, prefix: (group: string) => string) => {
     const q = fold(query);
     const hit = (name: string) => {
       const f = fold(name);
-      return !q || f.startsWith(q) || f.split(/[^a-z0-9]+/).some((w) => w.startsWith(q)) || (q.length >= 4 && f.includes(q));
+      return (
+        !q || f.startsWith(q) || f.split(/[^a-z0-9]+/).some((w) => w.startsWith(q)) || (q.length >= 4 && f.includes(q))
+      );
     };
     return pool
       .filter((p) => hit(p.name))
       .sort((a, b) => Number(!fold(a.name).startsWith(q)) - Number(!fold(b.name).startsWith(q)))
       .slice(0, MENU_MAX)
-      .map((p): MenuItem => ({ key: `${p.group}:${p.name}`, label: p.name, detail: p.group, run: `${prefix(p.group)}${p.name}` }));
+      .map((p): MenuItem => ({
+        key: `${p.group}:${p.name}`,
+        label: p.name,
+        detail: p.group,
+        run: `${prefix(p.group)}${p.name}`,
+      }));
   };
 
   const menu = useMemo((): { title: string; items: MenuItem[] } | null => {
     if (dismissed === input) return null;
     const apps = (targets?.apps ?? []).map((n) => ({ name: n, group: m.tasks.apps }));
     const sites = (targets?.sites ?? []).map((n) => ({ name: n, group: m.tasks.sites }));
-    const opener = (group: string) => (group === m.tasks.apps ? "/app " : "/web ");
-    // Đang gõ tên lệnh: "/", "/y", "/amlu"; gõ đủ chữ thì thêm ứng dụng, trang web trùng tên ("/tele", "/zal").
+    const opener = (group: string) => (group === m.tasks.apps ? '/app ' : '/web ');
+    // Include app and website matches once a slash query is long enough.
     const naming = /^\/(\S*)$/.exec(input);
     if (naming) {
-      const query = fold(naming[1] ?? "");
+      const query = fold(naming[1] ?? '');
       const commands = TASK_COMMANDS.filter(
         (c) => !query || taskNames(c).some((n) => n.startsWith(query)) || fold(titleOf(c)).includes(query),
       ).map((c): MenuItem => ({ key: c.id, label: slash(c), detail: titleOf(c), command: c }));
       const others = query.length >= MENU_TARGET_QUERY ? matching([...sites, ...apps], query, opener) : [];
       const items = [...commands, ...others];
-      if ("clear".startsWith(query) || "cls".startsWith(query)) {
-        const label = query === "cls" ? "/cls" : "/clear";
-        const clear = { key: "clear", label, detail: m.chat.clearScreen, run: label };
-        if (query.startsWith("cl")) items.unshift(clear);
+      if ('clear'.startsWith(query) || 'cls'.startsWith(query)) {
+        const label = query === 'cls' ? '/cls' : '/clear';
+        const clear = { key: 'clear', label, detail: m.chat.clearScreen, run: label };
+        if (query.startsWith('cl')) items.unshift(clear);
         else items.push(clear);
       }
       return items.length > 0 ? { title: m.tasks.menuHint, items } : null;
     }
-    // Đã có lệnh `/app`, `/web` (hay câu "mở ...", "open ..."): gợi ý ứng dụng, trang web theo chữ gõ sau đó.
+    // Match the text following an explicit or natural language open command.
     const argument = /^\/(\S+)\s+(.*)$/.exec(input);
-    const command = argument && commandNamed(argument[1] ?? "");
+    const command = argument && commandNamed(argument[1] ?? '');
     const natural = /^(mở|mo|open|bật|bat)\s+(.*)$/i.exec(input);
     let items: MenuItem[];
-    if (argument && (command?.id === "app" || command?.id === "web")) {
+    if (argument && (command?.id === 'app' || command?.id === 'web')) {
       const prefix = `/${argument[1]} `;
-      items = matching(command.id === "app" ? apps : sites, argument[2] ?? "", () => prefix);
-    } else if (natural && (natural[2] ?? "").trim().length > 0) {
+      items = matching(command.id === 'app' ? apps : sites, argument[2] ?? '', () => prefix);
+    } else if (natural && (natural[2] ?? '').trim().length > 0) {
       const prefix = `${natural[1]} `;
-      items = matching([...sites, ...apps], natural[2] ?? "", () => prefix);
+      items = matching([...sites, ...apps], natural[2] ?? '', () => prefix);
     } else {
       return null;
     }
     return items.length > 0 ? { title: m.tasks.typeMore, items } : null;
-    // `m`, `lang` đổi thì `titleOf`, `slash` đổi theo.
-  }, [input, targets, dismissed, m, lang]);
+  }, [input, targets, dismissed, m, titleOf, slash]);
 
   useEffect(() => {
-    setHighlight(0);
     const named = /^\/(\S+)/.exec(input);
-    const command = named && commandNamed(named[1] ?? "");
+    const command = named && commandNamed(named[1] ?? '');
     if (
-      (named && (command?.id === "app" || command?.id === "web" || (!command && (named[1] ?? "").length >= MENU_TARGET_QUERY))) ||
+      (named &&
+        (command?.id === 'app' ||
+          command?.id === 'web' ||
+          (!command && (named[1] ?? '').length >= MENU_TARGET_QUERY))) ||
       /^(mở|mo|open|bật|bat)\s+\S/i.test(input)
     ) {
       wantTargets();
     }
   }, [input]);
 
-  // Dòng đang sáng luôn nằm trong khung bảng gợi ý (↑↓ qua dòng bị khuất thì cuộn theo).
+  // Keep the highlighted option visible during keyboard navigation.
   useEffect(() => {
-    options.current[highlight]?.scrollIntoView({ block: "nearest" });
+    options.current[highlight]?.scrollIntoView({ block: 'nearest' });
   }, [highlight, menu]);
 
   const saveRecent = (next: string[]) => {
@@ -295,27 +314,27 @@ export function TaskPanel({
   const clearScreen = () => {
     screen.current++;
     setEntries([]);
-    setInput("");
+    setInput('');
     setShowAll(false);
     setDismissed(null);
     browsing.current = null;
     box.current?.focus();
   };
 
-  /** Giao việc `raw`. `shown`: chữ hiện ở câu của người dùng thay cho lệnh (nút bấm), không lưu vào lịch sử gõ. */
+  /** Button actions can display a friendly label and stay out of the typed history. */
   const run = async (raw: string, shown?: string) => {
     const text = raw.trim().slice(0, MESSAGE_MAX);
     if (isClearCommand(text)) return clearScreen();
     if (!text || busy || !ready) return;
     const started = screen.current;
-    setInput("");
+    setInput('');
     setDismissed(null);
     browsing.current = null;
     if (shown === undefined) {
       history.current = pushFront(history.current, text, HISTORY_MAX);
       saveList(HISTORY_KEY, history.current);
     }
-    add({ kind: "user", text: shown ?? text });
+    add({ kind: 'user', text: shown ?? text });
     setBusy(true);
     try {
       const outcome = await api.runCommand(text);
@@ -323,16 +342,16 @@ export function TaskPanel({
       if (started !== screen.current) return;
       if (outcome.handled) {
         add({
-          kind: "pet",
+          kind: 'pet',
           text: outcome.reply,
           ...(outcome.choices.length > 0 ? { choices: outcome.choices } : {}),
           ...(outcome.options.length > 0 ? { options: outcome.options } : {}),
         });
       } else {
-        add({ kind: "pet", text: m.tasks.notUnderstood, suggest: suggestFor(text, lang, titleOf) });
+        add({ kind: 'pet', text: m.tasks.notUnderstood, suggest: suggestFor(text, lang, titleOf) });
       }
     } catch (e) {
-      if (started === screen.current) add({ kind: "note", text: errorMessage(e) });
+      if (started === screen.current) add({ kind: 'note', text: errorMessage(e) });
     } finally {
       setBusy(false);
       if (started === screen.current) box.current?.focus();
@@ -352,12 +371,12 @@ export function TaskPanel({
   };
 
   const selectCommand = (command: TaskCommand) => {
-    if (command.arg === "none") void run(slash(command));
+    if (command.arg === 'none') void run(slash(command));
     else fillDraft(`${slash(command)} `);
   };
 
   const pick = (item: MenuItem) => {
-    if ("command" in item) selectCommand(item.command);
+    if ('command' in item) selectCommand(item.command);
     else void run(item.run);
   };
 
@@ -369,16 +388,16 @@ export function TaskPanel({
     void run(input);
   };
 
-  /** ↑ (`step` 1) lùi về câu đã gõ trước, ↓ tới câu sau; qua câu mới nhất thì trả lại câu đang gõ dở. */
+  /** Recall an older or newer entry and restore the draft past the newest entry. */
   const recall = (step: 1 | -1) => {
     const list = history.current;
     const at = browsing.current;
     const next = (at ?? -1) + step;
     if (next >= list.length || (at === null && step < 0)) return false;
     if (at === null) draft.current = input;
-    const text = next < 0 ? draft.current : (list[next] ?? "");
+    const text = next < 0 ? draft.current : (list[next] ?? '');
     browsing.current = next < 0 ? null : next;
-    // Câu cũ có thể là "/app zalo": không bật bảng gợi ý lúc đang lật.
+    // Keep suggestions closed while browsing old commands.
     setDismissed(next < 0 ? null : text);
     setInput(text);
     return true;
@@ -387,8 +406,8 @@ export function TaskPanel({
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.nativeEvent.isComposing) return;
     const items = menu?.items ?? [];
-    const arrow = event.key === "ArrowUp" ? 1 : event.key === "ArrowDown" ? -1 : 0;
-    if (arrow !== 0 && !input.includes("\n") && (browsing.current !== null || items.length === 0)) {
+    const arrow = event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : 0;
+    if (arrow !== 0 && !input.includes('\n') && (browsing.current !== null || items.length === 0)) {
       if (recall(arrow)) event.preventDefault();
       return;
     }
@@ -397,21 +416,21 @@ export function TaskPanel({
       setHighlight((h) => (h - arrow + items.length) % items.length);
       return;
     }
-    if (items.length > 0 && event.key === "Escape") {
+    if (items.length > 0 && event.key === 'Escape') {
       event.preventDefault();
       setDismissed(input);
       return;
     }
-    if ((event.key === "Enter" && !event.shiftKey) || (event.key === "Tab" && items.length > 0)) {
+    if ((event.key === 'Enter' && !event.shiftKey) || (event.key === 'Tab' && items.length > 0)) {
       event.preventDefault();
       const item = items[Math.min(highlight, items.length - 1)];
-      // Đã gõ đủ tên lệnh không bắt buộc thêm chữ ("/vol", "/nhac"): Enter là làm luôn.
-      if (event.key === "Enter" && highlight === 0 && bareCommand && !argumentRequired) {
+      // Enter runs a complete command when arguments are optional.
+      if (event.key === 'Enter' && highlight === 0 && bareCommand && !argumentRequired) {
         submitInput();
         return;
       }
-      // Bảng lệnh đang mở thì Enter chọn dòng đang sáng; bảng ứng dụng thì chọn nếu đã dò bằng mũi tên hoặc Tab.
-      if (item && (event.key === "Tab" || (input.startsWith("/") && !/\s/.test(input)) || highlight > 0)) {
+      // Enter accepts a highlighted command. Target suggestions require explicit selection with arrows or Tab.
+      if (item && (event.key === 'Tab' || (input.startsWith('/') && !/\s/.test(input)) || highlight > 0)) {
         pick(item);
       } else {
         submitInput();
@@ -422,10 +441,10 @@ export function TaskPanel({
   const copyImage = async (entry: TaskEntry) => {
     if (!entry.src) return;
     try {
-      await navigator.clipboard.write([new ClipboardItem({ "image/png": pngBlob(entry.src) })]);
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob(entry.src) })]);
       setCopied(entry.id);
     } catch (e) {
-      console.warn("Không chép được ảnh:", errorMessage(e));
+      console.warn('Không chép được ảnh:', errorMessage(e));
       setCopied(-entry.id);
     }
     window.setTimeout(() => setCopied((shown) => (Math.abs(shown ?? 0) === entry.id ? null : shown)), COPIED_MS);
@@ -439,7 +458,13 @@ export function TaskPanel({
           <div className="recent__list" onWheel={scrollSideways}>
             {recent.map((text) => (
               <span key={text} className="recent__item">
-                <button type="button" className="recent__run" disabled={busy || !ready} title={text} onClick={() => void run(text)}>
+                <button
+                  type="button"
+                  className="recent__run"
+                  disabled={busy || !ready}
+                  title={text}
+                  onClick={() => void run(text)}
+                >
                   {text}
                 </button>
                 <button
@@ -485,7 +510,7 @@ export function TaskPanel({
                     type="button"
                     className="tasks__command"
                     title={commandSyntax(command)}
-                    disabled={command.arg === "none" && (busy || !ready)}
+                    disabled={command.arg === 'none' && (busy || !ready)}
                     onClick={() => selectCommand(command)}
                   >
                     <span>{titleOf(command)}</span>
@@ -497,18 +522,23 @@ export function TaskPanel({
           </div>
         )}
         {entries.map((entry) =>
-          entry.kind === "note" ? (
+          entry.kind === 'note' ? (
             <p key={entry.id} className="note">
               {entry.text}
             </p>
-          ) : entry.kind === "user" ? (
+          ) : entry.kind === 'user' ? (
             <div key={entry.id} className="msg msg--user">
               {entry.text}
             </div>
-          ) : entry.kind === "image" ? (
+          ) : entry.kind === 'image' ? (
             <div key={entry.id} className="msg msg--pet shot">
               <span className="msg__name">{name}</span>
-              <button type="button" className="shot__image" title={m.tasks.copyImage} onClick={() => void copyImage(entry)}>
+              <button
+                type="button"
+                className="shot__image"
+                title={m.tasks.copyImage}
+                onClick={() => void copyImage(entry)}
+              >
                 <img src={entry.src} alt={entry.text} />
               </button>
               <div className="shot__actions">
@@ -519,7 +549,9 @@ export function TaskPanel({
                   type="button"
                   className="chip chip--small"
                   title={entry.text}
-                  onClick={() => api.openScreenshots().catch((e: unknown) => add({ kind: "note", text: errorMessage(e) }))}
+                  onClick={() =>
+                    api.openScreenshots().catch((e: unknown) => add({ kind: 'note', text: errorMessage(e) }))
+                  }
                 >
                   {m.tasks.openFolder}
                 </button>
@@ -551,12 +583,15 @@ export function TaskPanel({
                   disabled={busy || !ready}
                   cancelLabel={m.tasks.cancel}
                   onPick={(option, rows) => {
-                    // Huỷ hết thì gạch cả danh sách.
+                    // Cancel all removes every reminder row.
                     const done = option.clock ? [option.command] : [option.command, ...rows.map((r) => r.command)];
                     setEntries((list) =>
                       list.map((e) => (e.id === entry.id ? { ...e, used: [...(e.used ?? []), ...done] } : e)),
                     );
-                    void run(option.command, option.clock ? `${m.tasks.cancel}: ${option.clock} · ${option.label}` : option.label);
+                    void run(
+                      option.command,
+                      option.clock ? `${m.tasks.cancel}: ${option.clock} · ${option.label}` : option.label,
+                    );
                   }}
                 />
               )}
@@ -568,7 +603,7 @@ export function TaskPanel({
                       type="button"
                       className="chip chip--small tasks__suggest-command"
                       title={commandSyntax(command)}
-                      disabled={command.arg === "none" && (busy || !ready)}
+                      disabled={command.arg === 'none' && (busy || !ready)}
                       onClick={() => selectCommand(command)}
                     >
                       {titleOf(command)}
@@ -600,7 +635,7 @@ export function TaskPanel({
                     type="button"
                     role="option"
                     aria-selected={i === highlight}
-                    className={i === highlight ? "tasks__option tasks__option--active" : "tasks__option"}
+                    className={i === highlight ? 'tasks__option tasks__option--active' : 'tasks__option'}
                     onMouseEnter={() => setHighlight(i)}
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => pick(item)}
@@ -650,10 +685,7 @@ export function TaskPanel({
   );
 }
 
-/**
- * Nút kèm câu trả lời của pet. Hàng có giờ (danh sách hẹn `/hen`) là một bảng: giờ đậm, lời nhắc, còn bao lâu, nút ✕;
- * nút khác ("Huỷ hết", khi còn từ hai hẹn) nằm dưới bảng. Hẹn đã huỷ thì bỏ khỏi bảng.
- */
+/** Show times, reminders, countdowns and cancel buttons in a table. Hide cancelled rows. */
 function OptionList({
   options,
   used,
@@ -669,7 +701,7 @@ function OptionList({
 }) {
   const all = options.filter((o) => o.clock);
   const rows = all.filter((r) => !used.includes(r.command));
-  // Nút khác ("Huỷ hết") chỉ hiện khi còn từ hai hẹn; danh sách không phải hẹn thì luôn hiện.
+  // Only offer bulk cancellation for multiple reminders. Always show unrelated actions.
   const others = options.filter((o) => !o.clock && !used.includes(o.command) && (all.length === 0 || rows.length > 1));
   if (rows.length === 0 && others.length === 0) return null;
   return (

@@ -4,7 +4,7 @@
 
 /** Ảnh dải frame của animation `animation`; `def.v` (mã phiên bản trong pets.json) để trình duyệt lấy ảnh mới sau
  * mỗi lần deploy. */
-export const petUrl = (def, animation) => `/pets/${def.id}/${animation}.webp${def.v ? `?v=${def.v}` : ""}`;
+export const petUrl = (def, animation) => `/pets/${def.id}/${animation}.webp${def.v ? `?v=${def.v}` : ''}`;
 
 /**
  * Style cho dải frame chạy bằng CSS (lớp .sprite--strip: thẻ nhân vật, con ngủ ở chân trang): ảnh của animation
@@ -31,7 +31,7 @@ export class Sprite {
     this.scale = scale;
     this.width = def.frame.width * scale;
     this.height = def.frame.height * scale;
-    this.el = document.createElement("div");
+    this.el = document.createElement('div');
     this.el.className = `sprite ${className}`;
     this.el.style.width = `${this.width}px`;
     this.el.style.height = `${this.height}px`;
@@ -44,7 +44,7 @@ export class Sprite {
 
   /** Chạy animation `name` từ lúc `now` (ms); đang chạy đúng animation đó thì để yên, trừ khi `restart`. */
   play(name, now, restart = false) {
-    if (!this.def.animations[name]) name = "idle";
+    if (!this.def.animations[name]) name = 'idle';
     if (name === this.animation && !restart) return;
     const a = this.def.animations[name];
     this.animation = name;
@@ -75,7 +75,7 @@ export class Sprite {
     const { anchor } = this.def;
     const left = x - anchor.x * this.scale;
     const top = y - anchor.y * this.scale;
-    const turn = tilt ? ` rotate(${tilt}deg)` : "";
+    const turn = tilt ? ` rotate(${tilt}deg)` : '';
     this.el.style.transform = `translate(${left}px, ${top}px) scaleX(${dir})${turn}`;
   }
 
@@ -104,8 +104,8 @@ export class Bubble {
 
   say(text, now, seconds = 3.2) {
     if (!this.el) {
-      this.el = document.createElement("div");
-      this.el.className = "bubble";
+      this.el = document.createElement('div');
+      this.el.className = 'bubble';
       this.layer.append(this.el);
     }
     this.el.textContent = text;
@@ -130,7 +130,7 @@ export class Bubble {
     // Pet ở sát mép trên: bubble không thò ra khỏi cảnh.
     const top = Math.max(4, headY - h - 10);
     this.el.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
-    this.el.style.setProperty("--tail", `${Math.min(Math.max(12, headX - left), w - 12)}px`);
+    this.el.style.setProperty('--tail', `${Math.min(Math.max(12, headX - left), w - 12)}px`);
   }
 
   remove() {

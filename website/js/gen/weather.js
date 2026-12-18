@@ -5,7 +5,7 @@
  */
 const FAST_FPS = 12;
 const SLOW_FPS = 8;
-const FAST_SKIES = new Set(["rain", "storm", "snow", "petals"]);
+const FAST_SKIES = new Set(['rain', 'storm', 'snow', 'petals']);
 /**
  * Vùng có thời tiết quanh pet, theo thân thật của con đó (`PetView.body`, không theo khung ảnh): rộng gấp
  * chừng này lần cạnh lớn của thân, phía trên đầu chừa chừng này lần (cho mây, sao). Mép dưới là mặt đất,
@@ -23,26 +23,26 @@ const METEOR_MS = 900;
  * thời gian sống [min, max] (giây, hạt lấp lánh).
  */
 const KINDS = {
-    rain: { motion: "fall", zone: "all", count: 16, speed: [380, 460], size: [7, 10] },
-    storm: { motion: "fall", zone: "all", count: 24, speed: [460, 560], size: [8, 12] },
-    snow: { motion: "fall", zone: "all", count: 16, speed: [22, 42], size: [1.5, 3.5] },
-    petals: { motion: "fall", zone: "all", count: 7, speed: [22, 38], size: [3, 5] },
-    fog: { motion: "drift", zone: "feet", count: 14, speed: [8, 18], size: [8, 18] },
-    cloudy: { motion: "drift", zone: "sky", count: 3, speed: [5, 9], size: [0, 0] },
-    sunny: { motion: "twinkle", zone: "around", count: 7, speed: [0, 0], size: [2, 4], life: [1.2, 2.2] },
-    clear: { motion: "twinkle", zone: "sky", count: 8, speed: [0, 0], size: [1, 3], life: [2.5, 4.5] },
+    rain: { motion: 'fall', zone: 'all', count: 16, speed: [380, 460], size: [7, 10] },
+    storm: { motion: 'fall', zone: 'all', count: 24, speed: [460, 560], size: [8, 12] },
+    snow: { motion: 'fall', zone: 'all', count: 16, speed: [22, 42], size: [1.5, 3.5] },
+    petals: { motion: 'fall', zone: 'all', count: 7, speed: [22, 38], size: [3, 5] },
+    fog: { motion: 'drift', zone: 'feet', count: 14, speed: [8, 18], size: [8, 18] },
+    cloudy: { motion: 'drift', zone: 'sky', count: 3, speed: [5, 9], size: [0, 0] },
+    sunny: { motion: 'twinkle', zone: 'around', count: 7, speed: [0, 0], size: [2, 4], life: [1.2, 2.2] },
+    clear: { motion: 'twinkle', zone: 'sky', count: 8, speed: [0, 0], size: [1, 3], life: [2.5, 4.5] },
 };
 /** Gió thổi mưa xiên: đi xuống 1 px thì sang phải chừng này px. */
 const WIND = { rain: 0.08, storm: 0.28 };
-const PETAL_COLORS = ["#ffb7d0", "#ff9ec2", "#ffd1e0"];
+const PETAL_COLORS = ['#ffb7d0', '#ff9ec2', '#ffd1e0'];
 /** Mây pixel: `X` thân, `S` bóng phía dưới, chấm là trong suốt; vẽ thêm viền quanh. */
 const CLOUD_SHAPES = [
-    ["....XXX.....", "..XXXXXXX.X.", ".XXXXXXXXXXX", "XXXXXXXXXXXX", ".SSSSSSSSSS."],
-    ["...XX..XXX....", "..XXXXXXXXXX..", ".XXXXXXXXXXXX.", "XXXXXXXXXXXXXX", ".SSSSSSSSSSSS."],
-    ["..XXX....", ".XXXXXXX.", "XXXXXXXXX", ".SSSSSSS."],
+    ['....XXX.....', '..XXXXXXX.X.', '.XXXXXXXXXXX', 'XXXXXXXXXXXX', '.SSSSSSSSSS.'],
+    ['...XX..XXX....', '..XXXXXXXXXX..', '.XXXXXXXXXXXX.', 'XXXXXXXXXXXXXX', '.SSSSSSSSSSSS.'],
+    ['..XXX....', '.XXXXXXX.', 'XXXXXXXXX', '.SSSSSSS.'],
 ];
-const CLOUD_COLORS = { X: "#f4f7fd", S: "#c3cfe6" };
-const CLOUD_EDGE = "#7b8db3";
+const CLOUD_COLORS = { X: '#f4f7fd', S: '#c3cfe6' };
+const CLOUD_EDGE = '#7b8db3';
 /** Mỗi ô pixel của mây to bằng chừng này phần cạnh lớn của thân pet (ít nhất 2 px). */
 const CLOUD_CELL = 1 / 32;
 /** Tia nắng xiên từ trên trái xuống: đi xuống 1 px thì sang phải chừng này px. */
@@ -67,16 +67,16 @@ let vaporSprite = null;
 function softPuff() {
     if (vaporSprite)
         return vaporSprite;
-    const canvas = document.createElement("canvas");
+    const canvas = document.createElement('canvas');
     canvas.width = 64;
     canvas.height = 64;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext('2d');
     if (ctx) {
         const glow = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
         // Giữa trắng, mép hơi xám xanh để thấy được cả trên nền sáng.
-        glow.addColorStop(0, "rgba(240, 244, 251, 1)");
-        glow.addColorStop(0.45, "rgba(212, 222, 238, 0.65)");
-        glow.addColorStop(1, "rgba(200, 212, 232, 0)");
+        glow.addColorStop(0, 'rgba(240, 244, 251, 1)');
+        glow.addColorStop(0.45, 'rgba(212, 222, 238, 0.65)');
+        glow.addColorStop(1, 'rgba(200, 212, 232, 0)');
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, 64, 64);
     }
@@ -126,11 +126,11 @@ export class WeatherEffect {
         this.shown = false;
         /** Mây pixel đã vẽ sẵn theo hình và cỡ ô. */
         this.clouds = new Map();
-        this.element = document.createElement("canvas");
-        this.element.className = "weather";
-        const ctx = this.element.getContext("2d");
+        this.element = document.createElement('canvas');
+        this.element.className = 'weather';
+        const ctx = this.element.getContext('2d');
         if (!ctx)
-            throw new Error("Không tạo được canvas thời tiết.");
+            throw new Error('Không tạo được canvas thời tiết.');
         this.ctx = ctx;
         this.element.hidden = true;
     }
@@ -142,7 +142,7 @@ export class WeatherEffect {
     get frameMs() {
         if (!this.shown)
             return Number.POSITIVE_INFINITY;
-        const fast = (this.sky !== null && FAST_SKIES.has(this.sky)) || this.warmth === "cold";
+        const fast = (this.sky !== null && FAST_SKIES.has(this.sky)) || this.warmth === 'cold';
         return 1000 / (fast ? FAST_FPS : SLOW_FPS);
     }
     /** Đổi thời tiết; `null` là tắt hiệu ứng. */
@@ -219,11 +219,11 @@ export class WeatherEffect {
     zone(zone) {
         const head = this.headTop;
         switch (zone) {
-            case "feet":
+            case 'feet':
                 return [this.height - this.bodyHeight * 0.5, this.height - 2];
-            case "sky":
+            case 'sky':
                 return [head * 0.06, head * 0.8];
-            case "around":
+            case 'around':
                 return [head * 0.6, this.height - 4];
             default:
                 return [0, this.height];
@@ -240,28 +240,28 @@ export class WeatherEffect {
             x: Math.random() * this.width,
             y: 0,
             speed: s0 + Math.random() * (s1 - s0),
-            size: sky === "cloudy" ? Math.max(2, Math.round(this.unit * CLOUD_CELL)) : z0 + Math.random() * (z1 - z0),
+            size: sky === 'cloudy' ? Math.max(2, Math.round(this.unit * CLOUD_CELL)) : z0 + Math.random() * (z1 - z0),
             phase: Math.random() * Math.PI * 2,
             age: anywhere ? Math.random() * life : 0,
             life,
         };
         const [top, bottom] = this.zone(kind.zone);
         // Mây nằm hẳn trên đầu, không đè xuống đầu pet.
-        const lowest = sky === "cloudy" ? Math.max(top, this.headTop - this.driftSize(sky, p).height - 2) : bottom;
+        const lowest = sky === 'cloudy' ? Math.max(top, this.headTop - this.driftSize(sky, p).height - 2) : bottom;
         p.y = top + Math.random() * (lowest - top);
-        if (kind.motion === "fall") {
+        if (kind.motion === 'fall') {
             if (!anywhere)
                 p.y = -Math.random() * 20;
             // Mưa xiên: hạt bắt đầu lệch sang trái để rơi xiên vào vùng vẽ.
             p.x -= (WIND[sky] ?? 0) * this.height * Math.random();
         }
-        if (kind.motion === "drift" && !anywhere)
+        if (kind.motion === 'drift' && !anywhere)
             p.x = -this.driftSize(sky, p).width - Math.random() * 20;
         return p;
     }
     /** Cỡ của hạt trôi ngang: đám mây thì theo hình mây, vệt sương thì dài `size`. */
     driftSize(sky, p) {
-        if (sky !== "cloudy")
+        if (sky !== 'cloudy')
             return { width: p.size, height: 2 };
         const rows = CLOUD_SHAPES[Math.floor(p.phase) % CLOUD_SHAPES.length];
         return { width: (rows[0].length + 2) * p.size, height: (rows.length + 2) * p.size };
@@ -272,10 +272,10 @@ export class WeatherEffect {
             const kind = KINDS[sky];
             while (this.particles.length < kind.count)
                 this.particles.push(this.spawn(sky, true));
-            const sway = sky === "snow" ? 10 : sky === "petals" ? 18 : 0;
+            const sway = sky === 'snow' ? 10 : sky === 'petals' ? 18 : 0;
             const wind = WIND[sky] ?? 0;
             for (const p of this.particles) {
-                if (kind.motion === "fall") {
+                if (kind.motion === 'fall') {
                     p.y += p.speed * dt;
                     p.x += p.speed * wind * dt;
                     if (sway)
@@ -283,11 +283,11 @@ export class WeatherEffect {
                     // Chạm mặt đất thì hết (mưa thì bắn lên vài giọt), rơi lại từ trên.
                     if (p.y >= this.height) {
                         if (wind > 0 && this.fade(p.x, this.height) > 0.2)
-                            this.splash(p.x, sky === "storm" ? 3 : 2);
+                            this.splash(p.x, sky === 'storm' ? 3 : 2);
                         Object.assign(p, this.spawn(sky, false));
                     }
                 }
-                else if (kind.motion === "drift") {
+                else if (kind.motion === 'drift') {
                     p.x += p.speed * dt;
                     // Trôi hết sang mép phải thì hiện lại bên trái.
                     if (p.x >= this.width)
@@ -306,7 +306,7 @@ export class WeatherEffect {
                 s.vy += SPLASH_GRAVITY * dt;
             }
             this.splashes = this.splashes.filter((s) => s.y < this.height);
-            if (sky === "clear") {
+            if (sky === 'clear') {
                 if (this.meteorNext === 0)
                     this.meteorNext = now + between(METEOR_GAP);
                 else if (now >= this.meteorNext) {
@@ -320,7 +320,7 @@ export class WeatherEffect {
                 }
             }
         }
-        if (this.warmth === "hot") {
+        if (this.warmth === 'hot') {
             while (this.heat.length < HEAT.count)
                 this.heat.push(this.spawnHeat(true));
             for (const p of this.heat) {
@@ -330,14 +330,19 @@ export class WeatherEffect {
                     Object.assign(p, this.spawnHeat(false));
             }
         }
-        if (this.warmth === "cold")
+        if (this.warmth === 'cold')
             this.breathe(dt, now, mouth, effort);
     }
     /** Giọt mưa chạm đất ở `x`: bắn lên `count` giọt nhỏ rồi rơi lại. */
     splash(x, count) {
         for (let i = 0; i < count; i++) {
             const side = i % 2 === 0 ? -1 : 1;
-            this.splashes.push({ x, y: this.height - 1, vx: side * (15 + Math.random() * 25), vy: -(45 + Math.random() * 40) });
+            this.splashes.push({
+                x,
+                y: this.height - 1,
+                vx: side * (15 + Math.random() * 25),
+                vy: -(45 + Math.random() * 40),
+            });
         }
     }
     /**
@@ -418,9 +423,9 @@ export class WeatherEffect {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, this.width, this.height);
         const sky = this.sky;
-        if (sky === "sunny")
+        if (sky === 'sunny')
             this.drawRays(now);
-        if (sky === "clear")
+        if (sky === 'clear')
             this.drawMeteor(now);
         if (sky)
             for (const p of this.particles)
@@ -432,23 +437,23 @@ export class WeatherEffect {
             ctx.fillStyle = `rgba(110, 160, 235, ${alpha})`;
             ctx.fillRect(Math.round(s.x), Math.round(s.y), 1.5, 1.5);
         }
-        if (sky === "storm" && now < this.flashUntil) {
+        if (sky === 'storm' && now < this.flashUntil) {
             const left = (this.flashUntil - now) / FLASH_MS;
             const cy = this.height - this.bodyHeight * 0.5;
             const glow = ctx.createRadialGradient(this.width / 2, cy, 0, this.width / 2, cy, this.width / 2);
             glow.addColorStop(0, `rgba(255, 255, 235, ${0.55 * left})`);
-            glow.addColorStop(1, "rgba(255, 255, 235, 0)");
+            glow.addColorStop(1, 'rgba(255, 255, 235, 0)');
             ctx.fillStyle = glow;
             ctx.fillRect(0, 0, this.width, this.height);
         }
-        if (this.warmth === "hot")
+        if (this.warmth === 'hot')
             this.drawHeat(now);
-        if (this.warmth === "cold")
+        if (this.warmth === 'cold')
             this.drawVapor();
     }
     drawParticle(sky, p, now) {
         const { ctx } = this;
-        const alpha = this.fade(p.x, p.y, sky !== "cloudy" && sky !== "clear");
+        const alpha = this.fade(p.x, p.y, sky !== 'cloudy' && sky !== 'clear');
         if (alpha <= 0.02)
             return;
         const x = Math.round(p.x);
@@ -458,8 +463,8 @@ export class WeatherEffect {
         if (room <= 0)
             return;
         switch (sky) {
-            case "rain":
-            case "storm": {
+            case 'rain':
+            case 'storm': {
                 // Xanh vừa phải để thấy được trên cả hình nền sáng lẫn tối; xiên theo gió, đuôi ở phía trên.
                 const length = Math.min(p.size, room);
                 const slant = (WIND[sky] ?? 0) * length;
@@ -471,11 +476,11 @@ export class WeatherEffect {
                 ctx.stroke();
                 break;
             }
-            case "snow":
+            case 'snow':
                 ctx.fillStyle = `rgba(255, 255, 255, ${0.9 * alpha})`;
                 ctx.fillRect(x, y, Math.round(p.size), Math.min(Math.round(p.size), room));
                 break;
-            case "petals": {
+            case 'petals': {
                 // Cánh hoa lật qua lật lại khi rơi: bề ngang co giãn.
                 const turn = 0.3 + 0.7 * Math.abs(Math.cos(now / 280 + p.phase * 3));
                 ctx.globalAlpha = alpha;
@@ -484,14 +489,14 @@ export class WeatherEffect {
                 ctx.globalAlpha = 1;
                 break;
             }
-            case "fog": {
+            case 'fog': {
                 // Vệt sương hơi nhấp nhô.
                 const bob = Math.round(Math.sin(now / 900 + p.phase) * 1.5);
                 ctx.fillStyle = `rgba(200, 210, 228, ${0.8 * alpha})`;
                 ctx.fillRect(x, y + bob, Math.round(p.size), Math.min(2, room));
                 break;
             }
-            case "cloudy": {
+            case 'cloudy': {
                 const cloud = this.cloud(Math.floor(p.phase) % CLOUD_SHAPES.length, p.size);
                 const { width, height } = this.driftSize(sky, p);
                 const bob = Math.round(Math.sin(now / 1500 + p.phase));
@@ -500,13 +505,15 @@ export class WeatherEffect {
                 ctx.globalAlpha = 1;
                 break;
             }
-            case "sunny":
-            case "clear": {
+            case 'sunny':
+            case 'clear': {
                 // Lấp lánh: tia dài ra rồi ngắn lại, sáng lên rồi tắt.
                 const glow = Math.sin((p.age / p.life) * Math.PI);
                 const arm = Math.round(p.size * glow);
                 ctx.fillStyle =
-                    sky === "sunny" ? `rgba(255, 196, 70, ${alpha * glow})` : `rgba(255, 244, 196, ${alpha * (0.35 + 0.65 * glow)})`;
+                    sky === 'sunny'
+                        ? `rgba(255, 196, 70, ${alpha * glow})`
+                        : `rgba(255, 244, 196, ${alpha * (0.35 + 0.65 * glow)})`;
                 ctx.fillRect(x - arm, y, 2 * arm + 1, 1);
                 ctx.fillRect(x, y - arm, 1, 2 * arm + 1);
                 break;
@@ -524,12 +531,12 @@ export class WeatherEffect {
             const pulse = 0.5 + 0.5 * Math.sin(now / 1800 + i * 2.1);
             const alpha = 0.12 + 0.16 * pulse;
             const ray = ctx.createLinearGradient(x0, 0, x1, this.height);
-            ray.addColorStop(0, "rgba(255, 206, 96, 0)");
+            ray.addColorStop(0, 'rgba(255, 206, 96, 0)');
             ray.addColorStop(0.45, `rgba(255, 206, 96, ${alpha})`);
-            ray.addColorStop(1, "rgba(255, 206, 96, 0)");
+            ray.addColorStop(1, 'rgba(255, 206, 96, 0)');
             ctx.strokeStyle = ray;
             ctx.lineWidth = 3 + i;
-            ctx.lineCap = "round";
+            ctx.lineCap = 'round';
             ctx.beginPath();
             ctx.moveTo(x0, 0);
             ctx.lineTo(x1, this.height);
@@ -551,11 +558,11 @@ export class WeatherEffect {
         const ty = head.y - tail * 0.5;
         const alpha = Math.sin(t * Math.PI);
         const trail = ctx.createLinearGradient(tx, ty, head.x, head.y);
-        trail.addColorStop(0, "rgba(255, 244, 196, 0)");
+        trail.addColorStop(0, 'rgba(255, 244, 196, 0)');
         trail.addColorStop(1, `rgba(255, 248, 220, ${0.9 * alpha})`);
         ctx.strokeStyle = trail;
         ctx.lineWidth = 1.5;
-        ctx.lineCap = "round";
+        ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(tx, ty);
         ctx.lineTo(head.x, head.y);
@@ -565,8 +572,8 @@ export class WeatherEffect {
     drawHeat(now) {
         const { ctx } = this;
         ctx.lineWidth = 2;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
         const rise = this.height - this.headTop;
         for (const p of this.heat) {
             const left = Math.min(1, (p.y - this.headTop) / (rise * 0.5));
@@ -612,10 +619,10 @@ export class WeatherEffect {
         if (cached)
             return cached;
         const rows = CLOUD_SHAPES[shape];
-        const canvas = document.createElement("canvas");
+        const canvas = document.createElement('canvas');
         canvas.width = Math.round((rows[0].length + 2) * cell * dpr);
         canvas.height = Math.round((rows.length + 2) * cell * dpr);
-        const ctx = canvas.getContext("2d");
+        const ctx = canvas.getContext('2d');
         if (ctx) {
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             const cells = [];
@@ -627,7 +634,12 @@ export class WeatherEffect {
             // Viền: tô các ô sát bên mỗi ô có hình, rồi tô thân mây đè lên.
             ctx.fillStyle = CLOUD_EDGE;
             for (const [c, r] of cells) {
-                for (const [dc, dr] of [[-1, 0], [1, 0], [0, -1], [0, 1]])
+                for (const [dc, dr] of [
+                    [-1, 0],
+                    [1, 0],
+                    [0, -1],
+                    [0, 1],
+                ])
                     ctx.fillRect((c + dc) * cell, (r + dr) * cell, cell, cell);
             }
             for (const [c, r, color] of cells) {

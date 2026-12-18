@@ -13,7 +13,11 @@ pub struct FixedStep {
 
 impl FixedStep {
     pub fn new(dt: f64, max_steps: u32) -> Self {
-        Self { dt, max_steps, accumulated: 0.0 }
+        Self {
+            dt,
+            max_steps,
+            accumulated: 0.0,
+        }
     }
 
     /// Cộng thêm thời gian đã trôi (giây), trả về số bước cần chạy.
@@ -58,9 +62,10 @@ impl StepBlend {
     /// sang màn hình khác, cửa sổ đang đứng bị kéo lúc tạm dừng) thì vẽ ngay chỗ mới, không trượt từ chỗ cũ tới.
     pub fn at(&self, uid: u32, at: Point, alpha: f64) -> Point {
         match self.moves.iter().find(|(id, ..)| *id == uid) {
-            Some((_, from, to)) if *to == at => {
-                Point { x: from.x + (to.x - from.x) * alpha, y: from.y + (to.y - from.y) * alpha }
-            }
+            Some((_, from, to)) if *to == at => Point {
+                x: from.x + (to.x - from.x) * alpha,
+                y: from.y + (to.y - from.y) * alpha,
+            },
             _ => at,
         }
     }
@@ -107,7 +112,10 @@ mod tests {
     #[test]
     fn ve_giua_hai_buoc_theo_alpha() {
         let mut blend = StepBlend::default();
-        blend.record(&[(1, p(0.0, 100.0)), (2, p(500.0, 100.0))], &[(1, p(50.0, 80.0)), (2, p(400.0, 100.0))]);
+        blend.record(
+            &[(1, p(0.0, 100.0)), (2, p(500.0, 100.0))],
+            &[(1, p(50.0, 80.0)), (2, p(400.0, 100.0))],
+        );
         assert_eq!(blend.at(1, p(50.0, 80.0), 0.0), p(0.0, 100.0));
         assert_eq!(blend.at(1, p(50.0, 80.0), 0.5), p(25.0, 90.0));
         assert_eq!(blend.at(1, p(50.0, 80.0), 1.0), p(50.0, 80.0));

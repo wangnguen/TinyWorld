@@ -23,7 +23,14 @@ pub enum Mutation {
 }
 
 impl Mutation {
-    pub const ALL: [Self; 6] = [Self::Mist, Self::Rainbow, Self::Meteor, Self::Aurora, Self::Bubbles, Self::Gold];
+    pub const ALL: [Self; 6] = [
+        Self::Mist,
+        Self::Rainbow,
+        Self::Meteor,
+        Self::Aurora,
+        Self::Bubbles,
+        Self::Gold,
+    ];
 
     /// Tên như trong bảng cá và file chữ ("mist").
     pub fn key(self) -> &'static str {

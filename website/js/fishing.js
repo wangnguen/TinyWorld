@@ -2,9 +2,9 @@
 // cần, phao là ảnh động vẽ bằng đúng code của overlay (scripts/render-ponds.mjs, /img/fishing/), cần chồng lên ao;
 // pet là sprite của app ở dáng ngồi (`perch`) như lúc câu. Ngày đêm theo phút của đồng hồ như ao trong app
 // (native/src/sim/fishing.rs, `pond_light`): ảnh ban đêm phủ lên ảnh ban ngày, đậm dần khi trời tối.
-import { Sprite, preload } from "./sprite.js";
+import { preload, Sprite } from './sprite.js';
 
-const BASE = "/img/fishing";
+const BASE = '/img/fishing';
 /** Pet 96 CSS px như cỡ mặc định trong app, trong cảnh rộng đúng cỡ ảnh (1 px ảnh = 1 px overlay ở 100%). */
 const PET_SCALE = 0.5;
 /** Cảnh phóng to tối đa chừng này lần. */
@@ -25,34 +25,34 @@ export function pondLight(minute) {
 
 export class FishingDemo {
   /** `version`: "?v=..." gắn vào link ảnh (mã phiên bản của bộ ảnh câu cá), rỗng nếu không có. */
-  constructor(root, def, info, text = {}, version = "") {
+  constructor(root, def, info, text = {}, version = '') {
     this.info = info;
     this.text = text;
     this.version = version;
-    this.stage = root.querySelector("[data-fish-stage]");
-    this.scene = root.querySelector("[data-fish-scene]");
+    this.stage = root.querySelector('[data-fish-stage]');
+    this.scene = root.querySelector('[data-fish-scene]');
     this.layers = {
-      pond: root.querySelector("[data-fish-pond]"),
-      pondNight: root.querySelector("[data-fish-pond-night]"),
-      rod: root.querySelector("[data-fish-rod]"),
-      rodNight: root.querySelector("[data-fish-rod-night]"),
+      pond: root.querySelector('[data-fish-pond]'),
+      pondNight: root.querySelector('[data-fish-pond-night]'),
+      rod: root.querySelector('[data-fish-rod]'),
+      rodNight: root.querySelector('[data-fish-rod-night]'),
     };
-    this.lightNow = document.querySelector("[data-light-now]");
+    this.lightNow = document.querySelector('[data-light-now]');
     this.scene.style.width = `${info.width}px`;
     this.scene.style.height = `${info.height}px`;
     this.chips = {
-      pond: [...document.querySelectorAll("[data-pond-chips] [data-pond]")],
-      rod: [...document.querySelectorAll("[data-rod-chips] [data-rod]")],
-      light: [...document.querySelectorAll("[data-light-chips] [data-light]")],
+      pond: [...document.querySelectorAll('[data-pond-chips] [data-pond]')],
+      rod: [...document.querySelectorAll('[data-rod-chips] [data-rod]')],
+      light: [...document.querySelectorAll('[data-light-chips] [data-light]')],
     };
     for (const [kind, chips] of Object.entries(this.chips)) {
-      for (const chip of chips) chip.addEventListener("click", () => this.pick(kind, chip.dataset[kind]));
+      for (const chip of chips) chip.addEventListener('click', () => this.pick(kind, chip.dataset[kind]));
     }
     this.visible = false;
     this.running = false;
-    this.lightMode = "auto";
-    this.pick("pond", info.ponds[0]);
-    this.pick("rod", info.rods[0]);
+    this.lightMode = 'auto';
+    this.pick('pond', info.ponds[0]);
+    this.pick('rod', info.rods[0]);
     this.setPet(def);
     this.shade();
     new ResizeObserver(() => this.fit()).observe(this.stage);
@@ -65,23 +65,23 @@ export class FishingDemo {
           this.run();
         }
       },
-      { rootMargin: "300px 0px" },
+      { rootMargin: '300px 0px' },
     ).observe(this.stage);
   }
 
   /** Chọn kiểu hồ (`kind` "pond"), kiểu cần ("rod") hay ngày đêm ("light": auto, day, night). */
   pick(kind, id) {
-    if (kind === "light") this.lightMode = id;
+    if (kind === 'light') this.lightMode = id;
     else this[`${kind}Id`] = id;
-    for (const chip of this.chips[kind]) chip.setAttribute("aria-pressed", String(chip.dataset[kind] === id));
-    if (kind === "light") this.shade();
+    for (const chip of this.chips[kind]) chip.setAttribute('aria-pressed', String(chip.dataset[kind] === id));
+    if (kind === 'light') this.shade();
     else if (this.loaded) this.load();
   }
 
   /** Độ sáng lúc này: theo đồng hồ, hay ép ngày, đêm. */
   get light() {
-    if (this.lightMode === "day") return 1;
-    if (this.lightMode === "night") return 0;
+    if (this.lightMode === 'day') return 1;
+    if (this.lightMode === 'night') return 0;
     const now = new Date();
     return pondLight(now.getMinutes() + now.getSeconds() / 60);
   }
@@ -101,7 +101,7 @@ export class FishingDemo {
     // Cần ban đêm trông như ban ngày thì không cần lớp đêm.
     if (nightRod) set(this.layers.rodNight, url(`rod-${this.rodId}-night`));
     else {
-      this.layers.rodNight.removeAttribute("src");
+      this.layers.rodNight.removeAttribute('src');
       delete this.layers.rodNight.dataset.src;
     }
   }
@@ -110,20 +110,20 @@ export class FishingDemo {
   shade() {
     const light = this.light;
     const dark = 1 - light;
-    this.stage.style.setProperty("--light", light.toFixed(3));
+    this.stage.style.setProperty('--light', light.toFixed(3));
     this.layers.pondNight.style.opacity = dark.toFixed(3);
-    this.layers.rodNight.style.opacity = light < NIGHT_LIGHT ? "1" : "0";
-    const state = light >= 1 ? "Day" : light > 0 ? "Dusk" : "Night";
-    if (this.lightNow) this.lightNow.textContent = this.text[`lightNow${state}`] ?? "";
+    this.layers.rodNight.style.opacity = light < NIGHT_LIGHT ? '1' : '0';
+    const state = light >= 1 ? 'Day' : light > 0 ? 'Dusk' : 'Night';
+    if (this.lightNow) this.lightNow.textContent = this.text[`lightNow${state}`] ?? '';
   }
 
   /** Đổi con ngồi câu (bấm một nhân vật trong bảng). */
   setPet(def) {
     preload(def);
     this.sprite?.el.remove();
-    this.sprite = new Sprite(def, PET_SCALE, "demo-pet");
+    this.sprite = new Sprite(def, PET_SCALE, 'demo-pet');
     this.scene.append(this.sprite.el);
-    this.sprite.play("perch", performance.now());
+    this.sprite.play('perch', performance.now());
     this.sprite.update(performance.now());
     // Chân ở chỗ ngồi trên tấm ván, quay mặt ra ao.
     this.sprite.place(this.info.spot, this.info.floor, 1);
@@ -132,8 +132,11 @@ export class FishingDemo {
 
   /** Phóng cảnh to nhất vừa khung (tối đa `MAX_ZOOM` lần), đáy cảnh chạm dải cỏ. */
   fit() {
-    const room = Math.min((this.stage.clientWidth - MARGIN * 2) / this.info.width, (this.stage.clientHeight - GROUND - 8) / this.info.height);
-    this.scene.style.setProperty("--zoom", String(Math.min(MAX_ZOOM, room)));
+    const room = Math.min(
+      (this.stage.clientWidth - MARGIN * 2) / this.info.width,
+      (this.stage.clientHeight - GROUND - 8) / this.info.height,
+    );
+    this.scene.style.setProperty('--zoom', String(Math.min(MAX_ZOOM, room)));
   }
 
   run() {

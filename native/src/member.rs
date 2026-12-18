@@ -27,10 +27,21 @@ impl Member {
         let stars_front = layer()?;
         let weather = layer()?;
         let bubble = layer()?;
-        let layers = ViewLayers { stars_back, sprite: sprite_layer, stars_front, bubble };
+        let layers = ViewLayers {
+            stars_back,
+            sprite: sprite_layer,
+            stars_front,
+            bubble,
+        };
         let view = PetView::new(gfx, layers, prepared)?;
         let effect = WeatherEffect::new(gfx, weather)?;
-        Ok(Self { pack, uid: 0, view, effect, group })
+        Ok(Self {
+            pack,
+            uid: 0,
+            view,
+            effect,
+            group,
+        })
     }
 
     /// Vẽ con này lên trên các con khác (vừa bị bấm, bị kéo).

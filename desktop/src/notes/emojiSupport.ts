@@ -8,12 +8,12 @@ type Versions = Record<string, string[]>;
 
 const FONT_SIZE = 32;
 /** Phiên bản cũ thì Windows 10 nào cũng có, khỏi dò. */
-const ALWAYS = new Set(["0", "0.6", "0.7", "1", "2", "3", "4", "5"]);
+const ALWAYS = new Set(['0', '0.6', '0.7', '1', '2', '3', '4', '5']);
 /** Mã tông da: emoji mẫu bỏ các mã này để chỉ dò hình gốc. */
 const SKIN = /-1F3F[B-F]/;
 
 export function emojiOf(hexcode: string): string {
-  return String.fromCodePoint(...hexcode.split("-").map((hex) => Number.parseInt(hex, 16)));
+  return String.fromCodePoint(...hexcode.split('-').map((hex) => Number.parseInt(hex, 16)));
 }
 
 /** `true` nếu `emoji` vẽ ra một hình màu, rộng như một emoji (không phải ô vuông hay hai emoji đứng cạnh nhau). */
@@ -37,18 +37,18 @@ function draws(context: CanvasRenderingContext2D, emoji: string, width: number):
 export function supportedEmoji(versions: Versions): ((hexcode: string) => boolean) | null {
   let context: CanvasRenderingContext2D | null = null;
   try {
-    const canvas = document.createElement("canvas");
+    const canvas = document.createElement('canvas');
     canvas.width = canvas.height = FONT_SIZE * 3;
-    context = canvas.getContext("2d", { willReadFrequently: true });
+    context = canvas.getContext('2d', { willReadFrequently: true });
   } catch {
     return null;
   }
   if (!context) return null;
   context.font = `${FONT_SIZE}px "Segoe UI Emoji"`;
-  context.textBaseline = "middle";
-  context.fillStyle = "#000";
-  const width = context.measureText("😀").width;
-  if (!width || !draws(context, "😀", width)) return null;
+  context.textBaseline = 'middle';
+  context.fillStyle = '#000';
+  const width = context.measureText('😀').width;
+  if (!width || !draws(context, '😀', width)) return null;
 
   const missing = new Set<string>();
   for (const [version, hexcodes] of Object.entries(versions)) {
@@ -56,9 +56,12 @@ export function supportedEmoji(versions: Versions): ((hexcode: string) => boolea
     // Hai emoji mẫu (không tông da) của phiên bản, ưu tiên mã 1F… (mặc định là hình màu; ký tự cũ như ♟ U+265F mặc định
     // là chữ đen trắng nên thêm FE0F): vẽ được cả hai mới tính là có.
     const plain = hexcodes.filter((hexcode) => !SKIN.test(hexcode));
-    const samples = [...plain.filter((hexcode) => hexcode.startsWith("1F")), ...plain.filter((hexcode) => !hexcode.startsWith("1F"))]
+    const samples = [
+      ...plain.filter((hexcode) => hexcode.startsWith('1F')),
+      ...plain.filter((hexcode) => !hexcode.startsWith('1F')),
+    ]
       .slice(0, 2)
-      .map((hexcode) => (hexcode.includes("-") ? emojiOf(hexcode) : `${emojiOf(hexcode)}️`));
+      .map((hexcode) => (hexcode.includes('-') ? emojiOf(hexcode) : `${emojiOf(hexcode)}️`));
     if (!samples.every((emoji) => draws(context, emoji, width))) missing.add(version);
   }
   if (!missing.size) return () => true;

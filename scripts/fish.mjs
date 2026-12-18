@@ -1,44 +1,27 @@
 #!/usr/bin/env node
-// Bảng cá của góc câu cá: hình pixel (cá thường dựng theo thông số, tôm, ba ba và rác vẽ tay từng ô), hạng, cỡ, bóng
-// dưới nước và điều kiện ra cá. Overlay (Rust) và Cài đặt (React) cùng đọc packages/core/src/fish/: `rates.json` và
-// mỗi nhóm loài một file, ghép theo thứ tự trong GROUPS.
-//
-//   node scripts/fish.mjs                      ghi packages/core/src/fish/
-//   node scripts/fish.mjs --check              báo lỗi nếu packages/core/src/fish/ chưa khớp script
-//   node scripts/fish.mjs --preview <file.png> ảnh xem thử mọi loài, kèm biến thể màu
-//                                              (--only=a,b chỉ vài loài; --variants=moon,snow chọn biến thể)
-//
-// Loài nằm ở scripts/fish/<nhóm>.mjs, cách vẽ ở scripts/fish/draw.mjs. Một loài:
-// - `id`, `tier` (common, rare, epic, legend, junk).
-// - `size`: cỡ thật (cm), bóng dưới nước to nhỏ theo cỡ của từng con.
-// - `only`: chỉ ra khi đúng điều kiện; `more`: mỗi điều kiện đúng thì dễ ra gấp `RATES.boost` lần. Điều kiện: `time`
-//   (dawn 5–7 giờ, day 7–17, dusk 17–19, night 19–5), `weather` (thời tiết của ao, native/src/sim/pond_weather.rs),
-//   `mutation` (đột biến của ao, tức thời tiết kỳ ảo, native/src/sim/mutation.rs: mist, rainbow, meteor, aurora,
-//   bubbles, gold), `pond` (kiểu hồ đang dùng, native/src/pond/looks.rs).
-// - Hình: `art` (thông số cho `fish()`; `art.seed` cố định chỗ đốm, không có thì lấy theo `id`) hoặc `hand` (hình vẽ
-//   sẵn bằng `hand()`/`shapes()`).
-// Tên và gợi ý của loài ở `fish.names` và `fish.hints` trong packages/core/src/i18n/*.json.
+// Build the shared fish tables in packages/core/src/fish. Run node scripts/fish.mjs to write or --check to verify.
+// Use --preview <file.png> with optional --only=a,b and --variants=moon,snow to inspect artwork.
+// Species live in scripts/fish/<group>.mjs. See draw.mjs for parameterized art and hand-drawn shapes.
+// Each id has a tier and a size range in cm that controls its underwater silhouette.
+// Conditions in only restrict spawns. Each matching more condition multiplies the weight by RATES.boost.
+// Time periods start at 05:00, 07:00, 17:00 and 19:00. Weather and mutations follow the current pond.
+// Set art.seed to fix spot placement, otherwise the id determines it. Names and hints live in core i18n.
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { fish, refine, variant } from "./fish/draw.mjs";
+import { fish, refine, variant } from './fish/draw.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const OUT = join(ROOT, "packages/core/src/fish");
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = join(ROOT, 'packages/core/src/fish');
+
+/** Keep the Rust and TypeScript readers in fish book order. The check below verifies both. */
+const GROUPS = ['common', 'rare', 'epic', 'legend', 'seasons', 'ponds', 'junk'];
 
 /**
- * Các nhóm loài, theo thứ tự trong sổ cá. native/src/sim/fishing.rs và packages/core/src/fish.ts nhúng từng file theo
- * đúng thứ tự này (`--check` soát).
- */
-const GROUPS = ["common", "rare", "epic", "legend", "seasons", "ponds", "junk"];
-
-/**
- * Tỉ lệ mỗi lần cá cắn: `junk` trước, rồi chọn hạng theo trọng số, rồi chọn loài trong hạng (ao có đột biến thì cá
- * đột biến ra ngang cá huyền thoại, `mutation_odds` trong native/src/sim/fishing.rs). Biến thể (đột biến màu): vàng,
- * bạch tạng lúc nào cũng có thể ra; `weather` là tỉ lệ ra biến thể của thời tiết ao lúc đó (mỗi kiểu thời tiết một
- * biến thể, `weather_variant`; mưa vàng là vàng kim), mỗi con một biến thể. `ramps`: dải màu [tối, giữa, sáng] của
- * từng biến thể, `eyes`: màu mắt riêng (không có thì giữ mắt).
+ * Roll junk first, then tier and species. Mutation odds follow the legendary tier.
+ * Gold and albino are always eligible. Each catch gets at most one variant, including pond weather.
+ * Ramps hold dark, middle and light tones. Missing eye colors preserve the original eyes.
  */
 const RATES = {
   junk: 0.08,
@@ -46,29 +29,29 @@ const RATES = {
   boost: 3,
   variants: { albino: 0.015, gold: 0.005, weather: 0.08 },
   ramps: {
-    albino: ["#a8807c", "#e6c3bc", "#fff7f1"],
-    gold: ["#6e4108", "#cf9420", "#ffeaa2"],
-    moon: ["#26305e", "#8a9ad8", "#f2f4ff"],
-    snow: ["#4e6e90", "#bcd8ee", "#ffffff"],
-    aurora: ["#173f52", "#36d6a0", "#d8a8ff"],
-    thunder: ["#2a1a5a", "#7a68e8", "#fff27a"],
-    heat: ["#5a1006", "#e4501a", "#ffd25a"],
-    fog: ["#5e5e6e", "#b4b4c2", "#eeeef4"],
-    wind: ["#1e5a4e", "#7ccfb6", "#effff8"],
-    sun: ["#7a3a1e", "#f4a05a", "#fff2d0"],
-    cloud: ["#2c3a56", "#8a9cc0", "#eef3fb"],
-    rain: ["#0e2e52", "#3a86c8", "#cfeaff"],
-    rainbow: ["#4a2a7a", "#e8607a", "#ffe680"],
-    meteor: ["#1a1030", "#9a4ac0", "#ffe6b0"],
-    mist: ["#36285a", "#9a7ce0", "#f2ecff"],
-    bubbles: ["#0c4452", "#46c4d6", "#e6ffff"],
+    albino: ['#a8807c', '#e6c3bc', '#fff7f1'],
+    gold: ['#6e4108', '#cf9420', '#ffeaa2'],
+    moon: ['#26305e', '#8a9ad8', '#f2f4ff'],
+    snow: ['#4e6e90', '#bcd8ee', '#ffffff'],
+    aurora: ['#173f52', '#36d6a0', '#d8a8ff'],
+    thunder: ['#2a1a5a', '#7a68e8', '#fff27a'],
+    heat: ['#5a1006', '#e4501a', '#ffd25a'],
+    fog: ['#5e5e6e', '#b4b4c2', '#eeeef4'],
+    wind: ['#1e5a4e', '#7ccfb6', '#effff8'],
+    sun: ['#7a3a1e', '#f4a05a', '#fff2d0'],
+    cloud: ['#2c3a56', '#8a9cc0', '#eef3fb'],
+    rain: ['#0e2e52', '#3a86c8', '#cfeaff'],
+    rainbow: ['#4a2a7a', '#e8607a', '#ffe680'],
+    meteor: ['#1a1030', '#9a4ac0', '#ffe6b0'],
+    mist: ['#36285a', '#9a7ce0', '#f2ecff'],
+    bubbles: ['#0c4452', '#46c4d6', '#e6ffff'],
   },
-  eyes: { albino: "#b8322a", thunder: "#fff27a", heat: "#ffe060" },
-  /** Cỡ từ chừng này phần của khoảng cỡ trở lên là cỡ khủng. */
+  eyes: { albino: '#b8322a', thunder: '#fff27a', heat: '#ffe060' },
+  /** Fraction of the size range at which a catch qualifies as huge. */
   record: 0.9,
 };
 
-/** Hạt đốm của loài không ghi `art.seed`: băm từ `id`, để thêm loài ở đâu cũng không đổi hình loài khác. */
+/** Derive missing seeds from IDs so inserting species leaves existing patterns intact. */
 function idSeed(id) {
   let h = 2166136261;
   for (const ch of id) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
@@ -82,17 +65,17 @@ function entry(s) {
   if (s.only) out.only = s.only;
   if (s.more) out.more = s.more;
   out.rows = art.rows;
-  // Hình mịn gấp đôi điểm ảnh, vẽ cùng cỡ với `rows`: Scale2x giữ dáng, bản dựng mịn làm rõ thân, vây và hoa văn.
-  // Rác (đồ vẽ tay góc cạnh, nét nhỏ) không có: Scale2x bo tròn
-  // góc, mất nét mảnh.
-  if (s.tier === "junk") {
+  // Draw the refined image at twice the resolution. Avoid rounding the thin corners of hand-drawn junk.
+  if (s.tier === 'junk') {
     out.palette = art.palette;
     return out;
   }
   const detail = s.hand ? s.hand.fine : fish(s.art, s.art.seed ?? idSeed(s.id), 2);
   const colors = { ...art.palette, ...detail?.palette, ...art.palette };
-  out.fine = refine(art.rows, detail?.rows, "W" in colors);
-  out.palette = Object.fromEntries(Object.entries(colors).filter(([k]) => [...out.rows, ...out.fine].some((r) => r.includes(k))));
+  out.fine = refine(art.rows, detail?.rows, 'W' in colors);
+  out.palette = Object.fromEntries(
+    Object.entries(colors).filter(([k]) => [...out.rows, ...out.fine].some((r) => r.includes(k))),
+  );
   return out;
 }
 
@@ -110,35 +93,35 @@ async function build() {
   return { rates: RATES, groups };
 }
 
-/** JSON gọn: mỗi loài một khối, hàng ảnh mỗi hàng một dòng. */
+/** Keep one block per species and one line per pixel row. */
 function format(data) {
-  return JSON.stringify(data, null, 2).replace(/\[\n\s+(\d+|"[^"]*"),\n\s+(\d+|"[^"]*")\n\s+\]/g, "[$1, $2]") + "\n";
+  return JSON.stringify(data, null, 2).replace(/\[\n\s+(\d+|"[^"]*"),\n\s+(\d+|"[^"]*")\n\s+\]/g, '[$1, $2]') + '\n';
 }
 
-/** Các file cần có trong packages/core/src/fish/, tên file → nội dung. */
+/** Map output file names to expected contents. */
 async function files() {
   const { rates, groups } = await build();
-  const out = { "rates.json": format(rates) };
+  const out = { 'rates.json': format(rates) };
   for (const g of GROUPS) out[`${g}.json`] = format(groups[g]);
   return out;
 }
 
-// Ảnh xem thử.
+// Preview rendering.
 
 async function preview(file, { cell = 6, only = null, kinds = null } = {}) {
-  const { default: sharp } = await import("sharp");
-  const text = JSON.parse(readFileSync(join(ROOT, "packages/core/src/i18n/vi.json"), "utf8")).fish;
+  const { default: sharp } = await import('sharp');
+  const text = JSON.parse(readFileSync(join(ROOT, 'packages/core/src/i18n/vi.json'), 'utf8')).fish;
   const names = text?.names ?? {};
   const tiers = text?.tiers ?? {};
   const { groups } = await build();
   let all = GROUPS.flatMap((g) => groups[g]);
   if (only) all = only.map((id) => all.find((f) => f.id === id)).filter(Boolean);
-  // Một ô cũ chia thành hai ô chi tiết theo mỗi trục, mỗi ô phải rộng nguyên pixel.
+  // Each original cell splits in two on each axis. Keep the subcells an integer number of pixels wide.
   const detailCell = Math.max(1, Math.round(cell / 2));
   cell = detailCell * 2;
   const widest = Math.max(...all.map((f) => f.rows[0].length));
-  const colWidth = 40 + (1 + (kinds ?? ["albino", "gold"]).length) * (widest * cell + 40);
-  const tierColor = { common: "#8a8f96", rare: "#3f7fbf", epic: "#9b59b6", legend: "#d4a017", junk: "#7a6a5a" };
+  const colWidth = 40 + (1 + (kinds ?? ['albino', 'gold']).length) * (widest * cell + 40);
+  const tierColor = { common: '#8a8f96', rare: '#3f7fbf', epic: '#9b59b6', legend: '#d4a017', junk: '#7a6a5a' };
   let y = 20;
   const parts = [];
   for (const f of all) {
@@ -148,55 +131,80 @@ async function preview(file, { cell = 6, only = null, kinds = null } = {}) {
     const pixel = f.fine ? detailCell : cell;
     parts.push(
       `<text x="20" y="${y + 18}" font-family="Segoe UI, Arial" font-size="20" fill="${tierColor[f.tier]}">` +
-        `${names[f.id] ?? f.id} · ${tiers[f.tier] ?? f.tier}${f.size ? ` · ${f.size[0]}–${f.size[1]} cm` : ""}</text>`,
+        `${names[f.id] ?? f.id} · ${tiers[f.tier] ?? f.tier}${f.size ? ` · ${f.size[0]}–${f.size[1]} cm` : ''}</text>`,
     );
     const tint = (k) => variant(f.palette, RATES.ramps[k], RATES.eyes[k]);
-    const palettes = [f.palette, ...(f.tier === "junk" ? [] : (kinds ?? ["albino", "gold"]).map(tint))];
+    const palettes = [f.palette, ...(f.tier === 'junk' ? [] : (kinds ?? ['albino', 'gold']).map(tint))];
     palettes.forEach((palette, k) => {
       const ox = 20 + k * (w * cell + 40);
       const oy = y + 30;
       rows.forEach((row, r) => {
         [...row].forEach((ch, c) => {
-          if (ch !== ".") parts.push(`<rect x="${ox + c * pixel}" y="${oy + r * pixel}" width="${pixel}" height="${pixel}" fill="${palette[ch]}"/>`);
+          if (ch !== '.')
+            parts.push(
+              `<rect x="${ox + c * pixel}" y="${oy + r * pixel}" width="${pixel}" height="${pixel}" fill="${palette[ch]}"/>`,
+            );
         });
       });
     });
     y += 30 + h * cell + 24;
   }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${colWidth}" height="${y}"><rect width="100%" height="100%" fill="#f6f3ea"/>${parts.join("")}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${colWidth}" height="${y}"><rect width="100%" height="100%" fill="#f6f3ea"/>${parts.join('')}</svg>`;
   await sharp(Buffer.from(svg)).png().toFile(file);
   console.log(`Đã ghi ${file}`);
 }
 
-/** Overlay và Cài đặt phải nhúng đủ các nhóm, đúng thứ tự GROUPS. */
+/** Verify the complete group order in both consumers. */
 function checkReaders() {
   const errors = [];
-  for (const file of ["native/src/sim/fishing.rs", "packages/core/src/fish.ts"]) {
-    const text = readFileSync(join(ROOT, file), "utf8");
+  for (const file of ['native/src/sim/fishing.rs', 'packages/core/src/fish.ts']) {
+    const text = readFileSync(join(ROOT, file), 'utf8');
+    // TypeScript imports are sorted by Prettier. The array determines the order in the fish book.
+    if (file.endsWith('.ts')) {
+      const imports = new Map(
+        [...text.matchAll(/^import\s+(\w+)\s+from\s+['"]\.\/fish\/(\w+)\.json['"]/gm)].map(([, binding, group]) => [
+          binding,
+          group,
+        ]),
+      );
+      const array = text.match(/export const FISH\s*:[^=]+=\s*\[([^\]]*)\]\.flat\(\)/)?.[1];
+      const order = array
+        ?.split(',')
+        .map((name) => name.trim())
+        .filter(Boolean)
+        .map((name) => imports.get(name));
+      if (order?.join(',') !== GROUPS.join(','))
+        errors.push(file + ' must combine fish groups in this order: ' + GROUPS.join(', '));
+      continue;
+    }
     const at = GROUPS.map((g) => text.indexOf(`fish/${g}.json`));
-    if (at.some((i) => i < 0)) errors.push(`${file} chưa nhúng đủ: ${GROUPS.filter((_, k) => at[k] < 0).join(", ")}`);
-    else if (at.some((i, k) => k > 0 && i < at[k - 1])) errors.push(`${file} nhúng sai thứ tự, phải là ${GROUPS.join(", ")}`);
+    if (at.some((i) => i < 0)) errors.push(`${file} chưa nhúng đủ: ${GROUPS.filter((_, k) => at[k] < 0).join(', ')}`);
+    else if (at.some((i, k) => k > 0 && i < at[k - 1]))
+      errors.push(`${file} nhúng sai thứ tự, phải là ${GROUPS.join(', ')}`);
   }
   return errors;
 }
 
 const args = process.argv.slice(2);
-if (args[0] === "--preview") {
-  const opt = (name) => args.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
-  await preview(args[1] ?? "fish-preview.png", {
-    cell: Number(opt("cell") ?? 6),
-    only: opt("only")?.split(",") ?? null,
-    kinds: opt("variants")?.split(",") ?? null,
+if (args[0] === '--preview') {
+  const opt = (name) => args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1];
+  await preview(args[1] ?? 'fish-preview.png', {
+    cell: Number(opt('cell') ?? 6),
+    only: opt('only')?.split(',') ?? null,
+    kinds: opt('variants')?.split(',') ?? null,
   });
-} else if (args[0] === "--check") {
+} else if (args[0] === '--check') {
   const want = await files();
   const errors = checkReaders();
   for (const [name, text] of Object.entries(want)) {
-    let have = "";
+    let have = '';
     try {
-      have = readFileSync(join(OUT, name), "utf8").replace(/\r\n/g, "\n");
-    } catch {}
-    if (have !== text) errors.push(`packages/core/src/fish/${name} chưa khớp scripts/fish.mjs: chạy node scripts/fish.mjs`);
+      have = readFileSync(join(OUT, name), 'utf8').replace(/\r\n/g, '\n');
+    } catch {
+      // Missing output is reported by the comparison below.
+    }
+    if (have !== text)
+      errors.push(`packages/core/src/fish/${name} chưa khớp scripts/fish.mjs: chạy node scripts/fish.mjs`);
   }
   const extra = existsSync(OUT) ? readdirSync(OUT).filter((f) => !(f in want)) : [];
   for (const f of extra) errors.push(`packages/core/src/fish/${f} thừa (không có trong GROUPS)`);
@@ -204,7 +212,7 @@ if (args[0] === "--preview") {
     for (const e of errors) console.error(e);
     process.exit(1);
   }
-  console.log("Bảng cá khớp.");
+  console.log('Bảng cá khớp.');
 } else {
   mkdirSync(OUT, { recursive: true });
   for (const [name, text] of Object.entries(await files())) writeFileSync(join(OUT, name), text);

@@ -1,4 +1,4 @@
-import type { Sky } from "@tinyworld/core";
+import type { Sky } from '@tinyworld/core';
 
 // Hình thời tiết nhỏ (SVG 16×16), dùng chung cho nhãn nhiệt độ cạnh pet và nút Xem thử trong Cài đặt.
 // Chuỗi cố định, không có gì người dùng nhập.

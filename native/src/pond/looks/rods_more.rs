@@ -50,12 +50,19 @@ impl Scene<'_> {
             Rod::Feather => {
                 // Ba lông vũ buộc ở cán, rủ ra sau, đung đưa; nút buộc bằng chỉ đỏ.
                 let (x, y) = at(0.05);
-                for (i, (spread, tone)) in [(-3.0, (0x2a6a8a, 0x4aa8c8, 0xa8e0f0)), (0.0, (0x2a5a7a, 0x3a8ab8, 0x8ad0f0)), (3.0, (0x3a7a6a, 0x5ab89a, 0xb0f0d8))]
-                    .into_iter()
-                    .enumerate()
+                for (i, (spread, tone)) in [
+                    (-3.0, (0x2a6a8a, 0x4aa8c8, 0xa8e0f0)),
+                    (0.0, (0x2a5a7a, 0x3a8ab8, 0x8ad0f0)),
+                    (3.0, (0x3a7a6a, 0x5ab89a, 0xb0f0d8)),
+                ]
+                .into_iter()
+                .enumerate()
                 {
                     let sway = (t * 1.6 + i as f32 * 0.9).sin() * 1.2;
-                    let end = (x + back.0 * 10.0 + normal.0 * spread + sway, y + back.1 * 10.0 + normal.1 * spread + 4.0);
+                    let end = (
+                        x + back.0 * 10.0 + normal.0 * spread + sway,
+                        y + back.1 * 10.0 + normal.1 * spread + 4.0,
+                    );
                     self.feather(x, y, end, tone)?;
                 }
                 self.rect(x.round() - 1.0, y.round() - 1.0, 3.0, 2.0, 0xa02a2a, 1.0)?;
@@ -85,17 +92,28 @@ impl Scene<'_> {
                 let (x, y) = at(0.12);
                 let swing = (t * 1.4).sin() * 1.5;
                 let (px, py) = ((x + swing).round(), (y + 6.0).round());
-                self.canvas.line((x, y + 1.0), (px, py - 3.0), &self.solid(0xd03028, 1.0)?, 0.8);
+                self.canvas
+                    .line((x, y + 1.0), (px, py - 3.0), &self.solid(0xd03028, 1.0)?, 0.8);
                 self.jade_disc(px, py)?;
                 for dx in [-1.0, 0.0, 1.0] {
                     let tail = (t * 1.4 + 0.6).sin() * 1.5;
-                    self.rect(px + dx + (tail * 0.5).round(), py + 4.0, 1.0, 4.0 + dx.abs(), 0xd8302a, 1.0)?;
+                    self.rect(
+                        px + dx + (tail * 0.5).round(),
+                        py + 4.0,
+                        1.0,
+                        4.0 + dx.abs(),
+                        0xd8302a,
+                        1.0,
+                    )?;
                 }
                 self.rect(px - 1.0, py + 3.0, 3.0, 1.0, 0xf0c850, 1.0)?;
             }
             Rod::Porcelain => {
                 // Men trắng vẽ lam: dải hoa văn cuốn, chấm hoa nhỏ, viền lam ở cán và ngọn.
-                for (i, k) in [0.24, 0.32, 0.4, 0.48, 0.56, 0.64, 0.72, 0.8, 0.88].into_iter().enumerate() {
+                for (i, k) in [0.24, 0.32, 0.4, 0.48, 0.56, 0.64, 0.72, 0.8, 0.88]
+                    .into_iter()
+                    .enumerate()
+                {
                     let (x, y) = side(k, if i % 2 == 0 { 0.6 } else { -0.6 });
                     self.dot(x, y, if i % 3 == 0 { 0x1a3a9a } else { 0x3a6ad0 }, 1.0)?;
                 }
@@ -150,14 +168,24 @@ impl Scene<'_> {
                 for i in 0..8u32 {
                     let k = (t * (0.18 + hash(i) * 0.12) + hash(i + 9)) % 1.0;
                     let dx = (hash(i + 3) - 0.5) * 16.0;
-                    self.dot(x + 1.0 + dx + k * 2.0, y - 2.0 + k * 34.0, if i % 3 == 0 { 0xfff0a0 } else { 0xd8e4ff }, 0.9 * (1.0 - k))?;
+                    self.dot(
+                        x + 1.0 + dx + k * 2.0,
+                        y - 2.0 + k * 34.0,
+                        if i % 3 == 0 { 0xfff0a0 } else { 0xd8e4ff },
+                        0.9 * (1.0 - k),
+                    )?;
                 }
                 if biting(self.s.phase) {
                     // Cá cắn: sao băng vụt qua trăng.
                     let k = (t * 1.5) % 1.0;
                     let (sx, sy) = (x + 12.0 - k * 22.0, y - 14.0 + k * 10.0);
                     for j in 0..5 {
-                        self.dot(sx + j as f32 * 1.5, sy - j as f32 * 0.7, 0xffffff, (1.0 - k) * (1.0 - j as f32 / 5.0))?;
+                        self.dot(
+                            sx + j as f32 * 1.5,
+                            sy - j as f32 * 0.7,
+                            0xffffff,
+                            (1.0 - k) * (1.0 - j as f32 / 5.0),
+                        )?;
                     }
                 }
             }
@@ -171,7 +199,11 @@ impl Scene<'_> {
                 }
                 self.running_light(at, 0xfff8d0, 0.85)?;
                 let (x, y) = at(1.0);
-                let open = if biting(self.s.phase) || self.reeling().is_some() { 1.0 } else { 0.0 };
+                let open = if biting(self.s.phase) || self.reeling().is_some() {
+                    1.0
+                } else {
+                    0.0
+                };
                 self.lotus_gold(x.round(), y.round() - 1.0, open)?;
                 for i in 0..10u32 {
                     let k = (t * (0.2 + hash(i) * 0.15) + hash(i + 5)) % 1.0;
@@ -202,7 +234,12 @@ impl Scene<'_> {
                 for i in 0..10 {
                     let a = 0.2 + i as f32 * 0.08;
                     let tone = colors[((t * 2.0) as usize + i) % colors.len()];
-                    self.canvas.line(at(a), at((a + 0.08).min(1.0)), &self.solid(tone, 1.0)?, if a < 0.6 { 2.0 } else { 1.3 });
+                    self.canvas.line(
+                        at(a),
+                        at((a + 0.08).min(1.0)),
+                        &self.solid(tone, 1.0)?,
+                        if a < 0.6 { 2.0 } else { 1.3 },
+                    );
                 }
                 self.running_light(at, 0xffffff, 0.8)?;
                 let strong = if biting(self.s.phase) { 1.6 } else { 1.0 };
@@ -222,7 +259,10 @@ impl Scene<'_> {
             }
             Rod::Cosmos => {
                 // Thân tím thẫm có sao bên trong; thiên hà xoắn quay ở ngọn (quay nhanh lúc cá cắn); sao bay quanh.
-                for (i, k) in [0.24, 0.31, 0.38, 0.45, 0.52, 0.59, 0.66, 0.73, 0.8, 0.87].into_iter().enumerate() {
+                for (i, k) in [0.24, 0.31, 0.38, 0.45, 0.52, 0.59, 0.66, 0.73, 0.8, 0.87]
+                    .into_iter()
+                    .enumerate()
+                {
                     let tw = (t * 3.0 + i as f32 * 2.1).sin() * 0.5 + 0.5;
                     let (x, y) = at(k);
                     self.dot(x, y, [0xffffff, 0xd8c8ff, 0xa8e0ff][i % 3], 0.3 + tw * 0.7)?;
@@ -235,8 +275,19 @@ impl Scene<'_> {
                     for s in 0..9 {
                         let r = 1.0 + s as f32 * 0.7;
                         let ang = t * speed + arm as f32 * PI + s as f32 * 0.55;
-                        let tone = if s < 3 { 0xffffff } else if s < 6 { 0xd8b8ff } else { 0x8a6ad8 };
-                        self.dot(cx + ang.cos() * r, cy + ang.sin() * r * 0.55, tone, 1.0 - s as f32 * 0.07)?;
+                        let tone = if s < 3 {
+                            0xffffff
+                        } else if s < 6 {
+                            0xd8b8ff
+                        } else {
+                            0x8a6ad8
+                        };
+                        self.dot(
+                            cx + ang.cos() * r,
+                            cy + ang.sin() * r * 0.55,
+                            tone,
+                            1.0 - s as f32 * 0.07,
+                        )?;
                     }
                 }
                 self.rect(cx.round() - 1.0, cy.round(), 2.0, 1.0, 0xffffff, 1.0)?;
@@ -257,11 +308,17 @@ impl Scene<'_> {
                 let (x, y) = at(1.0);
                 self.horn(x, y)?;
                 let (bx, by) = at(0.04);
-                for (i, tone) in [0xff8ab0, 0xffc870, 0xfff0a0, 0x9ae8b0, 0x8ac8ff, 0xc8a0ff].into_iter().enumerate() {
+                for (i, tone) in [0xff8ab0, 0xffc870, 0xfff0a0, 0x9ae8b0, 0x8ac8ff, 0xc8a0ff]
+                    .into_iter()
+                    .enumerate()
+                {
                     let sway = (t * 1.5 + i as f32 * 0.4).sin() * 1.5;
                     for j in 0..7 {
                         let k = j as f32 / 6.0;
-                        let (mx, my) = (bx + back.0 * (2.0 + k * 7.0) + normal.0 * (i as f32 - 2.5) * 0.9 + sway * k, by + back.1 * (2.0 + k * 7.0) + normal.1 * (i as f32 - 2.5) * 0.9 + k * 3.0);
+                        let (mx, my) = (
+                            bx + back.0 * (2.0 + k * 7.0) + normal.0 * (i as f32 - 2.5) * 0.9 + sway * k,
+                            by + back.1 * (2.0 + k * 7.0) + normal.1 * (i as f32 - 2.5) * 0.9 + k * 3.0,
+                        );
                         self.dot(mx, my, tone, 1.0)?;
                     }
                 }
@@ -325,7 +382,10 @@ impl Scene<'_> {
 
     /// Cần hạng Huyền thoại trong số cần thêm sau.
     fn legend_rod(&self) -> bool {
-        matches!(self.rod, Rod::Moon | Rod::Goldlotus | Rod::Phoenix | Rod::Aurora | Rod::Cosmos | Rod::Unicorn | Rod::Tempest)
+        matches!(
+            self.rod,
+            Rod::Moon | Rod::Goldlotus | Rod::Phoenix | Rod::Aurora | Rod::Cosmos | Rod::Unicorn | Rod::Tempest
+        )
     }
 
     /// Màu sáng chủ đạo của cần (quầng đêm, hạt toé).
@@ -365,7 +425,11 @@ impl Scene<'_> {
         for s in 0..=n {
             let k = s as f32 / n as f32;
             let (fx, fy) = (x + (end.0 - x) * k, y + (end.1 - y) * k);
-            let w = if k < 0.2 { 0.0 } else { ((k - 0.2) * PI / 0.8).sin() * 2.0 };
+            let w = if k < 0.2 {
+                0.0
+            } else {
+                ((k - 0.2) * PI / 0.8).sin() * 2.0
+            };
             for d in 1..=w.round() as i32 {
                 self.dot(fx, fy - d as f32, light, 1.0)?;
                 self.dot(fx, fy + d as f32, if d as f32 >= w.round() { dark } else { mid }, 1.0)?;
@@ -390,7 +454,14 @@ impl Scene<'_> {
     fn spin_lantern(&self, x: f32, y: f32, _scale: f32) -> Result<()> {
         let t = self.now;
         self.rect(x - 4.0, y - 5.0, 9.0, 10.0, 0x5a1a10, 1.0)?;
-        self.rect(x - 3.0, y - 4.0, 7.0, 8.0, if self.night { 0xffe8a0 } else { 0xf8d880 }, 1.0)?;
+        self.rect(
+            x - 3.0,
+            y - 4.0,
+            7.0,
+            8.0,
+            if self.night { 0xffe8a0 } else { 0xf8d880 },
+            1.0,
+        )?;
         self.rect(x - 3.0, y - 4.0, 7.0, 1.0, 0xfff4d0, 1.0)?;
         self.rect(x - 4.0, y - 6.0, 9.0, 1.0, 0xd83a2a, 1.0)?;
         self.rect(x - 4.0, y + 5.0, 9.0, 1.0, 0xd83a2a, 1.0)?;
@@ -419,7 +490,14 @@ impl Scene<'_> {
                 let cut = (fx - 2.0).powi(2) + (fy + 1.0).powi(2) <= 12.0;
                 if outer && !cut {
                     let edge = fx * fx + fy * fy > 12.0 || (fx - 2.0).powi(2) + (fy + 1.0).powi(2) <= 16.0;
-                    self.rect(x + dx as f32, y + dy as f32, 1.0, 1.0, if edge { mix(tone, 0x6a6a90, 0.35) } else { tone }, 1.0)?;
+                    self.rect(
+                        x + dx as f32,
+                        y + dy as f32,
+                        1.0,
+                        1.0,
+                        if edge { mix(tone, 0x6a6a90, 0.35) } else { tone },
+                        1.0,
+                    )?;
                 }
             }
         }
@@ -435,7 +513,14 @@ impl Scene<'_> {
             self.rect(x - 1.0, y - 5.0, 1.0, 3.0, light, 1.0)?;
             self.dot(x, y - 6.0, light, 1.0)?;
         } else {
-            for (dx, h) in [(-4.0, 2.0), (-3.0, 3.0), (-1.0, 5.0), (1.0, 5.0), (3.0, 3.0), (4.0, 2.0)] {
+            for (dx, h) in [
+                (-4.0, 2.0),
+                (-3.0, 3.0),
+                (-1.0, 5.0),
+                (1.0, 5.0),
+                (3.0, 3.0),
+                (4.0, 2.0),
+            ] {
                 self.rect(x + dx, y - h, 1.0, h, mid, 1.0)?;
                 self.dot(x + dx, y - h, light, 1.0)?;
             }
@@ -448,14 +533,22 @@ impl Scene<'_> {
     /// Chùm lông phượng ở ngọn: năm lông cong ra sau, đỏ cam vàng; `spread` xoè rộng hơn.
     fn phoenix_plume(&self, x: f32, y: f32, spread: f32) -> Result<()> {
         let t = self.now;
-        for (i, tone) in [0xd8301a, 0xf05a1a, 0xff8a2a, 0xffb83a, 0xffe070].into_iter().enumerate() {
+        for (i, tone) in [0xd8301a, 0xf05a1a, 0xff8a2a, 0xffb83a, 0xffe070]
+            .into_iter()
+            .enumerate()
+        {
             let ang = -PI * 0.15 - i as f32 * 0.22 * spread + (t * 2.0 + i as f32).sin() * 0.06;
             let len = 8.0 + i as f32 * 1.5;
             for s in 0..len as i32 {
                 let k = s as f32 / len;
                 let r = s as f32;
                 let curl = k * k * 3.0;
-                self.dot(x + ang.cos() * r, y + ang.sin() * r + curl, if s as f32 > len - 2.0 { 0xfff4c0 } else { tone }, 1.0)?;
+                self.dot(
+                    x + ang.cos() * r,
+                    y + ang.sin() * r + curl,
+                    if s as f32 > len - 2.0 { 0xfff4c0 } else { tone },
+                    1.0,
+                )?;
             }
         }
         Ok(())
@@ -466,7 +559,13 @@ impl Scene<'_> {
         for s in 0..9 {
             let w = (3.0 - s as f32 * 0.3).max(1.0).round();
             let (hx, hy) = (x + s as f32 * 0.5, y - 1.0 - s as f32);
-            let tone = if (s + (self.now * 4.0) as i32) % 3 == 0 { 0xffffff } else if s % 2 == 0 { 0xf8d860 } else { 0xfff4c0 };
+            let tone = if (s + (self.now * 4.0) as i32) % 3 == 0 {
+                0xffffff
+            } else if s % 2 == 0 {
+                0xf8d860
+            } else {
+                0xfff4c0
+            };
             self.rect((hx - w / 2.0).round(), hy.round(), w, 1.0, tone, 1.0)?;
         }
         Ok(())
@@ -497,7 +596,11 @@ impl Scene<'_> {
     }
 
     /// Quầng đêm của các cần thêm sau (gọi từ `rod_at_night`).
-    pub(super) fn rod_more_night(&self, at: &impl Fn(f32) -> (f32, f32), side: &impl Fn(f32, f32) -> (f32, f32)) -> Result<()> {
+    pub(super) fn rod_more_night(
+        &self,
+        at: &impl Fn(f32) -> (f32, f32),
+        side: &impl Fn(f32, f32) -> (f32, f32),
+    ) -> Result<()> {
         let t = self.now;
         let pulse = |speed: f32, phase: f32| (t * speed + phase).sin() * 0.5 + 0.5;
         let glow = self.rod_glow();
@@ -507,7 +610,12 @@ impl Scene<'_> {
                 self.halo(x - 3.0, y + 3.0, 5.0, glow, 0.2 + pulse(1.5, 0.0) * 0.1)?;
             }
             Rod::Jade => {
-                self.canvas.line(at(0.2), at(0.95), &self.solid(glow, 0.18 + pulse(1.5, 0.0) * 0.08)?, 6.0);
+                self.canvas.line(
+                    at(0.2),
+                    at(0.95),
+                    &self.solid(glow, 0.18 + pulse(1.5, 0.0) * 0.08)?,
+                    6.0,
+                );
                 let (x, y) = at(0.12);
                 self.halo(x, y + 6.0, 5.0, glow, 0.3)?;
             }

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from 'react';
 
 /** Chờ lúc rảnh chừng này ms là cùng, rồi dựng sẵn ô kế tiếp. */
 const IDLE_TIMEOUT_MS = 1500;

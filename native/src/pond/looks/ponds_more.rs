@@ -41,7 +41,10 @@ impl Scene<'_> {
         match self.style {
             Style::Cloud => {
                 // Mây trôi chậm phía sau.
-                for (i, (y, w)) in [(top - 52.0, 22.0), (top - 34.0, 16.0), (top - 70.0, 12.0)].into_iter().enumerate() {
+                for (i, (y, w)) in [(top - 52.0, 22.0), (top - 34.0, 16.0), (top - 70.0, 12.0)]
+                    .into_iter()
+                    .enumerate()
+                {
                     let span = right - left + 60.0;
                     let x = left - 30.0 + (hash(i as u32 + 3) * span + t * (1.5 + i as f32)) % span;
                     self.puff(x.round(), y, w, 0.75)?;
@@ -134,7 +137,14 @@ impl Scene<'_> {
                 for i in 0..10u32 {
                     let k = ((t * (1.0 + hash(i)) + hash(i + 9) * 6.0).sin() * 0.5 + 0.5).powi(4);
                     let x = left + 6.0 + hash(i + 30) * (w - 12.0);
-                    self.rect(x.round(), floor - 4.0 - (i % 2) as f32, 2.0, 1.0, 0xf0c040, 0.5 + 0.5 * k)?;
+                    self.rect(
+                        x.round(),
+                        floor - 4.0 - (i % 2) as f32,
+                        2.0,
+                        1.0,
+                        0xf0c040,
+                        0.5 + 0.5 * k,
+                    )?;
                 }
             }
             _ => {}
@@ -219,7 +229,12 @@ impl Scene<'_> {
             _ => {}
         }
         // Huyền thoại: cá cắn thì vòng sóng sáng quanh phao.
-        if self.pond_biting() && matches!(self.style, Style::Palace | Style::Moon | Style::Worldtree | Style::Golddragon) {
+        if self.pond_biting()
+            && matches!(
+                self.style,
+                Style::Palace | Style::Moon | Style::Worldtree | Style::Golddragon
+            )
+        {
             let bx = self.x(self.s.bobber);
             let tone = match self.style {
                 Style::Palace => 0x9af8ff,
@@ -249,9 +264,19 @@ impl Scene<'_> {
                 self.mound(left - 7.0, left + 3.0, top, grass.0, grass.1, grass.2)?;
                 self.mound(right - 3.0, right + 9.0, top, grass.0, grass.1, grass.2)?;
                 // Khóm cói đứng yên: ba tông, viền tối.
-                for (i, (dx, h)) in [(0.0, 16.0), (2.0, 22.0), (4.0, 13.0), (7.0, 19.0)].into_iter().enumerate() {
+                for (i, (dx, h)) in [(0.0, 16.0), (2.0, 22.0), (4.0, 13.0), (7.0, 19.0)]
+                    .into_iter()
+                    .enumerate()
+                {
                     let x = right + dx;
-                    self.rect(x, top - 5.0 - h, 1.0, h, if i % 2 == 0 { 0x6a9a3a } else { 0x4a7a2a }, 1.0)?;
+                    self.rect(
+                        x,
+                        top - 5.0 - h,
+                        1.0,
+                        h,
+                        if i % 2 == 0 { 0x6a9a3a } else { 0x4a7a2a },
+                        1.0,
+                    )?;
                     self.cell(x, top - 6.0 - h, 0x9ac860, 1.0)?;
                 }
                 // Cọc tre cắm bờ trái.
@@ -345,7 +370,11 @@ impl Scene<'_> {
                 // Nắng lấp lánh trên mây.
                 for i in 0..4u32 {
                     let k = ((t * (1.0 + hash(i)) + hash(i + 3) * 6.0).sin() * 0.5 + 0.5).powi(4);
-                    let x = if i < 2 { left - 7.0 + hash(i + 5) * 10.0 } else { right - 2.0 + hash(i + 5) * 12.0 };
+                    let x = if i < 2 {
+                        left - 7.0 + hash(i + 5) * 10.0
+                    } else {
+                        right - 2.0 + hash(i + 5) * 12.0
+                    };
                     self.cell(x, top - 9.0 - hash(i + 9) * 3.0, 0xffffff, k)?;
                 }
             }
@@ -374,7 +403,12 @@ impl Scene<'_> {
                 self.mound(left - 7.0, left + 3.0, top, 0xffffff, 0xffffff, 0x5a7a9a)?;
                 self.mound(right - 3.0, right + 11.0, top, 0xffffff, 0xffffff, 0x5a7a9a)?;
                 // Tinh thể băng nhô lên.
-                for (x, h, tone) in [(right + 2.0, 9.0, 0xa8e0ff), (right + 5.0, 13.0, 0xd8f4ff), (right + 8.0, 7.0, 0x8ac8f0), (left - 4.0, 7.0, 0xd8f4ff)] {
+                for (x, h, tone) in [
+                    (right + 2.0, 9.0, 0xa8e0ff),
+                    (right + 5.0, 13.0, 0xd8f4ff),
+                    (right + 8.0, 7.0, 0x8ac8f0),
+                    (left - 4.0, 7.0, 0xd8f4ff),
+                ] {
                     self.rect(x - 1.0, top - 5.0 - h, 3.0, h, 0x5a7a9a, 1.0)?;
                     self.rect(x, top - 5.0 - h, 1.0, h, tone, 1.0)?;
                     self.cell(x, top - 6.0 - h, 0x5a7a9a, 1.0)?;
@@ -445,7 +479,14 @@ impl Scene<'_> {
                     self.halo(lx + 0.5, top - 27.0, 7.0, 0xffb040, 0.3)?;
                 }
                 self.rect(lx - 2.0, top - 30.0, 5.0, 6.0, 0x5a1008, 1.0)?;
-                self.rect(lx - 1.0, top - 29.0, 3.0, 4.0, if self.night { 0xffe070 } else { 0xe8402a }, 1.0)?;
+                self.rect(
+                    lx - 1.0,
+                    top - 29.0,
+                    3.0,
+                    4.0,
+                    if self.night { 0xffe070 } else { 0xe8402a },
+                    1.0,
+                )?;
                 self.rect(lx - 2.0, top - 31.0, 5.0, 1.0, 0xf0c040, 1.0)?;
                 // Hai chân cổng đứng trên bờ đá (bờ tới `right + 11`).
                 self.gate(right + 4.0, top - 5.0)?;
@@ -518,7 +559,12 @@ impl Scene<'_> {
                     let r = 8.0 + k * 22.0;
                     let x = cx - 10.0 + ang.cos() * r;
                     let y = cy + 40.0 - k * 60.0 + ang.sin() * 3.0;
-                    self.cell(x, y, if i % 3 == 0 { 0xfff0a0 } else { 0x9affd8 }, 0.9 * (1.0 - k) * (0.6 + 0.4 * (t * 4.0 + i as f32).sin().abs()))?;
+                    self.cell(
+                        x,
+                        y,
+                        if i % 3 == 0 { 0xfff0a0 } else { 0x9affd8 },
+                        0.9 * (1.0 - k) * (0.6 + 0.4 * (t * 4.0 + i as f32).sin().abs()),
+                    )?;
                 }
                 if let Some(k) = self.pond_reeling() {
                     for i in 0..12u32 {
@@ -541,7 +587,12 @@ impl Scene<'_> {
                     for i in 0..16 {
                         let ang = i as f32 * PI / 8.0;
                         let r = 3.0 + k * 20.0;
-                        self.cell(bx + ang.cos() * r, top - 4.0 + ang.sin() * r * 0.6, 0xffe070, 1.0 - k / 0.6)?;
+                        self.cell(
+                            bx + ang.cos() * r,
+                            top - 4.0 + ang.sin() * r * 0.6,
+                            0xffe070,
+                            1.0 - k / 0.6,
+                        )?;
                     }
                 }
             }
@@ -552,18 +603,33 @@ impl Scene<'_> {
 
     /// Đám mây bông: hai lớp bầu, viền xám xanh, mặt trên sáng, tâm (`x`, `y`), rộng `w`.
     fn puff(&self, x: f32, y: f32, w: f32, alpha: f32) -> Result<()> {
-        let (edge, body, light) = if self.night { (0x5a6a90, 0xb8c4e0, 0xe0e8ff) } else { (0x9ab0d0, 0xf4f8ff, 0xffffff) };
+        let (edge, body, light) = if self.night {
+            (0x5a6a90, 0xb8c4e0, 0xe0e8ff)
+        } else {
+            (0x9ab0d0, 0xf4f8ff, 0xffffff)
+        };
         let h = (w / 3.0).round();
         self.rect(x - w / 2.0 - 1.0, y - 1.0, w + 2.0, h + 2.0, edge, alpha)?;
         self.rect(x - w / 4.0, y - h / 2.0 - 1.0, w / 2.0, h / 2.0 + 1.0, edge, alpha)?;
         self.rect(x - w / 2.0, y, w, h, body, alpha)?;
-        self.rect(x - w / 4.0 + 1.0, y - h / 2.0, w / 2.0 - 2.0, h / 2.0 + 1.0, body, alpha)?;
+        self.rect(
+            x - w / 4.0 + 1.0,
+            y - h / 2.0,
+            w / 2.0 - 2.0,
+            h / 2.0 + 1.0,
+            body,
+            alpha,
+        )?;
         self.rect(x - w / 4.0 + 1.0, y - h / 2.0, w / 4.0, 1.0, light, alpha)
     }
 
     /// Bờ mây từ `x0` tới `x1` trên mặt nước `top`.
     fn cloud_bank(&self, x0: f32, x1: f32, top: f32) -> Result<()> {
-        let (edge, body, mid, light) = if self.night { (0x4a5a80, 0xb8c4e0, 0x9aa8c8, 0xe8eeff) } else { (0x7a90b8, 0xf4f8ff, 0xd8e4f4, 0xffffff) };
+        let (edge, body, mid, light) = if self.night {
+            (0x4a5a80, 0xb8c4e0, 0x9aa8c8, 0xe8eeff)
+        } else {
+            (0x7a90b8, 0xf4f8ff, 0xd8e4f4, 0xffffff)
+        };
         let w = x1 - x0;
         self.rect(x0, top - 6.0, w, 6.0, edge, 1.0)?;
         self.rect(x0 + 2.0, top - 9.0, w * 0.45, 3.0, edge, 1.0)?;
@@ -713,7 +779,13 @@ impl Scene<'_> {
         let t = self.now;
         let w = right - left;
         let base = floor - 3.0;
-        let towers = [(0.42, 6.0, 14.0, 0x3ab8b0), (0.5, 8.0, 19.0, 0x4ad0c8), (0.6, 6.0, 12.0, 0x3ab8b0), (0.36, 4.0, 9.0, 0xe86a5a), (0.67, 4.0, 10.0, 0xe86a5a)];
+        let towers = [
+            (0.42, 6.0, 14.0, 0x3ab8b0),
+            (0.5, 8.0, 19.0, 0x4ad0c8),
+            (0.6, 6.0, 12.0, 0x3ab8b0),
+            (0.36, 4.0, 9.0, 0xe86a5a),
+            (0.67, 4.0, 10.0, 0xe86a5a),
+        ];
         for (i, (fx, tw, th, tone)) in towers.into_iter().enumerate() {
             let x = (left + w * fx).round();
             let y = base - th;
@@ -739,7 +811,11 @@ impl Scene<'_> {
         }
         // Sò dưới đáy.
         let (sx, sy) = ((left + w * 0.22).round(), floor - 4.0);
-        let open = if self.pond_biting() || self.pond_reeling().is_some() { 3.0 } else { 1.0 };
+        let open = if self.pond_biting() || self.pond_reeling().is_some() {
+            3.0
+        } else {
+            1.0
+        };
         self.rect(sx - 4.0, sy, 9.0, 2.0, 0x8a5a6a, 1.0)?;
         self.rect(sx - 3.0, sy, 7.0, 1.0, 0xf0b0c0, 1.0)?;
         self.rect(sx - 4.0, sy - open - 1.0, 9.0, 2.0, 0x8a5a6a, 1.0)?;
@@ -802,7 +878,11 @@ impl Scene<'_> {
         self.rect(hx, hy - 2.0, 3.0, 1.0, 0xffe070, 1.0)?;
         self.rect(hx + 5.0, hy, 3.0, 2.0, 0xd8a028, 1.0)?;
         self.rect(hx + 5.0, hy + 2.0, 3.0, 1.0, 0x5a3a08, 1.0)?;
-        let eye = if self.pond_biting() || self.night { 0xff4020 } else { 0x2a1008 };
+        let eye = if self.pond_biting() || self.night {
+            0xff4020
+        } else {
+            0x2a1008
+        };
         if self.pond_biting() {
             self.halo(hx + 3.0, hy - 1.0, 4.0, 0xff6040, 0.4)?;
         }
@@ -832,9 +912,25 @@ impl Scene<'_> {
         }
         px.wood_pass(WORLD_BARK, 77);
         let tones = [WORLD_LEAVES_BACK, WORLD_LEAVES, WORLD_LEAVES_LIGHT];
-        for (i, (dx, dy, r)) in [(-12.0, -8.0, 8.0), (11.0, -6.0, 8.0), (-3.0, -17.0, 10.0), (-15.0, 0.0, 6.0), (13.0, 2.0, 6.0), (2.0, -6.0, 9.0)].into_iter().enumerate() {
+        for (i, (dx, dy, r)) in [
+            (-12.0, -8.0, 8.0),
+            (11.0, -6.0, 8.0),
+            (-3.0, -17.0, 10.0),
+            (-15.0, 0.0, 6.0),
+            (13.0, 2.0, 6.0),
+            (2.0, -6.0, 9.0),
+        ]
+        .into_iter()
+        .enumerate()
+        {
             let sway = super::super::trees::sway(t, i as u32 + 5, 0.7);
-            px.blob((top.0 + dx + sway).round(), (top.1 + dy).round(), r, tones[i % tones.len()], 120 + i as u32 * 17);
+            px.blob(
+                (top.0 + dx + sway).round(),
+                (top.1 + dy).round(),
+                r,
+                tones[i % tones.len()],
+                120 + i as u32 * 17,
+            );
         }
         px.draw(self, self.light)?;
         // Mạch sáng chạy dọc thân.
@@ -845,7 +941,17 @@ impl Scene<'_> {
         }
         // Quả đèn trên tán.
         let ring = if self.pond_biting() { 1.0 } else { 0.0 };
-        for (i, (dx, dy)) in [(-12.0, -6.0), (8.0, -10.0), (-4.0, -20.0), (14.0, 0.0), (-16.0, 2.0), (2.0, -4.0)].into_iter().enumerate() {
+        for (i, (dx, dy)) in [
+            (-12.0, -6.0),
+            (8.0, -10.0),
+            (-4.0, -20.0),
+            (14.0, 0.0),
+            (-16.0, 2.0),
+            (2.0, -4.0),
+        ]
+        .into_iter()
+        .enumerate()
+        {
             let k = (t * 1.8 + i as f32 * 1.3).sin() * 0.5 + 0.5;
             let (fx, fy) = ((top.0 + dx).round(), (top.1 + dy).round());
             if self.night || ring > 0.0 {
@@ -858,7 +964,27 @@ impl Scene<'_> {
     }
 }
 
-const WORLD_BARK: Bark = Bark { edge: 0x1a140a, dark: 0x3e2e1a, mid: 0x5e4628, light: 0x86663a };
-const WORLD_LEAVES: Leaves = Leaves { edge: 0x0e3a2e, dark: 0x1e6a50, mid: 0x2e9a72, light: 0x5ad0a0 };
-const WORLD_LEAVES_BACK: Leaves = Leaves { edge: 0x0a2e24, dark: 0x16523e, mid: 0x247a5a, light: 0x40a882 };
-const WORLD_LEAVES_LIGHT: Leaves = Leaves { edge: 0x0e3a2e, dark: 0x26785a, mid: 0x3ab088, light: 0x7ae8b8 };
+const WORLD_BARK: Bark = Bark {
+    edge: 0x1a140a,
+    dark: 0x3e2e1a,
+    mid: 0x5e4628,
+    light: 0x86663a,
+};
+const WORLD_LEAVES: Leaves = Leaves {
+    edge: 0x0e3a2e,
+    dark: 0x1e6a50,
+    mid: 0x2e9a72,
+    light: 0x5ad0a0,
+};
+const WORLD_LEAVES_BACK: Leaves = Leaves {
+    edge: 0x0a2e24,
+    dark: 0x16523e,
+    mid: 0x247a5a,
+    light: 0x40a882,
+};
+const WORLD_LEAVES_LIGHT: Leaves = Leaves {
+    edge: 0x0e3a2e,
+    dark: 0x26785a,
+    mid: 0x3ab088,
+    light: 0x7ae8b8,
+};
