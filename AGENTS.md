@@ -1,10 +1,14 @@
-# TinyWorld: hướng dẫn cho agent
+# TinyWorld agent guide
 
-## Tổng quan
+## Overview
 
-TinyWorld là desktop pet cho Windows, viết bằng Rust. Overlay trong suốt vẽ bằng DirectComposition (Direct2D, không WebView2) ở `native/`, mô phỏng hành vi ở `native/src/sim/`. Cửa sổ Cài đặt và Chat là Tauri v2 + React (`desktop/src/`), chạy ở tiến trình riêng `tinyworld.exe --ui` lúc cần và nói chuyện với overlay qua kết nối nội bộ (`native/src/ipc.rs`, `desktop/src-tauri/src/ui.rs`).
+TinyWorld is a Windows desktop pet app written in Rust. The transparent overlay in `native/` uses
+DirectComposition and Direct2D without WebView2. The behavior simulation lives in `native/src/sim/`.
+Settings and chat use Tauri v2 and React (`desktop/src/`). The overlay starts a separate
+`tinyworld.exe --ui` process on demand and communicates with it over a local connection.
+See `native/src/ipc.rs` and `desktop/src-tauri/src/ui.rs`.
 
-## Lệnh chính
+## Development commands
 
 ```powershell
 pnpm install --frozen-lockfile
@@ -18,45 +22,100 @@ pnpm dev:desktop
 pnpm build:desktop
 ```
 
-`pnpm dev:desktop`, `pnpm build:desktop` và `cargo` cần Rust MSVC, Visual Studio Build Tools và WebView2. Test shell Tauri (`-p tinyworld`) chạy riêng: chung một lần build thì exe test của overlay không chạy được. `cargo run -p tinyworld-native` chỉ chạy overlay (build nhanh hơn cả app). Bản dev dùng thư mục dữ liệu `%APPDATA%\com.tinyworld.app.dev` và chạy song song được với bản cài; overlay dev ghi cổng và mã kết nối vào `ipc.json` ở đó để script gọi command (`debug_state`, `debug_pet`). Các kiểm tra TypeScript/sprite chỉ cần Node.js 22+ và pnpm 11+ sau khi cài dependencies.
+TypeScript and sprite checks require Node.js 22+ and pnpm 11+ with dependencies installed.
+For Windows development and builds, use the Rust MSVC toolchain, Visual Studio Build Tools and
+WebView2. Run the Tauri shell tests (`-p tinyworld`) separately. Building the shell and overlay
+tests together prevents the overlay test executable from starting.
 
-## Cấu trúc và quy ước
+Use `cargo run -p tinyworld-native` for a faster overlay-only build. Development builds can run
+alongside the installed app and store their data in `%APPDATA%\com.tinyworld.app.dev`. The development
+overlay writes the local port and connection token to `ipc.json` there. Scripts use those values
+to call commands such as `debug_state` and `debug_pet`.
 
-- `packages/core/`: types, protocol và đọc/kiểm tra manifest sprite.
-- `packages/core/src/i18n/vi.json`, `en.json`: mọi chữ người dùng thấy (Cài đặt, chat, câu pet nói, menu khay, câu báo lỗi của Rust). Thêm hay sửa câu thì sửa cả hai file; không viết chữ hiện cho người dùng thẳng trong code.
-- `native/src/sim/`: FSM, vật lý/movement, terrain, thời tiết, âm lịch, câu pet nói và test; giữ phần này không phụ thuộc Windows hay phần vẽ.
-- `native/src/`: vẽ (DirectComposition, Direct2D, DirectWrite), chuột, click-through, khay, nhiều màn hình, vòng lặp; command của Cài đặt/Chat ở `commands.rs`.
-- `native/src/pond.rs`, `native/src/pond/looks.rs`: vẽ góc câu cá, kiểu hồ, kiểu cần (giá ở `packages/core/src/tackle.json`). Sửa cách vẽ hay thêm kiểu thì chạy `pnpm render:ponds` rồi `pnpm prepare:website` để ảnh demo câu cá trên trang (`website/img/fishing/`) khớp app.
-- `desktop/backend/`: phần Rust không có giao diện (cài đặt, lưu trạng thái, thời tiết, giờ ngồi máy, chat, cập nhật, danh sách cửa sổ). Không thay đổi hành vi Windows mà không kiểm tra trên Windows.
-- `desktop/src-tauri/`: `tinyworld.exe`, chạy overlay hoặc (với `--ui`) cửa sổ Cài đặt/Chat; `desktop/src/settings/` và `desktop/src/chat/` là React.
-- `packages/sim/`: phần TypeScript dùng chung cho Cài đặt và trang giới thiệu (thời tiết, âm lịch, lịch sự kiện, câu pet nói).
-- `assets/sprite-sources/<source>/`: file nguồn của nhân vật, đúng bốn sheet tư thế 4 cột (`idle-walk-run.png`, `sleep-react-fall.png`, `dragged-land-dizzy.png`, `climb-perch-jump.png`), `prompt.txt` và `palette.json`; không lưu bản `-v2`.
-- `assets/sprites/<pack>/`: output chạy app (`pet.json` và WebP); không chỉnh trực tiếp vì script sẽ ghi đè.
-- `assets/pet-imports/`: cách nhập pet từ nguồn ngoài (Petdex). App không kèm sẵn pet nhập nào (gỡ ngày 2026-12-09), người dùng tự nhập trong app; `scripts/import-pet.mjs` giữ lại để tạo pack `p-*` từ `<pack>/import.json` khi cần. Ảnh gốc tải về `.cache/pets/` (không vào git).
-- `packages/core/src/petImport.ts`: cách đổi pet Petdex sang pack, dùng chung cho `scripts/import-pet.mjs` và cửa sổ Nhập pet (`desktop/src/importer/`, dựng trong Web Worker). Có pack `p-*` trong repo thì sửa file này xong chạy `node scripts/import-pet.mjs build` và soát diff của chúng. Pet người dùng nhập trong app nằm ở `pets/u-*` trong thư mục dữ liệu (`desktop/backend/src/user_pets.rs`), overlay kiểm tra pack trước khi nhận.
+## Project layout and conventions
 
-## Thêm hoặc sửa nhân vật
+### Shared code and translations
 
-Nhân vật mới được **nhập từ nguồn ngoài** (hiện là Petdex) bằng `scripts/import-pet.mjs`; đọc `assets/pet-imports/README.md` trước. Quy ước của chủ repo:
+- `packages/core/` defines types, the protocol and sprite manifest parsing and validation.
+- `packages/core/src/i18n/vi.json` and `packages/core/src/i18n/en.json` contain user-facing text
+  for Settings, chat, pet dialogue, tray menus and Rust errors. Update both files together.
+  Keep user-facing strings out of the source code.
+- `packages/sim/` contains TypeScript shared by Settings and the website for weather,
+  lunar dates, calendar events and pet dialogue.
 
-- Chỉ dùng ảnh có sẵn của nguồn: chọn frame (`pick`), chỉnh cỡ (`sizes`), lật, xoay, thêm chuyển động bằng code. Không cho AI (Codex, imagegen) vẽ hay sửa frame: đã thử, AI làm mất mắt, bóp méo thân, đổi cỡ, vẽ sai dáng.
-- Giữ nguyên Boggo (`c-boggo`), nhân vật mặc định, trừ khi chủ repo bảo sửa.
-- Repo làm cho vui, không thương mại: pet fan-art của cộng đồng (Pokémon, Chiikawa, meme...) dùng được, không cần hỏi lại về bản quyền. Ghi công người vẽ trong bảng của `assets/pet-imports/README.md` (`build` tự ghi).
-- Trước khi tải pet mới, gửi danh sách ứng viên (tên, mô tả, link Petdex) để chủ repo duyệt.
-- Chủ repo tự xem ảnh và animation để duyệt. Test và `--check` chỉ chứng minh frame không lệch chân, không chạm mép; không chứng minh ảnh đẹp. Khi đưa duyệt, gửi ảnh động từng trạng thái và soát trước: đủ mắt, không đổi cỡ giữa các trạng thái, thân không bị bóp hay kéo dài, dáng đúng trạng thái, không còn chấm rác quanh viền.
+### Windows app
 
-Boggo vẽ theo bốn sheet tư thế (`CREATE_PET.md`, `assets/README.md`). Sửa Boggo: sửa sheet nguồn, khai báo trong `PETS` của `scripts/prepare-sprites.mjs`, sau đó chạy:
+- `native/src/sim/` contains state machines, physics, movement, terrain, weather, lunar dates,
+  dialogue and tests. Keep this code independent of Windows and rendering.
+- `native/src/` handles DirectComposition, Direct2D, DirectWrite, pointer input, click-through,
+  the system tray, multiple monitors and the main loop. Settings and chat commands live in `commands.rs`.
+- `native/src/pond.rs` and `native/src/pond/looks.rs` draw the fishing scene, ponds and rods.
+  Prices live in `packages/core/src/tackle.json`. After changing the artwork or adding a style,
+  run `pnpm render:ponds` followed by `pnpm prepare:website` to refresh `website/img/fishing/`.
+- `desktop/backend/` handles settings, persistence, weather, screen time, chat, updates and window
+  enumeration in Rust. Verify changes to Windows behavior on Windows.
+- `desktop/src-tauri/` builds `tinyworld.exe`, which runs the overlay or opens Settings and chat
+  with `--ui`. The React components live in `desktop/src/settings/` and `desktop/src/chat/`.
+
+### Pet assets and imports
+
+- `assets/sprite-sources/<source>/` contains exactly four sheets with four columns each
+  (`idle-walk-run.png`, `sleep-react-fall.png`, `dragged-land-dizzy.png` and `climb-perch-jump.png`),
+  `prompt.txt` and `palette.json`. Do not keep numbered copies such as `-v2`.
+- `assets/sprites/<pack>/` contains the generated `pet.json` and WebP images. Edit the source files
+  because the generator overwrites the runtime pack.
+- `assets/pet-imports/` documents Petdex imports. TinyWorld removed bundled imports on 2026-12-09.
+  Users now import pets in the app. To bundle a `p-*` pack, `scripts/import-pet.mjs` reads
+  `<pack>/import.json` and downloads original artwork to the Git-ignored `.cache/pets/` directory.
+- `packages/core/src/petImport.ts` converts Petdex sheets for both the script and the import window
+  in `desktop/src/importer/`, which runs conversion in a Web Worker. If the repository contains
+  `p-*` packs, run `node scripts/import-pet.mjs build` after changing the converter and review the diff.
+- The app stores user imports under `pets/u-*` in the data directory. See `desktop/backend/src/user_pets.rs`.
+  The overlay validates each pack before accepting it.
+
+## Add or edit a character
+
+Import new characters from community sources, currently Petdex. Read the
+[import guide](assets/pet-imports/README.md) before running `scripts/import-pet.mjs`.
+Follow the repository owner's review process.
+
+1. Before downloading anything, send the owner each candidate's name, description and Petdex link for approval.
+2. Use only existing source artwork. Select frames with `pick`, adjust scale with `sizes`, mirror or
+   rotate frames and add motion in code. Do not use Codex or imagegen to draw or repair frames.
+   Earlier attempts lost eyes, distorted bodies, changed scale and produced incorrect poses.
+3. Keep the default character Boggo (`c-boggo`) unchanged unless the owner asks for edits.
+4. The owner accepts community fan art, including Pokémon, Chiikawa and memes, for this noncommercial
+   hobby project without a separate copyright question. Credit the artist in the
+   [import credits table](assets/pet-imports/README.md#credits). The import script updates it during `build`.
+5. Send an animation of every state to the owner for visual approval. First check the eyes, consistent
+   scale, body proportions, pose and stray pixels around the outline. Tests and `--check` verify
+   details such as the baseline and frame boundaries. Visual quality still requires human review.
+
+### Edit Boggo
+
+Boggo uses four pose sheets. See [Create a TinyWorld pet](CREATE_PET.md) and the
+[asset guide](assets/README.md). Edit the source sheets, update the `PETS` entry in
+`scripts/prepare-sprites.mjs` and run the following commands.
 
 ```powershell
 node scripts/prepare-sprites.mjs --pet=<source>
 pnpm test:sprites
 ```
 
-Sheet được cắt bằng các khoảng alpha giữa các pose, nên pose không được chạm nhau hay chạm mép ảnh. Sinh lại sheet thì soát từng frame xem đủ tay chân trước khi nhận: `--check` không bắt được lỗi giải phẫu. Mỗi pack cần 12 animation theo thứ tự: `idle`, `walk`, `run`, `sleep`, `react`, `fall`, `dragged`, `land`, `dizzy`, `climb`, `perch`, `jump`.
+The tool separates poses using transparent gaps. Keep poses clear of each other and the image edges.
+After regenerating a sheet, count the limbs in every frame. The `--check` command cannot detect
+anatomical errors.
 
-## CI và Git
+Keep the 12 animations in order, starting with `idle`, `walk`, `run`, `sleep`, `react`, `fall`,
+`dragged`, `land`, `dizzy`, `climb`, `perch`, `jump`.
 
-- Workflow Build chạy khi push vào `main` hoặc `test`, xuất installer và portable `.exe` dưới dạng Actions artifacts.
-- Workflow Release chỉ chạy tay và tạo GitHub Release.
-- Dùng `test` để kiểm thử artifact trước khi merge vào `main`.
-- Trước khi commit thay đổi sprite hoặc script, chạy ít nhất `pnpm test:sprites`; trước thay đổi rộng hơn chạy `pnpm test`, `pnpm typecheck` và hai lệnh `cargo test` ở trên.
+## CI and Git
+
+- Before committing sprite or script changes, run at least `pnpm test:sprites`. For broader changes,
+  run `pnpm test`, `pnpm typecheck` and both `cargo test` commands above.
+- CI checks pull request titles, scans for secrets and selects web and Rust checks by changed paths.
+  Pushes to `main` and manual CI runs check both stacks.
+- Build produces installer and portable `.exe` artifacts on relevant pushes to `main` and manual runs.
+  Add the `build` label to a pull request to test both artifacts before merging.
+- Release runs only when manually triggered. It publishes a GitHub release by default.
+  Select `draft` to leave the release unpublished.

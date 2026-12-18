@@ -1,0 +1,2 @@
+# Add only full commit IDs for formatting-only changes.
+# The tooling baseline also changed behavior and must remain visible.

@@ -106,4 +106,4 @@ Open [the sprite viewer](assets/sprite-sources/index.html) in a browser and insp
 - In `climb`, check that the pet reaches toward the wall on the right.
 - Look for clipping, opaque backgrounds and changes in color, accessories or size between states.
 
-Run `pnpm test` before pushing to the `test` branch. CI repeats the checks and builds the Windows executable.
+Run `pnpm test` before pushing. Add the `build` label to the pull request for Windows executables.

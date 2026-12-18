@@ -156,12 +156,14 @@ The source logo is [`assets/icon.png`](assets/icon.png), shared by the app, the 
 and the portable exe (how to replace it: [assets/README.md](assets/README.md#replace-the-logo)). The Build and
 Release workflows on GitHub generate the icon set from this logo before compiling.
 
-### Automatic builds on push to `main` or `test`
+### Continuous integration and Windows builds
 
-Every push to `main` or `test` runs the [`.github/workflows/build.yml`](.github/workflows/build.yml)
-workflow: typecheck, tests, `cargo test`, then a Windows `.exe` build (about 10–15 minutes the first time,
-faster afterwards thanks to the cache). The `test` branch is for downloading artifacts to try out before
-merging into `main`; this workflow doesn't create a GitHub Release.
+[CI](.github/workflows/ci.yml) checks pull request titles, scans for secrets and selects frontend,
+Rust and dependency checks based on changed paths. Pushes to `main` and manual CI runs check both stacks.
+
+[Build](.github/workflows/build.yml) runs on relevant pushes to `main`, pull requests carrying the
+`build` label and manual requests. It runs tests before producing two Windows executables.
+These downloads are for testing and do not create a GitHub Release.
 
 To download: GitHub → **Actions** tab → click the latest run → **Artifacts** at the bottom of the page. Each
 file is its own artifact and downloads as the `.exe` itself, not a zip (kept for 30 days). Both files used
@@ -191,15 +193,15 @@ To publish an official release on the **Releases** page, the
 `TinyWorld_<version>_x64-setup.exe` and `TinyWorld_<version>_x64-portable.exe`, and attaches both to the
 GitHub Release `v<version>`.
 
-1. Push the code you want to release to GitHub.
-2. GitHub → **Actions → Release → Run workflow** → enter the **version** (`x.y.z`, e.g. `0.2.0`).
-   The version is baked into the app at build time; no file in the repo needs editing.
-3. It creates a **draft** by default; check the files on the **Releases** page, then click **Publish
-   release**. Untick _draft_ to publish right away.
+1. Open an issue titled `Release v<version>` with the `release` label. Write the release notes in its body.
+2. In **Actions > Release > Run workflow**, enter the numeric version (for example, `0.2.0`),
+   the issue number and an optional title theme. The version must exceed the latest numeric release tag.
+3. **Publishing is the default.** Select **draft** to review the files first. A rerun can replace
+   the assets of an unpublished draft. Select **prerelease** to mark a preview release.
 
-Running it again with a version that's already _published_ is rejected (bump the version); running it
-again while it's still a draft overwrites the old files. The app isn't code-signed, so Windows shows a
-SmartScreen warning: choose **More info → Run anyway**.
+The workflow runs CI, attaches both executables and `SHA256SUMS.txt`, and combines the issue text
+(without HTML comments) with GitHub's generated notes. When the workflow publishes the release,
+it posts the link on the notes issue and closes it. A draft leaves the issue open.
 
 ### In-app updates
 
@@ -221,7 +223,7 @@ copy; the NSIS hook closes the running copy and points "Start with Windows" at t
   [`hooks.nsh`](desktop/src-tauri/windows/hooks.nsh) reruns the installer with `/P /UPDATE /R`, skipping
   the "Already Installed" page (that page preselects uninstalling the old version first, and some machines
   report "Unable to uninstall!"). The 1.6.0 installer doesn't have this hook yet.
-- Builds from `main`/`test` have a version ≥ the latest release, so they're never offered an "update" back
+- Builds from `main` and labeled pull requests have a version ≥ the latest release, so they're never offered an "update" back
   to an older version.
 - Dev runs don't check on their own (set `TINYWORLD_CHECK_UPDATE` to enable it) and don't install
   updates, because the installer would overwrite the real installed copy on the machine (set
