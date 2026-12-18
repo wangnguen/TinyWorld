@@ -6,9 +6,7 @@ use tinyworld_backend::chat::shell_open;
 use tinyworld_backend::i18n::Lang;
 use tinyworld_backend::media::{self, Control, NowPlaying};
 use tinyworld_backend::playlist::{self, Jump, Playlist};
-use windows::Win32::System::Com::{
-    CoInitializeEx, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
-};
+use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE};
 
 /// Việc chạy ở luồng nền, xong thì trả câu trả lời.
 pub type Job = Box<dyn FnOnce() -> CommandOutcome + Send>;
@@ -73,12 +71,7 @@ fn pause(playing: Option<&NowPlaying>) {
 }
 
 /// Mở tab phát danh sách từ bài thứ `start`, nhớ thứ tự bài của tab.
-fn open_list(
-    list: &Playlist,
-    tracks: &[playlist::Track],
-    start: usize,
-    playing: Option<&NowPlaying>,
-) -> bool {
+fn open_list(list: &Playlist, tracks: &[playlist::Track], start: usize, playing: Option<&NowPlaying>) -> bool {
     if start >= tracks.len() {
         return false;
     }
@@ -92,12 +85,7 @@ fn open_list(
 }
 
 /// Việc cho lệnh `command`. `playing`: bài đang phát (Windows báo).
-pub fn plan(
-    command: MusicCommand,
-    list: &Arc<Playlist>,
-    playing: Option<&NowPlaying>,
-    lang: Lang,
-) -> Planned {
+pub fn plan(command: MusicCommand, list: &Arc<Playlist>, playing: Option<&NowPlaying>, lang: Lang) -> Planned {
     let list = list.clone();
     let playing = playing.cloned();
     match command {
@@ -121,7 +109,12 @@ pub fn plan(
                     let _ = list.set_title(&id, &title);
                 }
                 let track = list.list().into_iter().find(|t| t.id == id);
-                let label = track.unwrap_or(playlist::Track { id, title: String::new() }).label();
+                let label = track
+                    .unwrap_or(playlist::Track {
+                        id,
+                        title: String::new(),
+                    })
+                    .label();
                 CommandOutcome::done(lang.tf(key, &[("title", &label)]))
             })
             .expecting(&expect)
@@ -129,9 +122,7 @@ pub fn plan(
         MusicCommand::OpenLink { url, site } => later(true, move || {
             pause(playing.as_ref());
             if open(&url) {
-                CommandOutcome::done(
-                    lang.tf("assistant.replies.musicLinkOpened", &[("site", &site)]),
-                )
+                CommandOutcome::done(lang.tf("assistant.replies.musicLinkOpened", &[("site", &site)]))
             } else {
                 once(lang.tf("assistant.replies.openFailed", &[("name", &site)]))
             }
@@ -139,19 +130,12 @@ pub fn plan(
     }
 }
 
-pub fn play(
-    index: usize,
-    list: &Arc<Playlist>,
-    playing: Option<&NowPlaying>,
-    lang: Lang,
-) -> Planned {
+pub fn play(index: usize, list: &Arc<Playlist>, playing: Option<&NowPlaying>, lang: Lang) -> Planned {
     let list = list.clone();
     let playing = playing.cloned();
     let tracks = list.list();
     let Some(target) = tracks.get(index).cloned() else {
-        return now(once(
-            lang.tf("assistant.replies.musicMissing", &[("n", &(index + 1))]),
-        ));
+        return now(once(lang.tf("assistant.replies.musicMissing", &[("n", &(index + 1))])));
     };
     let current = playing
         .as_ref()
@@ -214,12 +198,7 @@ pub fn play(
 
 /// Tự phát tiếp (`playlist::ending`, `playlist::auto_start`): dừng bài sắp hết `playing`, mở tab phát danh sách từ bài
 /// thứ `start`. `None` nếu danh sách không còn bài đó.
-pub fn auto_continue(
-    start: usize,
-    list: &Arc<Playlist>,
-    playing: Option<&NowPlaying>,
-    lang: Lang,
-) -> Option<Planned> {
+pub fn auto_continue(start: usize, list: &Arc<Playlist>, playing: Option<&NowPlaying>, lang: Lang) -> Option<Planned> {
     let list = list.clone();
     let playing = playing.cloned();
     let tracks = list.list();

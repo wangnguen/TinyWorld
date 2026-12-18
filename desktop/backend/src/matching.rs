@@ -50,11 +50,18 @@ pub fn tier(query: &str, title: &str) -> Option<i64> {
     if title == query {
         return Some(EXACT);
     }
-    if title.match_indices(query).any(|(at, _)| is_boundary(title[..at].chars().last())) {
+    if title
+        .match_indices(query)
+        .any(|(at, _)| is_boundary(title[..at].chars().last()))
+    {
         return Some(WORD_CONTAINS);
     }
     let words: Vec<&str> = query.split_whitespace().collect();
-    if words.iter().all(|word| title.split(|c: char| is_boundary(Some(c))).any(|part| part.starts_with(word))) {
+    if words.iter().all(|word| {
+        title
+            .split(|c: char| is_boundary(Some(c)))
+            .any(|part| part.starts_with(word))
+    }) {
         return Some(WORD_PREFIXES);
     }
     if query.chars().count() < FUZZY_MIN_CHARS {
@@ -106,15 +113,27 @@ pub fn fuzzy(query: &str, title: &str) -> Option<i64> {
                 continue;
             }
             let next = if qi == 0 {
-                State { score: MATCH_BASE + position, last: at, consecutive: 0 }
+                State {
+                    score: MATCH_BASE + position,
+                    last: at,
+                    consecutive: 0,
+                }
             } else if let Some(before) = dp[qi - 1] {
                 let gap = (at - before.last - 1) as i64;
                 if gap == 0 {
                     let consecutive = before.consecutive + 1;
                     let score = before.score + MATCH_BASE + position + consecutive * CONSECUTIVE_BONUS_STEP;
-                    State { score, last: at, consecutive }
+                    State {
+                        score,
+                        last: at,
+                        consecutive,
+                    }
                 } else {
-                    State { score: before.score + MATCH_BASE + position - gap.min(MAX_GAP_PENALTY), last: at, consecutive: 0 }
+                    State {
+                        score: before.score + MATCH_BASE + position - gap.min(MAX_GAP_PENALTY),
+                        last: at,
+                        consecutive: 0,
+                    }
                 }
             } else {
                 continue;
@@ -146,10 +165,15 @@ pub fn pick<T>(mut scored: Vec<(i64, i64, T)>) -> Pick<T> {
     let Some(&(best_tier, best_bonus, _)) = scored.first() else {
         return Pick::None;
     };
-    let lead = scored.get(1).is_none_or(|&(tier, bonus, _)| best_tier + best_bonus > tier + bonus);
+    let lead = scored
+        .get(1)
+        .is_none_or(|&(tier, bonus, _)| best_tier + best_bonus > tier + bonus);
     let strong = best_tier >= STRONG;
     if strong && lead {
-        return scored.into_iter().next().map_or(Pick::None, |(_, _, item)| Pick::One(item));
+        return scored
+            .into_iter()
+            .next()
+            .map_or(Pick::None, |(_, _, item)| Pick::One(item));
     }
     let choices = scored.into_iter().take(CHOICES).map(|(_, _, item)| item).collect();
     Pick::Several { choices, close: strong }
@@ -195,23 +219,44 @@ mod tests {
         assert_eq!(usage_bonus(1), USED_BONUS);
         assert!(usage_bonus(10) > usage_bonus(1));
         assert!(usage_bonus(100) - usage_bonus(10) <= 20, "dùng nhiều không lấn át");
-        assert!(usage_bonus(1000) < WORD_CONTAINS - WORD_PREFIXES, "không đẩy bậc yếu lên trên bậc mạnh hơn");
+        assert!(
+            usage_bonus(1000) < WORD_CONTAINS - WORD_PREFIXES,
+            "không đẩy bậc yếu lên trên bậc mạnh hơn"
+        );
     }
 
     #[test]
     fn chi_tu_mo_khi_manh_va_bo_xa() {
-        assert_eq!(pick(vec![(EXACT, 0, "zalo"), (WORD_CONTAINS, 0, "zalo pc installer")]), Pick::One("zalo"));
         assert_eq!(
-            pick(vec![(WORD_CONTAINS, 0, "visual studio 2022"), (WORD_CONTAINS, 0, "visual studio code")]),
-            Pick::Several { choices: vec!["visual studio 2022", "visual studio code"], close: true }
+            pick(vec![(EXACT, 0, "zalo"), (WORD_CONTAINS, 0, "zalo pc installer")]),
+            Pick::One("zalo")
+        );
+        assert_eq!(
+            pick(vec![
+                (WORD_CONTAINS, 0, "visual studio 2022"),
+                (WORD_CONTAINS, 0, "visual studio code")
+            ]),
+            Pick::Several {
+                choices: vec!["visual studio 2022", "visual studio code"],
+                close: true
+            }
         );
         // App hay mở phá thế hoà.
         assert_eq!(
-            pick(vec![(WORD_CONTAINS, 0, "visual studio 2022"), (WORD_CONTAINS, usage_bonus(3), "visual studio code")]),
+            pick(vec![
+                (WORD_CONTAINS, 0, "visual studio 2022"),
+                (WORD_CONTAINS, usage_bonus(3), "visual studio code")
+            ]),
             Pick::One("visual studio code")
         );
         // Khớp yếu một mình vẫn chỉ là gợi ý.
-        assert_eq!(pick(vec![(150, 0, "intel")]), Pick::Several { choices: vec!["intel"], close: false });
+        assert_eq!(
+            pick(vec![(150, 0, "intel")]),
+            Pick::Several {
+                choices: vec!["intel"],
+                close: false
+            }
+        );
         assert_eq!(pick(Vec::<(i64, i64, &str)>::new()), Pick::None);
     }
 }

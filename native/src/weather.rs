@@ -68,7 +68,14 @@ struct Kind {
 }
 
 fn kind(sky: Sky) -> Kind {
-    let k = |motion, zone, count, speed, size, life| Kind { motion, zone, count, speed, size, life };
+    let k = |motion, zone, count, speed, size, life| Kind {
+        motion,
+        zone,
+        count,
+        speed,
+        size,
+        life,
+    };
     match sky {
         Sky::Rain => k(Motion::Fall, Zone::All, 16, (380.0, 460.0), (7.0, 10.0), (0.0, 0.0)),
         Sky::Storm => k(Motion::Fall, Zone::All, 24, (460.0, 560.0), (8.0, 12.0), (0.0, 0.0)),
@@ -98,8 +105,20 @@ const PETAL_COLORS: [u32; 3] = [0xffb7d0, 0xff9ec2, 0xffd1e0];
 
 /// Mây pixel: `X` thân, `S` bóng phía dưới, chấm là trong suốt; vẽ thêm viền quanh.
 const CLOUD_SHAPES: [&[&str]; 3] = [
-    &["....XXX.....", "..XXXXXXX.X.", ".XXXXXXXXXXX", "XXXXXXXXXXXX", ".SSSSSSSSSS."],
-    &["...XX..XXX....", "..XXXXXXXXXX..", ".XXXXXXXXXXXX.", "XXXXXXXXXXXXXX", ".SSSSSSSSSSSS."],
+    &[
+        "....XXX.....",
+        "..XXXXXXX.X.",
+        ".XXXXXXXXXXX",
+        "XXXXXXXXXXXX",
+        ".SSSSSSSSSS.",
+    ],
+    &[
+        "...XX..XXX....",
+        "..XXXXXXXXXX..",
+        ".XXXXXXXXXXXX.",
+        "XXXXXXXXXXXXXX",
+        ".SSSSSSSSSSSS.",
+    ],
     &["..XXX....", ".XXXXXXX.", "XXXXXXXXX", ".SSSSSSS."],
 ];
 const CLOUD_BODY: u32 = 0xf4f7fd;
@@ -268,7 +287,10 @@ impl WeatherEffect {
 
     /// Đặt vùng thời tiết quanh thân pet `body` (`PetView::body`), vẽ lại nếu tới lượt. `visible`: pet đang thức (ngủ
     /// thì không vẽ, vòng lặp được dừng). `mouth`: miệng ở frame đang vẽ. `effort`: 0 đứng yên, 1 chạy (thở dồn hơn).
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "Weather updates share the current frame inputs without owning them"
+    )]
     pub fn update(
         &mut self,
         gfx: &Gfx,
@@ -298,7 +320,9 @@ impl WeatherEffect {
             self.heat.clear();
             self.vapor.clear();
         }
-        let resized = self.layer.resize(gfx, (width * px).round() as u32, (height * px).round() as u32)?;
+        let resized = self
+            .layer
+            .resize(gfx, (width * px).round() as u32, (height * px).round() as u32)?;
         self.unit = unit;
         self.body_height = body.height;
         self.left = (body.x + body.width / 2.0 - width / 2.0).round();
@@ -307,7 +331,8 @@ impl WeatherEffect {
         self.head_top = body.y - self.top;
         self.body_left = body.x - self.left;
         self.body_right = self.body_left + body.width;
-        self.layer.move_to((self.left * px).round() as f32, (self.top * px).round() as f32)?;
+        self.layer
+            .move_to((self.left * px).round() as f32, (self.top * px).round() as f32)?;
         if !resized && now - self.last_draw < self.frame_ms() {
             return Ok(());
         }
@@ -336,15 +361,22 @@ impl WeatherEffect {
             x: random() * self.width,
             y: 0.0,
             speed: between(kind.speed),
-            size: if sky == Sky::Cloudy { (self.unit * CLOUD_CELL).round().max(2.0) } else { between(kind.size) },
+            size: if sky == Sky::Cloudy {
+                (self.unit * CLOUD_CELL).round().max(2.0)
+            } else {
+                between(kind.size)
+            },
             phase: random() * PI * 2.0,
             age: if anywhere { random() * life } else { 0.0 },
             life,
         };
         let (top, bottom) = self.zone(kind.zone);
         // Mây nằm hẳn trên đầu, không đè xuống đầu pet.
-        let lowest =
-            if sky == Sky::Cloudy { top.max(self.head_top - self.drift_size(sky, &p).1 - 2.0) } else { bottom };
+        let lowest = if sky == Sky::Cloudy {
+            top.max(self.head_top - self.drift_size(sky, &p).1 - 2.0)
+        } else {
+            bottom
+        };
         p.y = top + random() * (lowest - top);
         if kind.motion == Motion::Fall {
             if !anywhere {
@@ -365,7 +397,10 @@ impl WeatherEffect {
             return (p.size, 2.0);
         }
         let rows = CLOUD_SHAPES[p.phase.floor() as usize % CLOUD_SHAPES.len()];
-        ((rows[0].len() as f64 + 2.0) * p.size, (rows.len() as f64 + 2.0) * p.size)
+        (
+            (rows[0].len() as f64 + 2.0) * p.size,
+            (rows.len() as f64 + 2.0) * p.size,
+        )
     }
 
     fn step(&mut self, dt: f64, now: f64, mouth: Option<Mouth>, effort: f64) {
@@ -429,7 +464,11 @@ impl WeatherEffect {
                     self.meteor_next = now + between(METEOR_GAP);
                     self.meteor_at = now;
                     self.meteor_dir = if random() < 0.5 { 1.0 } else { -1.0 };
-                    let x = if self.meteor_dir > 0.0 { 0.1 + random() * 0.3 } else { 0.6 + random() * 0.3 };
+                    let x = if self.meteor_dir > 0.0 {
+                        0.1 + random() * 0.3
+                    } else {
+                        0.6 + random() * 0.3
+                    };
                     self.meteor_from = (self.width * x, self.head_top * (0.05 + random() * 0.25));
                 }
             }
@@ -543,7 +582,11 @@ impl WeatherEffect {
     fn fade(&self, x: f64, y: f64, from_top: bool) -> f64 {
         let dx = (x - self.width / 2.0) / (self.width / 2.0);
         let across = (1.0 - dx * dx).max(0.0);
-        let down = if from_top { (y / self.height * 2.5).min(1.0) } else { 1.0 };
+        let down = if from_top {
+            (y / self.height * 2.5).min(1.0)
+        } else {
+            1.0
+        };
         across * down
     }
 
@@ -579,7 +622,10 @@ impl WeatherEffect {
                     w / 2.0,
                     cy,
                     w / 2.0,
-                    &[(0.0, Color::rgba(255, 255, 235, f64::from(0.55 * left))), (1.0, Color::rgba(255, 255, 235, 0.0))],
+                    &[
+                        (0.0, Color::rgba(255, 255, 235, f64::from(0.55 * left))),
+                        (1.0, Color::rgba(255, 255, 235, 0.0)),
+                    ],
                 )?;
                 canvas.fill_rect(0.0, 0.0, w, h, &glow);
             }
@@ -610,7 +656,12 @@ impl WeatherEffect {
                 let length = p.size.min(room);
                 let slant = wind(sky) * length;
                 let brush = canvas.brush(Color::rgba(110, 160, 235, 0.85 * alpha))?;
-                canvas.line(((p.x - slant) as f32, y as f32), (p.x as f32, (y + length) as f32), &brush, 1.5);
+                canvas.line(
+                    ((p.x - slant) as f32, y as f32),
+                    (p.x as f32, (y + length) as f32),
+                    &brush,
+                    1.5,
+                );
             }
             Sky::Snow => {
                 let brush = canvas.brush(Color::rgba(255, 255, 255, 0.9 * alpha))?;
@@ -623,13 +674,25 @@ impl WeatherEffect {
                 let color = PETAL_COLORS[p.phase.floor() as usize % PETAL_COLORS.len()];
                 let brush = canvas.brush(Color::hex(color, alpha as f32))?;
                 let width = (p.size * turn).round().max(1.0);
-                canvas.fill_rect(x as f32, y as f32, width as f32, (p.size * 0.6).round().min(room) as f32, &brush);
+                canvas.fill_rect(
+                    x as f32,
+                    y as f32,
+                    width as f32,
+                    (p.size * 0.6).round().min(room) as f32,
+                    &brush,
+                );
             }
             Sky::Fog => {
                 // Vệt sương hơi nhấp nhô.
                 let bob = ((now / 900.0 + p.phase).sin() * 1.5).round();
                 let brush = canvas.brush(Color::rgba(200, 210, 228, 0.8 * alpha))?;
-                canvas.fill_rect(x as f32, (y + bob) as f32, p.size.round() as f32, room.min(2.0) as f32, &brush);
+                canvas.fill_rect(
+                    x as f32,
+                    (y + bob) as f32,
+                    p.size.round() as f32,
+                    room.min(2.0) as f32,
+                    &brush,
+                );
             }
             Sky::Cloudy => {
                 let shape = CLOUD_SHAPES[p.phase.floor() as usize % CLOUD_SHAPES.len()];
@@ -654,7 +717,10 @@ impl WeatherEffect {
     }
 
     /// Đám mây pixel hình `shape`, mỗi ô `cell` CSS pixel, có viền, góc trên trái ở (`x`, `y`).
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "Keep cloud geometry and shading parameters local to the draw call"
+    )]
     fn draw_cloud(
         &self,
         canvas: &Canvas,
@@ -719,7 +785,13 @@ impl WeatherEffect {
                     (1.0, Color::rgba(255, 206, 96, 0.0)),
                 ],
             )?;
-            canvas.styled_line((x0 as f32, 0.0), (x1 as f32, self.height as f32), &ray, 3.0 + i as f32, &self.stroke);
+            canvas.styled_line(
+                (x0 as f32, 0.0),
+                (x1 as f32, self.height as f32),
+                &ray,
+                3.0 + i as f32,
+                &self.stroke,
+            );
         }
         Ok(())
     }
@@ -740,9 +812,18 @@ impl WeatherEffect {
         let trail = canvas.linear(
             (from.0 as f32, from.1 as f32),
             (head.0 as f32, head.1 as f32),
-            &[(0.0, Color::rgba(255, 244, 196, 0.0)), (1.0, Color::rgba(255, 248, 220, 0.9 * alpha))],
+            &[
+                (0.0, Color::rgba(255, 244, 196, 0.0)),
+                (1.0, Color::rgba(255, 248, 220, 0.9 * alpha)),
+            ],
         )?;
-        canvas.styled_line((from.0 as f32, from.1 as f32), (head.0 as f32, head.1 as f32), &trail, 1.5, &self.stroke);
+        canvas.styled_line(
+            (from.0 as f32, from.1 as f32),
+            (head.0 as f32, head.1 as f32),
+            &trail,
+            1.5,
+            &self.stroke,
+        );
         Ok(())
     }
 

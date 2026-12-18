@@ -47,18 +47,66 @@
     "title": "Pet làm gì cả ngày?",
     "lede": "Không chỉ số, không nhiệm vụ. Chỉ là vài người bạn nhỏ sống cạnh những cửa sổ bạn đang mở.",
     "items": [
-      { "icon": "window", "title": "Leo trèo trên cửa sổ", "text": "Pet leo lên cạnh cửa sổ, đi dạo trên mép, ngồi vắt vẻo ở góc rồi nhảy sang cửa sổ khác. Kéo cửa sổ đi thì pet đi theo, thu nhỏ cửa sổ thì pet rơi xuống." },
-      { "icon": "hand", "title": "Bấm, kéo, ném thoải mái", "text": "Bấm thì pet nhảy lên, kéo lên rồi thả thì rơi xuống, vung chuột rồi buông thì pet bay theo đà. Thả từ cao quá là choáng, sao bay vòng quanh đầu." },
-      { "icon": "moon", "title": "Bạn bận thì pet ngủ", "text": "Ba phút không ai đụng tới, cả nhóm về taskbar nằm ngủ cạnh nhau. Bấm vào đâu trên màn hình là cả nhóm dậy." },
-      { "icon": "cloud", "title": "Thời tiết thật quanh pet", "text": "Chọn thành phố của bạn: mưa, tuyết, nắng, sấm hay sương mù đều hiện ngay quanh pet. Nóng thì hơi nóng bốc lên, lạnh thì pet thở ra khói. Bấm đúp vào pet để nghe giờ, ngày âm lịch và thời tiết." },
-      { "icon": "heart", "title": "Nhắc bạn giữ sức khoẻ", "text": "Ngồi liền lâu quá thì nhắc nghỉ mắt, tới giờ thì nhắc uống nước, khuya rồi thì nhắc đi ngủ; mặc định tắt, cần thì bật. Cài đặt có biểu đồ giờ ngồi máy 7 ngày gần nhất." },
-      { "icon": "calendar", "title": "Nhớ các dịp quan trọng", "text": "Tết, Trung thu, Giáng sinh... tới dịp là pet chúc một câu. Thêm sinh nhật, ngày kỷ niệm của riêng bạn, dương lịch hay âm lịch đều được." },
-      { "icon": "group", "title": "Tối đa ba con một lúc", "text": "Gặp nhau thì dừng lại chào, có lúc rủ nhau đi một đoạn, tới giờ ngủ thì nằm cạnh nhau." },
-      { "icon": "chat", "title": "Hỏi nhanh, đáp gọn", "text": "Bấm chuột phải vào pet để hỏi tỉ giá, giá vàng, tin tức, đổi đơn vị hay nhờ viết lời chúc, khỏi phải mở trình duyệt. Không cần tài khoản." },
-      { "icon": "tasks", "title": "Giao việc cho pet", "text": "Tab Giao việc trong khung chat: gõ / để xem lệnh. Nhờ pet mở trang web, mở ứng dụng (pet chạy tới icon rồi bấm mở), tìm YouTube, Google, chỉnh âm lượng, chụp màn hình, khoá máy, hay hẹn giờ kiểu /hen 15p uống nước." },
-      { "icon": "note", "title": "Sổ ghi chú", "text": "Rê chuột vào pet rồi bấm nút ghi chú, hoặc gõ /ghichu. Ghi chú có ô tích, bảng, ảnh, link, xếp theo nhóm, ghim lên đầu hay dán thẳng lên màn hình, xuất ra file .md lúc cần." },
-      { "icon": "fish", "title": "Góc câu cá", "text": "Góc dưới bên trái có một cái ao nhỏ. Chọn Đi câu cá ở khay là pet ra ngồi câu, thấy dấu “!” hiện lên thì bấm vào pet để giật cần. Bắt được cá thì cho vào giỏ, đem bán lấy xu." },
-      { "icon": "music", "title": "Góc nghe nhạc", "text": "Mở nhạc trên máy (YouTube, Spotify...) chừng 20 giây là một pet ra căn phòng nhỏ ở mép màn hình đứng nghe, nốt nhạc, trái tim, đèn disco bay quanh. Rê chuột vào góc để tua, chuyển bài, chỉnh âm lượng hay thêm link YouTube vào danh sách nhạc." }
+      {
+        "icon": "window",
+        "title": "Leo trèo trên cửa sổ",
+        "text": "Pet leo lên cạnh cửa sổ, đi dạo trên mép, ngồi vắt vẻo ở góc rồi nhảy sang cửa sổ khác. Kéo cửa sổ đi thì pet đi theo, thu nhỏ cửa sổ thì pet rơi xuống."
+      },
+      {
+        "icon": "hand",
+        "title": "Bấm, kéo, ném thoải mái",
+        "text": "Bấm thì pet nhảy lên, kéo lên rồi thả thì rơi xuống, vung chuột rồi buông thì pet bay theo đà. Thả từ cao quá là choáng, sao bay vòng quanh đầu."
+      },
+      {
+        "icon": "moon",
+        "title": "Bạn bận thì pet ngủ",
+        "text": "Ba phút không ai đụng tới, cả nhóm về taskbar nằm ngủ cạnh nhau. Bấm vào đâu trên màn hình là cả nhóm dậy."
+      },
+      {
+        "icon": "cloud",
+        "title": "Thời tiết thật quanh pet",
+        "text": "Chọn thành phố của bạn: mưa, tuyết, nắng, sấm hay sương mù đều hiện ngay quanh pet. Nóng thì hơi nóng bốc lên, lạnh thì pet thở ra khói. Bấm đúp vào pet để nghe giờ, ngày âm lịch và thời tiết."
+      },
+      {
+        "icon": "heart",
+        "title": "Nhắc bạn giữ sức khoẻ",
+        "text": "Ngồi liền lâu quá thì nhắc nghỉ mắt, tới giờ thì nhắc uống nước, khuya rồi thì nhắc đi ngủ; mặc định tắt, cần thì bật. Cài đặt có biểu đồ giờ ngồi máy 7 ngày gần nhất."
+      },
+      {
+        "icon": "calendar",
+        "title": "Nhớ các dịp quan trọng",
+        "text": "Tết, Trung thu, Giáng sinh... tới dịp là pet chúc một câu. Thêm sinh nhật, ngày kỷ niệm của riêng bạn, dương lịch hay âm lịch đều được."
+      },
+      {
+        "icon": "group",
+        "title": "Tối đa ba con một lúc",
+        "text": "Gặp nhau thì dừng lại chào, có lúc rủ nhau đi một đoạn, tới giờ ngủ thì nằm cạnh nhau."
+      },
+      {
+        "icon": "chat",
+        "title": "Hỏi nhanh, đáp gọn",
+        "text": "Bấm chuột phải vào pet để hỏi tỉ giá, giá vàng, tin tức, đổi đơn vị hay nhờ viết lời chúc, khỏi phải mở trình duyệt. Không cần tài khoản."
+      },
+      {
+        "icon": "tasks",
+        "title": "Giao việc cho pet",
+        "text": "Tab Giao việc trong khung chat: gõ / để xem lệnh. Nhờ pet mở trang web, mở ứng dụng (pet chạy tới icon rồi bấm mở), tìm YouTube, Google, chỉnh âm lượng, chụp màn hình, khoá máy, hay hẹn giờ kiểu /hen 15p uống nước."
+      },
+      {
+        "icon": "note",
+        "title": "Sổ ghi chú",
+        "text": "Rê chuột vào pet rồi bấm nút ghi chú, hoặc gõ /ghichu. Ghi chú có ô tích, bảng, ảnh, link, xếp theo nhóm, ghim lên đầu hay dán thẳng lên màn hình, xuất ra file .md lúc cần."
+      },
+      {
+        "icon": "fish",
+        "title": "Góc câu cá",
+        "text": "Góc dưới bên trái có một cái ao nhỏ. Chọn Đi câu cá ở khay là pet ra ngồi câu, thấy dấu “!” hiện lên thì bấm vào pet để giật cần. Bắt được cá thì cho vào giỏ, đem bán lấy xu."
+      },
+      {
+        "icon": "music",
+        "title": "Góc nghe nhạc",
+        "text": "Mở nhạc trên máy (YouTube, Spotify...) chừng 20 giây là một pet ra căn phòng nhỏ ở mép màn hình đứng nghe, nốt nhạc, trái tim, đèn disco bay quanh. Rê chuột vào góc để tua, chuyển bài, chỉnh âm lượng hay thêm link YouTube vào danh sách nhạc."
+      }
     ],
     "secret": "Psst... thử thức tới 2 giờ sáng xem có gì bay qua màn hình nhé"
   },
@@ -125,17 +173,40 @@
       { "keys": ["Chuột phải"], "text": "Mở khung chat cạnh pet: trò chuyện hoặc giao việc" },
       { "keys": ["Rê chuột"], "text": "Hiện nút chat, ghi chú, hẹn giờ, nghe nhạc cạnh pet" },
       { "keys": ["Ctrl", "bấm"], "text": "Bấm xuyên qua pet xuống app bên dưới" },
-      { "keys": ["Khay hệ thống"], "text": "Icon TinyWorld cạnh đồng hồ: tạm dừng, im lặng, ẩn hiện pet, đi câu cá, mở Cài đặt" }
+      {
+        "keys": ["Khay hệ thống"],
+        "text": "Icon TinyWorld cạnh đồng hồ: tạm dừng, im lặng, ẩn hiện pet, đi câu cá, mở Cài đặt"
+      }
     ]
   },
   "calm": {
     "title": "Nhẹ nhàng, không làm phiền",
     "items": [
-      { "icon": "quiet", "title": "Không chen ngang", "text": "Không âm thanh, không popup. Mở video hay chơi game toàn màn hình là pet tự ẩn, thoát ra lại hiện. Cần tập trung thì bật Im lặng ở khay: pet thôi nói, chỉ nhắc giờ hẹn của bạn." },
-      { "icon": "cursor", "title": "Không cướp chuột", "text": "Chuột đi xuyên qua mọi chỗ trống. Bấm vào pet cũng không làm mất chỗ bạn đang gõ." },
-      { "icon": "leaf", "title": "Nhẹ máy", "text": "Cả nhóm ngủ thì app gần như nghỉ hẳn. Pet chỉ vẽ lại khi có gì thay đổi." },
-      { "icon": "lock", "title": "Giữ riêng tư", "text": "Không đọc tiêu đề hay nội dung cửa sổ, không ghi lại phím bạn gõ. Ghi chú và số liệu giờ ngồi máy chỉ nằm trên máy bạn." },
-      { "icon": "globe", "title": "Tiếng Việt và tiếng Anh", "text": "App tự theo ngôn ngữ của Windows, đổi lúc nào cũng được trong Cài đặt." },
+      {
+        "icon": "quiet",
+        "title": "Không chen ngang",
+        "text": "Không âm thanh, không popup. Mở video hay chơi game toàn màn hình là pet tự ẩn, thoát ra lại hiện. Cần tập trung thì bật Im lặng ở khay: pet thôi nói, chỉ nhắc giờ hẹn của bạn."
+      },
+      {
+        "icon": "cursor",
+        "title": "Không cướp chuột",
+        "text": "Chuột đi xuyên qua mọi chỗ trống. Bấm vào pet cũng không làm mất chỗ bạn đang gõ."
+      },
+      {
+        "icon": "leaf",
+        "title": "Nhẹ máy",
+        "text": "Cả nhóm ngủ thì app gần như nghỉ hẳn. Pet chỉ vẽ lại khi có gì thay đổi."
+      },
+      {
+        "icon": "lock",
+        "title": "Giữ riêng tư",
+        "text": "Không đọc tiêu đề hay nội dung cửa sổ, không ghi lại phím bạn gõ. Ghi chú và số liệu giờ ngồi máy chỉ nằm trên máy bạn."
+      },
+      {
+        "icon": "globe",
+        "title": "Tiếng Việt và tiếng Anh",
+        "text": "App tự theo ngôn ngữ của Windows, đổi lúc nào cũng được trong Cài đặt."
+      },
       { "icon": "refresh", "title": "Tự cập nhật", "text": "Có bản mới thì pet báo, bấm một nút là xong." }
     ]
   },

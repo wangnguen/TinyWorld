@@ -4,17 +4,17 @@
  */
 
 export type Inline =
-  | { kind: "text"; text: string }
-  | { kind: "bold"; text: string }
-  | { kind: "italic"; text: string }
-  | { kind: "code"; text: string }
-  | { kind: "link"; text: string; url: string };
+  | { kind: 'text'; text: string }
+  | { kind: 'bold'; text: string }
+  | { kind: 'italic'; text: string }
+  | { kind: 'code'; text: string }
+  | { kind: 'link'; text: string; url: string };
 
 export type Block =
-  | { kind: "paragraph"; lines: Inline[][] }
-  | { kind: "heading"; content: Inline[] }
-  | { kind: "list"; ordered: boolean; items: Inline[][] }
-  | { kind: "code"; text: string };
+  | { kind: 'paragraph'; lines: Inline[][] }
+  | { kind: 'heading'; content: Inline[] }
+  | { kind: 'list'; ordered: boolean; items: Inline[][] }
+  | { kind: 'code'; text: string };
 
 /**
  * `[chữ](link)`, `**đậm**`, `` `code` ``, link trần http(s), hoặc `*nghiêng*` (sát chữ hai đầu, nên "5 * 3"
@@ -31,7 +31,7 @@ const EMOTICON = /(^|\s)[:;]-?[)(]+(?=\s|$|[.,!?])/g;
 
 /** Bỏ biểu tượng cảm xúc khỏi một dòng chữ (không đụng tới code). */
 export function dropEmoticons(text: string): string {
-  return text.replace(EMOTICON, "$1").replace(/ {2,}/g, " ").trimEnd();
+  return text.replace(EMOTICON, '$1').replace(/ {2,}/g, ' ').trimEnd();
 }
 
 export function parseInline(text: string): Inline[] {
@@ -39,27 +39,27 @@ export function parseInline(text: string): Inline[] {
   const out: Inline[] = [];
   const push = (part: Inline) => {
     const last = out[out.length - 1];
-    if (part.kind === "text" && last?.kind === "text") last.text += part.text;
-    else if (part.kind !== "text" || part.text) out.push(part);
+    if (part.kind === 'text' && last?.kind === 'text') last.text += part.text;
+    else if (part.kind !== 'text' || part.text) out.push(part);
   };
   let at = 0;
   for (const match of text.matchAll(INLINE)) {
     const start = match.index ?? 0;
-    push({ kind: "text", text: text.slice(at, start) });
+    push({ kind: 'text', text: text.slice(at, start) });
     const [whole, label, href, bold, code, bare, italic] = match;
-    if (label && href) push({ kind: "link", text: label, url: href });
-    else if (bold) push({ kind: "bold", text: bold });
-    else if (italic) push({ kind: "italic", text: italic });
-    else if (code) push({ kind: "code", text: code });
+    if (label && href) push({ kind: 'link', text: label, url: href });
+    else if (bold) push({ kind: 'bold', text: bold });
+    else if (italic) push({ kind: 'italic', text: italic });
+    else if (code) push({ kind: 'code', text: code });
     else if (bare) {
-      const tail = TRAILING.exec(bare)?.[0] ?? "";
+      const tail = TRAILING.exec(bare)?.[0] ?? '';
       const url = bare.slice(0, bare.length - tail.length);
-      push({ kind: "link", text: url, url });
-      push({ kind: "text", text: tail });
-    } else push({ kind: "text", text: whole });
+      push({ kind: 'link', text: url, url });
+      push({ kind: 'text', text: tail });
+    } else push({ kind: 'text', text: whole });
     at = start + whole.length;
   }
-  push({ kind: "text", text: text.slice(at) });
+  push({ kind: 'text', text: text.slice(at) });
   return out;
 }
 
@@ -69,16 +69,16 @@ const HEADING = /^\s*#{1,6}\s+(.*)$/;
 
 export function parseReply(text: string): Block[] {
   const blocks: Block[] = [];
-  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
   let i = 0;
   while (i < lines.length) {
     const line = lines[i];
-    if (line.trim().startsWith("```")) {
+    if (line.trim().startsWith('```')) {
       const code: string[] = [];
       i++;
-      while (i < lines.length && !lines[i].trim().startsWith("```")) code.push(lines[i++]);
+      while (i < lines.length && !lines[i].trim().startsWith('```')) code.push(lines[i++]);
       i++;
-      blocks.push({ kind: "code", text: code.join("\n") });
+      blocks.push({ kind: 'code', text: code.join('\n') });
       continue;
     }
     if (!line.trim()) {
@@ -87,7 +87,7 @@ export function parseReply(text: string): Block[] {
     }
     const heading = HEADING.exec(line);
     if (heading) {
-      blocks.push({ kind: "heading", content: parseInline(heading[1]) });
+      blocks.push({ kind: 'heading', content: parseInline(heading[1]) });
       i++;
       continue;
     }
@@ -96,17 +96,17 @@ export function parseReply(text: string): Block[] {
       const pattern = ordered ? NUMBER : BULLET;
       const items: Inline[][] = [];
       while (i < lines.length && pattern.test(lines[i])) {
-        items.push(parseInline(pattern.exec(lines[i])?.[1] ?? ""));
+        items.push(parseInline(pattern.exec(lines[i])?.[1] ?? ''));
         i++;
       }
-      blocks.push({ kind: "list", ordered, items });
+      blocks.push({ kind: 'list', ordered, items });
       continue;
     }
     const paragraph: Inline[][] = [];
     while (
       i < lines.length &&
       lines[i].trim() &&
-      !lines[i].trim().startsWith("```") &&
+      !lines[i].trim().startsWith('```') &&
       !HEADING.test(lines[i]) &&
       !BULLET.test(lines[i]) &&
       !NUMBER.test(lines[i])
@@ -114,7 +114,7 @@ export function parseReply(text: string): Block[] {
       paragraph.push(parseInline(lines[i]));
       i++;
     }
-    blocks.push({ kind: "paragraph", lines: paragraph });
+    blocks.push({ kind: 'paragraph', lines: paragraph });
   }
   return blocks;
 }

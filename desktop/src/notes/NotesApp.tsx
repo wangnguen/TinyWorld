@@ -1,50 +1,62 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
-  NOTE_COLORS,
-  NOTE_LIMITS,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
+
+import {
   errorMessage,
   fill,
   fold,
+  NOTE_COLORS,
+  NOTE_LIMITS,
   type Lang,
   type Note,
   type NoteGroup,
   type NotesState,
-} from "@tinyworld/core";
-import { api } from "../api";
-import { LangContext, guessLang, useMessages } from "../i18n";
-import { NoteMarkdown } from "./NoteMarkdown";
-import { RichEditor } from "./RichEditor";
+} from '@tinyworld/core';
 
-/** Sửa xong chừng này ms thì lưu (gõ liền tay không lưu mỗi phím). */
+import { api } from '../api';
+import { guessLang, LangContext, useMessages } from '../i18n';
+import { NoteMarkdown } from './NoteMarkdown';
+import { RichEditor } from './RichEditor';
+
+/** Debounce saves while the user is typing. */
 const SAVE_MS = 400;
-/** Thẻ rộng ít nhất chừng này px; khoảng cách giữa các thẻ; lề phải của khung cuộn (khớp notes.css). */
+/** Minimum card width, gap and right scroll padding must match notes.css. */
 const CARD_MIN = 220;
 const GAP = 12;
 const SCROLL_PAD = 6;
-const CREATE_GROUP_OPTION = "create-group";
-/** Bộ lọc: tất cả, một nhóm, hay ghi chú chưa xếp nhóm. */
-type Filter = "all" | "none" | string;
+const CREATE_GROUP_OPTION = 'create-group';
+/** Show all notes, a single group or ungrouped notes. */
+type Filter = 'all' | 'none' | string;
 
+function createNote(group: Note['group']): Note {
+  const now = Date.now();
+  return { id: newId('n'), group, title: '', text: '', pinned: false, created: now, updated: now };
+}
 const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-const two = (n: number) => String(n).padStart(2, "0");
+const two = (n: number) => String(n).padStart(2, '0');
 
-/** Lúc sửa: "08/12 14:05" (tiếng Anh tháng trước "12/08 14:05"), khác năm thì thêm năm. */
+/** Use local day and month order. Include the year only for earlier years. */
 function stamp(ms: number, lang: Lang): string {
   const d = new Date(ms);
-  const day = lang === "vi" ? `${two(d.getDate())}/${two(d.getMonth() + 1)}` : `${two(d.getMonth() + 1)}/${two(d.getDate())}`;
-  const year = d.getFullYear() === new Date().getFullYear() ? "" : `/${d.getFullYear()}`;
+  const day =
+    lang === 'vi' ? `${two(d.getDate())}/${two(d.getMonth() + 1)}` : `${two(d.getMonth() + 1)}/${two(d.getDate())}`;
+  const year = d.getFullYear() === new Date().getFullYear() ? '' : `/${d.getFullYear()}`;
   return `${day}${year} ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
-/** Ghim trước, rồi sửa gần đây trước. */
+/** Pinned first, then most recently edited. */
 const byPin = (a: Note, b: Note) => Number(b.pinned) - Number(a.pinned) || b.updated - a.updated;
 
-/**
- * Cửa sổ Ghi chú (nút 📝 cạnh pet, `/ghichu`): ghi chú dạng thẻ theo nhóm có màu, bấm vào thẻ thì mở khung sửa ở giữa
- * cửa sổ, tự lưu. Dòng `[ ] việc` là ô tích, bấm để tích. Tìm theo chữ (không dấu cũng được), xuất cả bộ ra file `.md`.
- * Ctrl+N thêm ghi chú, Ctrl+F tìm.
- */
+/** Grouped note cards support autosave, checklists, accent-insensitive search and Markdown export. */
 export function NotesApp() {
   const [lang, setLang] = useState<Lang>(guessLang);
   useEffect(() => {
@@ -67,8 +79,8 @@ export function NotesApp() {
 function Notes({ lang }: { lang: Lang }) {
   const m = useMessages();
   const [state, setState] = useState<NotesState | null>(null);
-  const [filter, setFilter] = useState<Filter>("all");
-  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>('all');
+  const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -80,7 +92,7 @@ function Notes({ lang }: { lang: Lang }) {
 
   const applyRemoved = useCallback((id: string) => {
     removed.current.add(id);
-    setEditing((current) => current === id ? null : current);
+    setEditing((current) => (current === id ? null : current));
     const local = latest.current;
     if (!local?.notes.some((note) => note.id === id)) return;
     const next = { ...local, notes: local.notes.filter((note) => note.id !== id) };
@@ -97,8 +109,7 @@ function Notes({ lang }: { lang: Lang }) {
         setState(next);
       })
       .catch((e: unknown) => setError(errorMessage(e)));
-    // Ghi nhanh từ tab Giao việc, tích ô hay kéo ghi chú dán trên màn hình: thêm ghi chú, nhóm chưa có, lấy bản sửa mới
-    // hơn (đang sửa dở thì không mất chữ).
+    // Merge newer overlay edits and newly created notes or groups without losing the current draft.
     const unlisten = api.onNotesChanged((server) => {
       const local = latest.current;
       const notes = server.notes.filter((note) => !removed.current.has(note.id));
@@ -127,15 +138,15 @@ function Notes({ lang }: { lang: Lang }) {
     };
   }, [applyRemoved]);
 
-  // Bấm vào tờ dán trên màn hình: mở khung sửa của ghi chú đó (lúc mở cửa sổ, hay cửa sổ đang mở).
+  // A sticky note can open the editor at launch or while the window is open.
   useEffect(() => {
     const focus = () => {
       api
         .takeNotesFocus()
         .then((id) => {
           if (!id || removed.current.has(id)) return;
-          setFilter("all");
-          setQuery("");
+          setFilter('all');
+          setQuery('');
           setEditing(id);
         })
         .catch(() => {});
@@ -147,21 +158,21 @@ function Notes({ lang }: { lang: Lang }) {
     };
   }, []);
 
-  // Đóng cửa sổ lúc còn chờ lưu: lưu ngay.
+  // Flush pending edits before closing.
   useEffect(() => {
     const flush = () => {
       if (saveTimer.current !== null && latest.current) void api.saveNotes(latest.current);
     };
-    window.addEventListener("beforeunload", flush);
-    return () => window.removeEventListener("beforeunload", flush);
+    window.addEventListener('beforeunload', flush);
+    return () => window.removeEventListener('beforeunload', flush);
   }, []);
 
-  // Đổi nhóm đang xem thì về đầu danh sách.
+  // Reset scroll position when changing groups.
   useEffect(() => {
     scroller.current?.scrollTo({ top: 0 });
   }, [filter]);
 
-  // Số cột theo bề rộng: thẻ chia lần lượt vào từng cột, mỗi cột tự xếp sát (thẻ ngắn không để khoảng trống dưới).
+  // Distribute cards across independent columns so short cards leave no vertical gaps.
   const [columns, setColumns] = useState(3);
   const loaded = state !== null;
   useLayoutEffect(() => {
@@ -177,7 +188,7 @@ function Notes({ lang }: { lang: Lang }) {
     return () => observer.disconnect();
   }, [loaded]);
 
-  /** Đổi bộ ghi chú rồi hẹn lưu. */
+  /** Apply the change and schedule persistence. */
   const update = (change: (current: NotesState) => NotesState) => {
     const current = latest.current;
     if (!current) return;
@@ -187,7 +198,7 @@ function Notes({ lang }: { lang: Lang }) {
     if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
       saveTimer.current = null;
-      // Bản mới nhất: trong lúc chờ có thể đã gộp thêm thay đổi từ overlay (tích ô trên tờ dán).
+      // Read the latest state to include overlay edits received during the debounce interval.
       api.saveNotes(latest.current ?? next).then(
         () => setError(null),
         (e: unknown) => setError(errorMessage(e)),
@@ -195,9 +206,9 @@ function Notes({ lang }: { lang: Lang }) {
     }, SAVE_MS);
   };
 
-  /** Sửa ghi chú `id`. Chỉ dán lên hay gỡ khỏi màn hình thì không tính là sửa: thẻ không nhảy chỗ, giờ sửa giữ nguyên. */
+  /** Changing desktop visibility alone must preserve the timestamp and card order. */
   const patchNote = (id: string, patch: Partial<Note>) => {
-    const edit = Object.keys(patch).some((key) => key !== "sticky");
+    const edit = Object.keys(patch).some((key) => key !== 'sticky');
     update((s) => ({
       ...s,
       notes: s.notes.map((n) => (n.id === id ? { ...n, ...patch, ...(edit ? { updated: Date.now() } : {}) } : n)),
@@ -216,7 +227,7 @@ function Notes({ lang }: { lang: Lang }) {
     }
   };
 
-  /** Thôi sửa: ghi chú trống thì bỏ luôn. */
+  /** Discard empty notes when editing ends. */
   const stopEditing = (id: string) => {
     setEditing((current) => (current === id ? null : current));
     const note = latest.current?.notes.find((n) => n.id === id);
@@ -230,32 +241,30 @@ function Notes({ lang }: { lang: Lang }) {
     if (!current) return;
     if (editing) stopEditing(editing);
     if ((latest.current?.notes.length ?? 0) >= NOTE_LIMITS.notes) return;
-    const now = Date.now();
-    const group = filter !== "all" && filter !== "none" ? filter : null;
-    const note: Note = { id: newId("n"), group, title: "", text: "", pinned: false, created: now, updated: now };
+    const group = filter !== 'all' && filter !== 'none' ? filter : null;
+    const note = createNote(group);
     update((s) => ({ ...s, notes: [note, ...s.notes] }));
-    setQuery("");
+    setQuery('');
     setEditing(note.id);
   };
 
-  // Phím tắt của cả cửa sổ: Ctrl+N ghi chú mới, Ctrl+F tìm. Dùng hàm của lượt render mới nhất.
-  const shortcuts = useRef({ addNote });
-  shortcuts.current.addNote = addNote;
+  // Use current handlers for the window-wide Ctrl+N and Ctrl+F shortcuts.
+  const onNewNote = useEffectEvent(() => addNote());
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
       const key = event.key.toLowerCase();
-      if (key === "n") {
+      if (key === 'n') {
         event.preventDefault();
-        shortcuts.current.addNote();
-      } else if (key === "f") {
+        onNewNote();
+      } else if (key === 'f') {
         event.preventDefault();
         search.current?.focus();
         search.current?.select();
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   const addGroup = (name: string, noteId?: string) => {
@@ -265,14 +274,16 @@ function Notes({ lang }: { lang: Lang }) {
     const existing = current.groups.find((group) => fold(group.name) === fold(clean));
     if (!existing && current.groups.length >= NOTE_LIMITS.groups) return false;
     const group = existing ?? {
-      id: newId("g"), name: clean, color: NOTE_COLORS[current.groups.length % NOTE_COLORS.length],
+      id: newId('g'),
+      name: clean,
+      color: NOTE_COLORS[current.groups.length % NOTE_COLORS.length],
     };
     if (!existing || noteId) {
       update((s) => ({
         ...s,
         groups: existing ? s.groups : [...s.groups, group],
         notes: noteId
-          ? s.notes.map((note) => note.id === noteId ? { ...note, group: group.id, updated: Date.now() } : note)
+          ? s.notes.map((note) => (note.id === noteId ? { ...note, group: group.id, updated: Date.now() } : note))
           : s.notes,
       }));
     }
@@ -283,13 +294,13 @@ function Notes({ lang }: { lang: Lang }) {
   const patchGroup = (id: string, patch: Partial<NoteGroup>) =>
     update((s) => ({ ...s, groups: s.groups.map((g) => (g.id === id ? { ...g, ...patch } : g)) }));
 
-  /** Xoá nhóm: ghi chú trong nhóm thành chưa xếp nhóm, không mất. */
+  /** Deleting a group moves its notes to the ungrouped list. */
   const removeGroup = (id: string) => {
     update((s) => ({
       groups: s.groups.filter((g) => g.id !== id),
       notes: s.notes.map((n) => (n.group === id ? { ...n, group: null } : n)),
     }));
-    setFilter("all");
+    setFilter('all');
   };
 
   const exportNotes = async () => {
@@ -311,7 +322,7 @@ function Notes({ lang }: { lang: Lang }) {
     if (!state) return [];
     const q = fold(query);
     return state.notes
-      .filter((n) => filter === "all" || (filter === "none" ? n.group === null : n.group === filter))
+      .filter((n) => filter === 'all' || (filter === 'none' ? n.group === null : n.group === filter))
       .filter((n) => !q || fold(`${n.title} ${n.text}`).includes(q))
       .sort(byPin);
   }, [state, filter, query]);
@@ -322,7 +333,7 @@ function Notes({ lang }: { lang: Lang }) {
   const groupOf = (note: Note) => state.groups.find((g) => g.id === note.group) ?? null;
   const ungrouped = state.notes.filter((n) => n.group === null).length;
   const open = editing ? (state.notes.find((n) => n.id === editing) ?? null) : null;
-  // Có cả ghi chú ghim lẫn không ghim thì chia hai mục cho dễ thấy.
+  // Use separate sections only when both pinned and unpinned notes exist.
   const pinned = shown.filter((n) => n.pinned);
   const sections: [string | null, Note[]][] =
     pinned.length > 0 && pinned.length < shown.length
@@ -368,14 +379,14 @@ function Notes({ lang }: { lang: Lang }) {
         onRemove={removeGroup}
       />
       {(error || notice) && (
-        <p className={error ? "notes__error" : "notes__notice"} onClick={() => setNotice(null)}>
+        <p className={error ? 'notes__error' : 'notes__notice'} onClick={() => setNotice(null)}>
           {error ?? notice}
         </p>
       )}
       <div className="notes__scroll" ref={scroller}>
         {shown.length === 0 && <p className="notes__empty">{query ? m.notes.emptySearch : m.notes.empty}</p>}
         {sections.map(([title, list]) => (
-          <section key={title ?? "all"} className="notes__section">
+          <section key={title ?? 'all'} className="notes__section">
             {title && (
               <h2 className="notes__section-title">
                 {title} <small>{list.length}</small>
@@ -421,10 +432,7 @@ function Notes({ lang }: { lang: Lang }) {
   );
 }
 
-/**
- * Hàng nhóm: một dòng, nhiều nhóm thì cuộn ngang (con lăn chuột cũng cuộn ngang), mép còn nhóm khuất thì mờ dần. Nút
- * xoá chỉ hiện ở nhóm đang chọn.
- */
+/** Scroll groups horizontally and expose deletion only for the selected group. */
 function GroupBar({
   groups,
   notes,
@@ -452,7 +460,7 @@ function GroupBar({
   const bar = useRef<HTMLElement>(null);
   const count = (id: string) => notes.filter((n) => n.group === id).length;
 
-  // Mép trái, phải còn nhóm khuất thì mờ dần.
+  // Fade the edges that hide additional groups.
   useLayoutEffect(() => {
     const el = bar.current;
     if (!el) return;
@@ -462,26 +470,28 @@ function GroupBar({
       setFade((old) => (old.left === left && old.right === right ? old : { left, right }));
     };
     check();
-    el.addEventListener("scroll", check, { passive: true });
+    el.addEventListener('scroll', check, { passive: true });
     const observer = new ResizeObserver(check);
     observer.observe(el);
     return () => {
-      el.removeEventListener("scroll", check);
+      el.removeEventListener('scroll', check);
       observer.disconnect();
     };
   }, [groups, adding, renaming, ungrouped]);
 
-  // Nhóm vừa chọn (hay vừa thêm) đang khuất thì cuộn tới.
+  // Bring the selected or newly added group into view.
   useEffect(() => {
-    bar.current?.querySelector(".group--active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    bar.current?.querySelector('.group--active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [filter, groups.length]);
 
-  /** Ô nhập tên nhóm: Enter là xong, Esc là thôi. */
+  /** Enter confirms the name and Escape cancels. */
   const nameKeys = (done: (value: string) => void, cancel: () => void) => (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Enter") done(event.currentTarget.value);
-    if (event.key === "Escape") cancel();
+    if (event.key === 'Enter') done(event.currentTarget.value);
+    if (event.key === 'Escape') cancel();
   };
-  const className = ["groups", fade.left && "groups--fade-left", fade.right && "groups--fade-right"].filter(Boolean).join(" ");
+  const className = ['groups', fade.left && 'groups--fade-left', fade.right && 'groups--fade-right']
+    .filter(Boolean)
+    .join(' ');
   return (
     <nav
       ref={bar}
@@ -490,11 +500,15 @@ function GroupBar({
         if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) event.currentTarget.scrollLeft += event.deltaY;
       }}
     >
-      <button type="button" className={filter === "all" ? "group group--active" : "group"} onClick={() => onFilter("all")}>
+      <button
+        type="button"
+        className={filter === 'all' ? 'group group--active' : 'group'}
+        onClick={() => onFilter('all')}
+      >
         {m.notes.all} <small>{notes.length}</small>
       </button>
       {groups.map((group) => (
-        <span key={group.id} className={filter === group.id ? "group group--active" : "group"}>
+        <span key={group.id} className={filter === group.id ? 'group group--active' : 'group'}>
           <button
             type="button"
             className="group__dot"
@@ -538,7 +552,7 @@ function GroupBar({
           {filter === group.id && (
             <button
               type="button"
-              className={confirm === group.id ? "group__x group__x--confirm" : "group__x"}
+              className={confirm === group.id ? 'group__x group__x--confirm' : 'group__x'}
               title={confirm === group.id ? m.notes.deleteGroupConfirm : m.notes.deleteGroup}
               aria-label={m.notes.deleteGroup}
               onBlur={() => setConfirm(null)}
@@ -558,7 +572,11 @@ function GroupBar({
         </span>
       ))}
       {ungrouped > 0 && groups.length > 0 && (
-        <button type="button" className={filter === "none" ? "group group--active" : "group"} onClick={() => onFilter("none")}>
+        <button
+          type="button"
+          className={filter === 'none' ? 'group group--active' : 'group'}
+          onClick={() => onFilter('none')}
+        >
           {m.notes.ungrouped} <small>{ungrouped}</small>
         </button>
       )}
@@ -599,7 +617,7 @@ function CloseIcon() {
   );
 }
 
-/** Tờ giấy nhớ gập góc (dán lên màn hình). */
+/** Folded-corner sticky note icon. */
 function StickIcon() {
   return (
     <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -608,11 +626,13 @@ function StickIcon() {
   );
 }
 
-/** Nút "Dán lên màn hình" của ghi chú `note` (thẻ ngoài lưới hay khung sửa). */
+/** Toggle desktop visibility from either the grid or editor. */
 function StickButton({ note, tool, onPatch }: { note: Note; tool?: boolean; onPatch: (patch: Partial<Note>) => void }) {
   const m = useMessages();
   const on = Boolean(note.sticky);
-  const className = ["note__pin", "note__pin--stick", on && "note__pin--on", tool && "note__pin--tool"].filter(Boolean).join(" ");
+  const className = ['note__pin', 'note__pin--stick', on && 'note__pin--on', tool && 'note__pin--tool']
+    .filter(Boolean)
+    .join(' ');
   return (
     <button
       type="button"
@@ -643,7 +663,9 @@ function DeleteNoteButton({ card = false, onRemove }: { card?: boolean; onRemove
   return (
     <button
       type="button"
-      className={["note__delete", card && "note__delete--card", confirm && "note__delete--confirm"].filter(Boolean).join(" ")}
+      className={['note__delete', card && 'note__delete--card', confirm && 'note__delete--confirm']
+        .filter(Boolean)
+        .join(' ')}
       aria-label={label}
       title={label}
       disabled={pending}
@@ -659,7 +681,9 @@ function DeleteNoteButton({ card = false, onRemove }: { card?: boolean; onRemove
         setConfirm(false);
       }}
     >
-      {confirm ? label : (
+      {confirm ? (
+        label
+      ) : (
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <path d="M2.5 4.5h11M6 4.5V2.8h4v1.7M4 4.5l.6 8.7h6.8l.6-8.7M6.6 7v3.7M9.4 7v3.7" />
         </svg>
@@ -668,7 +692,7 @@ function DeleteNoteButton({ card = false, onRemove }: { card?: boolean; onRemove
   );
 }
 
-/** Thẻ trong lưới: bấm là mở khung sửa; ô tích, nút ghim bấm được ngay. Chữ dài quá thẻ thì mờ dần ở cuối. */
+/** Open a card to edit. Checkboxes and pin controls also work directly in the grid. */
 function NoteCard({
   note,
   group,
@@ -697,17 +721,17 @@ function NoteCard({
     check();
     const observer = new ResizeObserver(check);
     observer.observe(el);
-    const content = el.querySelector(".md");
+    const content = el.querySelector('.md');
     if (content) observer.observe(content);
     return () => observer.disconnect();
   }, [note.title, note.text]);
 
-  const style = { "--group": group?.color ?? "#3f5f9f" } as React.CSSProperties;
+  const style = { '--group': group?.color ?? '#3f5f9f' } as React.CSSProperties;
   return (
-    <article className={active ? "note note--active" : "note"} style={style}>
+    <article className={active ? 'note note--active' : 'note'} style={style}>
       <button
         type="button"
-        className={note.pinned ? "note__pin note__pin--on" : "note__pin"}
+        className={note.pinned ? 'note__pin note__pin--on' : 'note__pin'}
         title={note.pinned ? m.notes.unpin : m.notes.pin}
         aria-label={note.pinned ? m.notes.unpin : m.notes.pin}
         onClick={() => onPatch({ pinned: !note.pinned })}
@@ -717,11 +741,11 @@ function NoteCard({
       <StickButton note={note} onPatch={onPatch} />
       <div
         ref={body}
-        className={clipped ? "note__body note__body--clipped" : "note__body"}
+        className={clipped ? 'note__body note__body--clipped' : 'note__body'}
         role="button"
         tabIndex={0}
         onClick={onEdit}
-        onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && onEdit()}
+        onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && onEdit()}
       >
         {note.title.trim() && <h2 className="note__title">{note.title}</h2>}
         <NoteMarkdown text={note.text} onChange={(text) => onPatch({ text })} />
@@ -735,10 +759,7 @@ function NoteCard({
   );
 }
 
-/**
- * Khung sửa ở giữa cửa sổ, đủ rộng cho ghi chú dài: tiêu đề, chữ (cao theo nội dung, dài quá thì cả khung cuộn), nhóm,
- * ghim, xoá. Esc, Ctrl+Enter, nút Xong hay bấm ra ngoài là xong.
- */
+/** Finish editing with Escape, Ctrl+Enter, Done or an outside click. */
 function NoteEditor({
   note,
   group,
@@ -767,7 +788,7 @@ function NoteEditor({
     groupSelect.current?.focus();
   };
 
-  const style = { "--group": group?.color ?? "#3f5f9f" } as React.CSSProperties;
+  const style = { '--group': group?.color ?? '#3f5f9f' } as React.CSSProperties;
   return (
     <div
       className="editor-backdrop"
@@ -775,22 +796,28 @@ function NoteEditor({
         if (event.target === event.currentTarget) onDone();
       }}
       onKeyDown={(event) => {
-        if (event.key === "Escape" && newGroupName !== null) {
+        if (event.key === 'Escape' && newGroupName !== null) {
           event.preventDefault();
           closeGroupForm();
           return;
         }
-        if (event.key === "Escape" || (event.key === "Enter" && (event.ctrlKey || event.metaKey))) {
+        if (event.key === 'Escape' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey))) {
           event.preventDefault();
           onDone();
         }
       }}
     >
-      <article className="editor" style={style} role="dialog" aria-modal="true" aria-label={note.title || m.notes.title}>
+      <article
+        className="editor"
+        style={style}
+        role="dialog"
+        aria-modal="true"
+        aria-label={note.title || m.notes.title}
+      >
         <RichEditor
           value={note.text}
           placeholder={m.notes.textPlaceholder}
-          onChange={(text) => onPatch({ text: Array.from(text).slice(0, NOTE_LIMITS.text).join("") })}
+          onChange={(text) => onPatch({ text: Array.from(text).slice(0, NOTE_LIMITS.text).join('') })}
           title={
             <input
               className="note__title-input"
@@ -819,7 +846,9 @@ function NoteEditor({
               onChange={(event) => setNewGroupName(event.target.value)}
               autoFocus
             />
-            <button type="button" className="note__cancel-group" onClick={closeGroupForm}>{m.notes.cancelGroup}</button>
+            <button type="button" className="note__cancel-group" onClick={closeGroupForm}>
+              {m.notes.cancelGroup}
+            </button>
             <button type="submit" className="note__done" disabled={!newGroupName.trim() || !canCreateGroup}>
               {m.notes.createGroup}
             </button>
@@ -829,12 +858,12 @@ function NoteEditor({
           <select
             ref={groupSelect}
             className="note__group"
-            value={newGroupName === null ? (note.group ?? "") : CREATE_GROUP_OPTION}
+            value={newGroupName === null ? (note.group ?? '') : CREATE_GROUP_OPTION}
             aria-label={m.notes.group}
             onChange={(event) => {
               const selected = event.target.value;
               if (selected === CREATE_GROUP_OPTION) {
-                setNewGroupName("");
+                setNewGroupName('');
               } else {
                 setNewGroupName(null);
                 onPatch({ group: selected || null });
@@ -847,11 +876,13 @@ function NoteEditor({
                 {g.name}
               </option>
             ))}
-            {(canCreateGroup || newGroupName !== null) && <option value={CREATE_GROUP_OPTION}>+ {m.notes.newGroup}</option>}
+            {(canCreateGroup || newGroupName !== null) && (
+              <option value={CREATE_GROUP_OPTION}>+ {m.notes.newGroup}</option>
+            )}
           </select>
           <button
             type="button"
-            className={note.pinned ? "note__pin note__pin--on note__pin--tool" : "note__pin note__pin--tool"}
+            className={note.pinned ? 'note__pin note__pin--on note__pin--tool' : 'note__pin note__pin--tool'}
             title={note.pinned ? m.notes.unpin : m.notes.pin}
             aria-label={note.pinned ? m.notes.unpin : m.notes.pin}
             aria-pressed={note.pinned}

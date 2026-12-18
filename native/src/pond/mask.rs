@@ -16,7 +16,13 @@ impl Mask {
     /// Vùng ô từ góc `(x0, y0)` (px của cảnh), rộng `w`, cao `h` ô.
     pub fn new(x0: i32, y0: i32, w: i32, h: i32) -> Self {
         let (w, h) = (w.max(0), h.max(0));
-        Self { x0, y0, w, h, on: vec![false; (w * h) as usize] }
+        Self {
+            x0,
+            y0,
+            w,
+            h,
+            on: vec![false; (w * h) as usize],
+        }
     }
 
     /// Vùng ô bao quanh hình elip tâm `(cx, cy)`, bán trục `rx`, `ry`, thêm `pad` ô mỗi bên.
@@ -60,7 +66,10 @@ impl Mask {
 
     /// Ô đang bật mà có ô kề (trên, dưới, trái, phải) tắt: viền 1 px của hình.
     pub fn edge(&self, x: i32, y: i32) -> bool {
-        self.get(x, y) && [(-1, 0), (1, 0), (0, -1), (0, 1)].iter().any(|(dx, dy)| !self.get(x + dx, y + dy))
+        self.get(x, y)
+            && [(-1, 0), (1, 0), (0, -1), (0, 1)]
+                .iter()
+                .any(|(dx, dy)| !self.get(x + dx, y + dy))
     }
 
     /// Vẽ ô trong lòng bằng `core` (`None`: bỏ trống), ô viền bằng `rim`. Ô liền nhau cùng loại gộp thành một dải.

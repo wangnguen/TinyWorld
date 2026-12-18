@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode } from 'react';
 
 /** Một công tắc trong khối `.toggles`: tên, dòng giải thích, và điều khiển thêm hiện bên dưới khi cần. */
 export function Toggle({
@@ -18,7 +18,7 @@ export function Toggle({
   children?: ReactNode;
 }) {
   return (
-    <div className={disabled ? "toggle toggle--off" : "toggle"}>
+    <div className={disabled ? 'toggle toggle--off' : 'toggle'}>
       <label className="toggle__main">
         <input
           className="checkbox"

@@ -125,14 +125,21 @@ impl Scene<'_> {
     fn sun(&self, hot: bool) -> Result<()> {
         let (cx, cy) = self.sun_at();
         let r = if hot { 5.0 } else { 4.5 };
-        let (core, rim) = if hot { (0xffbe5c, 0xe8822e) } else { (0xffe48a, 0xf0b448) };
+        let (core, rim) = if hot {
+            (0xffbe5c, 0xe8822e)
+        } else {
+            (0xffe48a, 0xf0b448)
+        };
         // Quầng sáng mềm (quầng được phép mờ mép); nắng nóng thì quầng cam, đập theo nhịp.
         let pulse = 0.5 + 0.5 * (self.now * 2.2).sin();
         if hot {
-            self.canvas.fill_circle(cx, cy, r + 4.5, &self.solid(0xffb050, 0.14 + 0.06 * pulse)?);
-            self.canvas.fill_circle(cx, cy, r + 2.5, &self.solid(0xffc870, 0.2 + 0.06 * pulse)?);
+            self.canvas
+                .fill_circle(cx, cy, r + 4.5, &self.solid(0xffb050, 0.14 + 0.06 * pulse)?);
+            self.canvas
+                .fill_circle(cx, cy, r + 2.5, &self.solid(0xffc870, 0.2 + 0.06 * pulse)?);
         } else {
-            self.canvas.fill_circle(cx, cy, r + 4.0, &self.solid(0xfff0a0, 0.16 + 0.04 * pulse)?);
+            self.canvas
+                .fill_circle(cx, cy, r + 4.0, &self.solid(0xfff0a0, 0.16 + 0.04 * pulse)?);
         }
         let mut disc = Mask::around(cx, cy, r, r, 1);
         disc.ellipse(cx, cy, r, r);
@@ -142,15 +149,30 @@ impl Scene<'_> {
         // Tám tia, hai nhóm thay nhau sáng.
         let ray = self.solid(core, 1.0)?;
         let blink = (self.now * 1.6).sin() > 0.0;
-        for (i, (dx, dy)) in [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0), (0.7, 0.7), (-0.7, 0.7), (-0.7, -0.7), (0.7, -0.7)]
-            .into_iter()
-            .enumerate()
+        for (i, (dx, dy)) in [
+            (1.0, 0.0),
+            (0.0, 1.0),
+            (-1.0, 0.0),
+            (0.0, -1.0),
+            (0.7, 0.7),
+            (-0.7, 0.7),
+            (-0.7, -0.7),
+            (0.7, -0.7),
+        ]
+        .into_iter()
+        .enumerate()
         {
             let far = if (i < 4) == blink { r + 4.0 } else { r + 3.0 };
             let (x, y) = ((cx + dx * far).floor(), (cy + dy * far).floor());
             self.canvas.fill_rect(x, y, 1.0, 1.0, &ray);
             if i < 4 && (i < 4) == blink {
-                self.canvas.fill_rect((cx + dx * (far - 1.0)).floor(), (cy + dy * (far - 1.0)).floor(), 1.0, 1.0, &ray);
+                self.canvas.fill_rect(
+                    (cx + dx * (far - 1.0)).floor(),
+                    (cy + dy * (far - 1.0)).floor(),
+                    1.0,
+                    1.0,
+                    &ray,
+                );
             }
         }
         Ok(())
@@ -198,7 +220,14 @@ impl Scene<'_> {
         for row in 0..5 {
             let wobble = ((self.now * 1.9 + row as f32 * 1.1).sin() * 1.5).round();
             let w = 8.0 - row as f32 * 1.5;
-            self.rect((cx - w / 2.0 + wobble).round(), top + 1.0 + row as f32 * 2.0, w.round(), 1.0, tone, 0.75 - row as f32 * 0.12)?;
+            self.rect(
+                (cx - w / 2.0 + wobble).round(),
+                top + 1.0 + row as f32 * 2.0,
+                w.round(),
+                1.0,
+                tone,
+                0.75 - row as f32 * 0.12,
+            )?;
         }
         Ok(())
     }
@@ -268,7 +297,11 @@ impl Scene<'_> {
         self.canvas.fill_circle(cx, cy, r + 5.0, &self.solid(0xf4ecc8, 0.10)?);
         let mut disc = Mask::around(cx, cy, r, r, 1);
         disc.ellipse(cx, cy, r, r);
-        disc.draw(self.canvas, Some(&self.solid(0xf2eac6, 1.0)?), &self.solid(0xc8bc90, 1.0)?);
+        disc.draw(
+            self.canvas,
+            Some(&self.solid(0xf2eac6, 1.0)?),
+            &self.solid(0xc8bc90, 1.0)?,
+        );
         self.rect(cx.floor() + 1.0, cy.floor() - 1.0, 2.0, 1.0, 0xd8cca4, 1.0)?;
         self.rect(cx.floor() - 2.0, cy.floor() + 1.0, 1.0, 1.0, 0xd8cca4, 1.0)?;
         self.rect(cx.floor() - 2.0, cy.floor() - 3.0, 2.0, 1.0, 0xfffbe8, 1.0)
@@ -287,7 +320,14 @@ impl Scene<'_> {
         for row in 0..4 {
             let wobble = ((self.now * 1.7 + row as f32 * 1.3).sin() * 1.5).round();
             let w = 6.0 - row as f32;
-            self.rect((cx - w / 2.0 + wobble).round(), top + 1.0 + row as f32 * 2.0, w, 1.0, 0xf4ecc8, 0.55 - row as f32 * 0.1)?;
+            self.rect(
+                (cx - w / 2.0 + wobble).round(),
+                top + 1.0 + row as f32 * 2.0,
+                w,
+                1.0,
+                0xf4ecc8,
+                0.55 - row as f32 * 0.1,
+            )?;
         }
         Ok(())
     }
@@ -301,7 +341,8 @@ impl Scene<'_> {
         for i in 0..n {
             let w = 22.0 + hash(i * 5 + 11) * 14.0;
             let span = width + w * 2.0;
-            let x = ((hash(i * 5 + 12) * span + self.now * speed * (0.8 + hash(i * 5 + 13) * 0.4)) % span - w).round() + 0.5;
+            let x = ((hash(i * 5 + 12) * span + self.now * speed * (0.8 + hash(i * 5 + 13) * 0.4)) % span - w).round()
+                + 0.5;
             let y = (SKY_TOP + 7.0 + hash(i * 5 + 14) * 12.0).round() + 0.5;
             let h = 4.0 + hash(i * 5 + 15) * 2.0;
             let mut cloud = Mask::around(x, y, w * 0.6, h * 2.0, 2);
@@ -310,7 +351,8 @@ impl Scene<'_> {
             cloud.ellipse(x + w * 0.12, y - h * 0.55, w * 0.25, h);
             cloud.draw(self.canvas, Some(&fill), &edge);
             // Mép trên sáng (ánh sáng từ trên).
-            self.canvas.fill_rect(x.floor(), (y - h * 1.55).round() + 1.0, (w * 0.24).round(), 1.0, &light);
+            self.canvas
+                .fill_rect(x.floor(), (y - h * 1.55).round() + 1.0, (w * 0.24).round(), 1.0, &light);
         }
         Ok(())
     }
@@ -416,7 +458,10 @@ impl Scene<'_> {
             let shift = (hash(i * 23 + 72) * period + self.now * speed) % period;
             let mut x = shift - period;
             while x < width {
-                for (row, (inset, alpha)) in [(8.0, 0.26), (2.0, 0.42), (0.0, 0.5), (5.0, 0.32)].into_iter().enumerate() {
+                for (row, (inset, alpha)) in [(8.0, 0.26), (2.0, 0.42), (0.0, 0.5), (5.0, 0.32)]
+                    .into_iter()
+                    .enumerate()
+                {
                     let x0 = (x + inset).round().max(0.0);
                     let x1 = (x + seg - inset).round().min(width);
                     if x1 > x0 {
@@ -460,14 +505,24 @@ impl Scene<'_> {
         let (left, right) = (self.x(self.s.pond.left), self.x(self.s.pond.right));
         let (top, floor) = (self.y(self.s.pond.top), self.y(self.s.pond.floor));
         // Mặt ao loé sáng (chỉ tô lên chỗ có nước, khỏi thành một khung trắng trên màn hình).
-        self.canvas.fill_rect(left, top, right - left, floor - top, &self.solid(0xf4f6ff, 0.28 * fade)?);
+        self.canvas.fill_rect(
+            left,
+            top,
+            right - left,
+            floor - top,
+            &self.solid(0xf4f6ff, 0.28 * fade)?,
+        );
         let bolt = self.solid(0xfffbe0, fade.max(0.4))?;
         let glow = self.solid(0xc8d8ff, 0.4 * fade)?;
         let mut x = (left + 20.0 + hash(round * 31 + 91) * (right - left - 40.0)).round();
         let mut y = SKY_TOP + 12.0;
         let mut step = 0;
         while y < top - 2.0 {
-            let dx = if hash(round * 31 + step * 7 + 92) < 0.5 { -2.0 } else { 2.0 };
+            let dx = if hash(round * 31 + step * 7 + 92) < 0.5 {
+                -2.0
+            } else {
+                2.0
+            };
             let h = 4.0 + (hash(round * 31 + step * 7 + 93) * 4.0).round();
             self.canvas.fill_rect(x - 1.0, y, 3.0, h, &glow);
             self.canvas.fill_rect(x, y, 1.0, h, &bolt);
@@ -514,7 +569,9 @@ impl Scene<'_> {
             let span = width + 10.0;
             let speed = 45.0 + hash(i * 43 + 131) * 30.0;
             let x = ((hash(i * 43 + 132) * span + self.now * speed) % span - 5.0).round();
-            let y = (SKY_TOP + 8.0 + hash(i * 43 + 133) * (top - SKY_TOP - 10.0) + (self.now * 3.0 + i as f32).sin() * 3.0).round();
+            let y =
+                (SKY_TOP + 8.0 + hash(i * 43 + 133) * (top - SKY_TOP - 10.0) + (self.now * 3.0 + i as f32).sin() * 3.0)
+                    .round();
             let tone = self.by_light(leaves[i as usize % leaves.len()]);
             // Lá lật: lúc ngang 2×1, lúc nghiêng thêm một ô chéo.
             self.rect(x, y, 2.0, 1.0, tone, 1.0)?;
@@ -537,10 +594,22 @@ mod tests {
 
     /// Vẽ như app: thời tiết kỳ ảo kèm đột biến của nó.
     fn render(weather: Option<Weather>, night: bool, now: f32) -> (Vec<u8>, usize) {
-        render_with(weather, weather.and_then(Weather::mutation), Style::default(), night, now)
+        render_with(
+            weather,
+            weather.and_then(Weather::mutation),
+            Style::default(),
+            night,
+            now,
+        )
     }
 
-    fn render_with(weather: Option<Weather>, mutation: Option<Mutation>, style: Style, night: bool, now: f32) -> (Vec<u8>, usize) {
+    fn render_with(
+        weather: Option<Weather>,
+        mutation: Option<Mutation>,
+        style: Style,
+        night: bool,
+        now: f32,
+    ) -> (Vec<u8>, usize) {
         let (spot, pond) = layout(0.0, 10_000.0, ABOVE, 60.0, 1.0);
         let mut s = Session::showcase(spot, pond);
         s.fade = 1.0;
@@ -553,8 +622,20 @@ mod tests {
         let bytes = screen
             .paint(|canvas| {
                 let scene = Scene {
-                    canvas, s: &s, x0, y0, scale: 1.0, now, light, night, mutation, weather,
-                    style, rod: Rod::default(), parts: Parts::All, pixel_scale: 1.0,
+                    canvas,
+                    s: &s,
+                    x0,
+                    y0,
+                    scale: 1.0,
+                    now,
+                    light,
+                    night,
+                    mutation,
+                    weather,
+                    style,
+                    rod: Rod::default(),
+                    parts: Parts::All,
+                    pixel_scale: 1.0,
                 };
                 scene.draw()?;
                 made = canvas.brushes_made();
@@ -573,7 +654,11 @@ mod tests {
             let night = !Weather::DAY.contains(&weather);
             let base = if night { &plain_night } else { &plain };
             // Giông chớp ở đầu mỗi chu kỳ: lấy lúc đang chớp.
-            let now = if weather == Weather::Storm { THUNDER_EVERY * 3.0 + 0.05 } else { 1.0 };
+            let now = if weather == Weather::Storm {
+                THUNDER_EVERY * 3.0 + 0.05
+            } else {
+                1.0
+            };
             let (bytes, _) = render(Some(weather), night, now);
             let changed = bytes.chunks(4).zip(base.chunks(4)).filter(|(a, b)| a != b).count();
             assert!(changed > 40, "{weather:?}: chỉ đổi {changed} điểm ảnh");
@@ -591,7 +676,10 @@ mod tests {
                 let (spot, pond) = layout(0.0, 10_000.0, ABOVE, 60.0, 1.0);
                 let width = (pond.right + RIGHT - (spot - LEFT)).ceil() as usize;
                 let above = (SKY_TOP as usize - 2) * width * 4;
-                let row = (0..above).step_by(4).find(|&i| bytes[i..i + 4] != plain[i..i + 4]).map(|i| i / 4 / width);
+                let row = (0..above)
+                    .step_by(4)
+                    .find(|&i| bytes[i..i + 4] != plain[i..i + 4])
+                    .map(|i| i / 4 / width);
                 assert_eq!(row, None, "{weather:?} lúc {now}: vẽ ở hàng {row:?}, cao hơn ngọn cần");
             }
         }
@@ -601,7 +689,9 @@ mod tests {
     fn diff_above(a: &[u8], b: &[u8], rows: usize) -> Vec<usize> {
         let (spot, pond) = layout(0.0, 10_000.0, ABOVE, 60.0, 1.0);
         let width = (pond.right + RIGHT - (spot - LEFT)).ceil() as usize;
-        (0..rows * width).filter(|&i| a[i * 4..i * 4 + 4] != b[i * 4..i * 4 + 4]).collect()
+        (0..rows * width)
+            .filter(|&i| a[i * 4..i * 4 + 4] != b[i * 4..i * 4 + 4])
+            .collect()
     }
 
     #[test]
@@ -620,7 +710,10 @@ mod tests {
                     .filter(|i| bands.contains(i))
                     .map(|i| (i % width, i / width))
                     .collect();
-                assert!(covered.is_empty(), "{weather:?} lúc {now}: đè lên ô cầu vồng {covered:?}");
+                assert!(
+                    covered.is_empty(),
+                    "{weather:?} lúc {now}: đè lên ô cầu vồng {covered:?}"
+                );
             }
         }
     }
@@ -635,7 +728,10 @@ mod tests {
         let rows = ABOVE as usize;
         let moon = diff_above(&plain, &clear, rows).len();
         let full = diff_above(&lotus, &lotus_clear, rows).len();
-        assert!(moon > 0 && moon * 3 < full, "hồ mặt trăng đổi {moon} ô, hồ thường {full} ô");
+        assert!(
+            moon > 0 && moon * 3 < full,
+            "hồ mặt trăng đổi {moon} ô, hồ thường {full} ô"
+        );
     }
 
     #[test]

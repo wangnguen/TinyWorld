@@ -47,18 +47,66 @@
     "title": "What do pets do all day?",
     "lede": "No stats, no quests. Just a few little friends living next to the windows you have open.",
     "items": [
-      { "icon": "window", "title": "Climbing your windows", "text": "Pets climb up the side of a window, stroll along the top, sit dangling off a corner, then hop over to another window. Drag the window and they ride along; minimize it and they fall." },
-      { "icon": "hand", "title": "Click, drag, fling", "text": "Click and a pet hops, drag it up and let go and it drops, fling the mouse and it flies with the momentum. Drop it from too high and it gets dizzy, with stars spinning around its head." },
-      { "icon": "moon", "title": "You're busy, they nap", "text": "After three minutes without attention, the whole group heads down to the taskbar and naps side by side. Click anywhere on the screen to wake them." },
-      { "icon": "cloud", "title": "Real weather around them", "text": "Pick your city: rain, snow, sun, thunder or fog shows up right around your pets. Heat haze rises when it's hot, and they breathe little clouds when it's cold. Double-click a pet for the time, the lunar date and the weather." },
-      { "icon": "heart", "title": "Gentle health reminders", "text": "Sat too long? A pet reminds you to rest your eyes, drink some water, and go to bed when it's late; off by default, turn on what you need. Settings also charts your screen time for the last 7 days." },
-      { "icon": "calendar", "title": "Remembers special days", "text": "Lunar New Year, Mid-Autumn, Christmas... pets say a wish on the day. Add your own birthdays and anniversaries, on the solar or lunar calendar." },
-      { "icon": "group", "title": "Up to three at once", "text": "When they meet they stop to say hi, sometimes walk together for a bit, and at bedtime they sleep side by side." },
-      { "icon": "chat", "title": "Quick questions, short answers", "text": "Right-click a pet to ask about exchange rates, gold prices, the news, unit conversions or get help writing a wish, without opening a browser. No account needed." },
-      { "icon": "tasks", "title": "Tasks for your pets", "text": "In the Tasks tab of the chat, type / to see the commands. Ask a pet to open a website or an app (it runs to the icon and clicks it), search YouTube or Google, change the volume, take a screenshot, lock your PC, or set a reminder like /remind 15m drink water." },
-      { "icon": "note", "title": "Notes", "text": "Hover over a pet and click the notes button, or type /note. Notes have checkboxes, tables, images and links, sort into groups, pin to the top or stick right onto your screen, and export to a .md file when you need it." },
-      { "icon": "fish", "title": "Fishing corner", "text": "There's a little pond in the bottom-left corner. Pick Go fishing in the tray and a pet sits down to fish; when a \"!\" pops up, click the pet to reel in. Catches go in a basket, and you can sell them for coins." },
-      { "icon": "music", "title": "Music corner", "text": "Play music on your PC (YouTube, Spotify...) for about 20 seconds and a pet heads to a little room at the edge of the screen to listen, with notes, hearts and disco lights floating around. Hover over the corner to seek, skip, change the volume or add YouTube links to your music list." }
+      {
+        "icon": "window",
+        "title": "Climbing your windows",
+        "text": "Pets climb up the side of a window, stroll along the top, sit dangling off a corner, then hop over to another window. Drag the window and they ride along; minimize it and they fall."
+      },
+      {
+        "icon": "hand",
+        "title": "Click, drag, fling",
+        "text": "Click and a pet hops, drag it up and let go and it drops, fling the mouse and it flies with the momentum. Drop it from too high and it gets dizzy, with stars spinning around its head."
+      },
+      {
+        "icon": "moon",
+        "title": "You're busy, they nap",
+        "text": "After three minutes without attention, the whole group heads down to the taskbar and naps side by side. Click anywhere on the screen to wake them."
+      },
+      {
+        "icon": "cloud",
+        "title": "Real weather around them",
+        "text": "Pick your city: rain, snow, sun, thunder or fog shows up right around your pets. Heat haze rises when it's hot, and they breathe little clouds when it's cold. Double-click a pet for the time, the lunar date and the weather."
+      },
+      {
+        "icon": "heart",
+        "title": "Gentle health reminders",
+        "text": "Sat too long? A pet reminds you to rest your eyes, drink some water, and go to bed when it's late; off by default, turn on what you need. Settings also charts your screen time for the last 7 days."
+      },
+      {
+        "icon": "calendar",
+        "title": "Remembers special days",
+        "text": "Lunar New Year, Mid-Autumn, Christmas... pets say a wish on the day. Add your own birthdays and anniversaries, on the solar or lunar calendar."
+      },
+      {
+        "icon": "group",
+        "title": "Up to three at once",
+        "text": "When they meet they stop to say hi, sometimes walk together for a bit, and at bedtime they sleep side by side."
+      },
+      {
+        "icon": "chat",
+        "title": "Quick questions, short answers",
+        "text": "Right-click a pet to ask about exchange rates, gold prices, the news, unit conversions or get help writing a wish, without opening a browser. No account needed."
+      },
+      {
+        "icon": "tasks",
+        "title": "Tasks for your pets",
+        "text": "In the Tasks tab of the chat, type / to see the commands. Ask a pet to open a website or an app (it runs to the icon and clicks it), search YouTube or Google, change the volume, take a screenshot, lock your PC, or set a reminder like /remind 15m drink water."
+      },
+      {
+        "icon": "note",
+        "title": "Notes",
+        "text": "Hover over a pet and click the notes button, or type /note. Notes have checkboxes, tables, images and links, sort into groups, pin to the top or stick right onto your screen, and export to a .md file when you need it."
+      },
+      {
+        "icon": "fish",
+        "title": "Fishing corner",
+        "text": "There's a little pond in the bottom-left corner. Pick Go fishing in the tray and a pet sits down to fish; when a \"!\" pops up, click the pet to reel in. Catches go in a basket, and you can sell them for coins."
+      },
+      {
+        "icon": "music",
+        "title": "Music corner",
+        "text": "Play music on your PC (YouTube, Spotify...) for about 20 seconds and a pet heads to a little room at the edge of the screen to listen, with notes, hearts and disco lights floating around. Hover over the corner to seek, skip, change the volume or add YouTube links to your music list."
+      }
     ],
     "secret": "Psst... stay up until 2 a.m. and see what flies across your screen"
   },
@@ -125,18 +173,45 @@
       { "keys": ["Right-click"], "text": "Opens a chat next to the pet: talk, or hand out tasks" },
       { "keys": ["Hover"], "text": "Shows chat, notes, reminder and music buttons beside the pet" },
       { "keys": ["Ctrl", "click"], "text": "Clicks through the pet to the app underneath" },
-      { "keys": ["System tray"], "text": "The TinyWorld icon next to the clock: pause, quiet, show or hide pets, go fishing, open Settings" }
+      {
+        "keys": ["System tray"],
+        "text": "The TinyWorld icon next to the clock: pause, quiet, show or hide pets, go fishing, open Settings"
+      }
     ]
   },
   "calm": {
     "title": "Light and never in the way",
     "items": [
-      { "icon": "quiet", "title": "No interruptions", "text": "No sounds, no popups. Watch a video or play a game in full screen and the pets hide themselves, then come back when you're done. Need to focus? Turn on Quiet in the tray: pets stop chatting and only speak up for reminders you set." },
-      { "icon": "cursor", "title": "Never steals your clicks", "text": "Your mouse passes through every empty spot. Clicking a pet doesn't take focus away from what you're typing." },
-      { "icon": "leaf", "title": "Light on your PC", "text": "When the group is asleep the app practically rests. Pets only redraw when something changes." },
-      { "icon": "lock", "title": "Private", "text": "Never reads window titles or contents, never records your keystrokes. Your notes and screen time data stay on your computer." },
-      { "icon": "globe", "title": "English and Vietnamese", "text": "The app follows your Windows language, and you can switch anytime in Settings." },
-      { "icon": "refresh", "title": "Updates itself", "text": "When a new version is out a pet tells you, and one click installs it." }
+      {
+        "icon": "quiet",
+        "title": "No interruptions",
+        "text": "No sounds, no popups. Watch a video or play a game in full screen and the pets hide themselves, then come back when you're done. Need to focus? Turn on Quiet in the tray: pets stop chatting and only speak up for reminders you set."
+      },
+      {
+        "icon": "cursor",
+        "title": "Never steals your clicks",
+        "text": "Your mouse passes through every empty spot. Clicking a pet doesn't take focus away from what you're typing."
+      },
+      {
+        "icon": "leaf",
+        "title": "Light on your PC",
+        "text": "When the group is asleep the app practically rests. Pets only redraw when something changes."
+      },
+      {
+        "icon": "lock",
+        "title": "Private",
+        "text": "Never reads window titles or contents, never records your keystrokes. Your notes and screen time data stay on your computer."
+      },
+      {
+        "icon": "globe",
+        "title": "English and Vietnamese",
+        "text": "The app follows your Windows language, and you can switch anytime in Settings."
+      },
+      {
+        "icon": "refresh",
+        "title": "Updates itself",
+        "text": "When a new version is out a pet tells you, and one click installs it."
+      }
     ]
   },
   "download": {

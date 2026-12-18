@@ -12,7 +12,7 @@
   --ok: #7fd6a4;
   --danger: #ff6b6b;
   color-scheme: dark;
-  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   font-size: 14px;
   color: var(--text);
   background: var(--bg);
@@ -27,8 +27,7 @@ body {
   overflow: hidden;
   user-select: none;
   background:
-    radial-gradient(80% 50% at 85% 0%, #1f3a70 0%, transparent 70%),
-    linear-gradient(180deg, #12203f 0%, #0c1529 100%);
+    radial-gradient(80% 50% at 85% 0%, #1f3a70 0%, transparent 70%), linear-gradient(180deg, #12203f 0%, #0c1529 100%);
 }
 
 h1,
@@ -157,7 +156,7 @@ canvas {
   outline-offset: 1px;
 }
 
-input[type="range"] {
+input[type='range'] {
   width: 120px;
   accent-color: var(--accent);
   cursor: pointer;
@@ -316,7 +315,7 @@ output {
   font-size: 12px;
 }
 
-.bar-field input[type="range"] {
+.bar-field input[type='range'] {
   height: 34px;
 }
 
@@ -434,7 +433,13 @@ output {
   height: 96px;
   border-radius: 12px;
   background:
-    linear-gradient(180deg, transparent 90px, rgba(141, 163, 212, 0.28) 90px, rgba(141, 163, 212, 0.28) 91px, transparent 91px),
+    linear-gradient(
+      180deg,
+      transparent 90px,
+      rgba(141, 163, 212, 0.28) 90px,
+      rgba(141, 163, 212, 0.28) 91px,
+      transparent 91px
+    ),
     #0f1930;
 }
 
@@ -518,7 +523,13 @@ output {
 .state__stage {
   width: 96px;
   height: 96px;
-  background: linear-gradient(180deg, transparent 90px, rgba(141, 163, 212, 0.18) 90px, rgba(141, 163, 212, 0.18) 91px, transparent 91px);
+  background: linear-gradient(
+    180deg,
+    transparent 90px,
+    rgba(141, 163, 212, 0.18) 90px,
+    rgba(141, 163, 212, 0.18) 91px,
+    transparent 91px
+  );
 }
 
 .state__badge {
@@ -649,7 +660,7 @@ output {
   cursor: default;
 }
 
-.chip__button[aria-pressed="true"] {
+.chip__button[aria-pressed='true'] {
   background: #1c2f5a;
   color: #9cc0ff;
 }
@@ -688,7 +699,7 @@ output {
   font-size: 12px;
 }
 
-.sheet-row__size input[type="range"] {
+.sheet-row__size input[type='range'] {
   width: 110px;
 }
 

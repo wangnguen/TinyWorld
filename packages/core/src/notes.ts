@@ -33,7 +33,16 @@ export interface NotesState {
 }
 
 /** Màu cho nhóm mới, lần lượt (giống `GROUP_COLORS` trong notes.rs). */
-export const NOTE_COLORS = ["#7fd8be", "#ffb86b", "#8ab4ff", "#ff8fab", "#c3a6ff", "#ffe066", "#6ee7f2", "#b5e48c"] as const;
+export const NOTE_COLORS = [
+  '#7fd8be',
+  '#ffb86b',
+  '#8ab4ff',
+  '#ff8fab',
+  '#c3a6ff',
+  '#ffe066',
+  '#6ee7f2',
+  '#b5e48c',
+] as const;
 
 /**
  * Giới hạn, giống notes.rs. Bảng chỉ để ghi ngắn (`tableRows` tính cả hàng tiêu đề): tờ dán chỉ rộng chừng 190px, bảng
@@ -51,26 +60,20 @@ export const NOTE_LIMITS = {
 
 /** Bỏ dấu, chữ thường, gộp khoảng trắng, như `fold_vi` trong assistant.rs: để tìm kiếm không cần gõ dấu. */
 export function fold(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[đĐ]/g, "d")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
+  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
 /** `- [ ] việc`, `- [x] việc` (cả `*`, `+`, hay kiểu cũ không có gạch đầu dòng): ô tích (đã tích chưa) và chữ; dòng khác thì `null`. */
 export function checkItem(line: string): { done: boolean; text: string } | null {
   const match = /^\s*(?:[-*+]\s+)?\[( |x|X)\]\s?(.*)$/.exec(line);
-  return match ? { done: match[1] !== " ", text: match[2] ?? "" } : null;
+  return match ? { done: match[1] !== ' ', text: match[2] ?? '' } : null;
 }
 
 /** Tích (hay bỏ tích) ô ở dòng `line` (đếm từ 0) của `text`; dòng đó không phải ô tích thì trả lại nguyên `text`. */
 export function toggleCheck(text: string, line: number): string {
-  const lines = text.split("\n");
+  const lines = text.split('\n');
   const current = lines[line];
   if (current === undefined || !checkItem(current)) return text;
-  lines[line] = current.replace(/\[( |x|X)\]/, (_, mark: string) => (mark === " " ? "[x]" : "[ ]"));
-  return lines.join("\n");
+  lines[line] = current.replace(/\[( |x|X)\]/, (_, mark: string) => (mark === ' ' ? '[x]' : '[ ]'));
+  return lines.join('\n');
 }

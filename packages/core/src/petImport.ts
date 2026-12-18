@@ -6,7 +6,7 @@
  * Dùng chung cho `scripts/import-pet.mjs` (pet đóng gói sẵn, đổi cỡ bằng sharp) và cửa sổ Nhập pet (đổi cỡ bằng
  * `resample`), nên chỉ import kiểu: script nạp file này bằng cách dịch TS sang JS.
  */
-import type { AnimationName } from "./sprite";
+import type { AnimationName } from './sprite';
 
 /** Ảnh RGBA 8 bit, màu chưa nhân alpha. */
 export interface PetImage {
@@ -41,27 +41,27 @@ const SOLID = 128;
  */
 export const PET_SHEET = { columns: 8, cell: { width: 192, height: 208 } } as const;
 export const SHEET_ROWS = [
-  "idle",
-  "running-right",
-  "running-left",
-  "waving",
-  "jumping",
-  "failed",
-  "waiting",
-  "running",
-  "review",
+  'idle',
+  'running-right',
+  'running-left',
+  'waving',
+  'jumping',
+  'failed',
+  'waiting',
+  'running',
+  'review',
 ] as const;
 export type SheetRowName = (typeof SHEET_ROWS)[number];
 /** Frame của từng hàng sheet, theo tên hàng. */
 export type SheetRows = Record<string, PetImage[]>;
 
-export type MotionName = "swing" | "tilt" | "breathe";
+export type MotionName = 'swing' | 'tilt' | 'breathe';
 
 /** Chỗ lấy frame mặc định của một trạng thái. */
 export interface StateSource {
   row: SheetRowName;
   /** Pha của cú nhảy trong hàng `jumping` (`jumpPhases`). */
-  pick?: "air" | "jump" | "land";
+  pick?: 'air' | 'jump' | 'land';
   motion?: MotionName;
 }
 
@@ -81,35 +81,35 @@ export interface ImportState {
  * dáng leo, ngủ, choáng, rơi hay bị xách riêng, nên mặc định lấy dáng gần nhất.
  */
 export const IMPORT_STATES: readonly ImportState[] = [
-  { name: "idle", fps: 6, from: { row: "idle" } },
-  { name: "walk", fps: 10, from: { row: "running-right" } },
-  { name: "run", fps: 16, from: { row: "running-right" } },
-  { name: "sleep", fps: 3, from: { row: "waiting" } },
+  { name: 'idle', fps: 6, from: { row: 'idle' } },
+  { name: 'walk', fps: 10, from: { row: 'running-right' } },
+  { name: 'run', fps: 16, from: { row: 'running-right' } },
+  { name: 'sleep', fps: 3, from: { row: 'waiting' } },
   // react chạy trong 0,5 giây (state của engine), nên fps đủ để hết frame trong khoảng đó.
-  { name: "react", fps: 8, loop: false, within: 0.5, from: { row: "waving" } },
+  { name: 'react', fps: 8, loop: false, within: 0.5, from: { row: 'waving' } },
   // Frame bay của cú nhảy, code cho chao nghiêng (rơi) hoặc đung đưa quanh đỉnh đầu (bị xách), xem `MOTIONS`.
-  { name: "fall", fps: 8, from: { row: "jumping", pick: "air", motion: "tilt" } },
-  { name: "dragged", fps: 6, from: { row: "jumping", pick: "air", motion: "swing" } },
+  { name: 'fall', fps: 8, from: { row: 'jumping', pick: 'air', motion: 'tilt' } },
+  { name: 'dragged', fps: 6, from: { row: 'jumping', pick: 'air', motion: 'swing' } },
   // land chạy trong 0,25 giây (`LAND_TIME` của engine): mặc định 4 frame ở 16 fps, chọn nhiều hơn thì fps tăng theo.
-  { name: "land", fps: 16, loop: false, within: 0.25, count: 4, from: { row: "jumping", pick: "land" } },
+  { name: 'land', fps: 16, loop: false, within: 0.25, count: 4, from: { row: 'jumping', pick: 'land' } },
   // Engine chỉ hiện frame đầu của dizzy (tự thêm lảo đảo và sao).
-  { name: "dizzy", fps: 1, count: 1, from: { row: "failed" } },
+  { name: 'dizzy', fps: 1, count: 1, from: { row: 'failed' } },
   // Leo: dáng giơ tay về phía tường; app áp mép phải của frame vào cạnh cửa sổ.
-  { name: "climb", fps: 8, from: { row: "waving" } },
-  { name: "perch", fps: 4, from: { row: "idle" } },
+  { name: 'climb', fps: 8, from: { row: 'waving' } },
+  { name: 'perch', fps: 4, from: { row: 'idle' } },
   // Engine chọn frame jump theo 4 pha (`JUMP_PHASES`), fps không dùng tới.
-  { name: "jump", fps: 10, loop: false, count: 4, from: { row: "jumping", pick: "jump" } },
+  { name: 'jump', fps: 10, loop: false, count: 4, from: { row: 'jumping', pick: 'jump' } },
 ];
 
 /**
  * Bốn frame của `jump`, theo thứ tự engine hiện (`Pet::pose` trong native/src/sim/pet.rs): ngồi thụp lấy đà, bay (suốt
  * lúc ở trên không), chạm đất, đứng dậy. Chọn lại thì phải đủ đúng 4 frame và không thêm chuyển động.
  */
-export const JUMP_PHASES = ["crouch", "air", "touchdown", "stand"] as const;
+export const JUMP_PHASES = ['crouch', 'air', 'touchdown', 'stand'] as const;
 export type JumpPhaseName = (typeof JUMP_PHASES)[number];
 
 /** Trạng thái nguồn không có dáng riêng: lấy mặc định thì nên soát lại và chọn frame hợp hơn. */
-export const REVIEW_STATES: readonly AnimationName[] = ["sleep", "dizzy", "climb", "fall", "dragged"];
+export const REVIEW_STATES: readonly AnimationName[] = ['sleep', 'dizzy', 'climb', 'fall', 'dragged'];
 
 interface MotionStep {
   angle?: number;
@@ -122,7 +122,10 @@ interface MotionStep {
  * Chuyển động code thêm vào frame gốc (chọn bằng `motion` trong `pick`), không vẽ lại gì: mỗi frame ra là một frame
  * đã chọn (lần lượt quay vòng) xoay hoặc co giãn quanh một điểm chung của cả nhóm. `t` chạy từ 0 tới trước 1.
  */
-export const MOTIONS: Record<MotionName, { frames: number; fps: number; at: (box: PixelBox, t: number) => MotionStep }> = {
+export const MOTIONS: Record<
+  MotionName,
+  { frames: number; fps: number; at: (box: PixelBox, t: number) => MotionStep }
+> = {
   // Bị xách: đung đưa như con lắc quanh đỉnh đầu, chỗ bị nắm.
   swing: {
     frames: 8,
@@ -167,7 +170,7 @@ export interface StatePick {
 }
 
 /** Hướng nhân vật nhìn trong ảnh gốc (`facing` của pet.json). */
-export type PetFacing = "left" | "right";
+export type PetFacing = 'left' | 'right';
 
 /** Cách đổi một pet: phần của import.json không phải nguồn. */
 export interface ImportSpec {
@@ -188,8 +191,8 @@ export interface ImportSpec {
 
 /** Nguồn của pet nhập: trang Petdex, hoặc file người dùng chọn (zip, thư mục pet). */
 export type PetSource =
-  | { type: "petdex"; slug: string; page: string; author: string; description?: string; image?: string }
-  | { type: "file"; file: string; author?: string; description?: string };
+  | { type: 'petdex'; slug: string; page: string; author: string; description?: string; image?: string }
+  | { type: 'file'; file: string; author?: string; description?: string };
 
 /** `import.json` của pet nhập trong app (desktop/backend/src/user_pets.rs): tên, nguồn và cách đổi. */
 export interface PetImportInfo extends ImportSpec {
@@ -198,13 +201,7 @@ export interface PetImportInfo extends ImportSpec {
 }
 
 export type PetImportErrorCode =
-  | "sheetSize"
-  | "noRow"
-  | "noFrame"
-  | "badRef"
-  | "badMotion"
-  | "emptyFrame"
-  | "jumpFrames";
+  'sheetSize' | 'noRow' | 'noFrame' | 'badRef' | 'badMotion' | 'emptyFrame' | 'jumpFrames';
 
 /** Lỗi lúc đổi pet; `code` để giao diện dịch câu báo lỗi, `message` cho người chạy script. */
 export class PetImportError extends Error {
@@ -213,7 +210,7 @@ export class PetImportError extends Error {
 
   constructor(code: PetImportErrorCode, message: string, params: Record<string, string | number> = {}) {
     super(message);
-    this.name = "PetImportError";
+    this.name = 'PetImportError';
     this.code = code;
     this.params = params;
   }
@@ -264,7 +261,7 @@ export function solidBounds(image: PetImage, threshold = SOLID): PixelBox | null
 
 function boundsOrThrow(image: PetImage, threshold = SOLID): PixelBox {
   const box = solidBounds(image, threshold);
-  if (!box) throw new PetImportError("emptyFrame", "frame trống sau khi làm sạch");
+  if (!box) throw new PetImportError('emptyFrame', 'frame trống sau khi làm sạch');
   return box;
 }
 
@@ -287,7 +284,7 @@ export function sheetRows(sheet: PetImage): SheetRows {
   const { columns, cell } = PET_SHEET;
   if (!isPetSheetSize(sheet.width, sheet.height)) {
     throw new PetImportError(
-      "sheetSize",
+      'sheetSize',
       `sheet pet phải rộng ${columns * cell.width}px (8 cột ô ${cell.width}×${cell.height}) và có ít nhất ${SHEET_ROWS.length} hàng; nhận ${sheet.width}×${sheet.height}`,
       { width: sheet.width, height: sheet.height },
     );
@@ -376,18 +373,14 @@ export function cleanRows(rows: SheetRows): SheetRows {
  * đó cho bằng: một số cho cả hàng, hoặc mảng theo từng frame. Frame đổi cỡ quanh điểm giữa đáy ô; mọi frame đặt vào
  * chung một khung để độ lệch giữa các frame (kể cả khác hàng) vẫn đúng.
  */
-export async function resizeRows(
-  rows: SheetRows,
-  sizes: ImportSpec["sizes"],
-  scale: ScaleImage,
-): Promise<SheetRows> {
+export async function resizeRows(rows: SheetRows, sizes: ImportSpec['sizes'], scale: ScaleImage): Promise<SheetRows> {
   if (!sizes || Object.keys(sizes).length === 0) return rows;
   const factorOf = (row: string, i: number): number => {
     const size = sizes[row];
     return Array.isArray(size) ? (size[i] ?? 1) : (size ?? 1);
   };
   for (const row of Object.keys(sizes)) {
-    if (!rows[row]) throw new PetImportError("noRow", `sizes: nguồn không có hàng ${row}`, { row });
+    if (!rows[row]) throw new PetImportError('noRow', `sizes: nguồn không có hàng ${row}`, { row });
   }
   const most = Math.max(1, ...Object.keys(sizes).flatMap((row) => rows[row].map((_, i) => factorOf(row, i))));
   const { width, height } = PET_SHEET.cell;
@@ -419,10 +412,10 @@ async function scaleBy(scale: ScaleImage, image: PetImage, factor: number): Prom
  * Ước cỡ vẽ của từng hàng so với hàng đo cỡ, theo căn bậc hai tỉ lệ diện tích thân (trung vị của hàng). Chỉ là gợi ý
  * để soát: dáng dang tay hay nằm cũng làm diện tích khác đi. Bỏ hàng `failed` (nhiều dáng nằm, gục).
  */
-export function sizeHints(rows: SheetRows, measure: string, sizes: ImportSpec["sizes"] = {}): [string, number][] {
+export function sizeHints(rows: SheetRows, measure: string, sizes: ImportSpec['sizes'] = {}): [string, number][] {
   if (!rows[measure]?.length) return [];
   const base = median(rows[measure].map(solidPixels));
-  return SHEET_ROWS.filter((row) => row !== "failed" && row !== measure && rows[row]?.length && !(row in sizes))
+  return SHEET_ROWS.filter((row) => row !== 'failed' && row !== measure && rows[row]?.length && !(row in sizes))
     .map((row): [string, number] => [row, Math.sqrt(median(rows[row].map(solidPixels)) / base)])
     .filter(([, ratio]) => Math.abs(ratio - 1) > 0.12);
 }
@@ -469,29 +462,29 @@ export interface FrameRef {
 
 /** Đọc một phần tử của `StatePick.frames`: số thứ tự trong `row`, hoặc "hàng:số", thêm ":flip" để lật ngang. */
 export function parseFrameRef(ref: number | string, row: string): FrameRef | null {
-  if (typeof ref === "number") return Number.isInteger(ref) && ref >= 0 ? { row, index: ref, flip: false } : null;
-  const [name, index, flag, ...rest] = ref.split(":");
+  if (typeof ref === 'number') return Number.isInteger(ref) && ref >= 0 ? { row, index: ref, flip: false } : null;
+  const [name, index, flag, ...rest] = ref.split(':');
   const at = Number(index);
-  if (rest.length || !name || !Number.isInteger(at) || at < 0 || (flag !== undefined && flag !== "flip")) return null;
-  return { row: name, index: at, flip: flag === "flip" };
+  if (rest.length || !name || !Number.isInteger(at) || at < 0 || (flag !== undefined && flag !== 'flip')) return null;
+  return { row: name, index: at, flip: flag === 'flip' };
 }
 
 /** Ngược của `parseFrameRef`: luôn ghi "hàng:số[:flip]". */
 export function formatFrameRef(ref: FrameRef): string {
-  return `${ref.row}:${ref.index}${ref.flip ? ":flip" : ""}`;
+  return `${ref.row}:${ref.index}${ref.flip ? ':flip' : ''}`;
 }
 
 function frameAt(ref: number | string, rows: SheetRows, rowName: string, state: ImportState): PetImage {
   const parsed = parseFrameRef(ref, rowName);
   if (!parsed) {
-    throw new PetImportError("badRef", `${state.name}: "${ref}" phải là số hoặc "hàng:số", chỉ thêm được ":flip"`, {
+    throw new PetImportError('badRef', `${state.name}: "${ref}" phải là số hoặc "hàng:số", chỉ thêm được ":flip"`, {
       state: state.name,
       ref: String(ref),
     });
   }
   const frame = rows[parsed.row]?.[parsed.index];
   if (!frame) {
-    throw new PetImportError("noFrame", `${state.name}: không có frame ${parsed.index} trong ${parsed.row}`, {
+    throw new PetImportError('noFrame', `${state.name}: không có frame ${parsed.index} trong ${parsed.row}`, {
       state: state.name,
       row: parsed.row,
       index: parsed.index,
@@ -508,8 +501,8 @@ export function defaultRefs(state: ImportState, rows: SheetRows): FrameRef[] {
   const indices = (() => {
     if (!state.from.pick) return frames.slice(0, state.count ?? frames.length).map((_, i) => i);
     const phases = jumpPhases(frames);
-    if (state.from.pick === "air") return [phases.air];
-    if (state.from.pick === "jump") return [phases.crouch, phases.air, phases.touchdown, phases.stand];
+    if (state.from.pick === 'air') return [phases.air];
+    if (state.from.pick === 'jump') return [phases.crouch, phases.air, phases.touchdown, phases.stand];
     const tail = frames.length - phases.touchdown;
     return Array.from({ length: 4 }, (_, i) => phases.touchdown + Math.min(tail - 1, Math.round((i * (tail - 1)) / 3)));
   })();
@@ -521,7 +514,7 @@ export function pickFrames(state: ImportState, rows: SheetRows, override?: State
   if (override?.frames) return override.frames.map((ref) => frameAt(ref, rows, rowName, state));
   const frames = rows[rowName];
   if (!frames?.length) {
-    throw new PetImportError("noRow", `nguồn không có hàng ${rowName} cho ${state.name}`, {
+    throw new PetImportError('noRow', `nguồn không có hàng ${rowName} cho ${state.name}`, {
       state: state.name,
       row: rowName,
     });
@@ -540,7 +533,8 @@ export function paste(image: PetImage, canvas: PetImage, left: number, top: numb
     if (ty < 0 || ty >= canvas.height) continue;
     for (let x = 0; x < image.width; x++) {
       const tx = x + left;
-      if (tx >= 0 && tx < canvas.width) copyPixel(image.pixels, (y * image.width + x) * 4, canvas.pixels, (ty * canvas.width + tx) * 4);
+      if (tx >= 0 && tx < canvas.width)
+        copyPixel(image.pixels, (y * image.width + x) * 4, canvas.pixels, (ty * canvas.width + tx) * 4);
     }
   }
   return canvas;
@@ -625,7 +619,10 @@ const padFor = (frames: PetImage[]) => Math.ceil(Math.max(frames[0].width, frame
 /** Các frame đã chọn thành chuyển động `name` của `MOTIONS`, quanh khung bao chung của cả nhóm. */
 export function animate(frames: PetImage[], name: MotionName): PetImage[] {
   const motion = MOTIONS[name];
-  if (!motion) throw new PetImportError("badMotion", `không có chuyển động "${name}" (${Object.keys(MOTIONS).join(", ")})`, { motion: name });
+  if (!motion)
+    throw new PetImportError('badMotion', `không có chuyển động "${name}" (${Object.keys(MOTIONS).join(', ')})`, {
+      motion: name,
+    });
   const box = groupBox(frames);
   const pad = padFor(frames);
   return Array.from({ length: motion.frames }, (_, i) =>
@@ -637,7 +634,9 @@ export function animate(frames: PetImage[], name: MotionName): PetImage[] {
 export function lean(frames: PetImage[], angle: number): PetImage[] {
   const box = groupBox(frames);
   const pad = padFor(frames);
-  return frames.map((frame) => transform(frame, { angle, pivot: { x: box.left + box.width / 2, y: box.bottom + 1 } }, pad));
+  return frames.map((frame) =>
+    transform(frame, { angle, pivot: { x: box.left + box.width / 2, y: box.bottom + 1 } }, pad),
+  );
 }
 
 /**
@@ -681,7 +680,7 @@ const DIRECTION_GRID = 24;
  */
 export const FLIP_SCORE = 0.1;
 /** Không tự lật: đi là chuẩn hướng; leo cần tay giơ về phía tường, không theo hướng thân (Momonga giơ tay bên đuôi). */
-export const NO_AUTO_FLIP: readonly AnimationName[] = ["walk", "climb"];
+export const NO_AUTO_FLIP: readonly AnimationName[] = ['walk', 'climb'];
 
 function directionGrid(image: PetImage): Float64Array {
   const grid = new Float64Array(DIRECTION_GRID * DIRECTION_GRID * 4);
@@ -746,7 +745,7 @@ export function directionScore(frames: PetImage[], reference: PetImage[]): numbe
 
 /** Frame đi (lật nếu `pick.walk.flip`), chưa thêm chuyển động: chuẩn hướng để tự lật các trạng thái khác. */
 export function walkFrames(rows: SheetRows, spec: ImportSpec): PetImage[] {
-  const walk = IMPORT_STATES.find((state) => state.name === "walk")!;
+  const walk = IMPORT_STATES.find((state) => state.name === 'walk')!;
   const frames = pickFrames(walk, rows, spec.pick?.walk);
   return spec.pick?.walk?.flip ? frames.map(mirror) : frames;
 }
@@ -792,8 +791,9 @@ export interface ChosenState {
  * nằm ngủ).
  */
 export function measureFactor(spec: ImportSpec, rows: SheetRows): number {
-  const measure = spec.measure ?? "idle";
-  if (!rows[measure]?.length) throw new PetImportError("noRow", `nguồn không có hàng ${measure} để đo cỡ`, { row: measure });
+  const measure = spec.measure ?? 'idle';
+  if (!rows[measure]?.length)
+    throw new PetImportError('noRow', `nguồn không có hàng ${measure} để đo cỡ`, { row: measure });
   return (spec.height ?? DEFAULT_PET_HEIGHT) / median(rows[measure].map((frame) => boundsOrThrow(frame).height));
 }
 
@@ -810,18 +810,20 @@ export function chooseState(
   reference?: PetImage[],
 ): ChosenState {
   const picked = pickFrames(state, rows, override);
-  if (!picked.length) throw new PetImportError("noFrame", `${state.name}: chưa chọn frame nào`, { state: state.name });
+  if (!picked.length) throw new PetImportError('noFrame', `${state.name}: chưa chọn frame nào`, { state: state.name });
   // Engine lấy frame jump theo pha, nên thiếu frame hay thêm chuyển động (ra nhiều frame hơn) là sai pha.
-  if (state.name === "jump" && (picked.length !== JUMP_PHASES.length || override?.motion)) {
-    throw new PetImportError("jumpFrames", `jump cần đúng ${JUMP_PHASES.length} frame (${JUMP_PHASES.join(", ")}), không thêm chuyển động`, {
-      count: JUMP_PHASES.length,
-    });
+  if (state.name === 'jump' && (picked.length !== JUMP_PHASES.length || override?.motion)) {
+    throw new PetImportError(
+      'jumpFrames',
+      `jump cần đúng ${JUMP_PHASES.length} frame (${JUMP_PHASES.join(', ')}), không thêm chuyển động`,
+      {
+        count: JUMP_PHASES.length,
+      },
+    );
   }
   const flipped =
     override?.flip ??
-    (reference !== undefined &&
-      !NO_AUTO_FLIP.includes(state.name) &&
-      directionScore(picked, reference) < -FLIP_SCORE);
+    (reference !== undefined && !NO_AUTO_FLIP.includes(state.name) && directionScore(picked, reference) < -FLIP_SCORE);
   const oriented = flipped ? picked.map(mirror) : picked;
   const frames = override?.angle ? lean(oriented, override.angle) : oriented;
   // `motion: false` tắt chuyển động mặc định của trạng thái.
@@ -885,7 +887,9 @@ export class PetBuilder {
     const factor = measureFactor(spec, this.resized);
     // Tự lật theo frame đi, nên đổi cách chọn frame đi thì làm lại mọi trạng thái.
     const walk = JSON.stringify(spec.pick?.walk ?? null);
-    const keys = IMPORT_STATES.map((state) => `${state.name}:${JSON.stringify(spec.pick?.[state.name] ?? null)}@${walk}`);
+    const keys = IMPORT_STATES.map(
+      (state) => `${state.name}:${JSON.stringify(spec.pick?.[state.name] ?? null)}@${walk}`,
+    );
     let reference: PetImage[] | undefined;
     const chosen = IMPORT_STATES.map((state, i) => {
       const cached = this.chosen.get(keys[i]);
@@ -914,7 +918,7 @@ export class PetBuilder {
 
   /** Gợi ý hàng vẽ khác cỡ (`sizeHints`) theo các hàng đã chỉnh cỡ của lần dựng gần nhất. */
   hints(spec: ImportSpec): [string, number][] {
-    return sizeHints(this.resized, spec.measure ?? "idle", spec.sizes);
+    return sizeHints(this.resized, spec.measure ?? 'idle', spec.sizes);
   }
 }
 
@@ -926,7 +930,7 @@ export interface AtlasAnimation {
   loop: boolean;
 }
 
-export const ATLAS_FILE = "atlas.webp";
+export const ATLAS_FILE = 'atlas.webp';
 
 /**
  * Xếp mọi trạng thái vào một atlas, mỗi trạng thái một hàng. Trạng thái dùng đúng các frame của trạng thái trước (run
@@ -955,7 +959,13 @@ export function packAtlas(states: BuiltState[]): { atlas: PetImage; animations: 
   });
   const animations: Record<string, AtlasAnimation> = {};
   states.forEach((state, i) => {
-    animations[state.name] = { image: ATLAS_FILE, row: rowOf[i], frames: state.frames.length, fps: state.fps, loop: state.loop };
+    animations[state.name] = {
+      image: ATLAS_FILE,
+      row: rowOf[i],
+      frames: state.frames.length,
+      fps: state.fps,
+      loop: state.loop,
+    };
   });
   return { atlas, animations };
 }
@@ -970,7 +980,7 @@ function equalPixels(a: Uint8Array, b: Uint8Array): boolean {
 export function petManifest(
   name: string,
   animations: Record<string, AtlasAnimation>,
-  { mouthY, facing = "right" }: { mouthY?: number; facing?: PetFacing } = {},
+  { mouthY, facing = 'right' }: { mouthY?: number; facing?: PetFacing } = {},
 ) {
   return {
     name,

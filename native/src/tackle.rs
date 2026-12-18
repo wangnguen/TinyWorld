@@ -26,10 +26,8 @@ const DEV_BASKET: usize = 8;
 /// Khoá ký `tackle.json`. Nằm trong exe nên chỉ chặn được sửa tay file JSON (số xu, giá cá, đồ đã mua), không chặn
 /// được người mò exe hay sửa bộ nhớ: app chạy hẳn trên máy người dùng thì không có cách nào chặn hết.
 const SIGN_KEY: [u8; 32] = [
-    0x9b, 0x56, 0xeb, 0xff, 0xe1, 0x70, 0xa1, 0x7e,
-    0x31, 0xb9, 0xb6, 0x29, 0x70, 0xd0, 0xea, 0x8f,
-    0xeb, 0xdc, 0xd3, 0xa9, 0xdf, 0xf9, 0xc1, 0x80,
-    0x41, 0x65, 0xf1, 0x62, 0x66, 0xe9, 0x90, 0x0c,
+    0x9b, 0x56, 0xeb, 0xff, 0xe1, 0x70, 0xa1, 0x7e, 0x31, 0xb9, 0xb6, 0x29, 0x70, 0xd0, 0xea, 0x8f, 0xeb, 0xdc, 0xd3,
+    0xa9, 0xdf, 0xf9, 0xc1, 0x80, 0x41, 0x65, 0xf1, 0x62, 0x66, 0xe9, 0x90, 0x0c,
 ];
 /// File ký bắt đầu bằng `{"sig":"<64 chữ số hex>",`, phần còn lại là JSON của `File` bỏ dấu `{` đầu.
 const SIG_HEAD: &[u8] = br#"{"sig":""#;
@@ -41,7 +39,11 @@ fn hmac(key: &[u8], message: &[u8]) -> [u8; 32] {
     block[..key.len()].copy_from_slice(key);
     let pad = |byte: u8| block.map(|b| b ^ byte);
     let inner = Sha256::new().chain_update(pad(0x36)).chain_update(message).finalize();
-    Sha256::new().chain_update(pad(0x5c)).chain_update(inner).finalize().into()
+    Sha256::new()
+        .chain_update(pad(0x5c))
+        .chain_update(inner)
+        .finalize()
+        .into()
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -270,8 +272,15 @@ impl Tackle {
                 }
             },
         };
-        file.fishbook.get_or_insert_with(|| FishBook::load(path.with_file_name("fishbook.json")));
-        file.last_key = file.basket.iter().map(|fish| fish.key).max().unwrap_or(0).max(file.last_key);
+        file.fishbook
+            .get_or_insert_with(|| FishBook::load(path.with_file_name("fishbook.json")));
+        file.last_key = file
+            .basket
+            .iter()
+            .map(|fish| fish.key)
+            .max()
+            .unwrap_or(0)
+            .max(file.last_key);
         for fish in &mut file.basket {
             if fish.key == 0 {
                 file.last_key += 1;
@@ -282,8 +291,14 @@ impl Tackle {
             }
         }
         // Bắt đầu từ giờ hiện tại (ms) để Cài đặt đang mở không bỏ qua trạng thái mới sau khi overlay chạy lại.
-        let revision = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
-        let mut tackle = Self { path: Some(path), file: File::default(), revision };
+        let revision = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis() as u64);
+        let mut tackle = Self {
+            path: Some(path),
+            file: File::default(),
+            revision,
+        };
         if resign {
             // Ký ngay (và ghi bản dự phòng), không đợi lần câu, bán, mua tới. Ghi không được thì lần lưu sau ký.
             let _ = tackle.save(file.clone());
@@ -309,15 +324,25 @@ impl Tackle {
             }
         }
         if next.basket.is_empty() {
-            let fish: Vec<usize> = (0..TABLE.fish.len()).filter(|&i| TABLE.fish[i].tier != Tier::Junk).collect();
+            let fish: Vec<usize> = (0..TABLE.fish.len())
+                .filter(|&i| TABLE.fish[i].tier != Tier::Junk)
+                .collect();
             let junk = TABLE.fish.iter().position(|s| s.tier == Tier::Junk);
             let step = (fish.len() / DEV_BASKET).max(1);
             let picks = fish.iter().step_by(step).take(DEV_BASKET - 1).copied().chain(junk);
             for (n, species) in picks.enumerate() {
                 let s = &TABLE.fish[species];
-                let size = s.size.map(|[lo, hi]| (lo + (hi - lo) * (n as f64 / DEV_BASKET as f64)).round());
+                let size = s
+                    .size
+                    .map(|[lo, hi]| (lo + (hi - lo) * (n as f64 / DEV_BASKET as f64)).round());
                 let variant = (s.tier != Tier::Junk && n % 2 == 1).then(|| Variant::ALL[(n / 2) % Variant::ALL.len()]);
-                let catch = Catch { species, size, variant, record: n == 0, practice: false };
+                let catch = Catch {
+                    species,
+                    size,
+                    variant,
+                    record: n == 0,
+                    practice: false,
+                };
                 next.last_key += 1;
                 next.basket.push(Kept {
                     key: next.last_key,
@@ -339,7 +364,11 @@ impl Tackle {
 
     #[cfg(test)]
     fn memory() -> Self {
-        Self { path: None, file: File::default(), revision: 0 }
+        Self {
+            path: None,
+            file: File::default(),
+            revision: 0,
+        }
     }
 
     pub fn rod(&self) -> Rod {
@@ -437,14 +466,19 @@ impl Tackle {
     }
 
     pub fn fishbook(&self) -> serde_json::Value {
-        self.file.fishbook.as_ref().map_or_else(|| serde_json::json!({}), FishBook::json)
+        self.file
+            .fishbook
+            .as_ref()
+            .map_or_else(|| serde_json::json!({}), FishBook::json)
     }
 
     /// Cả giỏ, xu, đồ đã có, đồ đang dùng, bảng giá, gửi cho Cài đặt.
     pub fn json(&self) -> serde_json::Value {
         let items = |list: &[Item], owned: &BTreeSet<String>| {
             list.iter()
-                .map(|item| serde_json::json!({ "id": item.id, "price": item.price, "owned": owned.contains(&item.id) }))
+                .map(
+                    |item| serde_json::json!({ "id": item.id, "price": item.price, "owned": owned.contains(&item.id) }),
+                )
                 .collect::<Vec<_>>()
         };
         serde_json::json!({
@@ -488,7 +522,13 @@ mod tests {
 
     fn catch(id: &str, size: Option<f64>, variant: Option<Variant>) -> Catch {
         let species = TABLE.fish.iter().position(|s| s.id == id).unwrap();
-        Catch { species, size, variant, record: false, practice: false }
+        Catch {
+            species,
+            size,
+            variant,
+            record: false,
+            practice: false,
+        }
     }
 
     #[test]
@@ -505,7 +545,11 @@ mod tests {
         assert_eq!(PRICES.ponds[0].price, 0);
         // Biến thể nào cũng bán đắt hơn con thường.
         for v in Variant::ALL {
-            assert!(PRICES.sell.variants.get(v.key()).is_some_and(|x| *x > 1.0), "{}", v.key());
+            assert!(
+                PRICES.sell.variants.get(v.key()).is_some_and(|x| *x > 1.0),
+                "{}",
+                v.key()
+            );
         }
     }
 
@@ -517,7 +561,12 @@ mod tests {
                 .map(|f| f.tier)
                 .collect();
             tiers.sort_by_key(|t| *t as u8);
-            assert_eq!(tiers, [Tier::Common, Tier::Rare, Tier::Epic, Tier::Legend], "{}", style.key());
+            assert_eq!(
+                tiers,
+                [Tier::Common, Tier::Rare, Tier::Epic, Tier::Legend],
+                "{}",
+                style.key()
+            );
         }
         for f in &TABLE.fish {
             for p in f.only.iter().chain(&f.more).flat_map(|c| &c.pond) {
@@ -539,7 +588,8 @@ mod tests {
     fn ban_mua_dung() {
         let mut t = Tackle::memory();
         t.keep("ho", &catch("ho", Some(200.0), None), CAUGHT_AT, DAY).unwrap();
-        t.keep("ro-phi", &catch("ro-phi", Some(20.0), None), CAUGHT_AT, DAY).unwrap();
+        t.keep("ro-phi", &catch("ro-phi", Some(20.0), None), CAUGHT_AT, DAY)
+            .unwrap();
         assert_eq!(t.buy(Kind::Rod, "bamboo"), Err(Refusal::NotEnough));
         let key = t.file.basket[0].key;
         let coins = t.sell(&[key]).unwrap();
@@ -564,10 +614,16 @@ mod tests {
     fn gio_day_thi_khong_bo_them_duoc_ban_bot_thi_lai_co_cho() {
         let mut t = Tackle::memory();
         for i in 0..PRICES.basket {
-            assert!(t.keep("ro-phi", &catch("ro-phi", Some(20.0), None), CAUGHT_AT + i as i64, DAY).unwrap().is_some());
+            assert!(t
+                .keep("ro-phi", &catch("ro-phi", Some(20.0), None), CAUGHT_AT + i as i64, DAY)
+                .unwrap()
+                .is_some());
         }
         assert!(t.full());
-        assert!(t.keep("ro-phi", &catch("ro-phi", Some(20.0), None), CAUGHT_AT, DAY).unwrap().is_none());
+        assert!(t
+            .keep("ro-phi", &catch("ro-phi", Some(20.0), None), CAUGHT_AT, DAY)
+            .unwrap()
+            .is_none());
         assert_eq!(t.file.basket.len(), PRICES.basket);
         assert_eq!(t.file.coins, 0, "giỏ đầy không được tự bán");
         t.sell(&[t.file.basket[0].key]).unwrap();
@@ -579,7 +635,11 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("tinyworld-tackle-migrate-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
         let path = dir.join("tackle.json");
-        fs::write(&path, br#"{"coins":12,"basket":[{"id":"ro-phi","at":32500.2,"value":6,"record":false,"shadow":2}]}"#).unwrap();
+        fs::write(
+            &path,
+            br#"{"coins":12,"basket":[{"id":"ro-phi","at":32500.2,"value":6,"record":false,"shadow":2}]}"#,
+        )
+        .unwrap();
         fs::write(dir.join("fishbook.json"), br#"{"fish":{"ro-phi":{"count":1}}}"#).unwrap();
         let mut tackle = Tackle::load(path.clone());
         assert_eq!(tackle.file.basket[0].at, None);
@@ -621,7 +681,11 @@ mod tests {
         fs::create_dir(&dir).unwrap();
         let path = dir.join("tackle.json");
         fs::write(&path, br#"{"coins":12,"earned":12}"#).unwrap();
-        assert_eq!(Tackle::load(path.clone()).file.coins, 12, "bản cũ chưa ký được nhận một lần");
+        assert_eq!(
+            Tackle::load(path.clone()).file.coins,
+            12,
+            "bản cũ chưa ký được nhận một lần"
+        );
         assert!(fs::read(&path).unwrap().starts_with(SIG_HEAD), "nhận xong thì ký luôn");
         assert!(backup_of(&path).exists());
         (dir, path)
@@ -631,10 +695,14 @@ mod tests {
     fn ban_du_phong_lech_thi_mo_lan_sau_chep_lai_theo_ban_chinh() {
         let (dir, path) = signed_dir("sync");
         let mut tackle = Tackle::load(path.clone());
-        tackle.keep("ro-phi", &catch("ro-phi", Some(20.0), None), CAUGHT_AT, DAY).unwrap();
+        tackle
+            .keep("ro-phi", &catch("ro-phi", Some(20.0), None), CAUGHT_AT, DAY)
+            .unwrap();
         // Giả như lần lưu vừa rồi không ghi được bản dự phòng: bản dự phòng còn là lần lưu trước (giỏ trống).
         let old = fs::read(&path).unwrap();
-        tackle.keep("ro-phi", &catch("ro-phi", Some(21.0), None), CAUGHT_AT, DAY).unwrap();
+        tackle
+            .keep("ro-phi", &catch("ro-phi", Some(21.0), None), CAUGHT_AT, DAY)
+            .unwrap();
         fs::write(backup_of(&path), &old).unwrap();
         assert_eq!(Tackle::load(path.clone()).file.basket.len(), 2);
         assert_eq!(fs::read(backup_of(&path)).unwrap(), fs::read(&path).unwrap());
@@ -691,14 +759,19 @@ mod tests {
     fn sua_tay_so_xu_thi_quay_ve_ban_du_phong() {
         let (dir, path) = signed_dir("edit");
         let mut tackle = Tackle::load(path.clone());
-        tackle.keep("ro-phi", &catch("ro-phi", Some(20.0), None), CAUGHT_AT, DAY).unwrap();
+        tackle
+            .keep("ro-phi", &catch("ro-phi", Some(20.0), None), CAUGHT_AT, DAY)
+            .unwrap();
         let text = String::from_utf8(fs::read(&path).unwrap()).unwrap();
         fs::write(&path, text.replace(r#""coins":12"#, r#""coins":99999999"#)).unwrap();
 
         let back = Tackle::load(path.clone());
         assert_eq!(back.file.coins, 12);
         assert_eq!(back.file.basket.len(), 1, "về đúng lần lưu gần nhất");
-        assert!(matches!(read(&path), Read::Signed(_)), "ghi lại bản chính từ bản dự phòng");
+        assert!(
+            matches!(read(&path), Read::Signed(_)),
+            "ghi lại bản chính từ bản dự phòng"
+        );
         fs::remove_dir_all(dir).unwrap();
     }
 
@@ -706,7 +779,11 @@ mod tests {
     fn bo_chu_ky_hay_xoa_file_cung_quay_ve_ban_du_phong() {
         let (dir, path) = signed_dir("strip");
         fs::write(&path, br#"{"coins":99999999}"#).unwrap();
-        assert_eq!(Tackle::load(path.clone()).file.coins, 12, "đã ký một lần thì không nhận bản chưa ký nữa");
+        assert_eq!(
+            Tackle::load(path.clone()).file.coins,
+            12,
+            "đã ký một lần thì không nhận bản chưa ký nữa"
+        );
         fs::remove_file(&path).unwrap();
         assert_eq!(Tackle::load(path.clone()).file.coins, 12);
         assert!(matches!(read(&path), Read::Signed(_)));
@@ -732,7 +809,11 @@ mod tests {
         let path = dir.join("tackle.json");
         fs::write(&path, br#"{"coins":12}"#).unwrap();
         fs::write(backup_of(&path), br#"{"coins":1500}"#).unwrap();
-        assert_eq!(Tackle::load(path.clone()).file.coins, 12, "bản dự phòng không có chữ ký thì không tin");
+        assert_eq!(
+            Tackle::load(path.clone()).file.coins,
+            12,
+            "bản dự phòng không có chữ ký thì không tin"
+        );
         assert!(matches!(read(&backup_of(&path)), Read::Signed(_)));
         fs::remove_dir_all(dir).unwrap();
     }

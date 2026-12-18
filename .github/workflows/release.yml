@@ -7,15 +7,15 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version phát hành, dạng x.y.z (ví dụ 0.2.0)"
+        description: 'Version phát hành, dạng x.y.z (ví dụ 0.2.0)'
         type: string
         required: true
       draft:
-        description: "Để ở dạng nháp (xem lại rồi tự bấm Publish trên GitHub)"
+        description: 'Để ở dạng nháp (xem lại rồi tự bấm Publish trên GitHub)'
         type: boolean
         default: true
       prerelease:
-        description: "Đánh dấu là pre-release"
+        description: 'Đánh dấu là pre-release'
         type: boolean
         default: false
 

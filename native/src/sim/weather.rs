@@ -71,10 +71,31 @@ pub fn day_sky(sky: Sky, month: i8, day: bool) -> Sky {
 /// Tỉ lệ từng kiểu thời tiết giả lập theo mùa (cộng lại bằng 1). `month`: 1–12.
 fn season_of(month: i8) -> &'static [(Sky, f64)] {
     match month {
-        2..=4 => &[(Sky::Clear, 0.45), (Sky::Cloudy, 0.3), (Sky::Rain, 0.15), (Sky::Fog, 0.1)],
-        5..=8 => &[(Sky::Clear, 0.4), (Sky::Cloudy, 0.25), (Sky::Rain, 0.25), (Sky::Storm, 0.1)],
-        9..=11 => &[(Sky::Clear, 0.45), (Sky::Cloudy, 0.3), (Sky::Rain, 0.2), (Sky::Fog, 0.05)],
-        _ => &[(Sky::Clear, 0.35), (Sky::Cloudy, 0.35), (Sky::Fog, 0.15), (Sky::Rain, 0.1), (Sky::Snow, 0.05)],
+        2..=4 => &[
+            (Sky::Clear, 0.45),
+            (Sky::Cloudy, 0.3),
+            (Sky::Rain, 0.15),
+            (Sky::Fog, 0.1),
+        ],
+        5..=8 => &[
+            (Sky::Clear, 0.4),
+            (Sky::Cloudy, 0.25),
+            (Sky::Rain, 0.25),
+            (Sky::Storm, 0.1),
+        ],
+        9..=11 => &[
+            (Sky::Clear, 0.45),
+            (Sky::Cloudy, 0.3),
+            (Sky::Rain, 0.2),
+            (Sky::Fog, 0.05),
+        ],
+        _ => &[
+            (Sky::Clear, 0.35),
+            (Sky::Cloudy, 0.35),
+            (Sky::Fog, 0.15),
+            (Sky::Rain, 0.1),
+            (Sky::Snow, 0.05),
+        ],
     }
 }
 
@@ -173,7 +194,15 @@ mod tests {
         // Seed của 1/10/2026 khung 13–15 giờ: 20261001 * 8 + 4, như `simulatedSky` trong packages/sim.
         let roll = Rng::new(20_261_001 * 8 + 4).next();
         let sky = simulated_sky(date(2026, 10, 1).at(13, 0, 0, 0));
-        let expected = if roll < 0.45 { Sky::Clear } else if roll < 0.75 { Sky::Cloudy } else if roll < 0.95 { Sky::Rain } else { Sky::Fog };
+        let expected = if roll < 0.45 {
+            Sky::Clear
+        } else if roll < 0.75 {
+            Sky::Cloudy
+        } else if roll < 0.95 {
+            Sky::Rain
+        } else {
+            Sky::Fog
+        };
         assert_eq!(sky, expected);
     }
 }

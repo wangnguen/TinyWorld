@@ -12,20 +12,20 @@ on:
     # sprite và test (scripts/), dependencies, cấu hình TypeScript và chính workflow này. Push chỉ sửa tài liệu
     # (.md) hay trang giới thiệu (website/, scripts/prepare-website.mjs) thì không build.
     paths:
-      - "desktop/**"
-      - "native/**"
-      - "packages/**"
-      - "assets/**"
-      - "scripts/**"
-      - "!scripts/prepare-website.mjs"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - "tsconfig.base.json"
-      - ".github/workflows/build.yml"
-      - "!**.md"
+      - 'desktop/**'
+      - 'native/**'
+      - 'packages/**'
+      - 'assets/**'
+      - 'scripts/**'
+      - '!scripts/prepare-website.mjs'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'tsconfig.base.json'
+      - '.github/workflows/build.yml'
+      - '!**.md'
   # Cho phép bấm chạy tay ở tab Actions khi cần build lại.
   workflow_dispatch:
 

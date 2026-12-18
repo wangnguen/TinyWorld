@@ -7,7 +7,12 @@ use crate::sim::tuning as t;
 use crate::sim::Remap;
 
 /// Màn hình bên phải cao bằng, cùng DPI.
-const RIGHT: Rect = Rect { x: 1000.0, y: 0.0, width: 800.0, height: 700.0 };
+const RIGHT: Rect = Rect {
+    x: 1000.0,
+    y: 0.0,
+    width: 800.0,
+    height: 700.0,
+};
 
 /// Một nhóm pet 60 px đứng ở các chỗ `xs`, màn hình bên phải giáp mép.
 fn setup(xs: &[f64], seed: u64) -> World {
@@ -22,9 +27,23 @@ fn setup(xs: &[f64], seed: u64) -> World {
 /// Overlay sang màn hình bên phải: gốc toạ độ dời sang phải 1000 px.
 fn overlay_moves_right(world: &mut World) {
     world.set_screen(
-        Bounds { left: 0.0, right: 800.0, top: 0.0, floor: 700.0 },
-        vec![Rect { x: -1000.0, y: 0.0, width: 1000.0, height: 700.0 }],
-        Some(Remap { scale: 1.0, x: -1000.0, y: 0.0 }),
+        Bounds {
+            left: 0.0,
+            right: 800.0,
+            top: 0.0,
+            floor: 700.0,
+        },
+        vec![Rect {
+            x: -1000.0,
+            y: 0.0,
+            width: 1000.0,
+            height: 700.0,
+        }],
+        Some(Remap {
+            scale: 1.0,
+            x: -1000.0,
+            y: 0.0,
+        }),
     );
 }
 
@@ -45,7 +64,10 @@ fn walking(state: PetState) -> bool {
 fn bo_mot_con_thi_cac_con_con_lai_van_song_tiep() {
     let mut world = setup(&[200.0, 500.0, 800.0], 1);
     world.remove("p1");
-    assert_eq!(world.pets.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["p0", "p2"]);
+    assert_eq!(
+        world.pets.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(),
+        ["p0", "p2"]
+    );
     run(&mut world, 5.0);
     assert_eq!(world.pets[0].y, 700.0);
 }
@@ -155,7 +177,10 @@ fn im_lang_it_tu_di_lai_hon_han_khong_noi_cau_cho_vui() {
 fn tu_2_con_tro_len_thi_khong_tu_di_sang_man_hinh_khac() {
     for seed in 1..=10 {
         let mut world = setup(&[850.0, 950.0], seed);
-        assert!(!run_until(&mut world, 60.0, |w| w.pets.iter().any(|p| p.crossing.is_some())));
+        assert!(!run_until(&mut world, 60.0, |w| w
+            .pets
+            .iter()
+            .any(|p| p.crossing.is_some())));
     }
     // Chỉ còn một con thì lại đi sang như trước.
     let crossed = (1..=5).any(|seed| {
@@ -177,14 +202,25 @@ fn nem_mot_con_sang_man_hinh_khac_cac_con_con_lai_chay_theo() {
         let pet = &world.pets[i];
         assert_eq!(pet.state(), PetState::Run);
         assert_eq!(pet.facing, 1);
-        assert_eq!(pet.crossing, Some(Crossing { dir: 1, phase: CrossPhase::In, elapsed: 0.0, vx: None }));
+        assert_eq!(
+            pet.crossing,
+            Some(Crossing {
+                dir: 1,
+                phase: CrossPhase::In,
+                elapsed: 0.0,
+                vx: None
+            })
+        );
         assert!(pet.x < -30.0);
         assert_eq!(pet.y, 700.0);
     }
     assert!(world.pets[near].x > world.pets[far].x);
     assert!(world.pets[near].x - world.pets[far].x >= 60.0 * 0.8);
     // Cả nhóm vào hẳn màn hình mới trong vài giây.
-    assert!(run_until(&mut world, 8.0, |w| w.pets.iter().all(|p| p.crossing.is_none())));
+    assert!(run_until(&mut world, 8.0, |w| w
+        .pets
+        .iter()
+        .all(|p| p.crossing.is_none())));
     for pet in &world.pets {
         assert!(pet.x >= 30.0 && pet.x <= 770.0);
     }
@@ -205,7 +241,9 @@ fn con_dang_dung_tren_cua_so_o_man_hinh_cu_thi_xuong_dat_roi_chay_theo() {
     let (mounted, thrown) = (0, 1);
     world.set_windows(vec![win(7, 200.0, 400.0, 300.0, 300.0)], &[]);
     drop_at(&mut world, mounted, 300.0, 380.0, 0.0, 0.0);
-    run_until(&mut world, 1.0, |w| w.pets[mounted].mount.is_some() && w.pets[mounted].state() == PetState::Idle);
+    run_until(&mut world, 1.0, |w| {
+        w.pets[mounted].mount.is_some() && w.pets[mounted].state() == PetState::Idle
+    });
     assert_eq!(world.pets[mounted].mount.map(|m| m.id), Some(7));
     throw_right(&mut world, thrown);
     overlay_moves_right(&mut world);
@@ -220,7 +258,13 @@ fn con_dang_ngu_thi_nam_luon_o_sat_mep_man_hinh_moi() {
     let mut world = setup(&[200.0, 800.0], 1);
     let (sleeper, thrown) = (0, 1);
     world.step(DT);
-    let saved = PetSnapshot { id: "p0".into(), x: 200.0, facing: 1, asleep: true, since_interaction: 0.0 };
+    let saved = PetSnapshot {
+        id: "p0".into(),
+        x: 200.0,
+        facing: 1,
+        asleep: true,
+        since_interaction: 0.0,
+    };
     world.pet(sleeper).restore(&saved);
     throw_right(&mut world, thrown);
     overlay_moves_right(&mut world);
@@ -231,7 +275,15 @@ fn con_dang_ngu_thi_nam_luon_o_sat_mep_man_hinh_moi() {
 #[test]
 fn man_hinh_doi_tai_cho_thi_khong_con_nao_chay_theo_ai() {
     let mut world = setup(&[200.0, 500.0, 800.0], 1);
-    world.set_screen(Bounds { floor: 680.0, ..BOUNDS }, vec![RIGHT], Some(Remap { scale: 1.0, x: 0.0, y: 0.0 }));
+    world.set_screen(
+        Bounds { floor: 680.0, ..BOUNDS },
+        vec![RIGHT],
+        Some(Remap {
+            scale: 1.0,
+            x: 0.0,
+            y: 0.0,
+        }),
+    );
     for pet in &world.pets {
         assert!(pet.crossing.is_none());
     }

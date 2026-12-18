@@ -40,7 +40,12 @@ pub fn ground_of(w: &World, pet: &Pet) -> Ground {
         _ => None,
     };
     let Some(ledge) = ledge else {
-        return Ground { y: bounds.floor, ledge: None, from: bounds.left + half, to: bounds.right - half };
+        return Ground {
+            y: bounds.floor,
+            ledge: None,
+            from: bounds.left + half,
+            to: bounds.right - half,
+        };
     };
     let margin = pet.width * t::LEDGE_MARGIN;
     Ground {
@@ -68,13 +73,20 @@ pub fn landing_ledge(w: &World, pet: &Pet, prev_x: f64, prev_y: f64) -> Option<L
         if !roomy(w, pet, ledge) {
             continue;
         }
-        let k = if pet.y > prev_y { (ledge.y - prev_y) / (pet.y - prev_y) } else { 0.0 };
+        let k = if pet.y > prev_y {
+            (ledge.y - prev_y) / (pet.y - prev_y)
+        } else {
+            0.0
+        };
         let x = prev_x + k * (pet.x - prev_x);
         if open_span_at(&ledge.open, x).is_none() {
             continue;
         }
         if best.as_ref().is_none_or(|b| ledge.y < b.ledge.y) {
-            best = Some(Landing { ledge: ledge.clone(), x });
+            best = Some(Landing {
+                ledge: ledge.clone(),
+                x,
+            });
         }
     }
     best
@@ -161,12 +173,24 @@ pub fn jump_targets(w: &World, pet: &Pet) -> Vec<JumpTarget> {
             if dx.abs() > t::MAX_JUMP_X || (dx.abs() < 16.0 && dy.abs() < 16.0) {
                 continue;
             }
-            targets.push(JumpTarget { id: Some(ledge.id), x, y: ledge.y });
+            targets.push(JumpTarget {
+                id: Some(ledge.id),
+                x,
+                y: ledge.y,
+            });
         }
     }
     if here.is_some() && bounds.floor - y0 <= t::MAX_JUMP_DOWN {
-        let x = clamp(pet.x + f64::from(pet.facing) * 60.0, bounds.left + half, bounds.right - half);
-        targets.push(JumpTarget { id: None, x, y: bounds.floor });
+        let x = clamp(
+            pet.x + f64::from(pet.facing) * 60.0,
+            bounds.left + half,
+            bounds.right - half,
+        );
+        targets.push(JumpTarget {
+            id: None,
+            x,
+            y: bounds.floor,
+        });
     }
     targets
 }
@@ -201,7 +225,11 @@ pub fn climb_targets(w: &World, pet: &Pet, ground: &Ground) -> Vec<Wall> {
             if !open_wall(wall, ground.y) {
                 return false;
             }
-            let top = if wall.side < 0 { ledge.from + margin } else { ledge.to - margin };
+            let top = if wall.side < 0 {
+                ledge.from + margin
+            } else {
+                ledge.to - margin
+            };
             open_span_at(&ledge.open, top).is_some()
         })
         .cloned()

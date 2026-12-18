@@ -65,7 +65,10 @@ fn moving(state: PetState) -> bool {
 
 /// State pet đang tỉnh, đứng trên mặt đất hoặc mép cửa sổ và không bận việc gì: phản ứng được với cửa sổ.
 fn calm(state: PetState) -> bool {
-    matches!(state, PetState::Idle | PetState::Walk | PetState::Run | PetState::Perch | PetState::Land)
+    matches!(
+        state,
+        PetState::Idle | PetState::Walk | PetState::Run | PetState::Perch | PetState::Land
+    )
 }
 
 /// Pet đang đứng trên (hoặc leo) cửa sổ `id`: điểm chân cách góc trên trái cửa sổ (dx, dy). Cửa sổ di chuyển thì
@@ -122,7 +125,12 @@ pub struct Crossing {
 
 impl Crossing {
     fn new(dir: Facing, phase: CrossPhase) -> Self {
-        Self { dir, phase, elapsed: 0.0, vx: None }
+        Self {
+            dir,
+            phase,
+            elapsed: 0.0,
+            vx: None,
+        }
     }
 }
 
@@ -295,7 +303,10 @@ impl Pet {
             listening: None,
             fishing: false,
             music: false,
-            brain: Brain { state: PetState::Idle, time: 0.0 },
+            brain: Brain {
+                state: PetState::Idle,
+                time: 0.0,
+            },
         }
     }
 
@@ -326,7 +337,10 @@ impl Pet {
     /// Nói `text` trong `seconds` giây (speech bubble). Không qua giới hạn tần suất: gọi `World::chat` cho câu nói
     /// cho vui.
     pub fn say(&mut self, text: impl Into<String>, seconds: f64) {
-        self.speech = Some(Speech { text: text.into(), left: seconds });
+        self.speech = Some(Speech {
+            text: text.into(),
+            left: seconds,
+        });
     }
 
     /// Khung chat đã đóng hoặc đổi sang con khác: lại đi lại như thường.
@@ -347,11 +361,19 @@ impl Pet {
     /// kia) mà overlay cần sang màn hình chứa nó. `None` là không đi đâu.
     pub fn leaving(&self, bounds: &Bounds) -> Option<Point> {
         let crossing = self.crossing.filter(|c| c.phase == CrossPhase::Out)?;
-        let inside = if crossing.dir > 0 { self.x <= bounds.right } else { self.x >= bounds.left };
+        let inside = if crossing.dir > 0 {
+            self.x <= bounds.right
+        } else {
+            self.x >= bounds.left
+        };
         if inside {
             return None;
         }
-        let y = if self.state() == PetState::Fall { self.y - self.height / 2.0 } else { self.y - 1.0 };
+        let y = if self.state() == PetState::Fall {
+            self.y - self.height / 2.0
+        } else {
+            self.y - 1.0
+        };
         Some(Point { x: self.x, y })
     }
 
@@ -379,7 +401,10 @@ fn neighbors(pet: &Pet, other: &Pet, reach: f64) -> bool {
 
 /// `pet` đang đi vừa tới sát `other` ở phía trước, cả hai đều rảnh: dừng lại chào được.
 fn meetable(pet: &Pet, other: &Pet) -> bool {
-    if other.since_meet < t::MEET_COOLDOWN || other.crossing.is_some() || other.goal.is_some() || other.listening.is_some()
+    if other.since_meet < t::MEET_COOLDOWN
+        || other.crossing.is_some()
+        || other.goal.is_some()
+        || other.listening.is_some()
     {
         return false;
     }
@@ -392,8 +417,12 @@ fn meetable(pet: &Pet, other: &Pet) -> bool {
 /// Khoảng cách từ thân pet (khung một frame, đứng trên điểm chân) tới hình chữ nhật `rect`.
 fn gap(pet: &Pet, rect: &Rect) -> f64 {
     let half = pet.width / 2.0;
-    let dx = 0f64.max(rect.x - (pet.x + half)).max(pet.x - half - (rect.x + rect.width));
-    let dy = 0f64.max(rect.y - pet.y).max(pet.y - pet.height - (rect.y + rect.height));
+    let dx = 0f64
+        .max(rect.x - (pet.x + half))
+        .max(pet.x - half - (rect.x + rect.width));
+    let dy = 0f64
+        .max(rect.y - pet.y)
+        .max(pet.y - pet.height - (rect.y + rect.height));
     dx.hypot(dy)
 }
 
@@ -601,7 +630,11 @@ impl PetMut<'_> {
             return;
         }
         let speed = vx.hypot(vy);
-        let k = if speed > t::MAX_THROW_SPEED { t::MAX_THROW_SPEED / speed } else { 1.0 };
+        let k = if speed > t::MAX_THROW_SPEED {
+            t::MAX_THROW_SPEED / speed
+        } else {
+            1.0
+        };
         self.p().vx = vx * k;
         self.p().vy = vy * k;
         self.go(PetState::Fall);
@@ -672,7 +705,11 @@ impl PetMut<'_> {
             pet.x = if side < 0 { b.left + half } else { b.right - half };
             return;
         }
-        pet.x = if side < 0 { b.left - half - behind } else { b.right + half + behind };
+        pet.x = if side < 0 {
+            b.left - half - behind
+        } else {
+            b.right + half + behind
+        };
         self.go_with(PetState::Run, |pet| {
             pet.crossing = Some(Crossing::new(pet.facing, CrossPhase::In));
         });
@@ -740,7 +777,11 @@ impl PetMut<'_> {
         }
         // Đang ngủ thì nằm yên trên mặt đất mới, không bị đánh thức.
         if pet.y < b.floor - 1.0 && state != PetState::Sleep {
-            pet.vx = if pet.crossing.is_some() { f64::from(pet.facing) * t::WALK_SPEED * pace } else { 0.0 };
+            pet.vx = if pet.crossing.is_some() {
+                f64::from(pet.facing) * t::WALK_SPEED * pace
+            } else {
+                0.0
+            };
             pet.vy = 0.0;
             self.go(PetState::Fall);
             return;
@@ -1019,9 +1060,17 @@ impl PetMut<'_> {
             return Some(self.go_music());
         }
         // Chỉ ngủ trên taskbar: đang ở trên cửa sổ thì xuống trước. Có con đang ngủ gần đó thì ra nằm cạnh.
-        let sleep_after = if self.w.night { t::SLEEP_AFTER_NIGHT } else { t::SLEEP_AFTER };
+        let sleep_after = if self.w.night {
+            t::SLEEP_AFTER_NIGHT
+        } else {
+            t::SLEEP_AFTER
+        };
         if self.me().since_interaction >= sleep_after {
-            return Some(if ground.ledge.is_some() { self.go_down(&ground) } else { self.nap() });
+            return Some(if ground.ledge.is_some() {
+                self.go_down(&ground)
+            } else {
+                self.nap()
+            });
         }
         // Bị che hết thì `step` đã cho rơi: ở đây còn chỗ để ra.
         if hidden(self.w, self.me()) {
@@ -1033,7 +1082,11 @@ impl PetMut<'_> {
         let buddy = self.p().buddy.take().and_then(|uid| self.w.index_of(uid));
         if let Some(b) = buddy {
             let other = &self.w.pets[b];
-            if !self.w.quiet && !other.music && other.state() == PetState::Idle && neighbors(self.me(), other, t::MEET_REACH * 1.5) {
+            if !self.w.quiet
+                && !other.music
+                && other.state() == PetState::Idle
+                && neighbors(self.me(), other, t::MEET_REACH * 1.5)
+            {
                 let dir = if self.w.rng.chance(0.5) { 1 } else { -1 };
                 let time = self.w.rng.range(t::STROLL_TIME.0, t::STROLL_TIME.1);
                 self.other(b).stroll(dir, time);
@@ -1252,7 +1305,11 @@ impl PetMut<'_> {
             pet.crossing = Some(Crossing::new(pet.facing, CrossPhase::In));
             return None;
         }
-        let out = if crossing.dir > 0 { b.right + half } else { b.left - half };
+        let out = if crossing.dir > 0 {
+            b.right + half
+        } else {
+            b.left - half
+        };
         if (pet.x - out) * f64::from(crossing.dir) > 0.0 {
             pet.x = out;
         }
@@ -1281,7 +1338,11 @@ impl PetMut<'_> {
         let ledge = ground.ledge.as_ref();
         let b = self.bounds();
         let half = self.me().width / 2.0;
-        let screen_edge = if dir > 0 { ground.to >= b.right - half } else { ground.from <= b.left + half };
+        let screen_edge = if dir > 0 {
+            ground.to >= b.right - half
+        } else {
+            ground.from <= b.left + half
+        };
         let goal = self.me().goal;
         if let (Some(ledge), Some(Goal::Down | Goal::Flee)) = (ledge, goal) {
             return Some(self.step_off(ledge.clone(), dir));
@@ -1346,7 +1407,13 @@ impl PetMut<'_> {
             return self.start_jump(nearest);
         }
         let b = self.bounds();
-        if let Some(wall) = self.w.terrain.wall(ledge.id, dir).filter(|wall| open_wall(wall, wall.to)).cloned() {
+        if let Some(wall) = self
+            .w
+            .terrain
+            .wall(ledge.id, dir)
+            .filter(|wall| open_wall(wall, wall.to))
+            .cloned()
+        {
             let x = wall.x + side * self.me().reach;
             let half = self.me().width / 2.0;
             if x >= b.left + half && x <= b.right - half {
@@ -1367,7 +1434,11 @@ impl PetMut<'_> {
             return self.start_jump(floor);
         }
         let pet = self.p();
-        pet.facing = if pet.x - ground.from <= ground.to - pet.x { -1 } else { 1 };
+        pet.facing = if pet.x - ground.from <= ground.to - pet.x {
+            -1
+        } else {
+            1
+        };
         pet.goal = Some(Goal::Down);
         PetState::Walk
     }
@@ -1395,7 +1466,10 @@ impl PetMut<'_> {
     /// Được gọi đi câu: thôi việc đang làm (đang ngủ thì dậy) để đi ngay; đang leo, nhảy, rơi thì xong việc đó đã.
     pub fn heed_call(&mut self) {
         self.p().since_interaction = 0.0;
-        if matches!(self.me().state(), PetState::Sleep | PetState::Idle | PetState::Walk | PetState::Run) {
+        if matches!(
+            self.me().state(),
+            PetState::Sleep | PetState::Idle | PetState::Walk | PetState::Run
+        ) {
             self.go(PetState::Idle);
         }
     }
@@ -1471,7 +1545,11 @@ impl PetMut<'_> {
         let pet = self.p();
         pet.facing = sign(x - pet.x);
         pet.goal = Some(Goal::Fish { x });
-        if (x - pet.x).abs() > t::FISH_RUN_DISTANCE { PetState::Run } else { PetState::Walk }
+        if (x - pet.x).abs() > t::FISH_RUN_DISTANCE {
+            PetState::Run
+        } else {
+            PetState::Walk
+        }
     }
 
     /// Tới góc câu: ngồi xuống quay mặt ra ao, bắt đầu buổi câu.
@@ -1479,7 +1557,11 @@ impl PetMut<'_> {
         let uid = self.me().uid;
         let (spot, pond) = self.w.fish_layout(self.me().width);
         let w = &mut *self.w;
-        let Some(session) = w.session.as_mut().filter(|s| s.uid == uid && s.phase == Phase::Travel && w.fishing) else {
+        let Some(session) = w
+            .session
+            .as_mut()
+            .filter(|s| s.uid == uid && s.phase == Phase::Travel && w.fishing)
+        else {
             return PetState::Idle;
         };
         session.relayout(spot, pond);
@@ -1504,7 +1586,11 @@ impl PetMut<'_> {
         let pet = self.p();
         pet.facing = sign(x - pet.x);
         pet.goal = Some(Goal::Music { x });
-        if (x - pet.x).abs() > t::FISH_RUN_DISTANCE { PetState::Run } else { PetState::Walk }
+        if (x - pet.x).abs() > t::FISH_RUN_DISTANCE {
+            PetState::Run
+        } else {
+            PetState::Walk
+        }
     }
 
     /// Tới góc nhạc: đứng yên quay mặt vào máy phát nhạc (góc đã tắt thì thôi).
@@ -1547,7 +1633,10 @@ impl PetMut<'_> {
         }
         let pet = self.p();
         pet.facing = sign(x - pet.x);
-        pet.goal = Some(Goal::Climb { id: wall.id, side: wall.side });
+        pet.goal = Some(Goal::Climb {
+            id: wall.id,
+            side: wall.side,
+        });
         PetState::Walk
     }
 
@@ -1581,7 +1670,11 @@ impl PetMut<'_> {
             pet.y = pet.y.max(rect.y + 1.0);
         }
         pet.climbing = Some(Climbing { side: wall.side, dir });
-        pet.mount = Some(Mount { id: wall.id, dx: pet.x - rect.x, dy: pet.y - rect.y });
+        pet.mount = Some(Mount {
+            id: wall.id,
+            dx: pet.x - rect.x,
+            dy: pet.y - rect.y,
+        });
         PetState::Climb
     }
 
@@ -1601,7 +1694,12 @@ impl PetMut<'_> {
             }
             // Lên tới đỉnh: nhún một cái qua mép, đáp lên cửa sổ, mặt quay vào trong. Đặt thẳng lên mép thì pet giật
             // ngang cả chục pixel (từ chỗ bám tường tới chỗ đứng).
-            let Some(ledge) = self.w.terrain.ledge(mount.id).filter(|ledge| roomy(self.w, self.me(), ledge)).cloned()
+            let Some(ledge) = self
+                .w
+                .terrain
+                .ledge(mount.id)
+                .filter(|ledge| roomy(self.w, self.me(), ledge))
+                .cloned()
             else {
                 self.p().mount = None;
                 return Some(PetState::Fall);
@@ -1610,7 +1708,11 @@ impl PetMut<'_> {
             let margin = pet.width * t::LEDGE_MARGIN;
             let half = pet.width / 2.0;
             let x = clamp(
-                if climbing.side < 0 { ledge.from + margin } else { ledge.to - margin },
+                if climbing.side < 0 {
+                    ledge.from + margin
+                } else {
+                    ledge.to - margin
+                },
                 b.left + half,
                 b.right - half,
             );
@@ -1747,7 +1849,13 @@ impl PetMut<'_> {
         let up = (2.0 * t::GRAVITY * (pet.y - apex_foot)).sqrt();
         pet.vx = 0.0;
         pet.vy = -up;
-        let launch = Launch { at: time, x: pet.x, y: pet.y, vx: 0.0, vy: -up };
+        let launch = Launch {
+            at: time,
+            x: pet.x,
+            y: pet.y,
+            vx: 0.0,
+            vy: -up,
+        };
         if let Some(jumping) = &mut pet.jumping {
             jumping.launch = launch;
         }
@@ -1770,7 +1878,13 @@ impl PetMut<'_> {
         let up = (2.0 * t::GRAVITY * (pet.y - y)).sqrt();
         pet.vx = 0.0;
         pet.vy = -up;
-        let launch = Launch { at: time, x: pet.x, y: pet.y, vx: 0.0, vy: -up };
+        let launch = Launch {
+            at: time,
+            x: pet.x,
+            y: pet.y,
+            vx: 0.0,
+            vy: -up,
+        };
         if let Some(jumping) = &mut pet.jumping {
             jumping.launch = launch;
         }
@@ -1806,7 +1920,13 @@ impl PetMut<'_> {
         let flight = up / g + ((2.0 * (y - apex)) / g).sqrt();
         pet.vx = if flight > 0.0 { dx / flight } else { 0.0 };
         pet.vy = -up;
-        let launch = Launch { at: time, x: pet.x, y: pet.y, vx: pet.vx, vy: pet.vy };
+        let launch = Launch {
+            at: time,
+            x: pet.x,
+            y: pet.y,
+            vx: pet.vx,
+            vy: pet.vy,
+        };
         if dx.abs() > 1.0 {
             pet.facing = sign(dx);
         }
@@ -1840,7 +1960,11 @@ impl PetMut<'_> {
             return Some(PetState::Idle);
         }
         // Nhảy xong thì đi hoặc chạy tiếp luôn: đứng lại ngay sau khi bị click trông như bị đơ.
-        Some(if self.w.rng.chance(t::RUN_AFTER_POKE) { PetState::Run } else { PetState::Walk })
+        Some(if self.w.rng.chance(t::RUN_AFTER_POKE) {
+            PetState::Run
+        } else {
+            PetState::Walk
+        })
     }
 
     fn fall(&mut self, dt: f64) -> Option<PetState> {
@@ -1876,7 +2000,11 @@ impl PetMut<'_> {
             pet.facing = sign(pet.vx);
         }
         // Chỉ đáp lên mép cửa sổ khi đang rơi xuống qua nó, không đáp khi đang bay lên.
-        let landing = if pet.vy > 0.0 { landing_ledge(self.w, self.me(), prev_x, prev_y) } else { None };
+        let landing = if pet.vy > 0.0 {
+            landing_ledge(self.w, self.me(), prev_x, prev_y)
+        } else {
+            None
+        };
         let ground = landing.as_ref().map_or(b.floor, |l| l.ledge.y);
         if self.me().y < ground {
             return None;
@@ -1953,7 +2081,11 @@ impl PetMut<'_> {
         }
         let b = self.bounds();
         let pet = self.p();
-        let out = if side > 0 { b.right + pet.width / 2.0 } else { b.left - pet.width / 2.0 };
+        let out = if side > 0 {
+            b.right + pet.width / 2.0
+        } else {
+            b.left - pet.width / 2.0
+        };
         if (pet.x - out) * f64::from(side) > 0.0 {
             pet.x = out;
             let vx = pet.vx;
@@ -1974,7 +2106,11 @@ impl PetMut<'_> {
         pet.vy = 0.0;
         pet.skip_ledge = None;
         pet.mount = match (ledge, rect) {
-            (Some(ledge), Some(rect)) => Some(Mount { id: ledge.id, dx: pet.x - rect.x, dy: 0.0 }),
+            (Some(ledge), Some(rect)) => Some(Mount {
+                id: ledge.id,
+                dx: pet.x - rect.x,
+                dy: 0.0,
+            }),
             _ => None,
         };
     }

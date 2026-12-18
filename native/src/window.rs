@@ -14,14 +14,14 @@ use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, POI
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, CreateWindowExW, DefWindowProcW, FindWindowW, GetCursorPos, GetMessageTime, GetWindowLongPtrW, LoadCursorW, PostMessageW,
-    PostQuitMessage, RegisterClassExW, RegisterWindowMessageW, SetCursor, SetLayeredWindowAttributes,
-    SetWindowLongPtrW, SetWindowPos, ShowWindow, WindowFromPoint, GWL_EXSTYLE, HTCLIENT, HWND_TOPMOST, IDC_ARROW, IDC_HAND, LWA_ALPHA, MA_NOACTIVATE,
-    SWP_NOACTIVATE, SW_HIDE, SW_SHOWNOACTIVATE, WM_APP, WM_CAPTURECHANGED,
-    WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE,
-    WM_MOUSEWHEEL, HHOOK, MSLLHOOKSTRUCT, SetWindowsHookExW, SystemParametersInfoW, UnhookWindowsHookEx,
-    SYSTEM_PARAMETERS_INFO_ACTION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WH_MOUSE_LL,
-    WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR, WM_SETTINGCHANGE, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+    CallNextHookEx, CreateWindowExW, DefWindowProcW, FindWindowW, GetCursorPos, GetMessageTime, GetWindowLongPtrW,
+    LoadCursorW, PostMessageW, PostQuitMessage, RegisterClassExW, RegisterWindowMessageW, SetCursor,
+    SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, SetWindowsHookExW, ShowWindow, SystemParametersInfoW,
+    UnhookWindowsHookEx, WindowFromPoint, GWL_EXSTYLE, HHOOK, HTCLIENT, HWND_TOPMOST, IDC_ARROW, IDC_HAND, LWA_ALPHA,
+    MA_NOACTIVATE, MSLLHOOKSTRUCT, SWP_NOACTIVATE, SW_HIDE, SW_SHOWNOACTIVATE, SYSTEM_PARAMETERS_INFO_ACTION,
+    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WH_MOUSE_LL, WM_APP, WM_CAPTURECHANGED, WM_DESTROY, WM_DISPLAYCHANGE,
+    WM_DPICHANGED, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN,
+    WM_RBUTTONUP, WM_SETCURSOR, WM_SETTINGCHANGE, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
     WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 
@@ -37,15 +37,32 @@ const WM_WAKE: u32 = WM_APP + 1;
 /// Sự kiện chuột và hệ thống, toạ độ là pixel của cửa sổ (có thể âm hoặc vượt cửa sổ lúc đang giữ chuột).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Input {
-    Down { x: i32, y: i32, time: u32 },
-    Move { x: i32, y: i32, time: u32 },
-    Up { x: i32, y: i32, time: u32 },
+    Down {
+        x: i32,
+        y: i32,
+        time: u32,
+    },
+    Move {
+        x: i32,
+        y: i32,
+        time: u32,
+    },
+    Up {
+        x: i32,
+        y: i32,
+        time: u32,
+    },
     /// Mất quyền giữ chuột (cửa sổ khác lấy), như `pointercancel`.
     Cancel,
     /// Click chuột phải.
-    Context { x: i32, y: i32 },
+    Context {
+        x: i32,
+        y: i32,
+    },
     /// Lăn chuột (`WHEEL_DELTA` = 120 mỗi nấc, dương là lăn lên) ở chỗ con trỏ đang đứng.
-    Wheel { delta: i32 },
+    Wheel {
+        delta: i32,
+    },
     /// Màn hình đổi độ phân giải, DPI, taskbar: đo lại ngay.
     Display,
     /// Mở app lần nữa: hiện lại pet nếu đang ẩn.
@@ -103,8 +120,12 @@ pub fn create(rect: PhysicalRect) -> Result<HWND> {
         if RegisterClassExW(&class) == 0 {
             bail!("RegisterClassExW: {}", windows::core::Error::from_thread());
         }
-        let style =
-            WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_LAYERED | WS_EX_TRANSPARENT;
+        let style = WS_EX_NOREDIRECTIONBITMAP
+            | WS_EX_TOOLWINDOW
+            | WS_EX_TOPMOST
+            | WS_EX_NOACTIVATE
+            | WS_EX_LAYERED
+            | WS_EX_TRANSPARENT;
         let hwnd = CreateWindowExW(
             style,
             CLASS,
@@ -245,7 +266,10 @@ pub fn capture(hwnd: HWND, held: bool) {
 
 fn point(lparam: LPARAM) -> (i32, i32) {
     let value = lparam.0 as u32;
-    (i32::from((value & 0xffff) as u16 as i16), i32::from((value >> 16) as u16 as i16))
+    (
+        i32::from((value & 0xffff) as u16 as i16),
+        i32::from((value >> 16) as u16 as i16),
+    )
 }
 
 extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
@@ -289,7 +313,9 @@ extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
         // Chỉ tới được khi overlay đang nhận chuột (con trỏ trên tờ ghi chú dán, pet...); toạ độ kèm theo là của màn hình
         // nên lấy chỗ con trỏ đã biết.
         WM_MOUSEWHEEL => {
-            push(Input::Wheel { delta: i32::from((wparam.0 >> 16) as u16 as i16) });
+            push(Input::Wheel {
+                delta: i32::from((wparam.0 >> 16) as u16 as i16),
+            });
             LRESULT(0)
         }
         WM_DISPLAYCHANGE | WM_DPICHANGED | WM_SETTINGCHANGE => {

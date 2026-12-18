@@ -142,16 +142,21 @@ impl Occasion {
     /// câu nói, ngày) để dịp đó cũng đổi theo ngôn ngữ.
     fn preset_id(&self) -> Option<String> {
         if let Some(id) = &self.preset {
-            let valid = !id.is_empty()
-                && id.len() <= PRESET_MAX_LEN
-                && id.chars().all(|c| c.is_ascii_lowercase() || c == '-');
+            let valid =
+                !id.is_empty() && id.len() <= PRESET_MAX_LEN && id.chars().all(|c| c.is_ascii_lowercase() || c == '-');
             return valid.then(|| id.clone());
         }
         Self::presets()
             .into_iter()
             .find(|p| {
                 (p.name.as_str(), p.message.as_str(), p.day, p.month, p.lunar)
-                    == (self.name.as_str(), self.message.as_str(), self.day, self.month, self.lunar)
+                    == (
+                        self.name.as_str(),
+                        self.message.as_str(),
+                        self.day,
+                        self.month,
+                        self.lunar,
+                    )
             })
             .and_then(|p| p.preset)
     }
@@ -169,9 +174,7 @@ impl Occasion {
                 _ => 31,
             }
         };
-        let valid = !name.is_empty()
-            && (1..=12).contains(&self.month)
-            && (1..=max_day).contains(&self.day);
+        let valid = !name.is_empty() && (1..=12).contains(&self.month) && (1..=max_day).contains(&self.day);
         valid.then(|| Self {
             preset: self.preset_id(),
             name,
@@ -233,8 +236,14 @@ pub struct MusicEffects {
 impl Default for MusicEffects {
     fn default() -> Self {
         Self {
-            notes: true, bars: false, lights: true, waves: false, hearts: false, stars: false,
-            speed: FlightSpeed::Normal, intensity: MusicIntensity::Low,
+            notes: true,
+            bars: false,
+            lights: true,
+            waves: false,
+            hearts: false,
+            stars: false,
+            speed: FlightSpeed::Normal,
+            intensity: MusicIntensity::Low,
         }
     }
 }
@@ -423,7 +432,11 @@ impl Settings {
         Self {
             size: clamp(self.size, SIZE_RANGE, default.size),
             speed: clamp(self.speed, SPEED_RANGE, default.speed),
-            fps: if self.fps == 0 { 0 } else { self.fps.clamp(FPS_RANGE.0, FPS_RANGE.1) },
+            fps: if self.fps == 0 {
+                0
+            } else {
+                self.fps.clamp(FPS_RANGE.0, FPS_RANGE.1)
+            },
             pet: seen.first().cloned(),
             pets: seen,
             city: self.city.filter(City::is_valid).map(|c| City {
@@ -504,10 +517,7 @@ mod tests {
     use super::*;
 
     fn temp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "tinyworld-settings-{}-{name}",
-            std::process::id()
-        ));
+        let dir = std::env::temp_dir().join(format!("tinyworld-settings-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
@@ -519,8 +529,14 @@ mod tests {
         assert_eq!(settings.music_effects, MusicEffects::default());
         assert!(!settings.music_autoplay, "tự phát tiếp mặc định tắt");
         settings.music_effects = MusicEffects {
-            notes: false, bars: true, lights: false, waves: true, intensity: MusicIntensity::High,
-            hearts: true, stars: true, speed: FlightSpeed::Fast,
+            notes: false,
+            bars: true,
+            lights: false,
+            waves: true,
+            intensity: MusicIntensity::High,
+            hearts: true,
+            stars: true,
+            speed: FlightSpeed::Fast,
         };
         let value = serde_json::to_value(&settings).unwrap();
         assert_eq!(value["musicEffects"]["intensity"], "high");
@@ -528,7 +544,10 @@ mod tests {
         let old: MusicEffects = serde_json::from_str(r#"{"notes":false,"bars":true}"#).unwrap();
         assert!(old.bars && !old.notes && !old.hearts && !old.stars);
         assert_eq!(old.speed.factor(), 1.0);
-        assert_eq!(serde_json::from_value::<Settings>(value).unwrap().music_effects, settings.music_effects);
+        assert_eq!(
+            serde_json::from_value::<Settings>(value).unwrap().music_effects,
+            settings.music_effects
+        );
     }
 
     #[test]
@@ -571,7 +590,14 @@ mod tests {
 
     #[test]
     fn nhip_ve_theo_man_hinh_hoac_kep_trong_khoang() {
-        let fps = |fps: u16| Settings { fps, ..Settings::default() }.sanitized().fps;
+        let fps = |fps: u16| {
+            Settings {
+                fps,
+                ..Settings::default()
+            }
+            .sanitized()
+            .fps
+        };
         assert_eq!((fps(0), fps(10), fps(60), fps(1000)), (0, 30, 60, 240));
         // File bản trước chưa có nhịp vẽ: 60.
         let old: Settings = serde_json::from_str(r#"{ "pet": "a-momo" }"#).unwrap();
@@ -607,8 +633,7 @@ mod tests {
                 ..store.get()
             })
             .unwrap();
-        let json: serde_json::Value =
-            serde_json::from_slice(&fs::read(dir.join("settings.json")).unwrap()).unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&fs::read(dir.join("settings.json")).unwrap()).unwrap();
         assert_eq!(json["pets"], serde_json::json!(["c-lumi", "b-kitsu"]));
         assert_eq!(json["pet"], "c-lumi");
         // `pets` có rồi thì `pet` không ghi đè lên.
@@ -687,7 +712,9 @@ mod tests {
         assert_eq!(long.message.chars().count(), OCCASION_MESSAGE_MAX_LEN);
         // Tối đa 30 dịp.
         let many = Settings {
-            occasions: (0..40).map(|i| Occasion::new(&format!("D{i}"), 1, 1, false, 1, "")).collect(),
+            occasions: (0..40)
+                .map(|i| Occasion::new(&format!("D{i}"), 1, 1, false, 1, ""))
+                .collect(),
             ..Settings::default()
         }
         .sanitized();
@@ -732,7 +759,10 @@ mod tests {
                 || settings.bedtime_reminder
                 || settings.save_spam)
         );
-        assert_eq!((settings.break_minutes, settings.water_minutes, settings.bedtime), (50, 60, 23 * 60));
+        assert_eq!(
+            (settings.break_minutes, settings.water_minutes, settings.bedtime),
+            (50, 60, 23 * 60)
+        );
         let odd: Settings =
             serde_json::from_str(r#"{ "breakMinutes": 2, "waterMinutes": 999, "bedtime": 5000 }"#).unwrap();
         let odd = odd.sanitized();
@@ -799,7 +829,10 @@ mod tests {
             ..Occasion::presets()[0].clone()
         };
         assert_eq!(sanitized(vec![edited])[0].preset, None);
-        assert_eq!(sanitized(vec![Occasion::new("Sinh nhật", 1, 2, false, 1, "")])[0].preset, None);
+        assert_eq!(
+            sanitized(vec![Occasion::new("Sinh nhật", 1, 2, false, 1, "")])[0].preset,
+            None
+        );
         // Mã lạ thì bỏ.
         let odd = Occasion {
             preset: Some("../x".into()),

@@ -9,8 +9,8 @@
 
 use crate::error::{AppError, AppResult};
 use crate::gemini::{FollowUp, Gemini, GeminiError, Image};
-use crate::i18n::{self, Lang};
 use crate::geometry::ScreenInfo;
+use crate::i18n::{self, Lang};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -162,8 +162,16 @@ impl Limiter {
 /// "3 giây", "12 phút" ("3 seconds", "12 minutes").
 fn duration_text(d: Duration, lang: Lang) -> String {
     let secs = d.as_secs_f64().ceil() as u64;
-    let (n, unit) = if secs < 60 { (secs.max(1), "second") } else { (secs.div_ceil(60), "minute") };
-    let key = if n == 1 { format!("time.{unit}") } else { format!("time.{unit}s") };
+    let (n, unit) = if secs < 60 {
+        (secs.max(1), "second")
+    } else {
+        (secs.div_ceil(60), "minute")
+    };
+    let key = if n == 1 {
+        format!("time.{unit}")
+    } else {
+        format!("time.{unit}s")
+    };
     lang.tf(&key, &[("n", &n)])
 }
 
@@ -348,7 +356,10 @@ impl Chat {
 /// `data:image/jpeg;base64,…` cho ảnh kiểu `kind`.
 fn data_url(kind: &str, bytes: &[u8]) -> String {
     use base64::Engine;
-    format!("data:{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes))
+    format!(
+        "data:{kind};base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(bytes)
+    )
 }
 
 /// Câu nhờ Gemini viết câu gợi ý cho ngày `date` ("Thứ Năm 01/10/2026", "Thursday, October 1, 2026") bằng
@@ -394,7 +405,11 @@ pub fn side_of(screen: &ScreenInfo, pet: PetBox, width: f64) -> i8 {
 /// `pet`, không đè lên pet, ngang tầm giữa pet, luôn nằm trọn trong vùng làm việc (không lấn xuống taskbar).
 pub fn place(screen: &ScreenInfo, pet: PetBox, (width, height): (f64, f64), side: i8) -> (f64, f64) {
     let area = &screen.work_area;
-    let left = if side < 0 { pet.x - GAP - width } else { pet.x + pet.width + GAP };
+    let left = if side < 0 {
+        pet.x - GAP - width
+    } else {
+        pet.x + pet.width + GAP
+    };
     let left = left.clamp(area.x, (area.x + area.width - width).max(area.x));
     let top = (pet.y + pet.height / 2.0 - height / 2.0).clamp(area.y, (area.y + area.height - height).max(area.y));
     (left, top)
@@ -521,7 +536,10 @@ mod tests {
         assert_eq!(duration_text(secs(90), Lang::En), "2 minutes");
         assert_eq!(wait_error(Wait::TooFast(secs(2)), Lang::Vi).code, "BUSY");
         let busy = wait_error(Wait::Backoff(secs(30)), Lang::En);
-        assert_eq!((busy.code, busy.message.as_str()), ("UNAVAILABLE", "Google is busy, try again in 30 seconds"));
+        assert_eq!(
+            (busy.code, busy.message.as_str()),
+            ("UNAVAILABLE", "Google is busy, try again in 30 seconds")
+        );
     }
 
     #[test]
@@ -529,17 +547,37 @@ mod tests {
         use crate::geometry::Rect;
         let screen = ScreenInfo {
             scale_factor: 1.0,
-            bounds: Rect { x: 0.0, y: 0.0, width: 1920.0, height: 1080.0 },
-            work_area: Rect { x: 0.0, y: 0.0, width: 1920.0, height: 1040.0 },
+            bounds: Rect {
+                x: 0.0,
+                y: 0.0,
+                width: 1920.0,
+                height: 1080.0,
+            },
+            work_area: Rect {
+                x: 0.0,
+                y: 0.0,
+                width: 1920.0,
+                height: 1040.0,
+            },
             neighbors: Vec::new(),
         };
         let size = (376.0, 539.0);
         // Pet đứng trên taskbar: cửa sổ bên trái pet, mép dưới cả viền đúng mép trên taskbar.
-        let pet = PetBox { x: 1480.0, y: 980.0, width: 60.0, height: 60.0 };
+        let pet = PetBox {
+            x: 1480.0,
+            y: 980.0,
+            width: 60.0,
+            height: 60.0,
+        };
         assert_eq!(side_of(&screen, pet, size.0), -1);
         assert_eq!(place(&screen, pet, size, -1), (1480.0 - GAP - 376.0, 1040.0 - 539.0));
         // Sát mép trái màn hình: sang bên phải, cách mép phải của pet.
-        let pet = PetBox { x: 100.0, y: 20.0, width: 60.0, height: 60.0 };
+        let pet = PetBox {
+            x: 100.0,
+            y: 20.0,
+            width: 60.0,
+            height: 60.0,
+        };
         assert_eq!(side_of(&screen, pet, size.0), 1);
         assert_eq!(place(&screen, pet, size, 1), (160.0 + GAP, 0.0));
     }
@@ -549,10 +587,17 @@ mod tests {
         let text = "Đây là vài câu gợi ý:\n1. Tỉ giá USD hôm nay?\n- **Giá vàng SJC?**\n\n2) 1 inch bằng bao nhiêu cm?\n\"Tỉ giá USD hôm nay?\"\nOK\n1.5 lít là bao nhiêu ml?";
         assert_eq!(
             parse_suggestions(text),
-            vec!["Tỉ giá USD hôm nay?", "Giá vàng SJC?", "1 inch bằng bao nhiêu cm?", "1.5 lít là bao nhiêu ml?"]
+            vec![
+                "Tỉ giá USD hôm nay?",
+                "Giá vàng SJC?",
+                "1 inch bằng bao nhiêu cm?",
+                "1.5 lít là bao nhiêu ml?"
+            ]
         );
         assert!(suggest_prompt("Thứ Năm 01/10/2026", Lang::Vi).starts_with("Hôm nay là Thứ Năm 01/10/2026."));
-        assert!(suggest_prompt("Thursday, October 1, 2026", Lang::En).starts_with("Today is Thursday, October 1, 2026."));
+        assert!(
+            suggest_prompt("Thursday, October 1, 2026", Lang::En).starts_with("Today is Thursday, October 1, 2026.")
+        );
     }
 
     #[test]

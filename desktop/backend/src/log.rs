@@ -73,7 +73,11 @@ pub fn write(message: fmt::Arguments) {
     let line = format!("[{}] {message}\n", now());
     eprint!("{line}");
     let mut log = LOG.lock().unwrap_or_else(PoisonError::into_inner);
-    let Some(path) = log.as_ref().filter(|l| l.size + line.len() as u64 > MAX_BYTES).map(|l| l.path.clone()) else {
+    let Some(path) = log
+        .as_ref()
+        .filter(|l| l.size + line.len() as u64 > MAX_BYTES)
+        .map(|l| l.path.clone())
+    else {
         return append(log.as_mut(), &line);
     };
     // Đóng file trước: Windows không cho đổi tên file đang mở.

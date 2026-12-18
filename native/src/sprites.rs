@@ -85,7 +85,10 @@ pub fn parse_manifest(value: &Value) -> Result<Manifest, String> {
     for (name, spec) in object(&root["animations"], "animations")? {
         let Some(state) = STATES.into_iter().find(|s| s.name() == name) else {
             let names: Vec<_> = STATES.iter().map(|s| s.name()).collect();
-            return Err(format!("animations.{name}: tên không hợp lệ, chỉ nhận {}.", names.join(", ")));
+            return Err(format!(
+                "animations.{name}: tên không hợp lệ, chỉ nhận {}.",
+                names.join(", ")
+            ));
         };
         animations.push((state, parse_animation(spec, &format!("animations.{name}"))?));
     }
@@ -97,7 +100,10 @@ pub fn parse_manifest(value: &Value) -> Result<Manifest, String> {
         None => (fw / 2.0, fh),
         Some(v) => {
             let point = object(v, "anchor")?;
-            (number(&point["x"], "anchor.x", 0.0, fw)?, number(&point["y"], "anchor.y", 0.0, fh)?)
+            (
+                number(&point["x"], "anchor.x", 0.0, fw)?,
+                number(&point["y"], "anchor.y", 0.0, fh)?,
+            )
         }
     };
     let facing = match optional(root, "facing").map(Value::as_str) {
@@ -114,7 +120,9 @@ pub fn parse_manifest(value: &Value) -> Result<Manifest, String> {
         pixel_art: optional(root, "pixelArt").map_or(Ok(true), |v| boolean(v, "pixelArt"))?,
         facing,
         anchor,
-        mouth_y: optional(root, "mouthY").map(|v| number(v, "mouthY", 0.0, fh)).transpose()?,
+        mouth_y: optional(root, "mouthY")
+            .map(|v| number(v, "mouthY", 0.0, fh))
+            .transpose()?,
         animations,
     })
 }
@@ -123,7 +131,9 @@ fn parse_animation(value: &Value, path: &str) -> Result<AnimationSpec, String> {
     let spec = object(value, path)?;
     Ok(AnimationSpec {
         image: image_path(&spec["image"], &format!("{path}.image"))?,
-        frames: optional(spec, "frames").map(|v| integer(v, &format!("{path}.frames"), 1.0, MAX_FRAMES)).transpose()?,
+        frames: optional(spec, "frames")
+            .map(|v| integer(v, &format!("{path}.frames"), 1.0, MAX_FRAMES))
+            .transpose()?,
         fps: number(&spec["fps"], &format!("{path}.fps"), 0.5, 60.0)?,
         start: optional(spec, "start")
             .map_or(Ok(0), |v| integer(v, &format!("{path}.start"), 0.0, MAX_FRAMES * 16.0))?,
@@ -157,7 +167,9 @@ fn integer(value: &Value, path: &str, min: f64, max: f64) -> Result<u32, String>
 }
 
 fn boolean(value: &Value, path: &str) -> Result<bool, String> {
-    value.as_bool().ok_or_else(|| format!("{path}: phải là true hoặc false."))
+    value
+        .as_bool()
+        .ok_or_else(|| format!("{path}: phải là true hoặc false."))
 }
 
 fn string(value: &Value, path: &str) -> Result<String, String> {
@@ -215,7 +227,10 @@ pub fn frame_rects(
     Ok((0..count as u32)
         .map(|i| {
             let index = spec.start + i;
-            FrameRect { x: (index % columns) * frame_width, y: (spec.row + index / columns) * frame_height }
+            FrameRect {
+                x: (index % columns) * frame_width,
+                y: (spec.row + index / columns) * frame_height,
+            }
         })
         .collect())
 }
@@ -259,7 +274,14 @@ impl Mask {
             right = right.max(x);
             top = top.min(y);
         }
-        Self { width, height, bits, left, right, top }
+        Self {
+            width,
+            height,
+            bits,
+            left,
+            right,
+            top,
+        }
     }
 
     pub fn has(&self, x: i32, y: i32) -> bool {
@@ -321,7 +343,10 @@ impl SpriteSet {
 
     /// Lấy điểm ảnh ra (để đưa lên GPU) theo `animations()`, trên RAM chỉ còn giữ mặt nạ.
     pub fn take_pixels(&mut self) -> Vec<Vec<Vec<u8>>> {
-        self.animations.iter_mut().map(|animation| std::mem::take(&mut animation.pixels)).collect()
+        self.animations
+            .iter_mut()
+            .map(|animation| std::mem::take(&mut animation.pixels))
+            .collect()
     }
 
     pub fn has_pixels(&self) -> bool {
@@ -388,12 +413,21 @@ pub struct PackInfo {
 static EMBEDDED: LazyLock<Vec<Arc<PackInfo>>> = LazyLock::new(|| {
     let mut packs = Vec::new();
     for (path, bytes) in assets::FILES {
-        let Some(id) = path.strip_prefix("sprites/").and_then(|rest| rest.strip_suffix("/pet.json")) else {
+        let Some(id) = path
+            .strip_prefix("sprites/")
+            .and_then(|rest| rest.strip_suffix("/pet.json"))
+        else {
             continue;
         };
-        let manifest = serde_json::from_slice(bytes).map_err(|e| e.to_string()).and_then(|v| parse_manifest(&v));
+        let manifest = serde_json::from_slice(bytes)
+            .map_err(|e| e.to_string())
+            .and_then(|v| parse_manifest(&v));
         match manifest {
-            Ok(manifest) => packs.push(Arc::new(PackInfo { id: id.to_owned(), manifest, dir: None })),
+            Ok(manifest) => packs.push(Arc::new(PackInfo {
+                id: id.to_owned(),
+                manifest,
+                dir: None,
+            })),
             Err(e) => log!("Sprite pack {id} lỗi, bỏ qua: {e}"),
         }
     }
@@ -445,7 +479,11 @@ pub fn user_packs(dir: &Path) -> Vec<Arc<PackInfo>> {
                 return None;
             }
             match user_manifest(&path) {
-                Ok(manifest) => Some(Arc::new(PackInfo { id, manifest, dir: Some(path) })),
+                Ok(manifest) => Some(Arc::new(PackInfo {
+                    id,
+                    manifest,
+                    dir: Some(path),
+                })),
                 Err(e) => {
                     log!("Pet nhập {id} lỗi, bỏ qua: {e}");
                     None
@@ -471,14 +509,20 @@ pub fn check_user_pack(id: &str, dir: &Path) -> Result<String, String> {
     if let Some(state) = STATES.iter().find(|state| manifest.spec(**state).is_none()) {
         return Err(format!("animations.{}: bắt buộc phải có.", state.name()));
     }
-    let info = PackInfo { id: id.to_owned(), manifest, dir: Some(dir.to_owned()) };
+    let info = PackInfo {
+        id: id.to_owned(),
+        manifest,
+        dir: Some(dir.to_owned()),
+    };
     load_pack(&info)?;
     Ok(info.manifest.name)
 }
 
 /// Đọc file, từ chối file quá `max` byte.
 fn read_capped(path: &Path, max: usize) -> Result<Vec<u8>, String> {
-    let name = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    let name = path
+        .file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
     let size = fs::metadata(path).map_err(|e| format!("{name}: {e}"))?.len();
     if size > max as u64 {
         return Err(format!("{name}: file quá {max} byte."));
@@ -516,7 +560,10 @@ pub const DEFAULT_PACK: &str = "c-boggo";
 /// Pack sẽ được dùng cho `id`: đúng pack đó nếu còn, không thì `DEFAULT_PACK`, thiếu cả nó thì pack đầu tiên;
 /// không có pack nào thì `None`.
 pub fn resolve_pack(id: Option<&str>) -> Option<String> {
-    id.and_then(pack).or_else(|| pack(DEFAULT_PACK)).or_else(|| packs().first().cloned()).map(|p| p.id.clone())
+    id.and_then(pack)
+        .or_else(|| pack(DEFAULT_PACK))
+        .or_else(|| packs().first().cloned())
+        .map(|p| p.id.clone())
 }
 
 /// Các pack sẽ hiện cho `Settings::pets`: bỏ pack không còn và pack trùng, tối đa `MAX_PETS`, giữ thứ tự chọn. Không
@@ -571,7 +618,12 @@ fn load_pack(info: &PackInfo) -> Result<SpriteSet, String> {
             .collect();
         let masks = pixels.iter().map(|p| Mask::new(fw, fh, p)).collect();
         present.push((state, animations.len()));
-        animations.push(Animation { masks, pixels, fps: spec.fps, looped: spec.looped });
+        animations.push(Animation {
+            masks,
+            pixels,
+            fps: spec.fps,
+            looped: spec.looped,
+        });
     }
     let (animations, slots) = with_fallback(animations, &present);
     Ok(SpriteSet {
@@ -613,7 +665,10 @@ pub struct Head {
 pub fn head_of(mask: &Mask) -> Head {
     let (width, height, top) = (mask.width as i32, mask.height as i32, mask.top);
     if mask.right < 0 {
-        return Head { top: 0.0, center_x: f64::from(width) / 2.0 };
+        return Head {
+            top: 0.0,
+            center_x: f64::from(width) / 2.0,
+        };
     }
     // Lấy vài hàng trên cùng (tai, đỉnh đầu) chứ không lấy cả hình, để đuôi hay tay không kéo lệch tâm.
     let rows = (f64::from(height) / 8.0).round().max(1.0) as i32;
@@ -626,7 +681,10 @@ pub fn head_of(mask: &Mask) -> Head {
             }
         }
     }
-    Head { top: f64::from(top), center_x: f64::from(min + max + 1) / 2.0 }
+    Head {
+        top: f64::from(top),
+        center_x: f64::from(min + max + 1) / 2.0,
+    }
 }
 
 /// Miệng (chỗ thở ra khói lúc lạnh) ở frame có hình `mask`, pixel của frame: mép mặt phía trước ở hàng miệng.
@@ -640,8 +698,16 @@ pub fn mouth_of(mask: &Mask, bottom: f64, facing: Facing, hint: Option<(f64, f64
     }
     let tall = (bottom - top).max(1.0);
     let row = hint.map_or(-1.0, |(y, hint_top)| (y + top - hint_top).round());
-    let from = if hint.is_some() { top.max(row - 2.0) } else { (top + tall * 0.25).round() };
-    let to = f64::from(mask.height - 1).min(if hint.is_some() { row + 2.0 } else { (top + tall * 0.65).round() });
+    let from = if hint.is_some() {
+        top.max(row - 2.0)
+    } else {
+        (top + tall * 0.25).round()
+    };
+    let to = f64::from(mask.height - 1).min(if hint.is_some() {
+        row + 2.0
+    } else {
+        (top + tall * 0.65).round()
+    });
     let right = facing == Facing::Right;
     let ahead = |x: i32| if right { x } else { -x };
     let mut best: Option<(i32, i32)> = None;
@@ -660,8 +726,12 @@ pub fn mouth_of(mask: &Mask, bottom: f64, facing: Facing, hint: Option<(f64, f64
         }
         y += 1;
     }
-    let front =
-        best.unwrap_or_else(|| (if right { mask.right } else { mask.left }, ((from + to) / 2.0).round() as i32));
+    let front = best.unwrap_or_else(|| {
+        (
+            if right { mask.right } else { mask.left },
+            ((from + to) / 2.0).round() as i32,
+        )
+    });
     // Ngay mép ngoài của pixel đó, đúng hàng miệng nếu đã biết.
     let x = if right { front.0 + 1 } else { front.0 };
     (f64::from(x), if hint.is_some() { row } else { f64::from(front.1) })
@@ -747,7 +817,15 @@ fn placeholder_frames() -> Vec<Vec<&'static str>> {
     let surprised = replace_rows(&base, &[(11, "owwwwwwkkwwwwwwo")]);
     // Choáng: mắt ✕.
     let dizzy = replace_rows(&base, &[(6, ".owkwkwwwwkwkwo."), (8, "owwkwkwwwwkwkwwo")]);
-    vec![base.clone(), breathe(&base), blink.clone(), squash, breathe(&blink), surprised, dizzy]
+    vec![
+        base.clone(),
+        breathe(&base),
+        blink.clone(),
+        squash,
+        breathe(&blink),
+        surprised,
+        dizzy,
+    ]
 }
 
 fn paint(rows: &[&str]) -> Vec<u8> {
@@ -770,10 +848,18 @@ pub fn placeholder() -> SpriteSet {
     let anim = |indices: &[usize], fps: f64, looped: bool| {
         let pixels: Vec<Vec<u8>> = indices.iter().map(|&i| frames[i].clone()).collect();
         let masks = pixels.iter().map(|p| Mask::new(SIZE, SIZE, p)).collect();
-        Animation { masks, pixels, fps, looped }
+        Animation {
+            masks,
+            pixels,
+            fps,
+            looped,
+        }
     };
     let specs: [(PetState, Animation); 9] = [
-        (PetState::Idle, anim(&[base, base, breathe, breathe, base, base, breathe, blink], 4.0, true)),
+        (
+            PetState::Idle,
+            anim(&[base, base, breathe, breathe, base, base, breathe, blink], 4.0, true),
+        ),
         // Blob không có chân: đi và chạy là nảy tưng tưng.
         (PetState::Walk, anim(&[base, breathe], 6.0, true)),
         (PetState::Run, anim(&[base, breathe], 12.0, true)),
@@ -811,7 +897,14 @@ mod tests {
     use serde_json::json;
 
     fn spec(frames: Option<u32>, start: u32, row: u32) -> AnimationSpec {
-        AnimationSpec { image: "a.png".into(), frames, fps: 8.0, start, row, looped: true }
+        AnimationSpec {
+            image: "a.png".into(),
+            frames,
+            fps: 8.0,
+            start,
+            row,
+            looped: true,
+        }
     }
 
     #[test]
@@ -836,18 +929,28 @@ mod tests {
         assert!(err(json!([])).starts_with("pet.json"));
         assert!(err(json!({ "frameWidth": 0, "frameHeight": 32, "animations": {} })).starts_with("frameWidth"));
         assert!(err(json!({ "frameWidth": 32, "frameHeight": 32, "animations": {} })).starts_with("animations.idle"));
-        let bad = json!({ "frameWidth": 32, "frameHeight": 32, "animations": { "fly": { "image": "a.png", "fps": 4 } } });
+        let bad =
+            json!({ "frameWidth": 32, "frameHeight": 32, "animations": { "fly": { "image": "a.png", "fps": 4 } } });
         assert!(err(bad).starts_with("animations.fly"));
-        let up = json!({ "frameWidth": 32, "frameHeight": 32, "animations": { "idle": { "image": "../a.png", "fps": 4 } } });
+        let up =
+            json!({ "frameWidth": 32, "frameHeight": 32, "animations": { "idle": { "image": "../a.png", "fps": 4 } } });
         assert!(err(up).starts_with("animations.idle.image"));
-        let fps = json!({ "frameWidth": 32, "frameHeight": 32, "animations": { "idle": { "image": "a.png", "fps": 0 } } });
+        let fps =
+            json!({ "frameWidth": 32, "frameHeight": 32, "animations": { "idle": { "image": "a.png", "fps": 0 } } });
         assert!(err(fps).starts_with("animations.idle.fps"));
     }
 
     #[test]
     fn cat_frame_trai_sang_phai_het_hang_xuong_hang() {
         let rects = frame_rects(&spec(Some(3), 1, 0), 10, 10, 20, 20).unwrap();
-        assert_eq!(rects, [FrameRect { x: 10, y: 0 }, FrameRect { x: 0, y: 10 }, FrameRect { x: 10, y: 10 }]);
+        assert_eq!(
+            rects,
+            [
+                FrameRect { x: 10, y: 0 },
+                FrameRect { x: 0, y: 10 },
+                FrameRect { x: 10, y: 10 }
+            ]
+        );
         assert_eq!(frame_rects(&spec(None, 0, 1), 10, 10, 30, 20).unwrap().len(), 3);
         assert!(frame_rects(&spec(Some(5), 0, 0), 10, 10, 20, 20).is_err());
         assert!(frame_rects(&spec(None, 0, 2), 10, 10, 20, 20).is_err());
@@ -903,7 +1006,11 @@ mod tests {
         let value: Value = serde_json::from_slice(manifest).unwrap();
         for spec in value["animations"].as_object().unwrap().values() {
             let file = spec["image"].as_str().unwrap();
-            fs::write(boba.join(file), assets::get(&format!("sprites/{DEFAULT_PACK}/{file}")).unwrap()).unwrap();
+            fs::write(
+                boba.join(file),
+                assets::get(&format!("sprites/{DEFAULT_PACK}/{file}")).unwrap(),
+            )
+            .unwrap();
         }
         dir
     }
@@ -932,11 +1039,19 @@ mod tests {
         let only_idle = json!({ "frameWidth": 192, "frameHeight": 192,
             "animations": { "idle": { "image": "idle.webp", "row": 0, "frames": 1, "fps": 4 } } });
         fs::write(dir.join("u-boba/pet.json"), only_idle.to_string()).unwrap();
-        assert!(check_user_pack("u-boba", &dir.join("u-boba")).unwrap_err().starts_with("animations."));
+        assert!(check_user_pack("u-boba", &dir.join("u-boba"))
+            .unwrap_err()
+            .starts_with("animations."));
         // Ảnh hỏng.
-        fs::write(dir.join("u-boba/pet.json"), assets::get(&format!("sprites/{DEFAULT_PACK}/pet.json")).unwrap()).unwrap();
+        fs::write(
+            dir.join("u-boba/pet.json"),
+            assets::get(&format!("sprites/{DEFAULT_PACK}/pet.json")).unwrap(),
+        )
+        .unwrap();
         fs::write(dir.join("u-boba/idle.webp"), b"RIFF0000WEBPhong").unwrap();
-        assert!(check_user_pack("u-boba", &dir.join("u-boba")).unwrap_err().starts_with("idle.webp"));
+        assert!(check_user_pack("u-boba", &dir.join("u-boba"))
+            .unwrap_err()
+            .starts_with("idle.webp"));
         fs::remove_dir_all(dir).unwrap();
     }
 
@@ -955,7 +1070,10 @@ mod tests {
     #[test]
     fn pet_tam_du_animation_ngu_choang_dung_yen() {
         let sprite = placeholder();
-        assert_eq!(sprite.animation(PetState::Climb).len(), sprite.animation(PetState::Dragged).len());
+        assert_eq!(
+            sprite.animation(PetState::Climb).len(),
+            sprite.animation(PetState::Dragged).len()
+        );
         assert_eq!(sprite.animation(PetState::Sleep).len(), 2);
         assert!(sprite.animation(PetState::Idle).masks[0].has(8, 10));
         assert!(!sprite.animation(PetState::Idle).masks[0].has(0, 0));

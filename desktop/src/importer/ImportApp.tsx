@@ -1,38 +1,35 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { fill, messages, type Settings, type SheetRows, type UserPet } from "@tinyworld/core";
-import { api } from "../api";
-import { LangContext, guessLang } from "../i18n";
-import { PetThumbnail } from "../settings/PetPicker";
-import { listPacks, setUserPets } from "../sprites/sprites";
-import { BuildClient, BuildError } from "./builder";
-import { Editor } from "./Editor";
-import { describeError } from "./errors";
-import { fromFiles, fromPetdex, fromUserPet, type EditedSheet, type LoadedSheet } from "./sources";
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react';
 
-const PETDEX = "https://petdex.dev/";
+import { fill, messages, type Settings, type SheetRows, type UserPet } from '@tinyworld/core';
 
-type Screen =
-  | { kind: "home" }
-  | { kind: "editor"; sheet: LoadedSheet | EditedSheet; rows: SheetRows; key: number };
+import { api } from '../api';
+import { guessLang, LangContext } from '../i18n';
+import { PetThumbnail } from '../settings/PetPicker';
+import { listPacks, setUserPets } from '../sprites/sprites';
+import { BuildClient, BuildError } from './builder';
+import { Editor } from './Editor';
+import { describeError } from './errors';
+import { fromFiles, fromPetdex, fromUserPet, type EditedSheet, type LoadedSheet } from './sources';
 
-type Busy = "petdex" | "file" | "pet" | null;
+const PETDEX = 'https://petdex.dev/';
 
-/**
- * Cửa sổ Nhập pet: màn đầu lấy pet từ Petdex hay file trên máy và liệt kê pet đã nhập (sửa, xoá); lấy được sheet thì
- * sang màn chọn frame (`Editor`). Mở từ nút Nhập pet trong Cài đặt.
- */
+type Screen = { kind: 'home' } | { kind: 'editor'; sheet: LoadedSheet | EditedSheet; rows: SheetRows; key: number };
+
+type Busy = 'petdex' | 'file' | 'pet' | null;
+
+/** Import a Petdex or local sheet, manage saved pets, then open the frame editor. */
 export function ImportApp() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const lang = settings?.lang ?? guessLang();
   const m = messages(lang);
   const [client, setClient] = useState<BuildClient | null>(null);
-  const [screen, setScreen] = useState<Screen>({ kind: "home" });
+  const [screen, setScreen] = useState<Screen>({ kind: 'home' });
   const [pets, setPets] = useState<UserPet[] | null>(null);
-  // Ảnh mỗi lần đọc lại là blob URL mới: dùng làm `version` để ảnh nhỏ vẽ lại.
+  // Each reload creates new blob URLs. Use them to invalidate thumbnail caches.
   const [versions, setVersions] = useState<Map<string, string | undefined>>(new Map());
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState('');
   const [confirm, setConfirm] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
@@ -42,9 +39,11 @@ export function ImportApp() {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  // Một worker cho cả cửa sổ (StrictMode chạy effect hai lần: worker cũ bị dừng).
+  // StrictMode disposes the old worker before starting a new one.
   useEffect(() => {
     const worker = new BuildClient();
+    // The worker belongs to this effect and must be replaced after StrictMode cleanup.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setClient(worker);
     return () => worker.dispose();
   }, []);
@@ -53,7 +52,7 @@ export function ImportApp() {
     api
       .getSettings()
       .then(setSettings)
-      .catch((e: unknown) => console.warn("Không đọc được cài đặt:", e));
+      .catch((e: unknown) => console.warn('Không đọc được cài đặt:', e));
     const unlisten = api.onSettingsChanged(setSettings);
     return () => {
       unlisten.then((stop) => stop()).catch(() => {});
@@ -71,7 +70,7 @@ export function ImportApp() {
           setVersions(new Map(listPacks().map((pack) => [pack.id, pack.version])));
           setPets(list);
         })
-        .catch((e: unknown) => console.warn("Không đọc được pet đã nhập:", e));
+        .catch((e: unknown) => console.warn('Không đọc được pet đã nhập:', e));
     refresh();
     const unlisten = api.onUserPetsChanged(refresh);
     return () => {
@@ -80,7 +79,7 @@ export function ImportApp() {
     };
   }, []);
 
-  /** Lấy sheet rồi nạp vào worker; lỗi thì ở lại màn đầu báo lỗi. Lần mở sau đè lần mở trước chưa xong. */
+  /** Stay on the home screen on failure. A later open request supersedes any pending load. */
   const open = async (kind: Exclude<Busy, null>, load: () => Promise<LoadedSheet | EditedSheet>) => {
     if (!client) return;
     const mine = ++opened.current;
@@ -90,7 +89,7 @@ export function ImportApp() {
       const sheet = await load();
       const rows = await client.load(sheet.sheet);
       if (mine !== opened.current) return;
-      setScreen({ kind: "editor", sheet, rows, key: mine });
+      setScreen({ kind: 'editor', sheet, rows, key: mine });
     } catch (e) {
       if (mine !== opened.current) return;
       setError(e instanceof BuildError && !e.code ? m.importer.errors.image : describeError(m, e));
@@ -99,19 +98,20 @@ export function ImportApp() {
     }
   };
 
-  const openPet = (id: string) => open("pet", () => fromUserPet(id));
+  const openPet = (id: string) => open('pet', () => fromUserPet(id));
+  const onImportTarget = useEffectEvent(openPet);
 
-  // Mở từ Cài đặt để sửa một pet (lúc mở cửa sổ, hoặc cửa sổ đang mở được gọi lại).
+  // Settings can target an existing pet both at launch and while the importer is open.
   useEffect(() => {
     if (!client) return;
     api
       .importTarget()
       .then((pet) => {
-        if (pet) void openPet(pet);
+        if (pet) void onImportTarget(pet);
       })
       .catch(() => {});
     const unlisten = api.onImportTarget((pet) => {
-      if (pet) void openPet(pet);
+      if (pet) void onImportTarget(pet);
     });
     return () => {
       unlisten.then((stop) => stop()).catch(() => {});
@@ -121,12 +121,12 @@ export function ImportApp() {
   const submitPetdex = (event: FormEvent) => {
     event.preventDefault();
     const text = query.trim();
-    if (text) void open("petdex", () => fromPetdex(text));
+    if (text) void open('petdex', () => fromPetdex(text));
   };
 
   const pickFiles = (files: FileList | null) => {
     const list = files ? [...files] : [];
-    if (list.length) void open("file", () => fromFiles(list));
+    if (list.length) void open('file', () => fromFiles(list));
   };
 
   const remove = async (id: string) => {
@@ -140,13 +140,13 @@ export function ImportApp() {
 
   return (
     <LangContext.Provider value={lang}>
-      {screen.kind === "editor" && client ? (
+      {screen.kind === 'editor' && client ? (
         <Editor
           key={screen.key}
           client={client}
           sheet={screen.sheet}
           rows={screen.rows}
-          onBack={() => setScreen({ kind: "home" })}
+          onBack={() => setScreen({ kind: 'home' })}
         />
       ) : (
         <main className="home">
@@ -167,11 +167,11 @@ export function ImportApp() {
                   onChange={(event) => setQuery(event.target.value)}
                 />
                 <button type="submit" className="button button--primary" disabled={busy !== null || !query.trim()}>
-                  {busy === "petdex" ? m.importer.petdex.fetching : m.importer.petdex.fetch}
+                  {busy === 'petdex' ? m.importer.petdex.fetching : m.importer.petdex.fetch}
                 </button>
               </form>
               <p className="hint">
-                {m.importer.petdex.hint}{" "}
+                {m.importer.petdex.hint}{' '}
                 <button type="button" className="link-button" onClick={() => openLink(PETDEX)}>
                   {m.importer.petdex.browse}
                 </button>
@@ -197,7 +197,7 @@ export function ImportApp() {
                 >
                   {m.importer.file.folder}
                 </button>
-                {busy === "file" && <span className="hint">{m.importer.file.reading}</span>}
+                {busy === 'file' && <span className="hint">{m.importer.file.reading}</span>}
               </div>
               <p className="hint">{m.importer.file.hint}</p>
               <input
@@ -208,25 +208,25 @@ export function ImportApp() {
                 accept=".zip,.json,.webp,.png,.gif,.jpg,.jpeg,application/zip,image/*"
                 onChange={(event) => {
                   pickFiles(event.target.files);
-                  event.target.value = "";
+                  event.target.value = '';
                 }}
               />
               <input
                 ref={(input) => {
                   folderInput.current = input;
-                  input?.setAttribute("webkitdirectory", "");
+                  input?.setAttribute('webkitdirectory', '');
                 }}
                 type="file"
                 hidden
                 onChange={(event) => {
                   pickFiles(event.target.files);
-                  event.target.value = "";
+                  event.target.value = '';
                 }}
               />
             </section>
           </div>
 
-          {busy === "pet" && <p className="hint">{m.importer.editor.loading}</p>}
+          {busy === 'pet' && <p className="hint">{m.importer.editor.loading}</p>}
           {error && <p className="hint hint--error">{error}</p>}
 
           <section className="saved">
@@ -247,9 +247,9 @@ export function ImportApp() {
                         {source?.author && (
                           <small>
                             {fill(m.importer.list.by, { author: source.author })}
-                            {source.type === "petdex" && (
+                            {source.type === 'petdex' && (
                               <>
-                                {" · "}
+                                {' · '}
                                 <button type="button" className="link-button" onClick={() => openLink(source.page)}>
                                   {m.importer.list.page}
                                 </button>
@@ -296,5 +296,5 @@ export function ImportApp() {
 }
 
 function openLink(url: string): void {
-  api.openLink(url).catch((error: unknown) => console.warn("Không mở được link:", error));
+  api.openLink(url).catch((error: unknown) => console.warn('Không mở được link:', error));
 }

@@ -1,18 +1,7 @@
 // Cảnh trang trí của cửa sổ cài đặt: làng nhỏ ban đêm trên đồi (đầu trang), bụi cỏ ở góc dưới,
 // cây thông trong ô "Chạy cùng Windows". Toạ độ tính theo cửa sổ rộng 440 px (không đổi cỡ được).
 
-/** Chỗ pet đứng trên đồi trong `NightScene` (CSS pixel, gốc là góc trên trái của cảnh). */
-export const HILL_SPOT = { x: 384, y: 112 };
-
-/** Ngôi sao 5 cánh tâm (cx, cy), bán kính r. */
-export function starPath(cx: number, cy: number, r: number): string {
-  const points = Array.from({ length: 10 }, (_, i) => {
-    const angle = (Math.PI / 5) * i - Math.PI / 2;
-    const radius = i % 2 === 0 ? r : r * 0.45;
-    return `${(cx + radius * Math.cos(angle)).toFixed(1)},${(cy + radius * Math.sin(angle)).toFixed(1)}`;
-  });
-  return `M${points.join("L")}Z`;
-}
+import { starPath } from './sceneGeometry';
 
 const DOTS = [
   [196, 34, 1],
@@ -91,7 +80,13 @@ export function NightScene() {
 
         {/* Đồi, viền cỏ sáng dưới trăng. */}
         <path d="M160 150C226 146 268 124 320 118S402 110 440 112V150Z" fill="url(#hill)" />
-        <path d="M160 150C226 146 268 124 320 118S402 110 440 112" fill="none" stroke="#86c8a4" strokeOpacity="0.75" strokeWidth="1.6" />
+        <path
+          d="M160 150C226 146 268 124 320 118S402 110 440 112"
+          fill="none"
+          stroke="#86c8a4"
+          strokeOpacity="0.75"
+          strokeWidth="1.6"
+        />
         <g fill="none" stroke="#6fb28f" strokeWidth="1.3" strokeLinecap="round">
           <path d="M296 121l2-6 1 6 2-5 1 5" />
           <path d="M340 116l2-5 1 5 2-4" />

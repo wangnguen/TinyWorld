@@ -261,12 +261,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 mod tests {
     use super::*;
 
-    fn display(
-        name: &str,
-        monitor: PhysicalRect,
-        work_area: PhysicalRect,
-        scale_factor: f64,
-    ) -> Display {
+    fn display(name: &str, monitor: PhysicalRect, work_area: PhysicalRect, scale_factor: f64) -> Display {
         Display {
             name: name.into(),
             monitor,
@@ -276,12 +271,7 @@ mod tests {
     }
 
     fn rect(x: i32, y: i32, width: u32, height: u32) -> PhysicalRect {
-        PhysicalRect {
-            x,
-            y,
-            width,
-            height,
-        }
+        PhysicalRect { x, y, width, height }
     }
 
     #[test]

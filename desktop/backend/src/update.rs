@@ -156,8 +156,8 @@ fn sha256_hex(data: &[u8]) -> String {
 
 /// Đọc bản phát hành mới nhất từ GitHub; `None` nếu không mới hơn `current` hay không có bộ cài dùng được.
 fn parse_release(body: &str, current: &str) -> AppResult<Option<Release>> {
-    let body: ReleaseBody = serde_json::from_str(body)
-        .map_err(|e| AppError::internal(i18n::tf("errors.updateOdd", &[("error", &e)])))?;
+    let body: ReleaseBody =
+        serde_json::from_str(body).map_err(|e| AppError::internal(i18n::tf("errors.updateOdd", &[("error", &e)])))?;
     let (Some(latest), Some(now)) = (parse_version(&body.tag_name), parse_version(current)) else {
         return Ok(None);
     };
@@ -314,11 +314,7 @@ async fn download(host: &dyn Host, release: &Release) -> AppResult<PathBuf> {
 
 /// Tải bộ cài vào `dir` (bộ cài cũ trong đó bị xoá trước), đúng cỡ và SHA-256 GitHub báo thì giữ. `progress` được gọi
 /// mỗi `PROGRESS_STEP` phần trăm và lúc xong.
-async fn download_to(
-    release: &Release,
-    dir: &Path,
-    mut progress: impl FnMut(UpdateProgress),
-) -> AppResult<PathBuf> {
+async fn download_to(release: &Release, dir: &Path, mut progress: impl FnMut(UpdateProgress)) -> AppResult<PathBuf> {
     if !release.setup_url.starts_with(DOWNLOAD_PREFIX) {
         return Err(AppError::bad_request(i18n::t("errors.updateBadLink")));
     }
@@ -339,7 +335,10 @@ async fn download_to(
         let percent = data.len() as u64 * 100 / total;
         if percent >= reported + PROGRESS_STEP || data.len() as u64 == total {
             reported = percent;
-            progress(UpdateProgress { received: data.len() as u64, total });
+            progress(UpdateProgress {
+                received: data.len() as u64,
+                total,
+            });
         }
     }
     if data.len() as u64 != total {
@@ -352,15 +351,16 @@ async fn download_to(
             return Err(AppError::internal(i18n::t("errors.updateHash")));
         }
     } else {
-        log!("Bộ cài {} không có SHA-256 trên GitHub, chỉ kiểm tra cỡ file", release.setup_name);
+        log!(
+            "Bộ cài {} không có SHA-256 trên GitHub, chỉ kiểm tra cỡ file",
+            release.setup_name
+        );
     }
     // Bộ cài của lần cập nhật trước (đã chạy xong) không cần nữa.
     let _ = std::fs::remove_dir_all(dir);
-    std::fs::create_dir_all(dir)
-        .map_err(|e| AppError::internal(i18n::tf("errors.updateFolder", &[("error", &e)])))?;
+    std::fs::create_dir_all(dir).map_err(|e| AppError::internal(i18n::tf("errors.updateFolder", &[("error", &e)])))?;
     let path = dir.join(installer_name(&release.setup_name, &release.version));
-    std::fs::write(&path, &data)
-        .map_err(|e| AppError::internal(i18n::tf("errors.updateSave", &[("error", &e)])))?;
+    std::fs::write(&path, &data).map_err(|e| AppError::internal(i18n::tf("errors.updateSave", &[("error", &e)])))?;
     Ok(path)
 }
 
@@ -434,9 +434,21 @@ mod tests {
         assert_eq!(parse_digest(&format!("md5:{}", "a".repeat(64))), None);
         assert_eq!(parse_digest(&format!("sha256:{}", "g".repeat(64))), None);
         // Asset cũ không có `digest`: vẫn cập nhật được, chỉ kiểm tra cỡ file.
-        let old = SETUP.replace(r#","digest":"sha256:7CD1D4CB00F451A0CFFEE95548C3E0677B8D5588669AAD8F2944641529606FE4""#, "");
-        assert_eq!(parse_release(&release("v1.6.0", &old), "1.5.0").unwrap().unwrap().setup_sha256, None);
-        assert_eq!(sha256_hex(b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        let old = SETUP.replace(
+            r#","digest":"sha256:7CD1D4CB00F451A0CFFEE95548C3E0677B8D5588669AAD8F2944641529606FE4""#,
+            "",
+        );
+        assert_eq!(
+            parse_release(&release("v1.6.0", &old), "1.5.0")
+                .unwrap()
+                .unwrap()
+                .setup_sha256,
+            None
+        );
+        assert_eq!(
+            sha256_hex(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
     }
 
     #[test]
@@ -453,9 +465,15 @@ mod tests {
     #[test]
     #[ignore = "cần mạng, gọi GitHub thật"]
     fn github_that() {
-        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
         runtime.block_on(async {
-            let release = fetch_latest("0.0.1").await.unwrap().expect("repo chưa có release kèm bộ cài");
+            let release = fetch_latest("0.0.1")
+                .await
+                .unwrap()
+                .expect("repo chưa có release kèm bộ cài");
             assert!(release.setup_url.starts_with(DOWNLOAD_PREFIX), "{}", release.setup_url);
             assert!(release.page.starts_with(PAGE_PREFIX), "{}", release.page);
             assert!(parse_version(&release.version).is_some());
@@ -468,7 +486,13 @@ mod tests {
             let data = std::fs::read(&path).unwrap();
             let _ = std::fs::remove_dir_all(&dir);
             assert_eq!(data.len() as u64, release.setup_size);
-            assert_eq!(last, Some(UpdateProgress { received: release.setup_size, total: release.setup_size }));
+            assert_eq!(
+                last,
+                Some(UpdateProgress {
+                    received: release.setup_size,
+                    total: release.setup_size
+                })
+            );
             assert_eq!(&data[..2], b"MZ", "không phải file .exe");
             assert_eq!(path.file_name().unwrap().to_str().unwrap(), release.setup_name);
         });

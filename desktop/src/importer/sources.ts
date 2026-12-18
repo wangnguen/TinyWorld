@@ -1,8 +1,16 @@
 // Chỗ lấy sheet cho cửa sổ Nhập pet: Petdex (qua overlay, desktop/backend/src/petdex.rs), file người dùng chọn (zip tải
 // từ Petdex, thư mục pet, hay ảnh sheet) và pet đã nhập (mở lại để sửa).
-import { MAX_ZIP_ENTRY_BYTES, findPetJson, findSheet, readZip, type PetImportInfo, type PetSource } from "@tinyworld/core";
-import { api } from "../api";
-import { decodeImage, encodeImage, fromBase64, imageExt } from "./images";
+import {
+  findPetJson,
+  findSheet,
+  MAX_ZIP_ENTRY_BYTES,
+  readZip,
+  type PetImportInfo,
+  type PetSource,
+} from '@tinyworld/core';
+
+import { api } from '../api';
+import { decodeImage, encodeImage, fromBase64, imageExt } from './images';
 
 /** Sheet đã lấy được, chưa dựng. */
 export interface LoadedSheet {
@@ -13,7 +21,7 @@ export interface LoadedSheet {
   source: PetSource;
   /** Sheet WebP hay PNG, lưu kèm pet để mở lại sửa. */
   sheet: Uint8Array<ArrayBuffer>;
-  ext: "webp" | "png";
+  ext: 'webp' | 'png';
 }
 
 /** Pet đã nhập mở lại để sửa: sheet gốc và cách đổi đã lưu. */
@@ -24,11 +32,11 @@ export interface EditedSheet extends LoadedSheet {
 
 /** Lỗi đọc nguồn; `code` là khoá trong `importer.errors`. */
 export class SourceError extends Error {
-  readonly code: "zip" | "noSheet" | "image" | "tooBig";
+  readonly code: 'zip' | 'noSheet' | 'image' | 'tooBig';
 
-  constructor(code: SourceError["code"], message: string = code) {
+  constructor(code: SourceError['code'], message: string = code) {
     super(message);
-    this.name = "SourceError";
+    this.name = 'SourceError';
     this.code = code;
   }
 }
@@ -45,7 +53,7 @@ export async function fromPetdex(query: string): Promise<LoadedSheet> {
     name: pet.name,
     hint: pet.slug,
     source: {
-      type: "petdex",
+      type: 'petdex',
       slug: pet.slug,
       page: pet.page,
       author: pet.author,
@@ -64,7 +72,7 @@ export async function fromUserPet(pet: string): Promise<EditedSheet> {
     info,
     name: info?.name ?? pet,
     hint: pet,
-    source: info?.source ?? { type: "file", file: "" },
+    source: info?.source ?? { type: 'file', file: '' },
     sheet: fromBase64(data),
     ext,
   };
@@ -82,17 +90,17 @@ interface Picked {
  */
 export async function fromFiles(files: readonly File[]): Promise<LoadedSheet> {
   const picked: Picked[] = files.map((file) => ({ path: file.webkitRelativePath || file.name, file }));
-  if (picked.some(({ file }) => file.size > MAX_FILE_BYTES)) throw new SourceError("tooBig");
+  if (picked.some(({ file }) => file.size > MAX_FILE_BYTES)) throw new SourceError('tooBig');
   if (picked.length === 1 && (await isZip(picked[0].file))) return fromZip(picked[0].file);
 
-  const names = picked.map(({ path }) => path.replaceAll("\\", "/"));
+  const names = picked.map(({ path }) => path.replaceAll('\\', '/'));
   const read = async (name: string) => {
     const entry = picked[names.indexOf(name)];
     return new Uint8Array(await entry.file.arrayBuffer());
   };
   // Một ảnh thì dùng luôn, dù không phải đuôi .webp/.png.
   if (picked.length === 1 && !/\.json$/i.test(names[0])) {
-    return sheetOf(await read(names[0]), stem(names[0]), { type: "file", file: names[0] });
+    return sheetOf(await read(names[0]), stem(names[0]), { type: 'file', file: names[0] });
   }
   return fromNamed(names, read, folderOf(names));
 }
@@ -102,16 +110,16 @@ async function fromZip(file: File): Promise<LoadedSheet> {
   try {
     entries = readZip(new Uint8Array(await file.arrayBuffer()));
   } catch (error) {
-    throw new SourceError("zip", String(error));
+    throw new SourceError('zip', String(error));
   }
   const names = entries.map((entry) => entry.name);
   const read = async (name: string) => {
     const entry = entries[names.indexOf(name)];
-    if (entry.size > MAX_ZIP_ENTRY_BYTES) throw new SourceError("tooBig");
+    if (entry.size > MAX_ZIP_ENTRY_BYTES) throw new SourceError('tooBig');
     try {
       return await entry.read();
     } catch (error) {
-      throw new SourceError("zip", String(error));
+      throw new SourceError('zip', String(error));
     }
   };
   return fromNamed(names, read, file.name);
@@ -126,10 +134,10 @@ async function fromNamed(
   const petJson = findPetJson(names);
   const meta = petJson ? await readMeta(await read(petJson)) : {};
   const sheetName = findSheet(names, petJson, meta.spritesheetPath);
-  if (!sheetName) throw new SourceError("noSheet");
+  if (!sheetName) throw new SourceError('noSheet');
   const name = meta.displayName || meta.name || stem(file);
   const source: PetSource = {
-    type: "file",
+    type: 'file',
     file: stripZip(file),
     ...(meta.author ? { author: meta.author } : {}),
     ...(meta.description ? { description: meta.description } : {}),
@@ -151,24 +159,24 @@ async function readMeta(bytes: Uint8Array): Promise<PetMeta> {
   if (bytes.length > MAX_JSON_BYTES) return {};
   try {
     const json: unknown = JSON.parse(new TextDecoder().decode(bytes));
-    if (!json || typeof json !== "object") return {};
+    if (!json || typeof json !== 'object') return {};
     const text = (key: string) => {
       const value = (json as Record<string, unknown>)[key];
-      return typeof value === "string" && value.trim() ? value.trim() : undefined;
+      return typeof value === 'string' && value.trim() ? value.trim() : undefined;
     };
     const author = (json as Record<string, unknown>).author;
     return {
-      id: text("id"),
-      name: text("name"),
-      displayName: text("displayName"),
-      description: text("description"),
+      id: text('id'),
+      name: text('name'),
+      displayName: text('displayName'),
+      description: text('description'),
       author:
-        typeof author === "string"
+        typeof author === 'string'
           ? author.trim() || undefined
-          : author && typeof author === "object" && typeof (author as { name?: unknown }).name === "string"
+          : author && typeof author === 'object' && typeof (author as { name?: unknown }).name === 'string'
             ? (author as { name: string }).name.trim() || undefined
             : undefined,
-      spritesheetPath: text("spritesheetPath"),
+      spritesheetPath: text('spritesheetPath'),
     };
   } catch {
     return {};
@@ -186,13 +194,13 @@ async function sheetOf(
   let ext = imageExt(bytes);
   if (!ext) {
     try {
-      sheet = await encodeImage(await decodeImage(bytes), "image/png");
+      sheet = await encodeImage(await decodeImage(bytes), 'image/png');
     } catch (error) {
-      throw new SourceError("image", String(error));
+      throw new SourceError('image', String(error));
     }
-    ext = "png";
+    ext = 'png';
   }
-  if (sheet.length > MAX_SHEET_BYTES) throw new SourceError("tooBig");
+  if (sheet.length > MAX_SHEET_BYTES) throw new SourceError('tooBig');
   return { name: name.slice(0, 40), hint: hint || name, source, sheet, ext };
 }
 
@@ -204,14 +212,14 @@ async function isZip(file: File): Promise<boolean> {
 
 /** Thư mục gốc khi chọn cả thư mục ("boba/pet.json" -> "boba"), không thì tên file đầu. */
 function folderOf(names: string[]): string {
-  const first = names[0] ?? "";
-  return first.includes("/") ? first.slice(0, first.indexOf("/")) : first;
+  const first = names[0] ?? '';
+  return first.includes('/') ? first.slice(0, first.indexOf('/')) : first;
 }
 
 /** "boba.zip", "a/b/sheet.webp" -> "boba", "sheet". */
 function stem(path: string): string {
-  const base = path.split("/").pop() ?? path;
-  return base.replace(/\.[^.]+$/, "") || base;
+  const base = path.split('/').pop() ?? path;
+  return base.replace(/\.[^.]+$/, '') || base;
 }
 
 function stripZip(name: string): string {

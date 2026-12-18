@@ -9,7 +9,7 @@
   --accent: #4f86ff;
   --danger: #ff6b6b;
   color-scheme: dark;
-  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   font-size: 14px;
   color: var(--text);
   background: var(--bg);
@@ -24,8 +24,7 @@ body {
   overflow: hidden;
   user-select: none;
   background:
-    radial-gradient(95% 60% at 82% 0%, #1f3a70 0%, transparent 70%),
-    linear-gradient(180deg, #12203f 0%, #0c1529 100%);
+    radial-gradient(95% 60% at 82% 0%, #1f3a70 0%, transparent 70%), linear-gradient(180deg, #12203f 0%, #0c1529 100%);
 }
 
 h1,
@@ -340,7 +339,7 @@ h2 {
 
 /* Ba tia sáng nhỏ trên nút đang chọn. */
 .choices--sparkle .choice--active::before {
-  content: "";
+  content: '';
   position: absolute;
   top: -15px;
   left: 50%;
@@ -485,7 +484,7 @@ h2 {
 }
 
 .pet-choice--imported::after {
-  content: "";
+  content: '';
   position: absolute;
   top: 4px;
   right: 4px;
@@ -1504,7 +1503,7 @@ h2 {
   --tier: #8a93a6;
 }
 
-.segment[class*="segment--tier-"] {
+.segment[class*='segment--tier-'] {
   color: var(--tier);
 }
 
@@ -2051,7 +2050,7 @@ h2 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [class*="fish-sprite--"] {
+  [class*='fish-sprite--'] {
     animation: none;
   }
 }
@@ -2100,9 +2099,7 @@ h2 {
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background:
-    radial-gradient(ellipse 90% 75% at 100% 100%, var(--sky) 0%, transparent 100%),
-    var(--pond-bg);
+  background: radial-gradient(ellipse 90% 75% at 100% 100%, var(--sky) 0%, transparent 100%), var(--pond-bg);
 }
 
 .pond-now--mist {
@@ -2175,7 +2172,7 @@ h2 {
 }
 
 /* Trời của ao: mỗi kiểu một màu (`--sky`), dùng cho chip và góc dưới phải của khung lịch. */
-.pond-chip[class*="pond-chip--sky-"] {
+.pond-chip[class*='pond-chip--sky-'] {
   background: var(--sky);
 }
 
@@ -2475,7 +2472,7 @@ h2 {
 }
 
 .swatch--rod::before {
-  content: "";
+  content: '';
   position: absolute;
   left: 8px;
   top: 22px;
@@ -2488,7 +2485,7 @@ h2 {
 }
 
 .swatch--rod::after {
-  content: "";
+  content: '';
   position: absolute;
   right: 8px;
   bottom: 7px;
@@ -2500,7 +2497,7 @@ h2 {
 }
 
 .swatch--pond::before {
-  content: "";
+  content: '';
   position: absolute;
   inset: auto 0 0 0;
   height: 16px;
@@ -2508,7 +2505,7 @@ h2 {
 }
 
 .swatch--pond::after {
-  content: "";
+  content: '';
   position: absolute;
   left: 8px;
   top: 8px;
@@ -2772,7 +2769,7 @@ h2 {
 }
 
 @property --glow {
-  syntax: "<color>";
+  syntax: '<color>';
   inherits: true;
   initial-value: #ffe08a;
 }
@@ -2798,7 +2795,7 @@ h2 {
   background-size: 280% 100%;
   opacity: 0.55;
   animation: variant-shine 3s linear infinite;
-  content: "";
+  content: '';
   pointer-events: none;
 }
 
@@ -2811,7 +2808,7 @@ h2 {
   background: color-mix(in srgb, var(--glow) 40%, white);
   clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
   animation: variant-twinkle 1.7s ease-in-out infinite;
-  content: "";
+  content: '';
   pointer-events: none;
 }
 
@@ -2821,22 +2818,70 @@ h2 {
     0 0 10px var(--glow);
 }
 
-.variant-frame--gold { --glow: #ffd24a; --deep: #2e2208; }
-.variant-frame--albino { --glow: #ffd6d0; --deep: #33201f; }
-.variant-frame--moon { --glow: #a8b8ff; --deep: #141a3a; }
-.variant-frame--snow { --glow: #e8f6ff; --deep: #1a2c40; }
-.variant-frame--aurora { --glow: #5af0b8; --deep: #0e2a2e; }
-.variant-frame--thunder { --glow: #fff06a; --deep: #221a4a; }
-.variant-frame--heat { --glow: #ff7a3a; --deep: #3a1608; }
-.variant-frame--fog { --glow: #c8c8d8; --deep: #26262e; }
-.variant-frame--wind { --glow: #8ae8cc; --deep: #0e2e28; }
-.variant-frame--sun { --glow: #ffc080; --deep: #3a2210; }
-.variant-frame--cloud { --glow: #c0d0f0; --deep: #1c2436; }
-.variant-frame--rain { --glow: #6ab8ff; --deep: #0e2238; }
-.variant-frame--rainbow { --glow: #ffb0e0; --deep: #2a1a3a; }
-.variant-frame--meteor { --glow: #ffe0a0; --deep: #1a1030; }
-.variant-frame--mist { --glow: #c8b0ff; --deep: #221a3a; }
-.variant-frame--bubbles { --glow: #8af0ff; --deep: #0a2a32; }
+.variant-frame--gold {
+  --glow: #ffd24a;
+  --deep: #2e2208;
+}
+.variant-frame--albino {
+  --glow: #ffd6d0;
+  --deep: #33201f;
+}
+.variant-frame--moon {
+  --glow: #a8b8ff;
+  --deep: #141a3a;
+}
+.variant-frame--snow {
+  --glow: #e8f6ff;
+  --deep: #1a2c40;
+}
+.variant-frame--aurora {
+  --glow: #5af0b8;
+  --deep: #0e2a2e;
+}
+.variant-frame--thunder {
+  --glow: #fff06a;
+  --deep: #221a4a;
+}
+.variant-frame--heat {
+  --glow: #ff7a3a;
+  --deep: #3a1608;
+}
+.variant-frame--fog {
+  --glow: #c8c8d8;
+  --deep: #26262e;
+}
+.variant-frame--wind {
+  --glow: #8ae8cc;
+  --deep: #0e2e28;
+}
+.variant-frame--sun {
+  --glow: #ffc080;
+  --deep: #3a2210;
+}
+.variant-frame--cloud {
+  --glow: #c0d0f0;
+  --deep: #1c2436;
+}
+.variant-frame--rain {
+  --glow: #6ab8ff;
+  --deep: #0e2238;
+}
+.variant-frame--rainbow {
+  --glow: #ffb0e0;
+  --deep: #2a1a3a;
+}
+.variant-frame--meteor {
+  --glow: #ffe0a0;
+  --deep: #1a1030;
+}
+.variant-frame--mist {
+  --glow: #c8b0ff;
+  --deep: #221a3a;
+}
+.variant-frame--bubbles {
+  --glow: #8af0ff;
+  --deep: #0a2a32;
+}
 
 .variant-frame--aurora {
   animation: variant-aurora 4s linear infinite;

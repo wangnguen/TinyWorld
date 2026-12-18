@@ -5,28 +5,28 @@
  *
  * File này không import giá trị nào (chỉ kiểu) để test chạy thẳng được (scripts/chat.test.mjs).
  */
-import type { Messages } from "@tinyworld/core";
+import type { Messages } from '@tinyworld/core';
 
 /** Phần file chữ mà câu gửi Gemini cần. */
-export type PromptText = Pick<Messages, "prompt" | "personas" | "calendar">;
+export type PromptText = Pick<Messages, 'prompt' | 'personas' | 'calendar'>;
 
 /** Một lượt trong khung chat. */
 export interface Turn {
-  from: "user" | "pet";
+  from: 'user' | 'pet';
   text: string;
 }
 
 /** Một dòng trong khung chat: lượt chat, ghi chú (`note`), hoặc chỗ bắt đầu lại sau khi Google trả lời lâu quá (`restart`). */
 export interface Line {
-  kind: Turn["from"] | "note" | "restart";
+  kind: Turn['from'] | 'note' | 'restart';
   text: string;
 }
 
 /** Các lượt chat để gửi kèm: bỏ ghi chú, chỉ lấy sau lần bắt đầu lại gần nhất. */
 export function turnsOf(lines: readonly Line[]): Turn[] {
-  const fresh = lines.slice(lines.map((line) => line.kind).lastIndexOf("restart") + 1);
+  const fresh = lines.slice(lines.map((line) => line.kind).lastIndexOf('restart') + 1);
   return fresh.flatMap((line): Turn[] =>
-    line.kind === "user" || line.kind === "pet" ? [{ from: line.kind, text: line.text }] : [],
+    line.kind === 'user' || line.kind === 'pet' ? [{ from: line.kind, text: line.text }] : [],
   );
 }
 
@@ -43,7 +43,7 @@ export const PROMPT_MAX = 6000;
 /** Một câu hỏi tối đa chừng này ký tự (ô nhập). */
 export const MESSAGE_MAX = 1000;
 
-const pad = (n: number) => String(n).padStart(2, "0");
+const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Thay `{tên}` trong `template` (như `fill` của packages/core, chép lại để file này không import gì). */
 function format(template: string, params: Record<string, string | number>): string {
@@ -102,12 +102,12 @@ export function buildPrompt(
     prompt.language,
     prompt.style,
     format(prompt.now, { time: timeText(now, text) }),
-  ].join("\n");
-  const line = (turn: Turn) => `${turn.from === "user" ? prompt.user : persona.name}: ${turn.text.trim()}`;
+  ].join('\n');
+  const line = (turn: Turn) => `${turn.from === 'user' ? prompt.user : persona.name}: ${turn.text.trim()}`;
   const ask = `${prompt.user}: ${message.trim()}\n${persona.name}:`;
   const recent = history.slice(-HISTORY_TURNS).map(line);
   // Dài quá thì bỏ dần lượt cũ nhất.
-  while (recent.length > 0 && [head, ...recent, ask].join("\n\n").length > PROMPT_MAX) recent.shift();
-  const parts = recent.length > 0 ? [head, prompt.recent, recent.join("\n"), ask] : [head, ask];
-  return parts.join("\n\n").slice(0, PROMPT_MAX);
+  while (recent.length > 0 && [head, ...recent, ask].join('\n\n').length > PROMPT_MAX) recent.shift();
+  const parts = recent.length > 0 ? [head, prompt.recent, recent.join('\n'), ask] : [head, ask];
+  return parts.join('\n\n').slice(0, PROMPT_MAX);
 }

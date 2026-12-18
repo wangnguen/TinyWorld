@@ -37,9 +37,17 @@ pub struct NowPlaying {
 impl NowPlaying {
     /// Vị trí (giây) ở lúc `now_ms`: đang phát thì cộng thêm thời gian đã trôi từ lần báo cuối, kẹp trong độ dài bài.
     pub fn position_at(&self, now_ms: i64) -> f64 {
-        let elapsed = if self.playing { (now_ms - self.updated_ms).max(0) as f64 / 1000.0 * self.rate } else { 0.0 };
+        let elapsed = if self.playing {
+            (now_ms - self.updated_ms).max(0) as f64 / 1000.0 * self.rate
+        } else {
+            0.0
+        };
         let position = (self.position + elapsed).max(0.0);
-        if self.duration > 0.0 { position.min(self.duration) } else { position }
+        if self.duration > 0.0 {
+            position.min(self.duration)
+        } else {
+            position
+        }
     }
 }
 
@@ -106,16 +114,26 @@ pub fn prev_plan(now: &NowPlaying) -> Plan {
 /// thành "ZuneMusic", "Chrome" giữ nguyên.
 pub fn app_name(id: &str) -> String {
     let last = id.rsplit(['\\', '!']).next().unwrap_or(id);
-    let base = last.strip_suffix(".exe").or_else(|| last.strip_suffix(".EXE")).unwrap_or(last);
+    let base = last
+        .strip_suffix(".exe")
+        .or_else(|| last.strip_suffix(".EXE"))
+        .unwrap_or(last);
     let base = base.rsplit('.').next().unwrap_or(base);
-    if base.is_empty() { id.to_owned() } else { base.to_owned() }
+    if base.is_empty() {
+        id.to_owned()
+    } else {
+        base.to_owned()
+    }
 }
 
 /// Mã app của Windows và tên file chạy của một tiến trình có phải cùng một app không ("brave.exe" với
 /// `C:\...\brave.exe`, "MSEdge" với `msedge.exe`, "Chrome" với `chrome.exe`).
 pub fn same_app(app: &str, exe_path: &str) -> bool {
     let exe = exe_path.rsplit(['\\', '/']).next().unwrap_or(exe_path);
-    let exe = exe.strip_suffix(".exe").or_else(|| exe.strip_suffix(".EXE")).unwrap_or(exe);
+    let exe = exe
+        .strip_suffix(".exe")
+        .or_else(|| exe.strip_suffix(".EXE"))
+        .unwrap_or(exe);
     !exe.is_empty() && app_name(app).eq_ignore_ascii_case(exe)
 }
 
@@ -279,7 +297,9 @@ mod imp {
             let _ = session.RemovePlaybackInfoChanged(b);
             let _ = session.RemoveTimelinePropertiesChanged(c);
         }
-        let Ok(sessions) = manager.GetSessions() else { return Vec::new() };
+        let Ok(sessions) = manager.GetSessions() else {
+            return Vec::new();
+        };
         sessions
             .into_iter()
             .filter_map(|session| {
@@ -426,7 +446,10 @@ mod imp {
 
     /// Âm lượng (0–1) của app `app` (mọi luồng âm thanh của nó trên loa mặc định), `None` nếu nó không phát tiếng.
     pub fn app_volume(app: &str) -> Option<f32> {
-        volumes(app).ok()?.first().and_then(|v| unsafe { v.GetMasterVolume() }.ok())
+        volumes(app)
+            .ok()?
+            .first()
+            .and_then(|v| unsafe { v.GetMasterVolume() }.ok())
     }
 
     /// Đặt âm lượng (0–1) cho mọi luồng âm thanh của app `app`. Trả về có đặt được không.
@@ -441,7 +464,10 @@ mod imp {
     }
 
     fn volumes(app: &str) -> windows::core::Result<Vec<ISimpleAudioVolume>> {
-        sessions_of(app)?.iter().map(|s| s.cast::<ISimpleAudioVolume>()).collect()
+        sessions_of(app)?
+            .iter()
+            .map(|s| s.cast::<ISimpleAudioVolume>())
+            .collect()
     }
 
     /// Các luồng âm thanh của app `app` trên loa mặc định (trình duyệt có thể có vài luồng).
@@ -449,8 +475,9 @@ mod imp {
         unsafe {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
             let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
-            let manager: IAudioSessionManager2 =
-                devices.GetDefaultAudioEndpoint(eRender, eConsole)?.Activate(CLSCTX_ALL, None)?;
+            let manager: IAudioSessionManager2 = devices
+                .GetDefaultAudioEndpoint(eRender, eConsole)?
+                .Activate(CLSCTX_ALL, None)?;
             let list = manager.GetSessionEnumerator()?;
             let mut found = Vec::new();
             for i in 0..list.GetCount()? {
@@ -485,12 +512,19 @@ mod imp {
                 };
                 if watching.as_deref() != Some(app.as_str()) || refreshed.elapsed() >= METER_REFRESH {
                     meters = sessions_of(&app)
-                        .map(|list| list.iter().filter_map(|s| s.cast::<IAudioMeterInformation>().ok()).collect())
+                        .map(|list| {
+                            list.iter()
+                                .filter_map(|s| s.cast::<IAudioMeterInformation>().ok())
+                                .collect()
+                        })
                         .unwrap_or_default();
                     watching = Some(app);
                     refreshed = std::time::Instant::now();
                 }
-                let peak = meters.iter().filter_map(|m| m.GetPeakValue().ok()).fold(0.0f32, f32::max);
+                let peak = meters
+                    .iter()
+                    .filter_map(|m| m.GetPeakValue().ok())
+                    .fold(0.0f32, f32::max);
                 meter.set_level(peak);
                 std::thread::sleep(METER_TICK);
             }
@@ -508,7 +542,8 @@ mod imp {
             let Ok(uia) = CoCreateInstance::<_, IUIAutomation>(&CUIAutomation, None, CLSCTX_INPROC_SERVER) else {
                 return tabs;
             };
-            let (Ok(root), Ok(walker), Ok(all)) = (uia.GetRootElement(), uia.RawViewWalker(), uia.CreateTrueCondition())
+            let (Ok(root), Ok(walker), Ok(all)) =
+                (uia.GetRootElement(), uia.RawViewWalker(), uia.CreateTrueCondition())
             else {
                 return tabs;
             };
@@ -518,7 +553,10 @@ mod imp {
             for i in 0..windows.Length().unwrap_or(0) {
                 let Ok(window) = windows.GetElement(i) else { continue };
                 // Cửa sổ trình duyệt Chromium.
-                if window.CurrentClassName().is_ok_and(|class| class != "Chrome_WidgetWin_1") {
+                if window
+                    .CurrentClassName()
+                    .is_ok_and(|class| class != "Chrome_WidgetWin_1")
+                {
                     continue;
                 }
                 let pid = window.CurrentProcessId().unwrap_or(0) as u32;
@@ -615,7 +653,10 @@ mod tests {
         assert_eq!(now.position_at(1_010_000), 65.0);
         assert_eq!(now.position_at(999_000), 55.0);
         assert_eq!(now.position_at(9_000_000), 236.0);
-        let paused = NowPlaying { playing: false, ..song() };
+        let paused = NowPlaying {
+            playing: false,
+            ..song()
+        };
         assert_eq!(paused.position_at(1_010_000), 55.0);
         let fast = NowPlaying { rate: 2.0, ..song() };
         assert_eq!(fast.position_at(1_010_000), 75.0);
@@ -625,13 +666,23 @@ mod tests {
     fn chuyen_bai_khi_app_khong_cho_thi_tua() {
         assert_eq!(next_plan(&song()), Plan::SeekTo(236.0 - SKIP_LEAD));
         assert_eq!(prev_plan(&song()), Plan::SeekTo(0.0));
-        let edge = NowPlaying { can_next: true, can_prev: true, ..song() };
+        let edge = NowPlaying {
+            can_next: true,
+            can_prev: true,
+            ..song()
+        };
         assert_eq!(next_plan(&edge), Plan::Command);
         assert_eq!(prev_plan(&edge), Plan::Command);
-        let locked = NowPlaying { can_seek: false, ..song() };
+        let locked = NowPlaying {
+            can_seek: false,
+            ..song()
+        };
         assert_eq!(next_plan(&locked), Plan::Refused);
         assert_eq!(prev_plan(&locked), Plan::Refused);
-        let unknown = NowPlaying { duration: 0.0, ..song() };
+        let unknown = NowPlaying {
+            duration: 0.0,
+            ..song()
+        };
         assert_eq!(next_plan(&unknown), Plan::Refused);
     }
 
@@ -639,15 +690,30 @@ mod tests {
     fn ten_app_dang_phat() {
         assert_eq!(app_name("Spotify.exe"), "Spotify");
         assert_eq!(app_name("Chrome"), "Chrome");
-        assert_eq!(app_name("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"), "ZuneMusic");
+        assert_eq!(
+            app_name("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"),
+            "ZuneMusic"
+        );
         assert_eq!(app_name(r"C:\Program Files\VLC\vlc.exe"), "vlc");
     }
 
     #[test]
     fn tien_trinh_cung_app() {
-        assert!(same_app("brave.exe", r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe"));
-        assert!(same_app("MSEdge", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"));
-        assert!(same_app("Chrome", r"C:\Program Files\Google\Chrome\Application\chrome.exe"));
-        assert!(!same_app("Chrome", r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe"));
+        assert!(same_app(
+            "brave.exe",
+            r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe"
+        ));
+        assert!(same_app(
+            "MSEdge",
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+        ));
+        assert!(same_app(
+            "Chrome",
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+        ));
+        assert!(!same_app(
+            "Chrome",
+            r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe"
+        ));
     }
 }

@@ -15,10 +15,21 @@ use super::world::World;
 use super::{Rect, WindowInfo};
 
 pub const DT: f64 = 1.0 / 30.0;
-pub const BOUNDS: Bounds = Bounds { left: 0.0, right: 1000.0, top: 0.0, floor: 700.0 };
+pub const BOUNDS: Bounds = Bounds {
+    left: 0.0,
+    right: 1000.0,
+    top: 0.0,
+    floor: 700.0,
+};
 
 pub fn options(id: &str, x: f64, size: f64) -> PetOptions {
-    PetOptions { id: id.into(), x, width: size, height: size, reach: None }
+    PetOptions {
+        id: id.into(),
+        x,
+        width: size,
+        height: size,
+        reach: None,
+    }
 }
 
 /// Thế giới `bounds` với các pet 60 px đứng ở các chỗ `xs` (id "p0", "p1"...).
@@ -31,7 +42,10 @@ pub fn group(xs: &[f64], seed: u64, bounds: Bounds) -> World {
 }
 
 pub fn win(id: isize, x: f64, y: f64, width: f64, height: f64) -> WindowInfo {
-    WindowInfo { id, rect: Rect { x, y, width, height } }
+    WindowInfo {
+        id,
+        rect: Rect { x, y, width, height },
+    }
 }
 
 /// Chạy `seconds` giây, sau mỗi bước gọi `each` cho từng pet. Trả về các state theo thứ tự (bỏ lặp liên tiếp).

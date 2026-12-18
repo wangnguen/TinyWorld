@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+
 import {
-  FISH,
-  LOOK_TIERS,
   errorMessage,
   fill,
+  FISH,
+  LOOK_TIERS,
   lookTier,
   rarityOf,
   type Kept,
@@ -12,24 +13,26 @@ import {
   type Messages,
   type ShopItem,
   type TackleState,
-} from "@tinyworld/core";
-import { api } from "../api";
-import { useLang, useMessages } from "../i18n";
-import { FishBook, FishSprite, Pager, nameOf, useRevealTop } from "./FishBook";
-import { Panels } from "./Panels";
+} from '@tinyworld/core';
 
-/** Số con mỗi trang trong Giỏ cá. */
+import { api } from '../api';
+import { useLang, useMessages } from '../i18n';
+import { FishBook, FishSprite, Pager } from './FishBook';
+import { nameOf, useRevealTop } from './fishList';
+import { Panels } from './Panels';
+
+/** Fish per basket page. */
 const BASKET_PAGE = 20;
 
-type Section = "book" | "basket" | "shop";
-const SECTIONS: Section[] = ["book", "basket", "shop"];
+type Section = 'book' | 'basket' | 'shop';
+const SECTIONS: Section[] = ['book', 'basket', 'shop'];
 const newest = (current: TackleState | null, next: TackleState) =>
   current && current.revision > next.revision ? current : next;
 
-/** Tab cá: chọn giữa Sổ cá, Giỏ cá và Cửa hàng. */
+/** Switch between the collection, basket and shop. */
 export function FishArea() {
   const m = useMessages();
-  const [section, setSection] = useState<Section>("book");
+  const [section, setSection] = useState<Section>('book');
   return (
     <>
       <div className="segments fishing__sections" role="tablist">
@@ -39,7 +42,7 @@ export function FishArea() {
             type="button"
             role="tab"
             aria-selected={section === id}
-            className={`segment${section === id ? " segment--active" : ""}`}
+            className={`segment${section === id ? ' segment--active' : ''}`}
             onClick={() => setSection(id)}
           >
             {m.fish.sections[id]}
@@ -47,14 +50,14 @@ export function FishArea() {
         ))}
       </div>
       <Panels ids={SECTIONS} active={section}>
-        {(id) => (id === "book" ? <FishBook /> : <Tackle view={id} />)}
+        {(id) => (id === 'book' ? <FishBook /> : <Tackle view={id} />)}
       </Panels>
     </>
   );
 }
 
-/** Đọc giỏ cá và ví xu, nghe `tackle-changed`; dùng chung cho Giỏ cá và Cửa hàng. */
-function Tackle({ view }: { view: "basket" | "shop" }) {
+/** Load the basket and wallet and subscribe to changes. */
+function Tackle({ view }: { view: 'basket' | 'shop' }) {
   const m = useMessages();
   const [state, setState] = useState<TackleState | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +75,7 @@ function Tackle({ view }: { view: "basket" | "shop" }) {
     };
   }, []);
 
-  /** Chạy một lệnh trả về giỏ mới; lỗi thì hiện dưới trang như các mục Cài đặt khác. */
+  /** Run an action that returns an updated basket. */
   const run = async (task: () => Promise<TackleState | void>) => {
     try {
       const next = await task();
@@ -86,7 +89,7 @@ function Tackle({ view }: { view: "basket" | "shop" }) {
   if (!state) return <p className="muted loading">{error ?? m.settings.loading}</p>;
   return (
     <>
-      {view === "basket" ? <Basket state={state} run={run} /> : <Shop state={state} run={run} />}
+      {view === 'basket' ? <Basket state={state} run={run} /> : <Shop state={state} run={run} />}
       {error && <p className="error">{error}</p>}
     </>
   );
@@ -180,7 +183,7 @@ function Basket({ state, run }: { state: TackleState; run: Run }) {
   );
 }
 
-/** Danh sách cá trong giỏ, chia trang. */
+/** List individual catches in the basket. */
 function BasketList({
   rows,
   picked,
@@ -193,16 +196,22 @@ function BasketList({
   disabled: boolean;
 }) {
   const [page, setPage] = useState(0);
-  // Bán bớt thì số trang giảm: đang ở trang cuối thì lùi về trang còn có.
+  // Clamp the current page when a sale reduces the page count.
   const pages = Math.max(1, Math.ceil(rows.length / BASKET_PAGE));
   const current = Math.min(page, pages - 1);
   const shown = rows.slice(current * BASKET_PAGE, (current + 1) * BASKET_PAGE);
   const list = useRevealTop<HTMLUListElement>(current);
   return (
     <>
-      <ul className={pages > 1 ? "basket basket--paged" : "basket"} ref={list}>
+      <ul className={pages > 1 ? 'basket basket--paged' : 'basket'} ref={list}>
         {shown.map((kept) => (
-          <BasketRow key={kept.key} kept={kept} on={picked.has(kept.key)} onToggle={() => toggle(kept.key)} disabled={disabled} />
+          <BasketRow
+            key={kept.key}
+            kept={kept}
+            on={picked.has(kept.key)}
+            onToggle={() => toggle(kept.key)}
+            disabled={disabled}
+          />
         ))}
       </ul>
       {/* Luôn chừa chỗ thanh trang; danh sách luôn cao bằng một trang đầy: đổi sang trang ít con không bị kéo lên. */}
@@ -211,23 +220,39 @@ function BasketList({
   );
 }
 
-function BasketRow({ kept, on, onToggle, disabled }: { kept: Kept; on: boolean; onToggle: () => void; disabled: boolean }) {
+function BasketRow({
+  kept,
+  on,
+  onToggle,
+  disabled,
+}: {
+  kept: Kept;
+  on: boolean;
+  onToggle: () => void;
+  disabled: boolean;
+}) {
   const m = useMessages();
   const lang = useLang();
   const species = speciesOf(kept.id);
-  const locale = lang === "vi" ? "vi-VN" : "en-GB";
+  const locale = lang === 'vi' ? 'vi-VN' : 'en-GB';
   const at = kept.at === null ? null : new Date(kept.at);
-  // Dòng phụ ngắn "dd/mm hh:mm" (năm chỉ khi khác năm nay) cho vừa một dòng; đủ câu "Câu lúc ..." khi rê chuột.
-  const two = (n: number) => String(n).padStart(2, "0");
+  // Compact local date and time for each catch.
+  const two = (n: number) => String(n).padStart(2, '0');
   const short =
     at &&
-    `${two(at.getDate())}/${two(at.getMonth() + 1)}${at.getFullYear() === new Date().getFullYear() ? "" : `/${at.getFullYear()}`} ${two(at.getHours())}:${two(at.getMinutes())}`;
-  const full = at?.toLocaleString(locale, { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" });
+    `${two(at.getDate())}/${two(at.getMonth() + 1)}${at.getFullYear() === new Date().getFullYear() ? '' : `/${at.getFullYear()}`} ${two(at.getHours())}:${two(at.getMinutes())}`;
+  const full = at?.toLocaleString(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
   const caught = full === undefined ? m.fish.basket.timeUnknown : fill(m.fish.basket.caught, { time: full });
   return (
     <li>
       <label
-        className={`basket-row rarity rarity--${species ? rarityOf(species) : "white"}${on ? " basket-row--on" : ""}`}
+        className={`basket-row rarity rarity--${species ? rarityOf(species) : 'white'}${on ? ' basket-row--on' : ''}`}
       >
         <input
           className="checkbox"
@@ -245,7 +270,7 @@ function BasketRow({ kept, on, onToggle, disabled }: { kept: Kept; on: boolean; 
           <strong>{nameOf(m, kept.id)}</strong>
           <small title={caught}>
             {kept.size !== null && fill(m.fish.basket.size, { size: Math.floor(kept.size) })}
-            {kept.size !== null && " · "}
+            {kept.size !== null && ' · '}
             {short ?? m.fish.basket.timeUnknown}
           </small>
         </span>
@@ -253,9 +278,15 @@ function BasketRow({ kept, on, onToggle, disabled }: { kept: Kept; on: boolean; 
           <span className="basket-row__value">{fill(m.fish.basket.value, { coins: kept.value })}</span>
           {(kept.variant || kept.record) && (
             <span className="basket-row__badges">
-              {kept.variant && <span className={`variant variant--${kept.variant}`}>{m.fish.variants[kept.variant]}</span>}
+              {kept.variant && (
+                <span className={`variant variant--${kept.variant}`}>{m.fish.variants[kept.variant]}</span>
+              )}
               {kept.record && (
-                <span className="variant variant--record" title={m.fish.basket.record} aria-label={m.fish.basket.record}>
+                <span
+                  className="variant variant--record"
+                  title={m.fish.basket.record}
+                  aria-label={m.fish.basket.record}
+                >
                   ★
                 </span>
               )}
@@ -267,63 +298,60 @@ function BasketRow({ kept, on, onToggle, disabled }: { kept: Kept; on: boolean; 
   );
 }
 
-/** Màu minh hoạ cho mỗi cần (thân, phao) và mỗi hồ (nước, bờ); chỉ để vẽ ô màu. */
+/** Preview colors for fishing rods. */
 const ROD_COLORS: Record<string, [string, string]> = {
-  wood: ["#a8743c", "#e8453c"],
-  bamboo: ["#8fb85a", "#f2e8c9"],
-  lantern: ["#c8322f", "#ffd24a"],
-  pro: ["#3a4452", "#d8dde6"],
-  gold: ["#f2c23c", "#ffe58a"],
-  dragon: ["#7a2fb8", "#f4ecff"],
-  candy: ["#ff6b8a", "#ffffff"],
-  sakura: ["#f7a8c4", "#ffd9e6"],
-  carrot: ["#ff8a2a", "#7ccf4a"],
-  coral: ["#ff7a6b", "#ffb347"],
-  crystal: ["#7fd8ff", "#c9f1ff"],
-  star: ["#5a63d8", "#ffe36a"],
-  duck: ["#e6ee3a", "#ffd23a"],
-  broom: ["#7a5a3a", "#e8741a"],
-  xmas: ["#2e7a3e", "#d02a2a"],
-  rainbow: ["#e04a4a", "#4a9ae0"],
-  cat: ["#f0a0c0", "#8a7ad8"],
-  sunflower: ["#5a9a3a", "#f8c820"],
-  thunder: ["#3a2a6a", "#fff07a"],
-  frost: ["#9ad4f0", "#ffffff"],
-  music: ["#f4f0e8", "#1a1a1e"],
+  wood: ['#a8743c', '#e8453c'],
+  bamboo: ['#8fb85a', '#f2e8c9'],
+  lantern: ['#c8322f', '#ffd24a'],
+  pro: ['#3a4452', '#d8dde6'],
+  gold: ['#f2c23c', '#ffe58a'],
+  dragon: ['#7a2fb8', '#f4ecff'],
+  candy: ['#ff6b8a', '#ffffff'],
+  sakura: ['#f7a8c4', '#ffd9e6'],
+  carrot: ['#ff8a2a', '#7ccf4a'],
+  coral: ['#ff7a6b', '#ffb347'],
+  crystal: ['#7fd8ff', '#c9f1ff'],
+  star: ['#5a63d8', '#ffe36a'],
+  duck: ['#e6ee3a', '#ffd23a'],
+  broom: ['#7a5a3a', '#e8741a'],
+  xmas: ['#2e7a3e', '#d02a2a'],
+  rainbow: ['#e04a4a', '#4a9ae0'],
+  cat: ['#f0a0c0', '#8a7ad8'],
+  sunflower: ['#5a9a3a', '#f8c820'],
+  thunder: ['#3a2a6a', '#fff07a'],
+  frost: ['#9ad4f0', '#ffffff'],
+  music: ['#f4f0e8', '#1a1a1e'],
 };
 const POND_COLORS: Record<string, [string, string]> = {
-  lotus: ["#2f7f8f", "#ff9fc4"],
-  stone: ["#4a6a86", "#8a93a6"],
-  swamp: ["#3f5f2f", "#c9e85a"],
-  sea: ["#1f7fd0", "#f2dca0"],
-  river: ["#3a8fd0", "#8a6a3a"],
-  falls: ["#5ab8e8", "#e8f6ff"],
-  ice: ["#a8dcf0", "#ffffff"],
-  bamboo: ["#3f8a5a", "#9ad06a"],
-  sakura: ["#6a8fc8", "#ffc2d8"],
-  oasis: ["#2fb0b8", "#e8c46a"],
-  galaxy: ["#1a1a4a", "#b884ff"],
-  lava: ["#c8321a", "#ffa63a"],
-  rice: ["#8cc4a8", "#d8b440"],
-  tet: ["#74d0d4", "#f8d040"],
-  autumn: ["#7ab8c4", "#c8462a"],
-  candy: ["#f8a8c8", "#d8a060"],
-  spooky: ["#3a5a52", "#7af0c8"],
-  jungle: ["#1e6a5a", "#3e9a3e"],
+  lotus: ['#2f7f8f', '#ff9fc4'],
+  stone: ['#4a6a86', '#8a93a6'],
+  swamp: ['#3f5f2f', '#c9e85a'],
+  sea: ['#1f7fd0', '#f2dca0'],
+  river: ['#3a8fd0', '#8a6a3a'],
+  falls: ['#5ab8e8', '#e8f6ff'],
+  ice: ['#a8dcf0', '#ffffff'],
+  bamboo: ['#3f8a5a', '#9ad06a'],
+  sakura: ['#6a8fc8', '#ffc2d8'],
+  oasis: ['#2fb0b8', '#e8c46a'],
+  galaxy: ['#1a1a4a', '#b884ff'],
+  lava: ['#c8321a', '#ffa63a'],
+  rice: ['#8cc4a8', '#d8b440'],
+  tet: ['#74d0d4', '#f8d040'],
+  autumn: ['#7ab8c4', '#c8462a'],
+  candy: ['#f8a8c8', '#d8a060'],
+  spooky: ['#3a5a52', '#7af0c8'],
+  jungle: ['#1e6a5a', '#3e9a3e'],
 };
 
-/**
- * Ảnh động xem thử của từng kiểu hồ, kiểu cần do `pnpm render:ponds` vẽ bằng đúng code của overlay
- * (website/img/fishing/). Ảnh cần nền trong suốt, chồng lên ảnh hồ sen.
- */
-const LOOK_IMAGES = import.meta.glob("../../../website/img/fishing/*.webp", {
+/** Animate item previews. */
+const LOOK_IMAGES = import.meta.glob('../../../website/img/fishing/*.webp', {
   eager: true,
-  query: "?url",
-  import: "default",
+  query: '?url',
+  import: 'default',
 }) as Record<string, string>;
 const lookImage = (name: string) => LOOK_IMAGES[`../../../website/img/fishing/${name}.webp`];
 
-type TierFilter = "all" | LookTier;
+type TierFilter = 'all' | LookTier;
 
 function Shop({ state, run }: { state: TackleState; run: Run }) {
   const m = useMessages();
@@ -354,14 +382,11 @@ function Shop({ state, run }: { state: TackleState; run: Run }) {
 }
 
 function lookText(m: Messages, kind: LookKind, id: string): { name: string; desc: string } {
-  const table = (kind === "rod" ? m.fish.rods : m.fish.pondStyles) as Record<string, { name: string; desc: string }>;
-  return table[id] ?? { name: id, desc: "" };
+  const table = (kind === 'rod' ? m.fish.rods : m.fish.pondStyles) as Record<string, { name: string; desc: string }>;
+  return table[id] ?? { name: id, desc: '' };
 }
 
-/**
- * Một mục của cửa hàng (cần hoặc hồ): lọc theo hạng, rồi băng thẻ vuốt ngang, mỗi thẻ một món. Chuyển thẻ bằng kéo,
- * lăn chuột, phím ←/→, nút ‹ › hoặc chấm vị trí. Mở ra ở món đang dùng.
- */
+/** A shop section for one equipment category. */
 function ShopSection({
   kind,
   items,
@@ -373,45 +398,66 @@ function ShopSection({
   kind: LookKind;
   items: ShopItem[];
   equipped: string;
-  /** Món đang xem thử ở góc câu; lúc đó món đang dùng không hiện ở góc câu nên không ghi "Đang dùng". */
+  /** Item currently previewed in the fishing corner. */
   previewing: string | null;
   coins: number;
   run: Run;
 }) {
   const m = useMessages();
   const shownNow = previewing ?? equipped;
-  const [tier, setTier] = useState<TierFilter>("all");
-  const shown = items.filter((item) => tier === "all" || lookTier(item.price) === tier);
-  const [index, setIndex] = useState(() => Math.max(0, shown.findIndex((item) => item.id === equipped)));
+  const [tier, setTier] = useState<TierFilter>('all');
+  const shown = items.filter((item) => tier === 'all' || lookTier(item.price) === tier);
+  const [index, setIndex] = useState(() =>
+    Math.max(
+      0,
+      shown.findIndex((item) => item.id === equipped),
+    ),
+  );
   const current = Math.min(index, Math.max(0, shown.length - 1));
   const track = useRef<HTMLUListElement>(null);
   const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
   const wheelAt = useRef(0);
-  /** Thẻ đang cuộn tới bằng `go`: trong lúc cuộn mượt, `onScroll` không đổi số thứ tự theo các thẻ đi ngang qua. */
+  /** Ignore intermediate cards while smooth scrolling to the target. */
   const aim = useRef<number | null>(null);
 
-  /** Cuộn tới thẻ `i` (giữa băng). */
+  /** Center a card on the track. */
+  const scrollCard = useCallback((next: number, smooth: boolean) => {
+    const list = track.current;
+    const card = list?.children[next] as HTMLElement | undefined;
+    aim.current = smooth && list && card ? next : null;
+    if (list && card) {
+      list.scrollTo({
+        left: card.offsetLeft - (list.clientWidth - card.clientWidth) / 2,
+        behavior: smooth ? 'smooth' : 'auto',
+      });
+    }
+  }, []);
   const go = useCallback(
-    (i: number, smooth = true) => {
-      const list = track.current;
+    (i: number) => {
       const next = Math.max(0, Math.min(i, shown.length - 1));
-      const card = list?.children[next] as HTMLElement | undefined;
-      aim.current = smooth && list && card ? next : null;
       setIndex(next);
-      if (list && card) {
-        list.scrollTo({ left: card.offsetLeft - (list.clientWidth - card.clientWidth) / 2, behavior: smooth ? "smooth" : "auto" });
-      }
+      scrollCard(next, true);
     },
-    [shown.length],
+    [shown.length, scrollCard],
   );
 
-  // Đổi hạng: về món đang dùng nếu có trong hạng, không thì món đầu.
+  // Changing tiers selects the equipped item when available or the first item otherwise.
+  const [previousTier, setPreviousTier] = useState(tier);
+  if (previousTier !== tier) {
+    setPreviousTier(tier);
+    setIndex(
+      Math.max(
+        0,
+        shown.findIndex((item) => item.id === equipped),
+      ),
+    );
+  }
+  const alignTier = useEffectEvent(() => scrollCard(current, false));
   useEffect(() => {
-    go(Math.max(0, shown.findIndex((item) => item.id === equipped)), false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    alignTier();
   }, [tier]);
 
-  // Lăn chuột dọc thì chuyển thẻ (mỗi nấc một thẻ); phải nghe không thụ động mới chặn được trang cuộn theo.
+  // A non-passive listener prevents the page from scrolling while the wheel changes cards.
   useEffect(() => {
     const list = track.current;
     if (!list) return;
@@ -423,11 +469,11 @@ function ShopSection({
       wheelAt.current = now;
       go(current + Math.sign(event.deltaY));
     };
-    list.addEventListener("wheel", onWheel, { passive: false });
-    return () => list.removeEventListener("wheel", onWheel);
+    list.addEventListener('wheel', onWheel, { passive: false });
+    return () => list.removeEventListener('wheel', onWheel);
   }, [current, go]);
 
-  /** Thẻ nằm giữa băng sau khi cuộn (vuốt bằng bàn di chuột, kéo). */
+  /** Find the card closest to the center after dragging. */
   const nearest = () => {
     const list = track.current;
     if (!list) return current;
@@ -436,14 +482,16 @@ function ShopSection({
     [...list.children].forEach((child, i) => {
       const card = child as HTMLElement;
       const a = Math.abs(card.offsetLeft + card.clientWidth / 2 - middle);
-      const b = Math.abs((list.children[best] as HTMLElement).offsetLeft + (list.children[best] as HTMLElement).clientWidth / 2 - middle);
+      const b = Math.abs(
+        (list.children[best] as HTMLElement).offsetLeft + (list.children[best] as HTMLElement).clientWidth / 2 - middle,
+      );
       if (a < b) best = i;
     });
     return best;
   };
 
   const onPointerDown = (event: PointerEvent<HTMLUListElement>) => {
-    if (event.pointerType !== "mouse" || event.button !== 0 || (event.target as HTMLElement).closest("button")) return;
+    if (event.pointerType !== 'mouse' || event.button !== 0 || (event.target as HTMLElement).closest('button')) return;
     drag.current = { x: event.clientX, left: track.current?.scrollLeft ?? 0, moved: false };
   };
   const onPointerMove = (event: PointerEvent<HTMLUListElement>) => {
@@ -455,7 +503,7 @@ function ShopSection({
     if (!d.moved) {
       d.moved = true;
       list.setPointerCapture(event.pointerId);
-      list.classList.add("look-track--dragging");
+      list.classList.add('look-track--dragging');
     }
     list.scrollLeft = d.left - dx;
   };
@@ -463,20 +511,20 @@ function ShopSection({
     const d = drag.current;
     drag.current = null;
     if (!d?.moved) return;
-    track.current?.classList.remove("look-track--dragging");
+    track.current?.classList.remove('look-track--dragging');
     go(nearest());
   };
 
   return (
     <section className="field">
-      <h2 className="field__label">{kind === "rod" ? m.fish.shop.rods : m.fish.shop.ponds}</h2>
-      <p className="hint">{kind === "rod" ? m.fish.shop.rodsHint : m.fish.shop.pondsHint}</p>
+      <h2 className="field__label">{kind === 'rod' ? m.fish.shop.rods : m.fish.shop.ponds}</h2>
+      <p className="hint">{kind === 'rod' ? m.fish.shop.rodsHint : m.fish.shop.pondsHint}</p>
       <div className="segments look-tiers" role="group" aria-label={m.fish.shop.filterTier}>
-        {(["all", ...LOOK_TIERS] as TierFilter[]).map((t) => (
+        {(['all', ...LOOK_TIERS] as TierFilter[]).map((t) => (
           <button
             key={t}
             type="button"
-            className={`segment${tier === t ? " segment--active" : ""}${t === "all" ? "" : ` look-tier look-tier--${t}`}`}
+            className={`segment${tier === t ? ' segment--active' : ''}${t === 'all' ? '' : ` look-tier look-tier--${t}`}`}
             aria-pressed={tier === t}
             onClick={() => setTier(t)}
           >
@@ -499,15 +547,15 @@ function ShopSection({
           className="look-track"
           tabIndex={0}
           onKeyDown={(event) => {
-            if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
               event.preventDefault();
-              go(current + (event.key === "ArrowLeft" ? -1 : 1));
+              go(current + (event.key === 'ArrowLeft' ? -1 : 1));
             }
           }}
           onScroll={() => {
             if (drag.current) return;
             const i = nearest();
-            // Đang cuộn tới thẻ đã chọn: chờ tới nơi, không để số nhảy lùi rồi tiến.
+            // Wait for the selected card during smooth scrolling.
             if (aim.current !== null) {
               if (i === aim.current) aim.current = null;
               return;
@@ -550,22 +598,21 @@ function ShopSection({
           <button
             key={item.id}
             type="button"
-            className={`look-dot look-dot--${lookTier(item.price)}${i === current ? " look-dot--on" : ""}${item.id === shownNow ? " look-dot--used" : ""}`}
+            className={`look-dot look-dot--${lookTier(item.price)}${i === current ? ' look-dot--on' : ''}${item.id === shownNow ? ' look-dot--used' : ''}`}
             aria-label={fill(m.fish.shop.goTo, { index: i + 1 })}
             aria-current={i === current}
             onClick={() => go(i)}
           />
         ))}
-        <small className="look-dots__count">{fill(m.fish.shop.position, { index: current + 1, count: shown.length })}</small>
+        <small className="look-dots__count">
+          {fill(m.fish.shop.position, { index: current + 1, count: shown.length })}
+        </small>
       </div>
     </section>
   );
 }
 
-/**
- * Thẻ một món: ảnh động xem thử, hạng, tên, mô tả, giá và nút mua, dùng, xem thử. Đang xem thử món khác thì món đang
- * dùng ghi "Đã có", nút Dùng của nó thôi xem thử (về lại món đó, không gọi pet ra ao như lúc đổi món).
- */
+/** Shop card with an animated preview. */
 function LookCard({
   kind,
   item,
@@ -590,16 +637,16 @@ function LookCard({
   const text = lookText(m, kind, item.id);
   const tier = lookTier(item.price);
   const missing = item.price - coins;
-  const pond = lookImage(kind === "pond" ? `pond-${item.id}` : "pond-lotus");
-  const rod = kind === "rod" ? lookImage(`rod-${item.id}`) : undefined;
-  const [a, b] = (kind === "rod" ? ROD_COLORS : POND_COLORS)[item.id] ?? ["#7d8fb3", "#dbe3f6"];
-  // Ảnh tải hỏng (đang được vẽ lại, mạng chập chờn) thì thử lại một lần, vẫn hỏng thì hiện ô màu, không để khung trống.
+  const pond = lookImage(kind === 'pond' ? `pond-${item.id}` : 'pond-lotus');
+  const rod = kind === 'rod' ? lookImage(`rod-${item.id}`) : undefined;
+  const [a, b] = (kind === 'rod' ? ROD_COLORS : POND_COLORS)[item.id] ?? ['#7d8fb3', '#dbe3f6'];
+  // Recover when a preview is temporarily unavailable during generation.
   const [failed, setFailed] = useState(0);
   const retry = () => setFailed((n) => n + 1);
-  const bust = (src: string) => (failed === 1 ? `${src}${src.includes("?") ? "&" : "?"}retry` : src);
-  const art = failed < 2 && (kind === "rod" ? rod : pond);
+  const bust = (src: string) => (failed === 1 ? `${src}${src.includes('?') ? '&' : '?'}retry` : src);
+  const art = failed < 2 && (kind === 'rod' ? rod : pond);
   return (
-    <li className={`look-card look-card--${tier}${inUse || shown ? " look-card--active" : ""}`} aria-hidden={!active}>
+    <li className={`look-card look-card--${tier}${inUse || shown ? ' look-card--active' : ''}`} aria-hidden={!active}>
       <span className="look-card__art">
         {art ? (
           <>
@@ -607,8 +654,8 @@ function LookCard({
             {rod && <img src={bust(rod)} alt="" draggable={false} onError={retry} />}
           </>
         ) : (
-          // Món mới chưa có ảnh vẽ sẵn hay ảnh tải hỏng: ô màu.
-          <span className={`swatch swatch--${kind}`} style={{ "--a": a, "--b": b } as CSSProperties} />
+          // New items may lack a pre-rendered preview.
+          <span className={`swatch swatch--${kind}`} style={{ '--a': a, '--b': b } as CSSProperties} />
         )}
         <span className={`look-card__tier look-tier--${tier}`}>{m.fish.shop.tiers[tier]}</span>
       </span>
@@ -622,10 +669,10 @@ function LookCard({
               : inUse
                 ? m.fish.shop.equipped
                 : item.owned
-                ? m.fish.shop.owned
-                : item.price === 0
-                  ? m.fish.shop.free
-                  : fill(m.fish.shop.price, { coins: item.price })}
+                  ? m.fish.shop.owned
+                  : item.price === 0
+                    ? m.fish.shop.free
+                    : fill(m.fish.shop.price, { coins: item.price })}
           </span>
         </span>
         <span className="look-card__buttons">

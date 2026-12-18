@@ -1,8 +1,8 @@
-import catalog from "./tasks.json";
-import type { Lang } from "./types";
+import catalog from './tasks.json';
+import type { Lang } from './types';
 
 /** Lệnh "/" của tab Giao việc có cần thêm chữ phía sau không (`/yt nhạc lofi`, `/chup`). */
-export type TaskArg = "none" | "optional" | "required";
+export type TaskArg = 'none' | 'optional' | 'required';
 
 /** Một lệnh "/" (packages/core/src/tasks.json, Rust đọc cùng file trong assistant.rs). */
 export interface TaskCommand {
@@ -63,4 +63,4 @@ export interface TaskImage {
   src: string;
 }
 
-export type OpenMode = "walk" | "fast";
+export type OpenMode = 'walk' | 'fast';

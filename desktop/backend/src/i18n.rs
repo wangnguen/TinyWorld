@@ -96,7 +96,12 @@ impl Lang {
         let items: Vec<String> = self
             .value(key)
             .as_array()
-            .map(|items| items.iter().filter_map(|item| item.as_str().map(str::to_owned)).collect())
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(|item| item.as_str().map(str::to_owned))
+                    .collect()
+            })
             .unwrap_or_default();
         debug_assert!(!items.is_empty(), "thiếu danh sách chữ {key} ({self:?})");
         items
@@ -105,9 +110,9 @@ impl Lang {
 
 /// Thay `{tên}` trong `text` bằng giá trị trong `params`; tên không có thì giữ nguyên.
 pub fn fill(text: String, params: &[(&str, &dyn Display)]) -> String {
-    params
-        .iter()
-        .fold(text, |text, (name, value)| text.replace(&format!("{{{name}}}"), &value.to_string()))
+    params.iter().fold(text, |text, (name, value)| {
+        text.replace(&format!("{{{name}}}"), &value.to_string())
+    })
 }
 
 /// `true` là tiếng Anh. Đặt lúc mở app và mỗi lần đổi cài đặt (`set`).

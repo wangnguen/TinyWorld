@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from 'react';
+
 import {
   DEFAULT_PET_HEIGHT,
+  fill,
   IMPORT_STATES,
   JUMP_PHASES,
   MAX_PETS,
   NO_AUTO_FLIP,
   PET_HEIGHT_RANGE,
+  petManifest,
   REVIEW_STATES,
   SHEET_ROWS,
-  fill,
-  petManifest,
   type AnimationName,
   type BuiltState,
   type FrameRef,
@@ -18,80 +19,78 @@ import {
   type PetFacing,
   type PetImportInfo,
   type SheetRows,
-} from "@tinyworld/core";
-import { api } from "../api";
-import { useMessages } from "../i18n";
-import type { BuildClient } from "./builder";
-import { describeError } from "./errors";
-import { Frame, StatePreview, StrollPreview } from "./frames";
-import { toBase64 } from "./images";
+} from '@tinyworld/core';
+
+import { api } from '../api';
+import { useMessages } from '../i18n';
+import type { BuildClient } from './builder';
+import { describeError } from './errors';
+import { Frame, StatePreview, StrollPreview } from './frames';
+import { toBase64 } from './images';
 import {
-  MAX_STATE_FRAMES,
-  SLOT_STATES,
   addRef,
   currentMotion,
   currentRefs,
   editRef,
   flipChoice,
+  MAX_STATE_FRAMES,
   resetState,
   rowSize,
+  SLOT_STATES,
   usesDefault,
   withFlip,
   withMotion,
   withSize,
   withSlot,
-} from "./picks";
-import type { EditedSheet, LoadedSheet } from "./sources";
+} from './picks';
+import type { EditedSheet, LoadedSheet } from './sources';
 
-/** Tên pet tối đa chừng này ký tự, khớp `NAME_MAX` trong user_pets.rs. */
+/** Match NAME_MAX in user_pets.rs. */
 const NAME_MAX = 40;
-/** Đổi liên tục (kéo thanh trượt) thì đợi chừng này mới dựng lại. */
+/** Debounce repeated changes such as dragging a slider. */
 const BUILD_DELAY_MS = 200;
-/** Ô xem trước: khung 192 thu nửa, đúng cỡ pet trên màn hình (`scale` 0,5 trong pet.json). */
+/** Show a 192px frame at the desktop scale of 0.5. */
 const PREVIEW_SIZE = 96;
-/** Dải pet đi thử: rộng bằng cột trạng thái (470 px trừ lề và viền của panel). */
+/** Fit the 470px state column minus the panel border and padding. */
 const STROLL_WIDTH = 440;
-const FACINGS: readonly PetFacing[] = ["right", "left"];
-/** Bề rộng mỗi frame trong ảnh gốc và trong danh sách frame đã chọn. */
+const FACINGS: readonly PetFacing[] = ['right', 'left'];
+/** Thumbnail widths for source and selected frames. */
 const SHEET_THUMB = 48;
 const CHIP_THUMB = 46;
-const MOTION_NAMES: readonly MotionName[] = ["swing", "tilt", "breathe"];
+const MOTION_NAMES: readonly MotionName[] = ['swing', 'tilt', 'breathe'];
 const SIZE_RANGE = { min: 0.6, max: 1.5, step: 0.01 };
 
 interface Props {
   client: BuildClient;
   sheet: LoadedSheet | EditedSheet;
-  /** Các hàng frame của sheet đã làm sạch (`BuildClient.load`). */
+  /** Clean sheet rows returned by BuildClient.load. */
   rows: SheetRows;
   onBack: () => void;
 }
 
 type Status =
-  | { kind: "saved"; id: string; name: string }
-  | { kind: "shown"; name: string }
-  | { kind: "full" }
-  | { kind: "error"; text: string }
+  | { kind: 'saved'; id: string; name: string }
+  | { kind: 'shown'; name: string }
+  | { kind: 'full' }
+  | { kind: 'error'; text: string }
   | null;
 
-/**
- * Màn chọn frame: tên, chiều cao, 12 trạng thái chạy thử (bấm một ô để sửa), ảnh gốc chia theo hàng (bấm frame để
- * thêm vào trạng thái đang sửa, chỉnh cỡ từng hàng) và nút Lưu. Mỗi lần đổi, worker dựng lại các trạng thái bị ảnh
- * hưởng (`PetBuilder`).
- */
+/** Preview all twelve states. Picking frames and resizing rows rebuilds affected states in the worker. */
 export function Editor({ client, sheet, rows, onBack }: Props) {
   const m = useMessages();
-  const edited = "pet" in sheet ? sheet : null;
+  const edited = 'pet' in sheet ? sheet : null;
   const [petId, setPetId] = useState<string | null>(edited?.pet ?? null);
   const [name, setName] = useState(sheet.name);
   const [spec, setSpec] = useState<ImportSpec>(() => specOf(edited?.info ?? null));
-  // Bản đã lưu, để biết còn thay đổi chưa lưu không; pet mới thì chưa có.
+  // Compare edits against the last saved snapshot. New pets have none.
   const [saved, setSaved] = useState<string | null>(() => (edited ? snapshot(sheet.name, specOf(edited.info)) : null));
-  const [selected, setSelected] = useState<AnimationName>("idle");
-  // Ô đang chọn của trạng thái chọn theo ô (nhảy): bấm frame trong ảnh gốc thì thay ô này rồi sang ô sau.
+  const [selected, setSelected] = useState<AnimationName>('idle');
+  // Fixed-slot poses such as jumping advance to the next slot after each pick.
   const [slot, setSlot] = useState(0);
   const [built, setBuilt] = useState<BuiltState[] | null>(null);
   const [hints, setHints] = useState<[string, number][]>([]);
-  const [building, setBuilding] = useState(true);
+  const [completed, setCompleted] = useState<{ client: typeof client; spec: typeof spec; messages: typeof m }>();
+  const building = completed?.spec !== spec || completed.client !== client || completed.messages !== m;
   const [buildError, setBuildError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<Status>(null);
@@ -101,10 +100,9 @@ export function Editor({ client, sheet, rows, onBack }: Props) {
   const ticket = useRef(0);
   const hasBuilt = useRef(false);
 
-  // Dựng lại sau mỗi lần đổi; kết quả của lần dựng cũ về muộn thì bỏ.
+  // Discard stale builds that arrive after a newer edit.
   useEffect(() => {
     const mine = ++ticket.current;
-    setBuilding(true);
     const timer = window.setTimeout(
       () => {
         client
@@ -115,12 +113,12 @@ export function Editor({ client, sheet, rows, onBack }: Props) {
             setBuilt(states);
             setHints(hints);
             setBuildError(null);
-            setBuilding(false);
+            setCompleted({ client, spec, messages: m });
           })
           .catch((error: unknown) => {
             if (mine !== ticket.current) return;
             setBuildError(describeError(m, error));
-            setBuilding(false);
+            setCompleted({ client, spec, messages: m });
           });
       },
       hasBuilt.current ? BUILD_DELAY_MS : 0,
@@ -132,7 +130,7 @@ export function Editor({ client, sheet, rows, onBack }: Props) {
     setSpec(next);
     setTooMany(false);
     setLeaving(false);
-    if (status?.kind !== "error") setStatus(null);
+    if (status?.kind !== 'error') setStatus(null);
   };
 
   const trimmed = name.trim();
@@ -144,9 +142,9 @@ export function Editor({ client, sheet, rows, onBack }: Props) {
   const refs = currentRefs(selected, rows, pick);
   const used = new Set(refs.map((ref) => `${ref.row}:${ref.index}`));
   const hintOf = new Map(hints);
-  const facing = spec.facing ?? "right";
-  const walkState = built?.find((s) => s.name === "walk");
-  const idleState = built?.find((s) => s.name === "idle");
+  const facing = spec.facing ?? 'right';
+  const walkState = built?.find((s) => s.name === 'walk');
+  const idleState = built?.find((s) => s.name === 'idle');
   const selectedState = built?.find((s) => s.name === selected);
   const direction = flipChoice(selected, pick);
 
@@ -154,23 +152,23 @@ export function Editor({ client, sheet, rows, onBack }: Props) {
     setSaving(true);
     setStatus(null);
     try {
-      // Atlas dựng theo đúng `spec` này, dù người dùng đổi tiếp trong lúc lưu.
+      // Keep the atlas paired with its exact specification even if edits continue during a save.
       const { webp, animations } = await client.atlas(spec);
       const info: PetImportInfo = { name: trimmed, source: sheet.source, ...spec };
       const { id } = await api.saveUserPet({
         ...(petId ? { pet: petId } : { hint: sheet.hint }),
         manifest: petManifest(trimmed, animations, { facing: spec.facing }),
         atlas: toBase64(webp),
-        // Sửa pet thì sheet không đổi: overlay giữ ảnh gốc đã lưu.
+        // The overlay retains the original sheet when editing an existing pet.
         ...(petId ? {} : { source: { data: toBase64(sheet.sheet), ext: sheet.ext } }),
         info,
       });
       setPetId(id);
       setSaved(snapshot(trimmed, spec));
       setName(trimmed);
-      setStatus({ kind: "saved", id, name: trimmed });
+      setStatus({ kind: 'saved', id, name: trimmed });
     } catch (error) {
-      setStatus({ kind: "error", text: describeError(m, error) });
+      setStatus({ kind: 'error', text: describeError(m, error) });
     } finally {
       setSaving(false);
     }
@@ -181,14 +179,14 @@ export function Editor({ client, sheet, rows, onBack }: Props) {
       const settings = await api.getSettings();
       if (!settings.pets.includes(id)) {
         if (settings.pets.length >= MAX_PETS) {
-          setStatus({ kind: "full" });
+          setStatus({ kind: 'full' });
           return;
         }
         await api.setSettings({ ...settings, pets: [...settings.pets, id] });
       }
-      setStatus({ kind: "shown", name: petName });
+      setStatus({ kind: 'shown', name: petName });
     } catch (error) {
-      setStatus({ kind: "error", text: describeError(m, error) });
+      setStatus({ kind: 'error', text: describeError(m, error) });
     }
   };
 
@@ -199,7 +197,7 @@ export function Editor({ client, sheet, rows, onBack }: Props) {
       onBack();
     } catch (error) {
       setDeleting(false);
-      setStatus({ kind: "error", text: describeError(m, error) });
+      setStatus({ kind: 'error', text: describeError(m, error) });
     }
   };
 
@@ -225,7 +223,7 @@ export function Editor({ client, sheet, rows, onBack }: Props) {
   return (
     <div className="editor">
       <header className="editor__bar">
-        <button type="button" className={leaving ? "button button--danger" : "button"} onClick={back}>
+        <button type="button" className={leaving ? 'button button--danger' : 'button'} onClick={back}>
           {leaving ? m.importer.editor.discard : m.importer.editor.back}
         </button>
         <label className="bar-field bar-field--name">
@@ -257,7 +255,7 @@ export function Editor({ client, sheet, rows, onBack }: Props) {
           <span>{m.importer.editor.measure}</span>
           <select
             className="input select"
-            value={spec.measure ?? "idle"}
+            value={spec.measure ?? 'idle'}
             onChange={(event) => update(withMeasure(spec, event.target.value))}
           >
             {sheetRows.map((row) => (
@@ -279,9 +277,9 @@ export function Editor({ client, sheet, rows, onBack }: Props) {
         {author && (
           <span className="hint">
             {fill(m.importer.editor.credit, { author })}
-            {source.type === "petdex" && (
+            {source.type === 'petdex' && (
               <>
-                {" · "}
+                {' · '}
                 <button type="button" className="link-button" onClick={() => openLink(source.page)}>
                   {m.importer.list.page}
                 </button>
@@ -333,7 +331,7 @@ export function Editor({ client, sheet, rows, onBack }: Props) {
                     type="button"
                     role="radio"
                     aria-checked={facing === side}
-                    className={facing === side ? "segment segment--active" : "segment"}
+                    className={facing === side ? 'segment segment--active' : 'segment'}
                     onClick={() => update(withFacing(spec, side))}
                   >
                     {m.importer.facing[side]}
@@ -353,7 +351,7 @@ export function Editor({ client, sheet, rows, onBack }: Props) {
                   type="button"
                   role="option"
                   aria-selected={state === selected}
-                  className={state === selected ? "state state--active" : "state"}
+                  className={state === selected ? 'state state--active' : 'state'}
                   onClick={() => {
                     setSelected(state);
                     setSlot(0);
@@ -362,11 +360,7 @@ export function Editor({ client, sheet, rows, onBack }: Props) {
                 >
                   <span className="state__stage">
                     {preview ? (
-                      <StatePreview
-                        state={preview}
-                        size={PREVIEW_SIZE}
-                        wall={state === "climb" ? facing : undefined}
-                      />
+                      <StatePreview state={preview} size={PREVIEW_SIZE} wall={state === 'climb' ? facing : undefined} />
                     ) : null}
                   </span>
                   <span className="state__name">{m.importer.states[state]}</span>
@@ -419,9 +413,10 @@ export function Editor({ client, sheet, rows, onBack }: Props) {
                 ) : (
                   <span className="chip__missing" />
                 );
-                const edit = (action: Parameters<typeof editRef>[4]) => update(editRef(spec, selected, rows, at, action));
+                const edit = (action: Parameters<typeof editRef>[4]) =>
+                  update(editRef(spec, selected, rows, at, action));
                 const flip = (
-                  <ChipButton label={m.importer.editor.flip} pressed={ref.flip} onClick={() => edit("flip")}>
+                  <ChipButton label={m.importer.editor.flip} pressed={ref.flip} onClick={() => edit('flip')}>
                     ⇋
                   </ChipButton>
                 );
@@ -429,7 +424,7 @@ export function Editor({ client, sheet, rows, onBack }: Props) {
                   const phase = JUMP_PHASES[at];
                   const label = phase ? m.importer.phases[phase] : String(at + 1);
                   return (
-                    <li key={`${at}-${ref.row}-${ref.index}`} className={at === slot ? "chip chip--active" : "chip"}>
+                    <li key={`${at}-${ref.row}-${ref.index}`} className={at === slot ? 'chip chip--active' : 'chip'}>
                       <button
                         type="button"
                         className="chip__slot"
@@ -448,14 +443,18 @@ export function Editor({ client, sheet, rows, onBack }: Props) {
                   <li key={`${at}-${ref.row}-${ref.index}`} className="chip">
                     {thumb}
                     <span className="chip__tools">
-                      <ChipButton label={m.importer.editor.earlier} disabled={at === 0} onClick={() => edit("earlier")}>
+                      <ChipButton label={m.importer.editor.earlier} disabled={at === 0} onClick={() => edit('earlier')}>
                         ‹
                       </ChipButton>
                       {flip}
-                      <ChipButton label={m.importer.editor.remove} onClick={() => edit("remove")}>
+                      <ChipButton label={m.importer.editor.remove} onClick={() => edit('remove')}>
                         ×
                       </ChipButton>
-                      <ChipButton label={m.importer.editor.later} disabled={at === refs.length - 1} onClick={() => edit("later")}>
+                      <ChipButton
+                        label={m.importer.editor.later}
+                        disabled={at === refs.length - 1}
+                        onClick={() => edit('later')}
+                      >
                         ›
                       </ChipButton>
                     </span>
@@ -463,17 +462,23 @@ export function Editor({ client, sheet, rows, onBack }: Props) {
                 );
               })}
             </ul>
-            {tooMany && <p className="hint hint--error">{fill(m.importer.editor.maxFrames, { max: MAX_STATE_FRAMES })}</p>}
+            {tooMany && (
+              <p className="hint hint--error">{fill(m.importer.editor.maxFrames, { max: MAX_STATE_FRAMES })}</p>
+            )}
             {/* Nhảy lấy frame theo pha: chuyển động ra thêm frame làm sai pha. */}
             {!slotted && (
               <label className="bar-field bar-field--inline">
                 <span>{m.importer.editor.motion}</span>
                 <select
                   className="input select"
-                  value={currentMotion(selected, pick) ?? "none"}
+                  value={currentMotion(selected, pick) ?? 'none'}
                   onChange={(event) =>
                     update(
-                      withMotion(spec, selected, event.target.value === "none" ? null : (event.target.value as MotionName)),
+                      withMotion(
+                        spec,
+                        selected,
+                        event.target.value === 'none' ? null : (event.target.value as MotionName),
+                      ),
                     )
                   }
                 >
@@ -486,7 +491,7 @@ export function Editor({ client, sheet, rows, onBack }: Props) {
                 </select>
               </label>
             )}
-            {selected === "walk" ? (
+            {selected === 'walk' ? (
               <p className="hint hint--small">{m.importer.direction.walk}</p>
             ) : (
               <label className="bar-field bar-field--inline">
@@ -496,9 +501,9 @@ export function Editor({ client, sheet, rows, onBack }: Props) {
                   value={direction}
                   onChange={(event) => {
                     const choice = event.target.value;
-                    // Trạng thái không tự lật thì "như ảnh gốc" là mặc định, khỏi ghi vào pick.
+                    // Omit the original direction when the default already preserves it.
                     const keep = NO_AUTO_FLIP.includes(selected) ? null : false;
-                    update(withFlip(spec, selected, choice === "auto" ? null : choice === "flip" ? true : keep));
+                    update(withFlip(spec, selected, choice === 'auto' ? null : choice === 'flip' ? true : keep));
                   }}
                 >
                   {!NO_AUTO_FLIP.includes(selected) && (
@@ -540,8 +545,12 @@ export function Editor({ client, sheet, rows, onBack }: Props) {
                     </div>
                     {hint !== undefined && (
                       <p className="sheet-row__hint">
-                        {fill(m.importer.editor.sizeHint, { ratio: hint.toFixed(2) })}{" "}
-                        <button type="button" className="link-button" onClick={() => update(withSize(spec, row, 1 / hint))}>
+                        {fill(m.importer.editor.sizeHint, { ratio: hint.toFixed(2) })}{' '}
+                        <button
+                          type="button"
+                          className="link-button"
+                          onClick={() => update(withSize(spec, row, 1 / hint))}
+                        >
                           {m.importer.editor.applyHint}
                         </button>
                       </p>
@@ -551,7 +560,7 @@ export function Editor({ client, sheet, rows, onBack }: Props) {
                         <button
                           key={index}
                           type="button"
-                          className={used.has(`${row}:${index}`) ? "sheet-frame sheet-frame--used" : "sheet-frame"}
+                          className={used.has(`${row}:${index}`) ? 'sheet-frame sheet-frame--used' : 'sheet-frame'}
                           title={`${rowLabel(m, row)} ${index + 1}`}
                           onClick={() => clickFrame({ row, index, flip: false })}
                         >
@@ -574,7 +583,7 @@ function StatusLine({ status, onShow }: { status: Status; onShow: (id: string, n
   const m = useMessages();
   if (!status) return null;
   switch (status.kind) {
-    case "saved":
+    case 'saved':
       return (
         <span className="status status--ok">
           {fill(m.importer.editor.saved, { name: status.name })}
@@ -583,11 +592,11 @@ function StatusLine({ status, onShow }: { status: Status; onShow: (id: string, n
           </button>
         </span>
       );
-    case "shown":
+    case 'shown':
       return <span className="status status--ok">{fill(m.importer.editor.shown, { name: status.name })}</span>;
-    case "full":
+    case 'full':
       return <span className="status">{fill(m.importer.editor.full, { max: MAX_PETS })}</span>;
-    case "error":
+    case 'error':
       return <span className="status hint--error">{status.text}</span>;
   }
 }
@@ -625,41 +634,44 @@ function rowLabel(m: ReturnType<typeof useMessages>, row: string): string {
 }
 
 function openLink(url: string): void {
-  api.openLink(url).catch((error: unknown) => console.warn("Không mở được link:", error));
+  api.openLink(url).catch((error: unknown) => console.warn('Không mở được link:', error));
 }
 
-/** Cách đổi đã lưu của pet (import.json), bỏ phần tên và nguồn. */
+/** Strip name and source metadata from the saved import settings. */
 function specOf(info: PetImportInfo | null): ImportSpec {
   if (!info) return {};
   const spec: ImportSpec = {};
-  if (info.facing === "left") spec.facing = "left";
+  if (info.facing === 'left') spec.facing = 'left';
   if (info.height !== undefined && info.height !== DEFAULT_PET_HEIGHT) spec.height = info.height;
-  if (info.measure && info.measure !== "idle") spec.measure = info.measure;
+  if (info.measure && info.measure !== 'idle') spec.measure = info.measure;
   if (info.sizes && Object.keys(info.sizes).length) spec.sizes = info.sizes;
   if (info.pick && Object.keys(info.pick).length) spec.pick = info.pick;
   return spec;
 }
 
-/** Tên và cách đổi thành chuỗi để so (khoá xếp theo tên: thứ tự khoá đổi sau mỗi lần sửa). */
+/** Sort keys to compare the name and settings independently of edit order. */
 function snapshot(name: string, spec: ImportSpec): string {
   return JSON.stringify({ name: name.trim(), spec }, (_, value: unknown) =>
-    value && typeof value === "object" && !Array.isArray(value)
+    value && typeof value === 'object' && !Array.isArray(value)
       ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
       : value,
   );
 }
 
 function withHeight(spec: ImportSpec, height: number): ImportSpec {
-  const { height: _, ...rest } = spec;
+  const rest = { ...spec };
+  delete rest.height;
   return height === DEFAULT_PET_HEIGHT ? rest : { ...rest, height };
 }
 
 function withFacing(spec: ImportSpec, facing: PetFacing): ImportSpec {
-  const { facing: _, ...rest } = spec;
-  return facing === "right" ? rest : { ...rest, facing };
+  const rest = { ...spec };
+  delete rest.facing;
+  return facing === 'right' ? rest : { ...rest, facing };
 }
 
 function withMeasure(spec: ImportSpec, measure: string): ImportSpec {
-  const { measure: _, ...rest } = spec;
-  return measure === "idle" ? rest : { ...rest, measure };
+  const rest = { ...spec };
+  delete rest.measure;
+  return measure === 'idle' ? rest : { ...rest, measure };
 }

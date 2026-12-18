@@ -29,7 +29,11 @@ fn tha_phia_tren_mep_cua_so_thi_dap_len_mep() {
 #[test]
 fn tha_ngay_cho_bi_cua_so_khac_che_thi_roi_qua_xuong_dat() {
     // Cửa sổ 2 nằm trên, che mép cửa sổ 1 ở chỗ thả; mép của chính nó ở cao hơn chỗ thả.
-    let mut world = setup(vec![win(2, 450.0, 150.0, 100.0, 300.0), win(1, 300.0, 400.0, 400.0, 300.0)], 1, 500.0);
+    let mut world = setup(
+        vec![win(2, 450.0, 150.0, 100.0, 300.0), win(1, 300.0, 400.0, 400.0, 300.0)],
+        1,
+        500.0,
+    );
     drop_at(&mut world, 0, 500.0, 200.0, 0.0, 0.0);
     run(&mut world, 2.0);
     assert_eq!(mount_id(&world), None);
@@ -114,9 +118,20 @@ fn di_lai_trong_mep_cua_so_khong_bao_gio_lo_lung_ngoai_mep() {
 fn cua_so_khac_de_len_thi_pet_bi_che_roi_di_ra_cho_khong_bi_che() {
     let mut world = setup(vec![win(1, 200.0, 400.0, 600.0, 300.0)], 3, 500.0);
     stand_on(&mut world, 0, 500.0, 400.0);
-    world.set_windows(vec![win(2, 420.0, 250.0, 160.0, 300.0), win(1, 200.0, 400.0, 600.0, 300.0)], &[]);
+    world.set_windows(
+        vec![win(2, 420.0, 250.0, 160.0, 300.0), win(1, 200.0, 400.0, 600.0, 300.0)],
+        &[],
+    );
     world.pets[0].planned = 0.0;
-    assert_eq!(world.occluders(0), [Rect { x: 420.0, y: 250.0, width: 160.0, height: 300.0 }]);
+    assert_eq!(
+        world.occluders(0),
+        [Rect {
+            x: 420.0,
+            y: 250.0,
+            width: 160.0,
+            height: 300.0
+        }]
+    );
     run(&mut world, 6.0);
     let pet = &world.pets[0];
     assert!(!world.terrain.covered(1, pet.x, pet.y - 1.0));
@@ -127,7 +142,10 @@ fn cua_so_phong_to_len_truoc_che_het_mep_thi_roi_ngay_xuong_dat() {
     // Đúng cảnh trên máy thật: pet đứng trên cửa sổ lơ lửng, bấm vào trình duyệt phóng to nằm dưới nó.
     let mut world = setup(vec![win(1, 300.0, 150.0, 400.0, 400.0)], 1, 500.0);
     stand_on(&mut world, 0, 500.0, 150.0);
-    world.set_windows(vec![win(2, 0.0, 0.0, 1000.0, 700.0), win(1, 300.0, 150.0, 400.0, 400.0)], &[]);
+    world.set_windows(
+        vec![win(2, 0.0, 0.0, 1000.0, 700.0), win(1, 300.0, 150.0, 400.0, 400.0)],
+        &[],
+    );
     world.step(DT);
     assert_eq!(world.pets[0].state(), PetState::Fall);
     assert_eq!(mount_id(&world), None);
@@ -173,7 +191,9 @@ fn cua_so_lo_lung_nhay_thang_len_bam_canh_roi_leo_tiep() {
         },
         |w| {
             let pet = &w.pets[0];
-            let grabbing = pet.jumping.is_some_and(|j| j.grab == Some(-1) && j.phase == JumpPhase::Air);
+            let grabbing = pet
+                .jumping
+                .is_some_and(|j| j.grab == Some(-1) && j.phase == JumpPhase::Air);
             if pet.state() == PetState::Jump && grabbing {
                 grabs.borrow_mut().push(pet.y);
             }
@@ -205,7 +225,11 @@ fn nhay_sang_cua_so_ben_canh_ma_khong_cham_dat() {
         if jumped {
             break;
         }
-        let mut world = setup(vec![win(1, 100.0, 400.0, 300.0, 300.0), win(2, 500.0, 350.0, 300.0, 350.0)], seed, 500.0);
+        let mut world = setup(
+            vec![win(1, 100.0, 400.0, 300.0, 300.0), win(2, 500.0, 350.0, 300.0, 350.0)],
+            seed,
+            500.0,
+        );
         stand_on(&mut world, 0, 250.0, 400.0);
         // Rời cửa sổ 1 rồi tới cửa sổ 2 mà giữa chừng không đứng dưới đất.
         let mut from_one = false;
@@ -231,15 +255,32 @@ fn nhay_sang_cua_so_nao_thi_dap_dung_cua_so_do() {
     // Đúng bố cục thử trên máy thật: B nằm bên trái, cao hơn A 80 px, cách 119 px.
     let mut jumps = 0;
     for seed in 1..=20 {
-        let mut world = World::new(Bounds { left: 0.0, right: 1920.0, top: 0.0, floor: 1040.0 }, seed);
+        let mut world = World::new(
+            Bounds {
+                left: 0.0,
+                right: 1920.0,
+                top: 0.0,
+                floor: 1040.0,
+            },
+            seed,
+        );
         world.speed = 2.0;
-        world.spawn(PetOptions { reach: Some(30.5), ..options("p", 1300.0, 96.0) });
-        world.set_windows(vec![win(2, 707.0, 560.0, 366.0, 293.0), win(1, 1192.0, 640.0, 506.0, 401.0)], &[]);
+        world.spawn(PetOptions {
+            reach: Some(30.5),
+            ..options("p", 1300.0, 96.0)
+        });
+        world.set_windows(
+            vec![win(2, 707.0, 560.0, 366.0, 293.0), win(1, 1192.0, 640.0, 506.0, 401.0)],
+            &[],
+        );
         stand_on(&mut world, 0, 1300.0 + seed as f64 * 10.0, 640.0);
         let mut target: Option<Option<isize>> = None;
         simulate(&mut world, 60.0, |w, i| {
             let pet = &w.pets[i];
-            match pet.jumping.filter(|j| pet.state() == PetState::Jump && j.phase == JumpPhase::Air) {
+            match pet
+                .jumping
+                .filter(|j| pet.state() == PetState::Jump && j.phase == JumpPhase::Air)
+            {
                 Some(j) => target = Some(j.id),
                 None => {
                     if let Some(id) = target.take() {
@@ -281,7 +322,10 @@ fn dang_leo_ma_bi_cua_so_khac_che_het_thi_buong_tay() {
         |seed| setup(vec![win(1, 600.0, 300.0, 300.0, 400.0)], seed, 450.0),
         |w| w.pets[0].state() == PetState::Climb && w.pets[0].y < 600.0,
     );
-    world.set_windows(vec![win(2, 0.0, 0.0, 1000.0, 700.0), win(1, 600.0, 300.0, 300.0, 400.0)], &[]);
+    world.set_windows(
+        vec![win(2, 0.0, 0.0, 1000.0, 700.0), win(1, 600.0, 300.0, 300.0, 400.0)],
+        &[],
+    );
     world.step(DT);
     assert_eq!(world.pets[0].state(), PetState::Fall);
     assert_eq!(mount_id(&world), None);
@@ -294,7 +338,13 @@ fn cua_so_nam_tren_dat_sat_canh_ma_khong_che_canh_thi_van_leo_len_toi_mep() {
     // Cửa sổ 2 nằm trên, cách cạnh trái cửa sổ 1 có 10 px: che chỗ chân pet lúc bám, không che cạnh.
     let mut climbed = false;
     first_world(
-        |seed| setup(vec![win(2, 400.0, 500.0, 190.0, 200.0), win(1, 600.0, 450.0, 300.0, 250.0)], seed, 450.0),
+        |seed| {
+            setup(
+                vec![win(2, 400.0, 500.0, 190.0, 200.0), win(1, 600.0, 450.0, 300.0, 250.0)],
+                seed,
+                450.0,
+            )
+        },
         |w| {
             let pet = &w.pets[0];
             let on_one = pet.mount.is_some_and(|m| m.id == 1);
@@ -312,7 +362,11 @@ fn cua_so_nam_tren_dat_sat_canh_ma_khong_che_canh_thi_van_leo_len_toi_mep() {
 #[test]
 fn xuong_khoi_mep_ma_canh_ben_bi_che_thi_nhay_khoi_mep() {
     // Mép cửa sổ 1 cao hơn đất 500 px, quá tầm nhảy xuống; cửa sổ 2 nằm trên, che cạnh phải cửa sổ 1.
-    let mut world = setup(vec![win(2, 690.0, 150.0, 200.0, 450.0), win(1, 300.0, 200.0, 400.0, 500.0)], 1, 500.0);
+    let mut world = setup(
+        vec![win(2, 690.0, 150.0, 200.0, 450.0), win(1, 300.0, 200.0, 400.0, 500.0)],
+        1,
+        500.0,
+    );
     stand_on(&mut world, 0, 600.0, 200.0);
     world.pets[0].since_interaction = t::SLEEP_AFTER;
     world.pets[0].planned = 0.0;
@@ -339,8 +393,11 @@ fn frame_cua_cu_nhay_lay_da_bay_tiep_dat() {
     let poses = RefCell::new(BTreeSet::new());
     first_world(
         |seed| {
-            let mut world =
-                setup(vec![win(1, 100.0, 400.0, 300.0, 300.0), win(2, 500.0, 350.0, 300.0, 350.0)], seed, 500.0);
+            let mut world = setup(
+                vec![win(1, 100.0, 400.0, 300.0, 300.0), win(2, 500.0, 350.0, 300.0, 350.0)],
+                seed,
+                500.0,
+            );
             stand_on(&mut world, 0, 250.0, 400.0);
             poses.borrow_mut().clear();
             world
@@ -441,9 +498,16 @@ fn bi_don_vao_mep_man_hinh_thi_giat_minh_nhay_len() {
 #[test]
 fn dang_chay_tron_tren_mep_cua_so_ma_het_duong_thi_xuong_luon() {
     // Pet đứng cách đầu trái mép 88 px, cửa sổ 2 bị kéo tới từ bên phải.
-    let mut world = setup(vec![win(1, 300.0, 400.0, 400.0, 300.0), win(2, 560.0, 250.0, 150.0, 100.0)], 1, 500.0);
+    let mut world = setup(
+        vec![win(1, 300.0, 400.0, 400.0, 300.0), win(2, 560.0, 250.0, 150.0, 100.0)],
+        1,
+        500.0,
+    );
     stand_on(&mut world, 0, 400.0, 400.0);
-    world.set_windows(vec![win(1, 300.0, 400.0, 400.0, 300.0), win(2, 460.0, 250.0, 150.0, 100.0)], &[]);
+    world.set_windows(
+        vec![win(1, 300.0, 400.0, 400.0, 300.0), win(2, 460.0, 250.0, 150.0, 100.0)],
+        &[],
+    );
     assert_eq!(world.pets[0].goal, Some(Goal::Flee));
     run(&mut world, 4.0);
     assert_ne!(mount_id(&world), Some(1));
@@ -478,8 +542,15 @@ fn khong_an_mung_khi_cua_so_o_xa_chi_thu_nho_hoac_vua_an_mung_xong() {
     assert_eq!(minimized.pets[0].state(), PetState::Idle);
 
     for seed in 1..=10 {
-        let mut world = setup(vec![win(1, 700.0, 400.0, 200.0, 200.0), win(2, 200.0, 400.0, 200.0, 200.0)], seed, 500.0);
-        world.set_windows(vec![win(2, 200.0, 400.0, 200.0, 200.0)], &[win(1, 700.0, 400.0, 200.0, 200.0)]);
+        let mut world = setup(
+            vec![win(1, 700.0, 400.0, 200.0, 200.0), win(2, 200.0, 400.0, 200.0, 200.0)],
+            seed,
+            500.0,
+        );
+        world.set_windows(
+            vec![win(2, 200.0, 400.0, 200.0, 200.0)],
+            &[win(1, 700.0, 400.0, 200.0, 200.0)],
+        );
         if world.pets[0].state() != PetState::React {
             continue;
         }

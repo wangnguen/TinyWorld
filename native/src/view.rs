@@ -87,8 +87,18 @@ pub struct PetView {
 impl PetView {
     /// `prepared`: frame đã làm sẵn cho cỡ trong Settings (`prepare`).
     pub fn new(gfx: &Gfx, layers: ViewLayers, prepared: Prepared) -> Result<Self> {
-        let ViewLayers { stars_back, sprite: layer, stars_front, bubble } = layers;
-        let Prepared { sprite, size, px, frames } = prepared;
+        let ViewLayers {
+            stars_back,
+            sprite: layer,
+            stars_front,
+            bubble,
+        } = layers;
+        let Prepared {
+            sprite,
+            size,
+            px,
+            frames,
+        } = prepared;
         let mut view = Self {
             head: head_of(&sprite.animation(PetState::Idle).masks[0]),
             sprite,
@@ -164,7 +174,8 @@ impl PetView {
         self.density = f64::from(self.canvas.0) / (fw + 2.0 * self.pad);
         // Sao dùng lưới 48px riêng, không nhỏ đi khi pack tăng độ phân giải ảnh.
         let frame = sprite.frame_width.min(48);
-        self.stars.configure(frame, self.scale * (f64::from(sprite.frame_width) / 48.0).max(1.0));
+        self.stars
+            .configure(frame, self.scale * (f64::from(sprite.frame_width) / 48.0).max(1.0));
         self.bitmaps = (frames.pixels.iter())
             .map(|animation| animation.iter().map(|(w, h, bgra)| gfx.bitmap(*w, *h, bgra)).collect())
             .collect::<Result<_>>()?;
@@ -213,7 +224,10 @@ impl PetView {
     /// `occluders`: cửa sổ đang che pet (`World::occluders`), phần bị che không vẽ. `at`: điểm chân để vẽ (vị trí nội
     /// suy giữa hai bước mô phỏng), trễ mô phỏng `lag` giây: lảo đảo và sao choáng cũng tính theo lúc đó nên mượt theo
     /// nhịp vẽ. `pace`: hệ số tốc độ (`World::pace`).
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "The view borrows independent inputs for one pet frame"
+    )]
     pub fn update(
         &mut self,
         gfx: &Gfx,
@@ -259,11 +273,18 @@ impl PetView {
         let canvas_width = self.canvas_width();
         let height = self.height;
         let overlaps = |r: &Rect| {
-            r.x < canvas_left + canvas_width && canvas_left < r.x + r.width && r.y < top + height && top < r.y + r.height
+            r.x < canvas_left + canvas_width
+                && canvas_left < r.x + r.width
+                && r.y < top + height
+                && top < r.y + r.height
         };
         self.occluders = occluders.iter().filter(|r| overlaps(r)).copied().collect();
         let cuts: Vec<Rect> = (self.occluders.iter())
-            .map(|r| Rect { x: r.x - canvas_left, y: r.y - top, ..*r })
+            .map(|r| Rect {
+                x: r.x - canvas_left,
+                y: r.y - top,
+                ..*r
+            })
             .collect();
         let quarter = |v: f64| js_round(v * 4.0) as i64;
         let drawn = Drawn {
@@ -271,7 +292,10 @@ impl PetView {
             frame,
             flip,
             lean: lean as i64,
-            cuts: cuts.iter().map(|r| [r.x, r.y, r.width, r.height].map(quarter)).collect(),
+            cuts: cuts
+                .iter()
+                .map(|r| [r.x, r.y, r.width, r.height].map(quarter))
+                .collect(),
             size: self.canvas,
         };
         let resized = self.layer.resize(gfx, self.canvas.0, self.canvas.1)?;
@@ -285,7 +309,8 @@ impl PetView {
         }
         self.left = left;
         self.top = top;
-        self.layer.move_to((canvas_left * self.px).round() as f32, (top * self.px).round() as f32)?;
+        self.layer
+            .move_to((canvas_left * self.px).round() as f32, (top * self.px).round() as f32)?;
         if state == PetState::Dizzy {
             self.place_stars(gfx, time, flip)?;
         }
@@ -301,9 +326,17 @@ impl PetView {
         }
         let frame_width = f64::from(self.sprite.frame_width);
         let (width, height) = (self.bubble.width, self.bubble.height);
-        let head_x =
-            self.left + (if flip { frame_width - self.head.center_x } else { self.head.center_x }) * self.scale;
-        let x = js_round((head_x - width / 2.0).max(bounds.left + 4.0).min(bounds.right - width - 4.0));
+        let head_x = self.left
+            + (if flip {
+                frame_width - self.head.center_x
+            } else {
+                self.head.center_x
+            }) * self.scale;
+        let x = js_round(
+            (head_x - width / 2.0)
+                .max(bounds.left + 4.0)
+                .min(bounds.right - width - 4.0),
+        );
         let y = js_round((self.top + self.head.top * self.scale - BUBBLE_LIFT - height).max(bounds.top + 4.0));
         let tail = (head_x - x).max(12.0).min(width - 12.0);
         self.bubble.place(gfx, x, y, tail, self.px)
@@ -329,13 +362,21 @@ impl PetView {
         let sprite = &self.sprite;
         let mouth = *self.mouths.entry((slot, self.frame)).or_insert_with(|| {
             let mask = &sprite.animations()[slot].masks[self.frame];
-            let hint = sprite.mouth_y.map(|y| (y, f64::from(sprite.animation(PetState::Idle).masks[0].top)));
+            let hint = sprite
+                .mouth_y
+                .map(|y| (y, f64::from(sprite.animation(PetState::Idle).masks[0].top)));
             mouth_of(mask, sprite.anchor.1, sprite.facing, hint)
         });
         let frame_width = f64::from(self.sprite.frame_width);
         let x = self.left + (if self.flip { frame_width - mouth.0 } else { mouth.0 }) * self.scale;
         let right = (self.sprite.facing == Facing::Right) != self.flip;
-        Some((Point { x, y: self.top + mouth.1 * self.scale }, if right { 1 } else { -1 }))
+        Some((
+            Point {
+                x,
+                y: self.top + mouth.1 * self.scale,
+            },
+            if right { 1 } else { -1 },
+        ))
     }
 
     /// Phần có hình của nhân vật lúc đứng yên (frame đầu của `idle`, từ đỉnh đầu tới chân) ở chỗ đang đứng, CSS pixel
@@ -349,9 +390,18 @@ impl PetView {
         let (_, anchor_y) = self.sprite.anchor;
         let frame_width = f64::from(self.sprite.frame_width);
         if mask.right < 0 {
-            return Some(Rect { x: self.left, y: self.top, width: self.width, height: anchor_y * self.scale });
+            return Some(Rect {
+                x: self.left,
+                y: self.top,
+                width: self.width,
+                height: anchor_y * self.scale,
+            });
         }
-        let left = if self.flip { frame_width - f64::from(mask.right + 1) } else { f64::from(mask.left) };
+        let left = if self.flip {
+            frame_width - f64::from(mask.right + 1)
+        } else {
+            f64::from(mask.left)
+        };
         Some(Rect {
             x: self.left + left * self.scale,
             y: self.top + f64::from(mask.top) * self.scale,
@@ -363,7 +413,11 @@ impl PetView {
     /// Vòng sao trên đỉnh đầu, lệch theo đầu lúc lảo đảo.
     fn place_stars(&mut self, gfx: &Gfx, time: f64, flip: bool) -> Result<()> {
         let frame_width = f64::from(self.sprite.frame_width);
-        let head_x = if flip { frame_width - self.head.center_x } else { self.head.center_x };
+        let head_x = if flip {
+            frame_width - self.head.center_x
+        } else {
+            self.head.center_x
+        };
         let x = self.left + (head_x + self.shift(self.head.top)) * self.scale;
         let y = self.top + self.head.top * self.scale;
         self.stars.update(gfx, time, x, y, self.px)
@@ -463,8 +517,16 @@ impl PetView {
         self.layer.draw(|canvas| {
             let paint = |shift: f32| {
                 let x = x0 + shift;
-                canvas.transform(&if flip { mirrored(x, 0.0, w) } else { Matrix3x2::translation(x, 0.0) });
-                unsafe { canvas.dc.DrawBitmap(bitmap, Some(&rect(0.0, 0.0, w, h)), 1.0, mode, None, None) };
+                canvas.transform(&if flip {
+                    mirrored(x, 0.0, w)
+                } else {
+                    Matrix3x2::translation(x, 0.0)
+                });
+                unsafe {
+                    canvas
+                        .dc
+                        .DrawBitmap(bitmap, Some(&rect(0.0, 0.0, w, h)), 1.0, mode, None, None)
+                };
             };
             if rows.is_empty() {
                 paint(0.0);
@@ -518,14 +580,24 @@ impl Prepared {
 pub fn prepare(id: Option<&str>, size: f64, px: f64) -> Prepared {
     let mut sprite = sprites::load(id);
     let frames = scale_frames(&mut sprite, size, px);
-    Prepared { sprite, size, px, frames }
+    Prepared {
+        sprite,
+        size,
+        px,
+        frames,
+    }
 }
 
 /// `prepare` cho từng pack trong `ids`, mỗi pack một luồng: cả nhóm xong gần bằng thời gian của một con.
 pub fn prepare_all(ids: &[Option<String>], size: f64, px: f64) -> Vec<Prepared> {
     std::thread::scope(|scope| {
-        let jobs: Vec<_> = ids.iter().map(|id| scope.spawn(move || prepare(id.as_deref(), size, px))).collect();
-        jobs.into_iter().map(|job| job.join().unwrap_or_else(|e| std::panic::resume_unwind(e))).collect()
+        let jobs: Vec<_> = ids
+            .iter()
+            .map(|id| scope.spawn(move || prepare(id.as_deref(), size, px)))
+            .collect();
+        jobs.into_iter()
+            .map(|job| job.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+            .collect()
     })
 }
 
@@ -543,7 +615,10 @@ fn scale_frames(sprite: &mut SpriteSet, size: f64, px: f64) -> Frames {
     // lỗi.
     let prescaled = k < 1.0;
     let (bw, bh) = if prescaled {
-        ((js_round(f64::from(fw) * k) as u32).max(1), (js_round(f64::from(fh) * k) as u32).max(1))
+        (
+            (js_round(f64::from(fw) * k) as u32).max(1),
+            (js_round(f64::from(fh) * k) as u32).max(1),
+        )
     } else {
         (fw, fh)
     };

@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type WheelEvent } from "react";
-import { MAX_PETS, errorMessage, fill } from "@tinyworld/core";
-import { api } from "../api";
-import { useMessages } from "../i18n";
-import { setSmoothing } from "../sprites/spriteSet";
-import { loadThumbnail, type PackInfo, type Thumbnail } from "../sprites/sprites";
-import { ChevronIcon, PawIcon } from "./icons";
+import { useEffect, useRef, useState, type WheelEvent } from 'react';
+
+import { errorMessage, fill, MAX_PETS } from '@tinyworld/core';
+
+import { api } from '../api';
+import { useMessages } from '../i18n';
+import { loadThumbnail, type PackInfo, type Thumbnail } from '../sprites/sprites';
+import { setSmoothing } from '../sprites/spriteSet';
+import { ChevronIcon, PawIcon } from './icons';
 
 /** Cỡ ảnh trong mỗi ô (CSS pixel), khớp `.pet-choice canvas` trong settings.css. */
 const THUMB = 44;
@@ -101,13 +103,13 @@ export function PetPicker({ packs, value, onChange }: Props) {
               aria-label={pack.name}
               title={hint}
               className={[
-                "pet-choice",
-                active && "pet-choice--active",
-                locked && "pet-choice--locked",
-                pack.imported && "pet-choice--imported",
+                'pet-choice',
+                active && 'pet-choice--active',
+                locked && 'pet-choice--locked',
+                pack.imported && 'pet-choice--imported',
               ]
                 .filter(Boolean)
-                .join(" ")}
+                .join(' ')}
               onClick={() => toggle(pack.id)}
             >
               <PetThumbnail id={pack.id} version={pack.version} />
@@ -121,7 +123,7 @@ export function PetPicker({ packs, value, onChange }: Props) {
 
 /** Mở cửa sổ Nhập pet (pet nhập xong hiện trong lưới qua `onUserPetsChanged` của SettingsApp). */
 function openImport(): void {
-  api.openImport().catch((error: unknown) => console.warn("Không mở được cửa sổ Nhập pet:", errorMessage(error)));
+  api.openImport().catch((error: unknown) => console.warn('Không mở được cửa sổ Nhập pet:', errorMessage(error)));
 }
 
 /** Mũi tên trước/sau và một chấm cho mỗi trang (chấm trang hiện tại dài hơn, bấm chấm để nhảy tới). */
@@ -142,9 +144,9 @@ function Pager({ page, pages, onChange }: { page: number; pages: number; onChang
         <button
           key={i}
           type="button"
-          className={i === page ? "pager__dot pager__dot--active" : "pager__dot"}
+          className={i === page ? 'pager__dot pager__dot--active' : 'pager__dot'}
           aria-label={fill(m.picker.page, { n: i + 1 })}
-          aria-current={i === page ? "page" : undefined}
+          aria-current={i === page ? 'page' : undefined}
           onClick={() => onChange(i)}
         />
       ))}
@@ -188,7 +190,7 @@ function draw(canvas: HTMLCanvasElement, { image, frame, pixelArt, facing }: Thu
   const dpr = window.devicePixelRatio || 1;
   canvas.width = Math.round(THUMB * dpr);
   canvas.height = Math.round(THUMB * dpr);
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
   const box = boundsOf(image, frame.x, frame.y, frame.width, frame.height);
@@ -202,7 +204,7 @@ function draw(canvas: HTMLCanvasElement, { image, frame, pixelArt, facing }: Thu
 
   setSmoothing(ctx, pixelArt, scale * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (facing === "right") ctx.setTransform(-dpr, 0, 0, dpr, canvas.width, 0);
+  if (facing === 'right') ctx.setTransform(-dpr, 0, 0, dpr, canvas.width, 0);
   ctx.drawImage(image, frame.x + box.x, frame.y + box.y, box.width, box.height, left, top, width, height);
 }
 
@@ -215,7 +217,7 @@ function boundsOf(
   height: number,
 ): { x: number; y: number; width: number; height: number } | null {
   const canvas = new OffscreenCanvas(width, height);
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return null;
   ctx.drawImage(image, x, y, width, height, 0, 0, width, height);
   const { data } = ctx.getImageData(0, 0, width, height);

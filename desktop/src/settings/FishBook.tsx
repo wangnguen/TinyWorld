@@ -1,14 +1,15 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal, flushSync } from "react-dom";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal, flushSync } from 'react-dom';
+
 import {
+  errorMessage,
+  fill,
   FISH,
   FISH_GRADES,
   FISH_VARIANTS,
+  gradeOf,
   MUTATIONS,
   POND_WEATHERS,
-  errorMessage,
-  fill,
-  gradeOf,
   rarityOf,
   variantPalette,
   type FishBook as Book,
@@ -19,15 +20,17 @@ import {
   type Lang,
   type Messages,
   type Mutation,
-  type PondSchedule as Schedule,
   type PondWeather,
-} from "@tinyworld/core";
-import { api } from "../api";
-import { useLang, useMessages } from "../i18n";
-import { ChevronIcon } from "./icons";
+  type PondSchedule as Schedule,
+} from '@tinyworld/core';
+
+import { api } from '../api';
+import { useLang, useMessages } from '../i18n';
+import { nameOf, useRevealTop } from './fishList';
+import { ChevronIcon } from './icons';
 
 /** Màu bóng của loài chưa câu được. */
-const SHADOW = "#05080f";
+const SHADOW = '#05080f';
 /** Mỗi trang chừng này ô (5 cột × 4 hàng). */
 const PAGE_SIZE = 20;
 /** Đọc lại lịch đột biến của ao mỗi chừng này ms lúc tab đang mở. */
@@ -35,17 +38,16 @@ const SCHEDULE_MS = 30_000;
 /** Lịch hiện tối đa chừng này đột biến (và chừng này quãng trời) sắp tới. */
 const UPCOMING = 3;
 
-type TierFilter = FishGrade | "all";
+type TierFilter = FishGrade | 'all';
 /** `variants`: khu riêng của cá biến thể, mỗi ô một cặp loài × biến thể đã câu được, khung theo màu biến thể. */
-type StatusFilter = "all" | "caught" | "missing" | "variants";
-const STATUSES: StatusFilter[] = ["all", "caught", "missing", "variants"];
+type StatusFilter = 'all' | 'caught' | 'missing' | 'variants';
+const STATUSES: StatusFilter[] = ['all', 'caught', 'missing', 'variants'];
 /** Một ô của lưới: một loài, hoặc (khu biến thể) một loài ở một biến thể. */
 type Tile = { species: FishSpecies; variant: FishVariant | null; key: string };
 
-const FISHES = FISH.filter((species) => species.tier !== "junk");
-const JUNK = FISH.filter((species) => species.tier === "junk");
+const FISHES = FISH.filter((species) => species.tier !== 'junk');
+const JUNK = FISH.filter((species) => species.tier === 'junk');
 
-export const nameOf = (m: Messages, id: string) => m.fish.names[id as keyof Messages["fish"]["names"]] ?? id;
 /** Đột biến của ao mà loài này cần mới ra (cá bảy sắc); loài thường thì rỗng. */
 const spellsOf = (species: FishSpecies): Mutation[] =>
   (species.only?.mutation ?? []).filter((key): key is Mutation => (MUTATIONS as string[]).includes(key));
@@ -55,7 +57,7 @@ const needsOf = (species: FishSpecies): PondWeather[] => [
   ...spellsOf(species),
 ];
 
-const hintOf = (m: Messages, id: string) => m.fish.hints[id as keyof Messages["fish"]["hints"]] ?? "";
+const hintOf = (m: Messages, id: string) => m.fish.hints[id as keyof Messages['fish']['hints']] ?? '';
 
 /**
  * Tab Sổ cá: lịch đột biến của ao, rồi lưới ô nhỏ mọi loài (lọc theo hạng, đã câu hay chưa; chia trang). Loài chưa
@@ -65,8 +67,8 @@ export function FishBook() {
   const m = useMessages();
   const [book, setBook] = useState<Book | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tier, setTier] = useState<TierFilter>("all");
-  const [status, setStatus] = useState<StatusFilter>("all");
+  const [tier, setTier] = useState<TierFilter>('all');
+  const [status, setStatus] = useState<StatusFilter>('all');
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<string>(FISH[0]!.id);
   // Khung chi tiết luôn cao bằng con nhiều chữ nhất: đổi con khác thì bộ lọc và lưới bên dưới không xê dịch.
@@ -95,10 +97,10 @@ export function FishBook() {
   if (!book) return <p className="muted loading">{error ?? m.settings.loading}</p>;
 
   const caught = (list: FishSpecies[]) => list.filter((species) => book[species.id]).length;
-  const inTier = (species: FishSpecies) => tier === "all" || gradeOf(species) === tier;
+  const inTier = (species: FishSpecies) => tier === 'all' || gradeOf(species) === tier;
   // Cá biến thể không xếp chung với ô loài thường (khung màu độ hiếm): chỉ hiện ở khu Biến thể.
   const shown: Tile[] =
-    status === "variants"
+    status === 'variants'
       ? FISH.filter(inTier).flatMap((species) =>
           FISH_VARIANTS.filter((variant) => book[species.id]?.variants.includes(variant)).map((variant) => ({
             species,
@@ -106,15 +108,16 @@ export function FishBook() {
             key: `${species.id}:${variant}`,
           })),
         )
-      : FISH.filter((species) => inTier(species) && (status === "all" || (status === "caught") === Boolean(book[species.id]))).map(
-          (species) => ({ species, variant: null, key: species.id }),
-        );
+      : FISH.filter(
+          (species) => inTier(species) && (status === 'all' || (status === 'caught') === Boolean(book[species.id])),
+        ).map((species) => ({ species, variant: null, key: species.id }));
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const current = Math.min(page, pages - 1);
   const tiles = shown.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE);
   // Lọc ra trang trống thì vẫn giữ ô chi tiết (con đang chọn), để khung không co lại.
-  const fallback = FISH.find((species) => species.id === selected.split(":")[0]) ?? FISH[0]!;
-  const picked: Tile = tiles.find((tile) => tile.key === selected) ?? tiles[0] ?? { species: fallback, variant: null, key: fallback.id };
+  const fallback = FISH.find((species) => species.id === selected.split(':')[0]) ?? FISH[0]!;
+  const picked: Tile = tiles.find((tile) => tile.key === selected) ??
+    tiles[0] ?? { species: fallback, variant: null, key: fallback.id };
   const filter = (next: () => void) => {
     next();
     setPage(0);
@@ -147,15 +150,15 @@ export function FishBook() {
         />
         <DetailMeasure book={book} onHeight={setDetailHeight} />
         <div className="segments fishbook__filter" role="group" aria-label={m.fish.book.filterTier}>
-          {(["all", ...FISH_GRADES] as TierFilter[]).map((t) => (
+          {(['all', ...FISH_GRADES] as TierFilter[]).map((t) => (
             <button
               key={t}
               type="button"
-              className={`segment${t !== "all" ? ` segment--tier-${t}` : ""}${tier === t ? " segment--active" : ""}`}
+              className={`segment${t !== 'all' ? ` segment--tier-${t}` : ''}${tier === t ? ' segment--active' : ''}`}
               aria-pressed={tier === t}
               onClick={() => filter(() => setTier(t))}
             >
-              {t === "all" ? m.fish.book.all : m.fish.tiers[t]}
+              {t === 'all' ? m.fish.book.all : m.fish.tiers[t]}
             </button>
           ))}
         </div>
@@ -164,7 +167,7 @@ export function FishBook() {
             <button
               key={s}
               type="button"
-              className={`segment${status === s ? " segment--active" : ""}`}
+              className={`segment${status === s ? ' segment--active' : ''}`}
               aria-pressed={status === s}
               onClick={() => filter(() => setStatus(s))}
             >
@@ -176,9 +179,11 @@ export function FishBook() {
           Có nhiều trang thì lưới luôn cao bằng một trang đầy và chừa chỗ cho thanh trang: sang trang cuối ít con thì
           thanh trang không nhảy. Chỉ một trang thì lưới vừa đủ số ô, không để lại khoảng trống dưới cùng.
         */}
-        <ul className={pages > 1 ? "fishbook fishbook--paged" : "fishbook"} ref={grid}>
+        <ul className={pages > 1 ? 'fishbook fishbook--paged' : 'fishbook'} ref={grid}>
           {tiles.length === 0 && (
-            <li className="fishbook__none hint">{status === "variants" ? m.fish.book.noVariants : m.fish.book.noMatch}</li>
+            <li className="fishbook__none hint">
+              {status === 'variants' ? m.fish.book.noVariants : m.fish.book.noMatch}
+            </li>
           )}
           {tiles.map((tile) => (
             <FishTile
@@ -222,15 +227,15 @@ function FishTile({
   const name = entry ? nameOf(m, species.id) : `${m.fish.book.unknown} · ${m.fish.tiers[gradeOf(species)]}`;
   const label = variant ? `${name} · ${m.fish.variants[variant]}` : name;
   const className = [
-    "fish-tile",
+    'fish-tile',
     `fish-tile--${gradeOf(species)}`,
     variant ? `fish-tile--variant variant-frame variant-frame--${variant}` : `rarity rarity--${rarityOf(species)}`,
-    !entry && "fish-tile--unknown",
-    active && "fish-tile--active",
+    !entry && 'fish-tile--unknown',
+    active && 'fish-tile--active',
   ].filter(Boolean);
   return (
     <li>
-      <button type="button" className={className.join(" ")} aria-pressed={active} title={label} onClick={onPick}>
+      <button type="button" className={className.join(' ')} aria-pressed={active} title={label} onClick={onPick}>
         <FishSprite species={species} variant={variant} shadow={!entry} cell={1} />
         {variant ? (
           <span className="fish-tile__variant">{m.fish.variants[variant]}</span>
@@ -269,13 +274,13 @@ function FishDetail({
   const lang = useLang();
   // Biến thể đang xem (bấm chip màu); `null` là màu thường.
   const [variant, setVariant] = useState<FishVariant | null>(initial);
-  const junk = species.tier === "junk";
+  const junk = species.tier === 'junk';
   const variants = entry ? FISH_VARIANTS.filter((key) => entry.variants.includes(key)) : [];
   const ponds = species.only?.pond ?? [];
   const spells = needsOf(species);
   return (
     <div
-      className={`fish-detail fish-detail--${gradeOf(species)}${entry ? "" : " fish-detail--unknown"}`}
+      className={`fish-detail fish-detail--${gradeOf(species)}${entry ? '' : ' fish-detail--unknown'}`}
       style={minHeight > 0 ? { minHeight } : undefined}
     >
       <span className="fish-detail__art">
@@ -291,7 +296,7 @@ function FishDetail({
               {species.size && ` · ${fill(m.fish.book.sizeRange, { min: species.size[0], max: species.size[1] })}`}
             </span>
             {entry.best !== null && (
-              <span className={entry.record ? "fish-detail__stat fish-detail__best--record" : "fish-detail__stat"}>
+              <span className={entry.record ? 'fish-detail__stat fish-detail__best--record' : 'fish-detail__stat'}>
                 {entry.record && <CrownIcon title={m.fish.book.record} />}
                 {fill(m.fish.book.best, { size: Math.floor(entry.best) })}
               </span>
@@ -312,7 +317,7 @@ function FishDetail({
                 <button
                   key={key}
                   type="button"
-                  className={`variant variant--${key}${variant === key ? " variant--active" : ""}`}
+                  className={`variant variant--${key}${variant === key ? ' variant--active' : ''}`}
                   aria-pressed={variant === key}
                   onClick={() => setVariant(variant === key ? null : key)}
                 >
@@ -335,7 +340,7 @@ function FishDetail({
             <span className="fish-detail__spells">
               <small>{m.fish.book.onlyDuring}</small>
               {spells.map((key) => (
-                <span key={key} className={`pond-chip ${tone("pond-chip", key)}`}>
+                <span key={key} className={`pond-chip ${tone('pond-chip', key)}`}>
                   {m.fish.pondWeather[key]}
                 </span>
               ))}
@@ -351,7 +356,13 @@ function FishDetail({
  * Đo khung chi tiết của mọi loài (theo sổ và ngôn ngữ đang dùng) bằng bản ẩn cùng bề rộng, báo chiều cao lớn nhất.
  * Đo lại khi sổ, ngôn ngữ hay bề rộng cửa sổ đổi; bấm lọc, đổi trang thì không render lại (`memo`).
  */
-const DetailMeasure = memo(function DetailMeasure({ book, onHeight }: { book: Book; onHeight: (height: number) => void }) {
+const DetailMeasure = memo(function DetailMeasure({
+  book,
+  onHeight,
+}: {
+  book: Book;
+  onHeight: (height: number) => void;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const lang = useLang();
   useLayoutEffect(() => {
@@ -393,7 +404,7 @@ const DetailMeasure = memo(function DetailMeasure({ book, onHeight }: { book: Bo
   );
   // Đặt thẳng trong `.page`, không nằm trong tab: tab đang ẩn (dựng sẵn, xem `Panels`) vẫn đo được, và hiện tab ra
   // thì trình duyệt không phải dàn trang lại 280 khung đo.
-  const page = document.querySelector<HTMLElement>(".page");
+  const page = document.querySelector<HTMLElement>('.page');
   return page ? createPortal(measurer, page) : measurer;
 });
 
@@ -418,7 +429,7 @@ function PondSchedule() {
           setSchedule(next);
           setNow(Date.now());
         })
-        .catch((e: unknown) => console.warn("Không đọc được lịch đột biến:", errorMessage(e)));
+        .catch((e: unknown) => console.warn('Không đọc được lịch đột biến:', errorMessage(e)));
     void load();
     const timer = window.setInterval(load, SCHEDULE_MS);
     // Bật, tắt xem thử đột biến thì đọc lại ngay.
@@ -439,16 +450,17 @@ function PondSchedule() {
   const magicAhead = spells.filter((s) => s.start > now && !ahead.some((a) => a.start === s.start)).slice(0, UPCOMING);
   const magicSoon = ahead.some((s) => (MUTATIONS as string[]).includes(s.weather));
   const time = (ms: number) =>
-    new Date(ms).toLocaleTimeString(lang === "vi" ? "vi-VN" : "en-GB", { hour: "2-digit", minute: "2-digit" });
-  const minutesLeft = (end: number) => fill(m.fish.book.left, { minutes: Math.max(1, Math.ceil((end - now) / 60_000)) });
+    new Date(ms).toLocaleTimeString(lang === 'vi' ? 'vi-VN' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+  const minutesLeft = (end: number) =>
+    fill(m.fish.book.left, { minutes: Math.max(1, Math.ceil((end - now) / 60_000)) });
   const chip = (w: PondWeather, start: number, end: number) => (
-    <li key={start} className={`pond-chip ${tone("pond-chip", w)}`}>
+    <li key={start} className={`pond-chip ${tone('pond-chip', w)}`}>
       {fill(m.fish.book.spell, { name: m.fish.pondWeather[w], from: time(start), to: time(end) })}
     </li>
   );
 
   return (
-    <section className={`pond-now${current ? ` ${tone("pond-now", current.weather)}` : ""}`}>
+    <section className={`pond-now${current ? ` ${tone('pond-now', current.weather)}` : ''}`}>
       {current && (
         <div className="pond-now__head">
           <span className="pond-now__label">{m.fish.book.now}</span>
@@ -476,38 +488,6 @@ function PondSchedule() {
   );
 }
 
-/**
- * Danh sách luôn cao bằng một trang đầy (thanh trang không nhảy), nên sang trang ít con hay lọc ra ít con thì chỗ
- * đang xem chỉ còn khoảng trống. `key` đổi mà đầu danh sách đã cuộn khuất phía trên thì cuộn lên tới đầu danh sách.
- */
-export function useRevealTop<T extends HTMLElement>(key: string | number) {
-  const ref = useRef<T>(null);
-  const last = useRef(key);
-  useEffect(() => {
-    if (last.current === key) {
-      return;
-    }
-    last.current = key;
-    const list = ref.current;
-    let scroller = list?.parentElement ?? null;
-    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) {
-      scroller = scroller.parentElement;
-    }
-    if (!list || !scroller) {
-      return;
-    }
-    const above = list.getBoundingClientRect().top - scroller.getBoundingClientRect().top - REVEAL_MARGIN;
-    if (above < 0) {
-      const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-      scroller.scrollBy({ top: above, behavior: smooth ? "smooth" : "auto" });
-    }
-  }, [key]);
-  return ref;
-}
-
-/** Chừa chút khoảng phía trên đầu danh sách khi cuộn lên (px). */
-const REVEAL_MARGIN = 12;
-
 export function Pager({ page, pages, onChange }: { page: number; pages: number; onChange: (page: number) => void }) {
   const m = useMessages();
   return (
@@ -525,9 +505,9 @@ export function Pager({ page, pages, onChange }: { page: number; pages: number; 
         <button
           key={i}
           type="button"
-          className={i === page ? "pager__dot pager__dot--active" : "pager__dot"}
+          className={i === page ? 'pager__dot pager__dot--active' : 'pager__dot'}
           aria-label={fill(m.picker.page, { n: i + 1 })}
-          aria-current={i === page ? "page" : undefined}
+          aria-current={i === page ? 'page' : undefined}
           onClick={() => onChange(i)}
         />
       ))}
@@ -546,12 +526,12 @@ export function Pager({ page, pages, onChange }: { page: number; pages: number; 
 
 /** "2026-12-06" thành "06/12/2026" (vi) hay "6 Dec 2026" (en); chuỗi lạ thì giữ nguyên. */
 function formatDay(day: string, lang: Lang): string {
-  const [y, mo, d] = day.split("-").map(Number);
+  const [y, mo, d] = day.split('-').map(Number);
   if (!y || !mo || !d) return day;
   const date = new Date(y, mo - 1, d);
-  return lang === "vi"
-    ? date.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })
-    : date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return lang === 'vi'
+    ? date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })
+    : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /**
@@ -577,14 +557,14 @@ export function FishSprite({
   const zoom = rows === species.rows ? cell * 2 : cell;
 
   useEffect(() => {
-    const ctx = canvas.current?.getContext("2d");
+    const ctx = canvas.current?.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0, 0, width, height);
     const palette = variantPalette(species, variant);
     rows.forEach((row, y) => {
       for (let x = 0; x < row.length; x++) {
         const pixel = row[x]!;
-        if (pixel === ".") continue;
+        if (pixel === '.') continue;
         const color = shadow ? SHADOW : palette[pixel];
         if (!color) continue;
         ctx.fillStyle = color;
@@ -596,7 +576,7 @@ export function FishSprite({
   return (
     <canvas
       ref={canvas}
-      className={variant && !shadow ? `fish-sprite fish-sprite--${variant}` : "fish-sprite"}
+      className={variant && !shadow ? `fish-sprite fish-sprite--${variant}` : 'fish-sprite'}
       width={width}
       height={height}
       style={{ width: width * zoom, height: height * zoom }}
@@ -615,7 +595,7 @@ function HookIcon() {
 }
 
 /** Vương miện: con to nhất là cỡ khủng. */
-function CrownIcon({ title, className = "" }: { title: string; className?: string }) {
+function CrownIcon({ title, className = '' }: { title: string; className?: string }) {
   return (
     <svg className={`icon--crown ${className}`} viewBox="0 0 16 12" role="img" aria-label={title}>
       <title>{title}</title>

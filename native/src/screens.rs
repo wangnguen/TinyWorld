@@ -3,9 +3,7 @@
 use tinyworld_backend::geometry::{Display, PhysicalRect};
 use windows::core::BOOL;
 use windows::Win32::Foundation::{LPARAM, RECT};
-use windows::Win32::Graphics::Gdi::{
-    EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW,
-};
+use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW};
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::MONITORINFOF_PRIMARY;
 
@@ -32,7 +30,9 @@ pub fn displays() -> Vec<Display> {
         let (mut dpi_x, mut dpi_y) = (96u32, 96u32);
         // SAFETY: chỉ đọc DPI của màn hình đang liệt kê.
         let _ = unsafe { GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi_x, &mut dpi_y) };
-        let name = String::from_utf16_lossy(&info.szDevice).trim_end_matches('\0').to_owned();
+        let name = String::from_utf16_lossy(&info.szDevice)
+            .trim_end_matches('\0')
+            .to_owned();
         let display = Display {
             name,
             monitor: physical(info.monitorInfo.rcMonitor),

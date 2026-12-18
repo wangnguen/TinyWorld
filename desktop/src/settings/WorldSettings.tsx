@@ -1,17 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from 'react';
+
 import {
+  errorMessage,
+  fill,
+  isAppError,
   MAX_OCCASIONS,
-  MUTATIONS,
   MUTATION_PREVIEW_SECONDS,
+  MUTATIONS,
   OCCASION_DAYS_MAX,
   OCCASION_MESSAGE_MAX,
   OCCASION_NAME_MAX,
   PREVIEW_COLD,
   PREVIEW_HOT,
   PREVIEW_SECONDS,
-  errorMessage,
-  fill,
-  isAppError,
   type City,
   type CityResult,
   type Messages,
@@ -24,18 +25,19 @@ import {
   type WeatherFailure,
   type WeatherPreview,
   type WeatherReport,
-} from "@tinyworld/core";
-import { REPORT_MAX_AGE, activeOccasions, daySky, occasionText, skyOf, toLunar, wallClock } from "@tinyworld/sim";
-import { api } from "../api";
-import { useLang, useMessages } from "../i18n";
-import { skyIconSvg } from "../skyIcons";
-import { CalendarIcon, PinIcon, PlayIcon, SparkIcon } from "./icons";
-import { Toggle } from "./Toggle";
+} from '@tinyworld/core';
+import { activeOccasions, daySky, occasionText, REPORT_MAX_AGE, skyOf, toLunar, wallClock } from '@tinyworld/sim';
 
-/** Gõ xong chừng này ms mới tìm, để không gọi Open-Meteo mỗi lần gõ một chữ. */
+import { api } from '../api';
+import { useLang, useMessages } from '../i18n';
+import { skyIconSvg } from '../skyIcons';
+import { CalendarIcon, PinIcon, PlayIcon, SparkIcon } from './icons';
+import { Toggle } from './Toggle';
+
+/** Wait for a pause in typing before searching. */
 const SEARCH_DELAY_MS = 450;
 const SEARCH_MIN = 2;
-/** Giờ ở thành phố đã chọn cập nhật mỗi chừng này ms. */
+/** Refresh the selected city clock on this interval. */
 const CLOCK_MS = 15_000;
 
 interface Props {
@@ -43,7 +45,7 @@ interface Props {
   onChange: (patch: Partial<Settings>) => void;
 }
 
-/** Tab "Thế giới": thành phố (thời tiết thật, giờ ở đó), bật tắt hiệu ứng, lịch sự kiện. */
+/** World settings for location, weather and events. */
 export function WorldSettings({ settings, onChange }: Props) {
   const m = useMessages();
   return (
@@ -98,9 +100,7 @@ export function WorldSettings({ settings, onChange }: Props) {
             checked={settings.musicCorner}
             onChange={(musicCorner) => onChange({ musicCorner })}
           />
-          {settings.musicCorner && (
-            <MusicEffects settings={settings} onChange={onChange} />
-          )}
+          {settings.musicCorner && <MusicEffects settings={settings} onChange={onChange} />}
         </div>
       </section>
       <EffectPreviews />
@@ -115,15 +115,15 @@ export function WorldSettings({ settings, onChange }: Props) {
 }
 
 const MUSIC_EFFECTS = {
-  notes: "M9 17V5l11-2v12M9 9l11-2M9 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M20 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
-  bars: "M3 17V9m6 11V4m6 13V7m6 8v-4",
-  lights: "M12 2v4M4 13a8 8 0 1 0 16 0 8 8 0 1 0-16 0M4 13h16M12 5q-7 8 0 16 7-8 0-16",
-  waves: "M8 8q-4 4 0 8m8-8q4 4 0 8M5 4q-8 8 0 16M19 4q8 8 0 16M12 11v2",
-  hearts: "M12 21 3 12C-2 4 8 1 12 7c4-6 14-3 9 5Z",
-  stars: "m12 2 3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z",
+  notes: 'M9 17V5l11-2v12M9 9l11-2M9 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M20 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  bars: 'M3 17V9m6 11V4m6 13V7m6 8v-4',
+  lights: 'M12 2v4M4 13a8 8 0 1 0 16 0 8 8 0 1 0-16 0M4 13h16M12 5q-7 8 0 16 7-8 0-16',
+  waves: 'M8 8q-4 4 0 8m8-8q4 4 0 8M5 4q-8 8 0 16M19 4q8 8 0 16M12 11v2',
+  hearts: 'M12 21 3 12C-2 4 8 1 12 7c4-6 14-3 9 5Z',
+  stars: 'm12 2 3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z',
 };
 const EFFECT_KEYS = Object.keys(MUSIC_EFFECTS) as (keyof typeof MUSIC_EFFECTS)[];
-const FLIGHT_SPEEDS = ["0.5", "1", "1.5", "2"] as const;
+const FLIGHT_SPEEDS = ['0.5', '1', '1.5', '2'] as const;
 
 function MusicEffects({ settings, onChange }: Props) {
   const world = useMessages().world;
@@ -140,7 +140,7 @@ function MusicEffects({ settings, onChange }: Props) {
             <button
               key={side}
               type="button"
-              className={settings.musicSide === side ? "segment segment--active" : "segment"}
+              className={settings.musicSide === side ? 'segment segment--active' : 'segment'}
               aria-pressed={settings.musicSide === side}
               onClick={() => onChange({ musicSide: side })}
             >
@@ -157,10 +157,12 @@ function MusicEffects({ settings, onChange }: Props) {
               key={key}
               type="button"
               aria-pressed={effects[key]}
-              className={`segment segment--icon${effects[key] ? " segment--active" : ""}`}
+              className={`segment segment--icon${effects[key] ? ' segment--active' : ''}`}
               onClick={() => update({ [key]: !effects[key] })}
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={MUSIC_EFFECTS[key]} /></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d={MUSIC_EFFECTS[key]} />
+              </svg>
               {labels[key]}
             </button>
           ))}
@@ -168,7 +170,9 @@ function MusicEffects({ settings, onChange }: Props) {
             type="button"
             className="segment"
             disabled={!enabled}
-            onClick={() => update({ notes: false, bars: false, lights: false, waves: false, hearts: false, stars: false })}
+            onClick={() =>
+              update({ notes: false, bars: false, lights: false, waves: false, hearts: false, stars: false })
+            }
           >
             {labels.off}
           </button>
@@ -178,12 +182,12 @@ function MusicEffects({ settings, onChange }: Props) {
         <div className="preview-row">
           <span className="preview-row__label">{labels.intensity}</span>
           <div className="segments" role="group" aria-label={labels.intensity}>
-            {(["low", "medium", "high"] as const).map((intensity) => (
+            {(['low', 'medium', 'high'] as const).map((intensity) => (
               <button
                 key={intensity}
                 type="button"
                 aria-pressed={effects.intensity === intensity}
-                className={effects.intensity === intensity ? "segment segment--active" : "segment"}
+                className={effects.intensity === intensity ? 'segment segment--active' : 'segment'}
                 onClick={() => update({ intensity })}
               >
                 {labels[intensity]}
@@ -201,7 +205,7 @@ function MusicEffects({ settings, onChange }: Props) {
               type="button"
               title={labels.speedHint}
               aria-pressed={effects.speed === speed}
-              className={effects.speed === speed ? "segment segment--active" : "segment"}
+              className={effects.speed === speed ? 'segment segment--active' : 'segment'}
               onClick={() => update({ speed })}
             >
               {speed}×
@@ -213,11 +217,11 @@ function MusicEffects({ settings, onChange }: Props) {
   );
 }
 
-const MUSIC_SIDES: MusicSide[] = ["auto", "left", "right"];
-const PREVIEW_SKIES: Sky[] = ["sunny", "clear", "cloudy", "rain", "storm", "snow", "fog", "petals"];
-const PREVIEW_TEMPERATURES: { temperature: number; warmth: "hot" | "cold" }[] = [
-  { temperature: PREVIEW_HOT, warmth: "hot" },
-  { temperature: PREVIEW_COLD, warmth: "cold" },
+const MUSIC_SIDES: MusicSide[] = ['auto', 'left', 'right'];
+const PREVIEW_SKIES: Sky[] = ['sunny', 'clear', 'cloudy', 'rain', 'storm', 'snow', 'fog', 'petals'];
+const PREVIEW_TEMPERATURES: { temperature: number; warmth: 'hot' | 'cold' }[] = [
+  { temperature: PREVIEW_HOT, warmth: 'hot' },
+  { temperature: PREVIEW_COLD, warmth: 'cold' },
 ];
 const NO_PREVIEW: PreviewState = {
   sky: null,
@@ -227,19 +231,15 @@ const NO_PREVIEW: PreviewState = {
   mutation: null,
   mutationUntil: null,
 };
-/** Đếm ngược xem thử mỗi chừng này ms. */
+/** Refresh the preview countdown periodically. */
 const COUNTDOWN_MS = 500;
 
-/** Hình thời tiết nhỏ trên nút (bộ icon chung với nhãn nhiệt độ cạnh pet; chuỗi SVG cố định). */
+/** Small weather icon. */
 function SkyIcon({ sky }: { sky: Sky }) {
   return <span className="sky-icon" dangerouslySetInnerHTML={{ __html: skyIconSvg(sky) }} />;
 }
 
-/**
- * Mục "Xem thử": bấm là pet gặp ngay thời tiết, nhiệt độ đó trong `PREVIEW_SECONDS` giây (một kiểu thời tiết và
- * một mức nhiệt cùng lúc), bấm lại để tắt; con ma bay qua một lượt. Nút đang bật sáng lên, kèm đếm ngược, theo
- * đúng thứ overlay đang vẽ (overlay báo lại qua Rust, mở lại Cài đặt vẫn đúng).
- */
+/** Preview a temporary weather effect. */
 function EffectPreviews() {
   const m = useMessages();
   const [state, setState] = useState<PreviewState>(NO_PREVIEW);
@@ -259,7 +259,7 @@ function EffectPreviews() {
         setState(next);
         setNow(Date.now());
       })
-      .catch((e: unknown) => console.warn("Không đọc được trạng thái xem thử:", errorMessage(e)));
+      .catch((e: unknown) => console.warn('Không đọc được trạng thái xem thử:', errorMessage(e)));
     return () => {
       alive = false;
       unlisten.then((stop) => stop()).catch(() => {});
@@ -295,7 +295,8 @@ function EffectPreviews() {
     setProblem(null);
     api.previewGhost().catch((e: unknown) => setProblem(errorMessage(e)));
   };
-  const temperatureLabel = (t: number, warmth?: "hot" | "cold") => (warmth ? fill(m.world[warmth], { temperature: t }) : `${t}°C`);
+  const temperatureLabel = (t: number, warmth?: 'hot' | 'cold') =>
+    warmth ? fill(m.world[warmth], { temperature: t }) : `${t}°C`;
 
   const names = [
     sky === null ? undefined : m.world.skies[sky],
@@ -304,7 +305,7 @@ function EffectPreviews() {
       : temperatureLabel(temperature, PREVIEW_TEMPERATURES.find((p) => p.temperature === temperature)?.warmth),
   ].filter((name) => name !== undefined);
   let status = m.world.previewNone;
-  if (active) status = fill(m.world.previewing, { names: names.join(" · "), seconds: left });
+  if (active) status = fill(m.world.previewing, { names: names.join(' · '), seconds: left });
   else if (mutation) status = fill(m.world.previewing, { names: m.fish.mutations[mutation], seconds: pondLeft });
   else if (state.ghost) status = m.world.ghostFlying;
 
@@ -322,7 +323,7 @@ function EffectPreviews() {
             <button
               key={p}
               type="button"
-              className={`segment segment--icon${sky === p ? " segment--active" : ""}`}
+              className={`segment segment--icon${sky === p ? ' segment--active' : ''}`}
               aria-pressed={sky === p}
               onClick={() => send({ sky: sky === p ? null : p, temperature })}
             >
@@ -339,7 +340,7 @@ function EffectPreviews() {
             <button
               key={p.temperature}
               type="button"
-              className={`segment segment--${p.warmth}${temperature === p.temperature ? " segment--active" : ""}`}
+              className={`segment segment--${p.warmth}${temperature === p.temperature ? ' segment--active' : ''}`}
               aria-pressed={temperature === p.temperature}
               onClick={() => send({ sky, temperature: temperature === p.temperature ? null : p.temperature })}
             >
@@ -353,7 +354,7 @@ function EffectPreviews() {
         <div className="segments" role="group" aria-label={m.world.previewEvent}>
           <button
             type="button"
-            className={`segment${state.ghost ? " segment--active" : ""}`}
+            className={`segment${state.ghost ? ' segment--active' : ''}`}
             aria-pressed={state.ghost}
             disabled={state.ghost}
             onClick={flyGhost}
@@ -369,7 +370,7 @@ function EffectPreviews() {
             <button
               key={p}
               type="button"
-              className={`segment${mutation === p ? " segment--active" : ""}`}
+              className={`segment${mutation === p ? ' segment--active' : ''}`}
               aria-pressed={mutation === p}
               title={fill(m.world.previewPondHint, { minutes: MUTATION_PREVIEW_SECONDS / 60 })}
               onClick={() => sendMutation(mutation === p ? null : p)}
@@ -379,22 +380,14 @@ function EffectPreviews() {
           ))}
         </div>
       </div>
-      <div className={`preview-status${active || mutation || state.ghost ? " preview-status--on" : ""}`} role="status">
+      <div className={`preview-status${active || mutation || state.ghost ? ' preview-status--on' : ''}`} role="status">
         <span className="preview-status__text">{status}</span>
-        <button
-          type="button"
-          className="button button--quiet"
-          disabled={!active && !mutation}
-          onClick={stop}
-        >
+        <button type="button" className="button button--quiet" disabled={!active && !mutation} onClick={stop}>
           {m.world.stop}
         </button>
         {active && <span className="preview-status__bar" style={{ width: `${(left / PREVIEW_SECONDS) * 100}%` }} />}
         {!active && mutation && (
-          <span
-            className="preview-status__bar"
-            style={{ width: `${(pondLeft / MUTATION_PREVIEW_SECONDS) * 100}%` }}
-          />
+          <span className="preview-status__bar" style={{ width: `${(pondLeft / MUTATION_PREVIEW_SECONDS) * 100}%` }} />
         )}
       </div>
       {problem && <p className="hint hint--error">{problem}</p>}
@@ -402,60 +395,62 @@ function EffectPreviews() {
   );
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
+const pad = (n: number) => String(n).padStart(2, '0');
 
-/** Kết quả thời tiết còn dùng được của đúng thành phố `city`. */
+/** How long cached weather remains usable. */
 function freshReport(report: WeatherReport | null, city: City): WeatherReport | null {
   if (!report) return null;
-  if (Math.abs(report.latitude - city.latitude) > 1e-6 || Math.abs(report.longitude - city.longitude) > 1e-6) return null;
+  if (Math.abs(report.latitude - city.latitude) > 1e-6 || Math.abs(report.longitude - city.longitude) > 1e-6)
+    return null;
   return Date.now() / 1000 - report.fetchedAt < REPORT_MAX_AGE ? report : null;
 }
 
-/**
- * Mục "Thành phố": tìm theo tên (Open-Meteo), chọn một kết quả thì pet theo thời tiết thật và giờ ở đó. Chưa
- * chọn thì thời tiết giả lập theo mùa, giờ theo máy, không gọi mạng.
- */
+/** Search for a city and follow its weather. */
 function CityField({ city, onChange }: { city: City | null; onChange: (city: City | null) => void }) {
   const m = useMessages();
   const lang = useLang();
-  const [query, setQuery] = useState("");
+  const [query, updateQuery] = useState('');
   const [results, setResults] = useState<CityResult[]>([]);
-  /** Câu báo dưới ô tìm: đang tìm, không thấy, mất mạng, hay lỗi Rust trả về (đã theo ngôn ngữ). */
-  const [status, setStatus] = useState<"searching" | "none" | "offline" | { error: string } | null>(null);
+  /** Search progress, empty results, connectivity or localized backend errors. */
+  const [status, setStatus] = useState<'searching' | 'none' | 'offline' | { error: string } | null>(null);
   const [report, setReport] = useState<WeatherReport | null>(null);
   const [failure, setFailure] = useState<WeatherFailure | null>(null);
   const [now, setNow] = useState(() => new Date());
-  /** Lần tìm gần nhất; kết quả của lần tìm cũ về sau thì bỏ. */
+  /** Reject results from superseded requests. */
   const search = useRef(0);
+  function setQuery(value: string) {
+    updateQuery(value);
+    if (value.trim().length < SEARCH_MIN) {
+      search.current++;
+      setResults([]);
+      setStatus(null);
+    }
+  }
 
-  // Đổi ngôn ngữ thì tìm lại: tên thành phố trong kết quả theo ngôn ngữ đang dùng.
+  // Repeat the search when localized city names change.
   useEffect(() => {
     const text = query.trim();
     const id = ++search.current;
-    if (text.length < SEARCH_MIN) {
-      setResults([]);
-      setStatus(null);
-      return;
-    }
+    if (text.length < SEARCH_MIN) return;
     const timer = window.setTimeout(() => {
-      setStatus("searching");
+      setStatus('searching');
       api
         .searchCity(text)
         .then((found) => {
           if (id !== search.current) return;
           setResults(found);
-          setStatus(found.length ? null : "none");
+          setStatus(found.length ? null : 'none');
         })
         .catch((e: unknown) => {
           if (id !== search.current) return;
           setResults([]);
-          setStatus(isAppError(e) && e.code === "OFFLINE" ? "offline" : { error: errorMessage(e) });
+          setStatus(isAppError(e) && e.code === 'OFFLINE' ? 'offline' : { error: errorMessage(e) });
         });
     }, SEARCH_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [query, lang]);
 
-  // Thời tiết hiện tại: lấy cái đã có, rồi nghe Rust báo mỗi lần lấy được thời tiết mới hoặc bị lỗi.
+  // Subscribe to weather reports and errors and load the latest known report.
   useEffect(() => {
     let alive = true;
     const unlisten = [
@@ -468,7 +463,7 @@ function CityField({ city, onChange }: { city: City | null; onChange: (city: Cit
     api
       .getWeather()
       .then((next) => alive && setReport(next))
-      .catch((e: unknown) => console.warn("Không lấy được thời tiết:", errorMessage(e)));
+      .catch((e: unknown) => console.warn('Không lấy được thời tiết:', errorMessage(e)));
     return () => {
       alive = false;
       for (const promise of unlisten) promise.then((stop) => stop()).catch(() => {});
@@ -482,7 +477,7 @@ function CityField({ city, onChange }: { city: City | null; onChange: (city: Cit
 
   const choose = (result: CityResult) => {
     setFailure(null);
-    setQuery("");
+    setQuery('');
     onChange({
       name: result.label,
       latitude: result.latitude,
@@ -499,9 +494,9 @@ function CityField({ city, onChange }: { city: City | null; onChange: (city: Cit
   } else if (failure) weatherText = failure.offline ? m.pet.noNetwork : m.pet.noWeather;
 
   let statusText: string | null = null;
-  if (status === "searching") statusText = m.world.searching;
-  else if (status === "none") statusText = m.world.noCity;
-  else if (status === "offline") statusText = m.pet.noNetwork;
+  if (status === 'searching') statusText = m.world.searching;
+  else if (status === 'none') statusText = m.world.noCity;
+  else if (status === 'offline') statusText = m.pet.noNetwork;
   else if (status) statusText = status.error;
 
   return (
@@ -548,13 +543,15 @@ function CityField({ city, onChange }: { city: City | null; onChange: (city: Cit
       {/* Giấy phép CC BY 4.0 của Open-Meteo: chỗ nào hiện dữ liệu của họ thì ghi nguồn kèm link. */}
       {(city || results.length > 0) && (
         <p className="hint hint--small">
-          {m.world.source}{" "}
+          {m.world.source}{' '}
           <a
             className="link"
             href="https://open-meteo.com/"
             onClick={(event) => {
               event.preventDefault();
-              api.openLink("https://open-meteo.com/").catch((e: unknown) => console.warn("Không mở được link:", errorMessage(e)));
+              api
+                .openLink('https://open-meteo.com/')
+                .catch((e: unknown) => console.warn('Không mở được link:', errorMessage(e)));
             }}
           >
             Open-Meteo.com
@@ -565,21 +562,21 @@ function CityField({ city, onChange }: { city: City | null; onChange: (city: Cit
   );
 }
 
-/** Dịp mới: hôm nay, dương lịch, một ngày. */
+/** Default new events to today in the solar calendar. */
 function blankOccasion(): Occasion {
   const today = new Date();
   return {
-    name: "",
+    name: '',
     day: today.getDate(),
     month: today.getMonth() + 1,
     lunar: false,
     days: 1,
-    message: "",
+    message: '',
     enabled: true,
   };
 }
 
-/** Ngày lớn nhất của tháng `month` (âm lịch tối đa 30 ngày, 29/2 dương lịch vẫn chọn được), khớp settings.rs. */
+/** Last valid day of the chosen month. */
 function maxDay(month: number, lunar: boolean): number {
   if (lunar) return 30;
   if (month === 2) return 29;
@@ -590,14 +587,10 @@ function describe(occasion: Occasion, m: Messages): string {
   const date = { day: occasion.day, month: occasion.month, shortMonth: m.calendar.shortMonths[occasion.month - 1] };
   const parts = [fill(occasion.lunar ? m.world.lunarDate : m.world.solarDate, date)];
   if (occasion.days > 1) parts.push(fill(m.world.days, { n: occasion.days }));
-  return parts.join(" · ");
+  return parts.join(' · ');
 }
 
-/**
- * Mục "Lịch sự kiện": các dịp lặp lại mỗi năm (dương hoặc âm lịch). Bật tắt từng dịp, sửa, xoá, thêm dịp
- * mới (sinh nhật, ngày kỷ niệm...). Đúng dịp thì một con nói câu của dịp đó mỗi ngày một lần. Dịp có sẵn chưa
- * sửa thì tên và câu nói theo ngôn ngữ đang dùng.
- */
+/** Manage calendar events. */
 function OccasionList({
   occasions,
   timezone,
@@ -605,7 +598,7 @@ function OccasionList({
   onChange,
 }: {
   occasions: Occasion[];
-  /** Múi giờ của thành phố đã chọn: "hôm nay" theo giờ ở đó, như overlay. */
+  /** Use the selected city time zone. */
   timezone: string | null;
   disabled: boolean;
   onChange: (occasions: Occasion[]) => void;
@@ -621,9 +614,9 @@ function OccasionList({
     shortMonth: m.calendar.shortMonths[today.getMonth()],
     lunarDay: lunar.day,
     lunarMonth: lunar.month,
-    leap: lunar.leap ? m.world.leap : "",
+    leap: lunar.leap ? m.world.leap : '',
   });
-  /** Dịp đang sửa: chỉ số trong danh sách, `-1` là đang thêm dịp mới, `null` là không sửa gì. */
+  /** Index of the event being edited. */
   const [editing, setEditing] = useState<number | null>(null);
   const save = (index: number, occasion: Occasion) => {
     onChange(index < 0 ? [...occasions, occasion] : occasions.map((o, i) => (i === index ? occasion : o)));
@@ -638,7 +631,7 @@ function OccasionList({
   const nameOf = (occasion: Occasion) => occasionText(occasion, lang).name;
 
   return (
-    <section className={disabled ? "field field--off" : "field"}>
+    <section className={disabled ? 'field field--off' : 'field'}>
       <div className="field__head">
         <h2 className="field__label">
           <CalendarIcon />
@@ -658,7 +651,7 @@ function OccasionList({
       )}
       <p className="hint">
         {active.length
-          ? fill(m.world.todayWith, { today: todayText, names: active.map(nameOf).join(", ") })
+          ? fill(m.world.todayWith, { today: todayText, names: active.map(nameOf).join(', ') })
           : fill(m.world.todayNone, { today: todayText })}
       </p>
       {occasions.length === 0 && editing !== -1 && <p className="hint">{m.world.empty}</p>}
@@ -705,10 +698,7 @@ function OccasionList({
   );
 }
 
-/**
- * Sửa một dịp. Dịp có sẵn hiện tên, câu nói theo ngôn ngữ đang dùng; lưu mà không đổi hai thứ đó thì vẫn là
- * dịp có sẵn (giữ bản tiếng Việt trong file), đổi rồi thì thành dịp riêng ghi đúng chữ người dùng nhập.
- */
+/** Edit an event while preserving built-in event constraints. */
 function OccasionEditor({
   initial,
   onSave,
@@ -735,7 +725,8 @@ function OccasionEditor({
     if (draft.month < 1 || draft.month > 12) return setProblem(m.world.badMonth);
     const last = maxDay(draft.month, draft.lunar);
     if (draft.day < 1 || draft.day > last) return setProblem(fill(m.world.badDay, { month: draft.month, last }));
-    if (draft.days < 1 || draft.days > OCCASION_DAYS_MAX) return setProblem(fill(m.world.badLength, { max: OCCASION_DAYS_MAX }));
+    if (draft.days < 1 || draft.days > OCCASION_DAYS_MAX)
+      return setProblem(fill(m.world.badLength, { max: OCCASION_DAYS_MAX }));
     const untouched = initial.preset !== undefined && name === shown.name && message === shown.message;
     onSave(
       untouched
@@ -792,7 +783,7 @@ function OccasionEditor({
                 type="button"
                 role="radio"
                 aria-checked={draft.lunar === lunar}
-                className={draft.lunar === lunar ? "segment segment--active" : "segment"}
+                className={draft.lunar === lunar ? 'segment segment--active' : 'segment'}
                 onClick={() => set({ lunar })}
               >
                 {lunar ? m.world.lunar : m.world.solar}

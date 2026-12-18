@@ -67,7 +67,9 @@ impl From<&Settings> for Config {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Reminder {
     /// Ngồi liền `minutes` phút.
-    Break { minutes: u64 },
+    Break {
+        minutes: u64,
+    },
     Water,
     Bedtime,
     SaveSpam,
@@ -571,7 +573,10 @@ mod tests {
         }
         assert_eq!(
             reminders,
-            vec![(50, Reminder::Break { minutes: 50 }), (100, Reminder::Break { minutes: 100 })]
+            vec![
+                (50, Reminder::Break { minutes: 50 }),
+                (100, Reminder::Break { minutes: 100 })
+            ]
         );
         // Vắng rồi quay lại: lại đủ 50 phút mới nhắc.
         t.tick(&input(120 * MIN, 600, true));
@@ -640,7 +645,10 @@ mod tests {
         assert_eq!(t.tick(&input(0, 22 * 60 + 59, true)).reminder, None);
         assert_eq!(t.tick(&input(MIN, 23 * 60, true)).reminder, Some(Reminder::Bedtime));
         assert_eq!(t.tick(&input(10 * MIN, 23 * 60 + 9, true)).reminder, None);
-        assert_eq!(t.tick(&input(31 * MIN, 23 * 60 + 30, true)).reminder, Some(Reminder::Bedtime));
+        assert_eq!(
+            t.tick(&input(31 * MIN, 23 * 60 + 30, true)).reminder,
+            Some(Reminder::Bedtime)
+        );
         // Qua nửa đêm vẫn là khuya, 5:00 thì thôi.
         assert!(is_late(2 * 60, 23 * 60));
         assert!(!is_late(5 * 60, 23 * 60));
@@ -669,11 +677,19 @@ mod tests {
     fn chi_giu_30_ngay_gan_nhat() {
         let mut t = Tracker::default();
         t.configure(config());
-        let dates: Vec<String> = (1..=35).map(|d| format!("2026-{:02}-{:02}", 8 + d / 31, d % 31 + 1)).collect();
+        let dates: Vec<String> = (1..=35)
+            .map(|d| format!("2026-{:02}-{:02}", 8 + d / 31, d % 31 + 1))
+            .collect();
         for (i, date) in dates.iter().enumerate() {
             let now = i as u64 * 2 * MIN;
-            t.tick(&Sample { date, ..input(now, 600, true) });
-            t.tick(&Sample { date, ..input(now + MIN, 600, true) });
+            t.tick(&Sample {
+                date,
+                ..input(now, 600, true)
+            });
+            t.tick(&Sample {
+                date,
+                ..input(now + MIN, 600, true)
+            });
         }
         assert_eq!(t.days().len(), KEEP_DAYS);
         assert!(!t.days().contains_key(&dates[0]));

@@ -1,4 +1,4 @@
-import { ANIMATION_NAMES, type AnimationName, type Point, type Rect } from "@tinyworld/core";
+import { ANIMATION_NAMES, type AnimationName, type Point, type Rect } from '@tinyworld/core';
 
 /** Độ đục tối thiểu (0–255) để một pixel được tính là có hình khi kiểm tra con trỏ. */
 const ALPHA_THRESHOLD = 32;
@@ -62,19 +62,14 @@ export interface SpriteSet {
   frameHeight: number;
   scale: number;
   pixelArt: boolean;
-  facing: "left" | "right";
+  facing: 'left' | 'right';
   anchor: Point;
   /** Hàng miệng ở frame đầu của `idle` (`mouthY` trong pet.json), không có thì đoán (`mouthOf`). */
   mouthY?: number;
   animations: Record<AnimationName, Animation>;
 }
 
-export function buildAnimation(
-  image: CanvasImageSource,
-  frames: Rect[],
-  fps: number,
-  loop: boolean,
-): Animation {
+export function buildAnimation(image: CanvasImageSource, frames: Rect[], fps: number, loop: boolean): Animation {
   const masks = frames.map((frame) => alphaMask(image, frame));
   return { image, frames, masks, fps, loop };
 }
@@ -86,22 +81,22 @@ export function buildAnimation(
  */
 export function setSmoothing(ctx: CanvasRenderingContext2D, pixelArt: boolean, scale: number): void {
   ctx.imageSmoothingEnabled = !pixelArt || scale < 1;
-  ctx.imageSmoothingQuality = "high";
+  ctx.imageSmoothingQuality = 'high';
 }
 
 /** Pack thiếu animation thì mượn animation gần giống trước khi dùng `idle`. */
 const SIMILAR: Partial<Record<AnimationName, AnimationName>> = {
-  walk: "run",
-  run: "walk",
-  dragged: "fall",
-  fall: "dragged",
+  walk: 'run',
+  run: 'walk',
+  dragged: 'fall',
+  fall: 'dragged',
   // Bám tường trông gần giống bị nhấc lên (tay chân buông thõng), nhảy thì như nhảy lên khi bị click.
-  climb: "dragged",
-  jump: "react",
+  climb: 'dragged',
+  jump: 'react',
 };
 
 /** Ngủ và choáng mà pack không có thì đứng yên ở frame đầu của `idle` (choáng thì kèm sao bay quanh đầu). */
-const STILL: readonly AnimationName[] = ["sleep", "dizzy"];
+const STILL: readonly AnimationName[] = ['sleep', 'dizzy'];
 
 /** Điền đủ mọi animation cho pack chỉ có một phần. */
 export function withFallback(
@@ -112,10 +107,7 @@ export function withFallback(
   const result = {} as Record<AnimationName, Animation>;
   for (const name of ANIMATION_NAMES) {
     const similar = SIMILAR[name];
-    result[name] =
-      animations[name] ??
-      (similar && animations[similar]) ??
-      (STILL.includes(name) ? still : idle);
+    result[name] = animations[name] ?? (similar && animations[similar]) ?? (STILL.includes(name) ? still : idle);
   }
   return result;
 }
@@ -155,7 +147,7 @@ export function headOf(mask: Mask): Head {
 export function mouthOf(
   mask: Mask,
   bottom: number,
-  facing: "left" | "right",
+  facing: 'left' | 'right',
   hint?: { y: number; top: number },
 ): Point {
   const { top } = mask;
@@ -164,26 +156,26 @@ export function mouthOf(
   const row = hint ? Math.round(hint.y + top - hint.top) : -1;
   const from = hint ? Math.max(top, row - 2) : Math.round(top + tall * 0.25);
   const to = Math.min(mask.height - 1, hint ? row + 2 : Math.round(top + tall * 0.65));
-  const ahead = (x: number) => (facing === "right" ? x : -x);
+  const ahead = (x: number) => (facing === 'right' ? x : -x);
   let best: Point | null = null;
   for (let y = from; y <= to; y++) {
     // Pixel có hình phía trước nhất của hàng này.
     for (let i = 0; i <= mask.right - mask.left; i++) {
-      const x = facing === "right" ? mask.right - i : mask.left + i;
+      const x = facing === 'right' ? mask.right - i : mask.left + i;
       if (!mask.has(x, y)) continue;
       if (!best || ahead(x) > ahead(best.x)) best = { x, y };
       break;
     }
   }
-  const front = best ?? { x: facing === "right" ? mask.right : mask.left, y: Math.round((from + to) / 2) };
+  const front = best ?? { x: facing === 'right' ? mask.right : mask.left, y: Math.round((from + to) / 2) };
   // Ngay mép ngoài của pixel đó, đúng hàng miệng nếu đã biết.
-  return { x: facing === "right" ? front.x + 1 : front.x, y: hint ? row : front.y };
+  return { x: facing === 'right' ? front.x + 1 : front.x, y: hint ? row : front.y };
 }
 
 function alphaMask(image: CanvasImageSource, frame: Rect): Mask {
   const canvas = new OffscreenCanvas(frame.width, frame.height);
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) throw new Error("Không tạo được canvas để đọc sprite.");
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('Không tạo được canvas để đọc sprite.');
   ctx.drawImage(image, frame.x, frame.y, frame.width, frame.height, 0, 0, frame.width, frame.height);
   const { data } = ctx.getImageData(0, 0, frame.width, frame.height);
   return new Mask(frame.width, frame.height, (i) => data[i * 4 + 3] > ALPHA_THRESHOLD);

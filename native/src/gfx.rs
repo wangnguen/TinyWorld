@@ -15,13 +15,13 @@ use windows::Win32::Graphics::Direct2D::Common::{
 };
 use windows::Win32::Graphics::Direct2D::{
     D2D1CreateFactory, ID2D1Bitmap1, ID2D1Brush, ID2D1DeviceContext, ID2D1DeviceContext5, ID2D1Factory1,
-    ID2D1PathGeometry, ID2D1SolidColorBrush, ID2D1StrokeStyle, ID2D1SvgDocument, D2D1_ANTIALIAS_MODE_ALIASED,
-    D2D1_BITMAP_OPTIONS_CANNOT_DRAW, D2D1_BITMAP_OPTIONS_CPU_READ, D2D1_BITMAP_OPTIONS_NONE, D2D1_BITMAP_OPTIONS_TARGET,
-    D2D1_MAP_OPTIONS_READ, D2D1_CAP_STYLE_ROUND, D2D1_DASH_STYLE_SOLID, D2D1_ELLIPSE, D2D1_LINE_JOIN_ROUND,
-    D2D1_STROKE_STYLE_PROPERTIES1, D2D1_STROKE_TRANSFORM_TYPE_NORMAL, ID2D1RenderTarget,
-    D2D1_BITMAP_PROPERTIES1, D2D1_DEVICE_CONTEXT_OPTIONS_NONE, D2D1_EXTEND_MODE_CLAMP,
-    D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_GAMMA_2_2, D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES,
-    D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES, D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+    ID2D1PathGeometry, ID2D1RenderTarget, ID2D1SolidColorBrush, ID2D1StrokeStyle, ID2D1SvgDocument,
+    D2D1_ANTIALIAS_MODE_ALIASED, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
+    D2D1_BITMAP_OPTIONS_CPU_READ, D2D1_BITMAP_OPTIONS_NONE, D2D1_BITMAP_OPTIONS_TARGET, D2D1_BITMAP_PROPERTIES1,
+    D2D1_CAP_STYLE_ROUND, D2D1_DASH_STYLE_SOLID, D2D1_DEVICE_CONTEXT_OPTIONS_NONE, D2D1_ELLIPSE,
+    D2D1_EXTEND_MODE_CLAMP, D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_GAMMA_2_2, D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES,
+    D2D1_LINE_JOIN_ROUND, D2D1_MAP_OPTIONS_READ, D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES, D2D1_STROKE_STYLE_PROPERTIES1,
+    D2D1_STROKE_TRANSFORM_TYPE_NORMAL, D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE,
 };
 use windows::Win32::Graphics::Direct3D::{D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP};
 use windows::Win32::Graphics::Direct3D11::{
@@ -32,9 +32,9 @@ use windows::Win32::Graphics::DirectComposition::{
     IDCompositionVisual2, IDCompositionVisual3,
 };
 use windows::Win32::Graphics::DirectWrite::{
-    DWriteCreateFactory, IDWriteFactory, IDWriteInlineObject, IDWriteTextFormat, IDWriteTextLayout, DWRITE_FACTORY_TYPE_SHARED,
-    DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT, DWRITE_LINE_SPACING_METHOD_UNIFORM,
-    DWRITE_TEXT_METRICS, DWRITE_WORD_WRAPPING_WRAP,
+    DWriteCreateFactory, IDWriteFactory, IDWriteInlineObject, IDWriteTextFormat, IDWriteTextLayout,
+    DWRITE_FACTORY_TYPE_SHARED, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT,
+    DWRITE_LINE_SPACING_METHOD_UNIFORM, DWRITE_TEXT_METRICS, DWRITE_WORD_WRAPPING_WRAP,
 };
 use windows::Win32::Graphics::Dxgi::Common::{DXGI_ALPHA_MODE_PREMULTIPLIED, DXGI_FORMAT_B8G8R8A8_UNORM};
 use windows::Win32::Graphics::Dxgi::IDXGIDevice;
@@ -63,18 +63,38 @@ impl Color {
 
     /// Như `rgba(r, g, b, a)` của CSS.
     pub fn rgba(r: u8, g: u8, b: u8, a: f64) -> Self {
-        Self { r: f32::from(r) / 255.0, g: f32::from(g) / 255.0, b: f32::from(b) / 255.0, a: a.clamp(0.0, 1.0) as f32 }
+        Self {
+            r: f32::from(r) / 255.0,
+            g: f32::from(g) / 255.0,
+            b: f32::from(b) / 255.0,
+            a: a.clamp(0.0, 1.0) as f32,
+        }
     }
 
-    pub const TRANSPARENT: Self = Self { r: 0.0, g: 0.0, b: 0.0, a: 0.0 };
+    pub const TRANSPARENT: Self = Self {
+        r: 0.0,
+        g: 0.0,
+        b: 0.0,
+        a: 0.0,
+    };
 
     fn d2d(self) -> D2D1_COLOR_F {
-        D2D1_COLOR_F { r: self.r, g: self.g, b: self.b, a: self.a }
+        D2D1_COLOR_F {
+            r: self.r,
+            g: self.g,
+            b: self.b,
+            a: self.a,
+        }
     }
 }
 
 pub fn rect(x: f32, y: f32, width: f32, height: f32) -> D2D_RECT_F {
-    D2D_RECT_F { left: x, top: y, right: x + width, bottom: y + height }
+    D2D_RECT_F {
+        left: x,
+        top: y,
+        right: x + width,
+        bottom: y + height,
+    }
 }
 
 pub fn point(x: f32, y: f32) -> Vector2 {
@@ -106,7 +126,15 @@ impl Gfx {
             let root = device.CreateVisual()?;
             target.SetRoot(&root)?;
             device.Commit()?;
-            Ok(Self { dc, factory, dwrite, device, root, target: Some(target), _d3d: d3d })
+            Ok(Self {
+                dc,
+                factory,
+                dwrite,
+                device,
+                root,
+                target: Some(target),
+                _d3d: d3d,
+            })
         }
     }
 
@@ -157,14 +185,22 @@ impl Gfx {
     /// Bitmap trên GPU từ điểm ảnh BGRA nhân trước alpha.
     pub fn bitmap(&self, width: u32, height: u32, bgra: &[u8]) -> Result<ID2D1Bitmap1> {
         let properties = D2D1_BITMAP_PROPERTIES1 {
-            pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED },
+            pixelFormat: D2D1_PIXEL_FORMAT {
+                format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
+            },
             dpiX: 96.0,
             dpiY: 96.0,
             bitmapOptions: D2D1_BITMAP_OPTIONS_NONE,
             colorContext: ManuallyDrop::new(None),
         };
         let bitmap = unsafe {
-            self.dc.CreateBitmap(D2D_SIZE_U { width, height }, Some(bgra.as_ptr().cast()), width * 4, &properties)?
+            self.dc.CreateBitmap(
+                D2D_SIZE_U { width, height },
+                Some(bgra.as_ptr().cast()),
+                width * 4,
+                &properties,
+            )?
         };
         Ok(bitmap)
     }
@@ -188,7 +224,12 @@ impl Gfx {
     }
 
     /// Dàn chữ `text` trong bề ngang `max_width`; trả về layout và cỡ thật (dòng dài nhất, tổng chiều cao).
-    pub fn layout(&self, text: &str, format: &IDWriteTextFormat, max_width: f32) -> Result<(IDWriteTextLayout, f32, f32)> {
+    pub fn layout(
+        &self,
+        text: &str,
+        format: &IDWriteTextFormat,
+        max_width: f32,
+    ) -> Result<(IDWriteTextLayout, f32, f32)> {
         let wide: Vec<u16> = text.encode_utf16().collect();
         unsafe {
             let layout = self.dwrite.CreateTextLayout(&wide, format, max_width, f32::MAX)?;
@@ -216,7 +257,14 @@ impl Gfx {
         let visual = unsafe { self.device.CreateVisual()? };
         let parent = parent.map_or(&self.root, |g| &g.visual);
         unsafe { parent.AddVisual(&visual, false, None)? };
-        Ok(Layer { visual, surface: None, width: 0, height: 0, visible: true, offset: (f32::NAN, f32::NAN) })
+        Ok(Layer {
+            visual,
+            surface: None,
+            width: 0,
+            height: 0,
+            visible: true,
+            offset: (f32::NAN, f32::NAN),
+        })
     }
 
     /// Đưa `group` lên trên các visual khác của overlay.
@@ -237,7 +285,8 @@ impl Gfx {
 
     fn surface(&self, width: u32, height: u32) -> Result<IDCompositionSurface> {
         Ok(unsafe {
-            self.device.CreateSurface(width, height, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_ALPHA_MODE_PREMULTIPLIED)?
+            self.device
+                .CreateSurface(width, height, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_ALPHA_MODE_PREMULTIPLIED)?
         })
     }
 
@@ -269,7 +318,12 @@ pub fn is_device_lost(error: &anyhow::Error) -> bool {
     use windows::Win32::Graphics::Dxgi::{DXGI_ERROR_DEVICE_REMOVED, DXGI_ERROR_DEVICE_RESET};
     error.chain().any(|cause| {
         cause.downcast_ref::<windows::core::Error>().is_some_and(|e| {
-            [DXGI_ERROR_DEVICE_REMOVED, DXGI_ERROR_DEVICE_RESET, D2DERR_RECREATE_TARGET].contains(&e.code())
+            [
+                DXGI_ERROR_DEVICE_REMOVED,
+                DXGI_ERROR_DEVICE_RESET,
+                D2DERR_RECREATE_TARGET,
+            ]
+            .contains(&e.code())
         })
     })
 }
@@ -291,9 +345,14 @@ impl Offscreen {
             let d3d = d3d_device()?;
             let dxgi: IDXGIDevice = d3d.cast()?;
             let factory: ID2D1Factory1 = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
-            let dc = factory.CreateDevice(&dxgi)?.CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE)?;
+            let dc = factory
+                .CreateDevice(&dxgi)?
+                .CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE)?;
             let properties = |options| D2D1_BITMAP_PROPERTIES1 {
-                pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED },
+                pixelFormat: D2D1_PIXEL_FORMAT {
+                    format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                    alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
+                },
                 dpiX: 96.0,
                 dpiY: 96.0,
                 bitmapOptions: options,
@@ -301,9 +360,21 @@ impl Offscreen {
             };
             let size = D2D_SIZE_U { width, height };
             let target = dc.CreateBitmap(size, None, 0, &properties(D2D1_BITMAP_OPTIONS_TARGET))?;
-            let read = dc.CreateBitmap(size, None, 0, &properties(D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW))?;
+            let read = dc.CreateBitmap(
+                size,
+                None,
+                0,
+                &properties(D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW),
+            )?;
             dc.SetTarget(&target);
-            Ok(Self { dc, target, read, width, height, _d3d: d3d })
+            Ok(Self {
+                dc,
+                target,
+                read,
+                width,
+                height,
+                _d3d: d3d,
+            })
         }
     }
 
@@ -311,7 +382,11 @@ impl Offscreen {
         let (width, height) = (self.width as usize, self.height as usize);
         unsafe {
             self.dc.BeginDraw();
-            let canvas = Canvas { dc: self.dc.clone(), origin: (0.0, 0.0), brushes: RefCell::default() };
+            let canvas = Canvas {
+                dc: self.dc.clone(),
+                origin: (0.0, 0.0),
+                brushes: RefCell::default(),
+            };
             canvas.reset();
             canvas.dc.Clear(Some(&Color::TRANSPARENT.d2d()));
             let result = paint(&canvas);
@@ -322,9 +397,15 @@ impl Offscreen {
             let mut out = Vec::with_capacity(width * height * 4);
             for y in 0..height {
                 let row = std::slice::from_raw_parts(map.bits.add(y * map.pitch as usize), width * 4);
-                for px in row.chunks_exact(4) {
+                for px in row.as_chunks::<4>().0 {
                     let a = px[3];
-                    let straight = |c: u8| if a == 0 { 0 } else { ((u32::from(c) * 255 + u32::from(a) / 2) / u32::from(a)).min(255) as u8 };
+                    let straight = |c: u8| {
+                        if a == 0 {
+                            0
+                        } else {
+                            ((u32::from(c) * 255 + u32::from(a) / 2) / u32::from(a)).min(255) as u8
+                        }
+                    };
                     out.extend([straight(px[2]), straight(px[1]), straight(px[0]), a]);
                 }
             }
@@ -414,7 +495,11 @@ impl Layer {
         unsafe {
             let mut offset = POINT::default();
             let dc: ID2D1DeviceContext = surface.BeginDraw(None, &mut offset)?;
-            let canvas = Canvas { dc, origin: (offset.x as f32, offset.y as f32), brushes: RefCell::default() };
+            let canvas = Canvas {
+                dc,
+                origin: (offset.x as f32, offset.y as f32),
+                brushes: RefCell::default(),
+            };
             canvas.reset();
             canvas.dc.Clear(Some(&Color::TRANSPARENT.d2d()));
             canvas.dc.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
@@ -484,7 +569,11 @@ impl Canvas {
     /// Vẽ khít lưới điểm ảnh, không làm mịn viền (hình kiểu pixel art: tròn, nét đều sắc); `false` thì làm mịn lại như
     /// thường. Device context dùng chung giữa các lớp, nên vẽ xong phải tắt.
     pub fn pixel_art(&self, on: bool) {
-        let mode = if on { D2D1_ANTIALIAS_MODE_ALIASED } else { D2D1_ANTIALIAS_MODE_PER_PRIMITIVE };
+        let mode = if on {
+            D2D1_ANTIALIAS_MODE_ALIASED
+        } else {
+            D2D1_ANTIALIAS_MODE_PER_PRIMITIVE
+        };
         unsafe { self.dc.SetAntialiasMode(mode) };
     }
 
@@ -507,8 +596,13 @@ impl Canvas {
     }
 
     fn stops(&self, stops: &[(f32, Color)]) -> Result<windows::Win32::Graphics::Direct2D::ID2D1GradientStopCollection> {
-        let stops: Vec<D2D1_GRADIENT_STOP> =
-            stops.iter().map(|(position, color)| D2D1_GRADIENT_STOP { position: *position, color: color.d2d() }).collect();
+        let stops: Vec<D2D1_GRADIENT_STOP> = stops
+            .iter()
+            .map(|(position, color)| D2D1_GRADIENT_STOP {
+                position: *position,
+                color: color.d2d(),
+            })
+            .collect();
         let target: &ID2D1RenderTarget = &self.dc;
         Ok(unsafe { target.CreateGradientStopCollection(&stops, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)? })
     }
@@ -522,20 +616,18 @@ impl Canvas {
             radiusY: r,
         };
         let collection = self.stops(stops)?;
-        let brush = unsafe {
-            self.dc.CreateRadialGradientBrush(&properties, None, &collection)?
-        };
+        let brush = unsafe { self.dc.CreateRadialGradientBrush(&properties, None, &collection)? };
         Ok(brush.cast()?)
     }
 
     /// Như `createLinearGradient(x0, y0, x1, y1)` của canvas.
     pub fn linear(&self, from: (f32, f32), to: (f32, f32), stops: &[(f32, Color)]) -> Result<ID2D1Brush> {
-        let properties =
-            D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES { startPoint: point(from.0, from.1), endPoint: point(to.0, to.1) };
-        let collection = self.stops(stops)?;
-        let brush = unsafe {
-            self.dc.CreateLinearGradientBrush(&properties, None, &collection)?
+        let properties = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
+            startPoint: point(from.0, from.1),
+            endPoint: point(to.0, to.1),
         };
+        let collection = self.stops(stops)?;
+        let brush = unsafe { self.dc.CreateLinearGradientBrush(&properties, None, &collection)? };
         Ok(brush.cast()?)
     }
 
@@ -546,7 +638,8 @@ impl Canvas {
     /// Xoá vùng chữ nhật về trong suốt (phần pet bị cửa sổ che).
     pub fn clear_rect(&self, x: f32, y: f32, width: f32, height: f32) {
         unsafe {
-            self.dc.PushAxisAlignedClip(&rect(x, y, width, height), D2D1_ANTIALIAS_MODE_ALIASED);
+            self.dc
+                .PushAxisAlignedClip(&rect(x, y, width, height), D2D1_ANTIALIAS_MODE_ALIASED);
             self.dc.Clear(Some(&Color::TRANSPARENT.d2d()));
             self.dc.PopAxisAlignedClip();
         }
@@ -554,7 +647,10 @@ impl Canvas {
 
     /// Chỉ vẽ trong vùng chữ nhật cho tới `pop_clip`.
     pub fn push_clip(&self, x: f32, y: f32, width: f32, height: f32) {
-        unsafe { self.dc.PushAxisAlignedClip(&rect(x, y, width, height), D2D1_ANTIALIAS_MODE_ALIASED) };
+        unsafe {
+            self.dc
+                .PushAxisAlignedClip(&rect(x, y, width, height), D2D1_ANTIALIAS_MODE_ALIASED)
+        };
     }
 
     pub fn pop_clip(&self) {
@@ -562,12 +658,25 @@ impl Canvas {
     }
 
     pub fn line(&self, from: (f32, f32), to: (f32, f32), brush: &ID2D1Brush, width: f32) {
-        unsafe { self.dc.DrawLine(point(from.0, from.1), point(to.0, to.1), brush, width, None) };
+        unsafe {
+            self.dc
+                .DrawLine(point(from.0, from.1), point(to.0, to.1), brush, width, None)
+        };
     }
 
     /// Như `line` với kiểu nét `stroke` (bo tròn...).
-    pub fn styled_line(&self, from: (f32, f32), to: (f32, f32), brush: &ID2D1Brush, width: f32, stroke: &ID2D1StrokeStyle) {
-        unsafe { self.dc.DrawLine(point(from.0, from.1), point(to.0, to.1), brush, width, stroke) };
+    pub fn styled_line(
+        &self,
+        from: (f32, f32),
+        to: (f32, f32),
+        brush: &ID2D1Brush,
+        width: f32,
+        stroke: &ID2D1StrokeStyle,
+    ) {
+        unsafe {
+            self.dc
+                .DrawLine(point(from.0, from.1), point(to.0, to.1), brush, width, stroke)
+        };
     }
 
     pub fn stroke(&self, path: &ID2D1PathGeometry, brush: &ID2D1Brush, width: f32, stroke: &ID2D1StrokeStyle) {
@@ -576,19 +685,31 @@ impl Canvas {
 
     /// Hình tròn tâm (`cx`, `cy`) bán kính `r`.
     pub fn fill_circle(&self, cx: f32, cy: f32, r: f32, brush: &ID2D1Brush) {
-        let ellipse = D2D1_ELLIPSE { point: point(cx, cy), radiusX: r, radiusY: r };
+        let ellipse = D2D1_ELLIPSE {
+            point: point(cx, cy),
+            radiusX: r,
+            radiusY: r,
+        };
         unsafe { self.dc.FillEllipse(&ellipse, brush) };
     }
 
     /// Hình elip tâm (`cx`, `cy`), bán trục `rx`, `ry`.
     pub fn fill_ellipse(&self, cx: f32, cy: f32, rx: f32, ry: f32, brush: &ID2D1Brush) {
-        let ellipse = D2D1_ELLIPSE { point: point(cx, cy), radiusX: rx, radiusY: ry };
+        let ellipse = D2D1_ELLIPSE {
+            point: point(cx, cy),
+            radiusX: rx,
+            radiusY: ry,
+        };
         unsafe { self.dc.FillEllipse(&ellipse, brush) };
     }
 
     /// Viền elip (vòng sóng lan trên mặt nước).
     pub fn stroke_ellipse(&self, cx: f32, cy: f32, rx: f32, ry: f32, brush: &ID2D1Brush, width: f32) {
-        let ellipse = D2D1_ELLIPSE { point: point(cx, cy), radiusX: rx, radiusY: ry };
+        let ellipse = D2D1_ELLIPSE {
+            point: point(cx, cy),
+            radiusX: rx,
+            radiusY: ry,
+        };
         unsafe { self.dc.DrawEllipse(&ellipse, brush, width, None) };
     }
 
@@ -608,7 +729,13 @@ impl Canvas {
         let dc5: ID2D1DeviceContext5 = self.dc.cast()?;
         let document: ID2D1SvgDocument = unsafe {
             let stream = SHCreateMemStream(Some(svg.as_bytes())).ok_or_else(|| anyhow::anyhow!("SHCreateMemStream"))?;
-            dc5.CreateSvgDocument(&stream, D2D_SIZE_F { width: size, height: size })?
+            dc5.CreateSvgDocument(
+                &stream,
+                D2D_SIZE_F {
+                    width: size,
+                    height: size,
+                },
+            )?
         };
         let mut previous = Matrix3x2::default();
         unsafe {
@@ -623,7 +750,14 @@ impl Canvas {
 
 /// Lật ngang quanh trục giữa khung rộng `width`, rồi dời tới (`x`, `y`).
 pub fn mirrored(x: f32, y: f32, width: f32) -> Matrix3x2 {
-    Matrix3x2 { M11: -1.0, M12: 0.0, M21: 0.0, M22: 1.0, M31: x + width, M32: y }
+    Matrix3x2 {
+        M11: -1.0,
+        M12: 0.0,
+        M21: 0.0,
+        M22: 1.0,
+        M31: x + width,
+        M32: y,
+    }
 }
 
 /// Xoay `angle` radian quanh điểm (`cx`, `cy`).
@@ -641,5 +775,12 @@ pub fn rotation(angle: f32, cx: f32, cy: f32) -> Matrix3x2 {
 
 /// Phóng to quanh gốc.
 pub fn scale(sx: f32, sy: f32) -> Matrix3x2 {
-    Matrix3x2 { M11: sx, M12: 0.0, M21: 0.0, M22: sy, M31: 0.0, M32: 0.0 }
+    Matrix3x2 {
+        M11: sx,
+        M12: 0.0,
+        M21: 0.0,
+        M22: sy,
+        M31: 0.0,
+        M32: 0.0,
+    }
 }

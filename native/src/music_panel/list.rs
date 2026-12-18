@@ -11,8 +11,7 @@ use anyhow::Result;
 use tinyworld_backend::i18n;
 use windows::Win32::Graphics::Direct2D::D2D1_ROUNDED_RECT;
 use windows::Win32::Graphics::DirectWrite::{
-    IDWriteTextLayout, DWRITE_TRIMMING, DWRITE_TRIMMING_GRANULARITY_CHARACTER,
-    DWRITE_WORD_WRAPPING_NO_WRAP,
+    IDWriteTextLayout, DWRITE_TRIMMING, DWRITE_TRIMMING_GRANULARITY_CHARACTER, DWRITE_WORD_WRAPPING_NO_WRAP,
 };
 
 /// Số dòng bài hiện cùng lúc.
@@ -84,11 +83,7 @@ pub struct ListCard {
 
 /// Bề cao thẻ khi có `count` bài (trống thì vẫn một dòng cho câu chỉ cách thêm).
 fn height(count: usize, editing: bool) -> f64 {
-    let rows = if editing {
-        count.min(ROWS)
-    } else {
-        count.clamp(1, ROWS)
-    };
+    let rows = if editing { count.min(ROWS) } else { count.clamp(1, ROWS) };
     f64::from(rows_top(editing) + BORDER + ROW * rows as f32 + PAD / 2.0)
 }
 
@@ -113,11 +108,7 @@ fn hit(x: f64, y: f64, scroll: usize, count: usize, editing: bool) -> Option<Par
     }
     let row = (y / f64::from(ROW)) as usize;
     let i = scroll + row;
-    (row < ROWS && i < count).then_some(if action {
-        Part::Remove(i)
-    } else {
-        Part::Row(i)
-    })
+    (row < ROWS && i < count).then_some(if action { Part::Remove(i) } else { Part::Row(i) })
 }
 
 impl ListCard {
@@ -173,13 +164,7 @@ impl ListCard {
 
     pub fn hit(&self, point: Point) -> Option<Part> {
         let o = self.origin?;
-        hit(
-            point.x - o.x,
-            point.y - o.y,
-            self.scroll,
-            self.count,
-            self.editing,
-        )
+        hit(point.x - o.x, point.y - o.y, self.scroll, self.count, self.editing)
     }
 
     /// Lăn chuột `delta` (120 một nấc) trên thẻ: cuộn một dòng mỗi nấc. Trả về có cuộn không.
@@ -214,18 +199,8 @@ impl ListCard {
         Ok(())
     }
 
-    /// Hiện thẻ với các bài `rows` ngay trên bảng điều khiển (góc trên trái của bảng ở `panel`); không đủ chỗ phía trên
-    /// thì xuống dưới bảng (`panel_height`).
-    pub fn place(
-        &mut self,
-        gfx: &Gfx,
-        rows: &[Row],
-        panel: Point,
-        panel_height: f64,
-        bounds: &Bounds,
-        now: f64,
-        px: f64,
-    ) -> Result<()> {
+    /// Anchor the list above the panel, or below it when the upper margin is too small.
+    pub fn place(&mut self, gfx: &Gfx, rows: &[Row], panel: Point, bounds: &Bounds, now: f64, px: f64) -> Result<()> {
         if !self.shown {
             self.shown = true;
             self.capacity = 0;
@@ -244,7 +219,7 @@ impl ListCard {
         let y = if above >= bounds.top + 4.0 {
             above
         } else {
-            panel.y + panel_height + GAP
+            panel.y + super::HEIGHT + GAP
         };
         let at = Point { x: panel.x, y };
         self.origin = Some(at);
@@ -271,8 +246,7 @@ impl ListCard {
         }
         let text = self.text.as_ref().expect("layout before draw");
         for (shift, line) in drawn.shifts.iter_mut().zip(&text.lines) {
-            *shift =
-                (super::marquee(line.width, LABEL_WIDTH, now - line.since) * px).round() as i32;
+            *shift = (super::marquee(line.width, LABEL_WIDTH, now - line.since) * px).round() as i32;
         }
         if resized || self.drawn.as_ref() != Some(&drawn) {
             self.draw(&drawn, text, h as f32)?;
@@ -340,11 +314,7 @@ impl ListCard {
                 since,
             });
         }
-        Ok(Text {
-            header,
-            empty,
-            lines,
-        })
+        Ok(Text { header, empty, lines })
     }
 
     fn draw(&self, drawn: &Drawn, text: &Text, h: f32) -> Result<()> {
@@ -371,17 +341,9 @@ impl ListCard {
                 canvas
                     .dc
                     .FillRoundedRectangle(&rounded(0.0, SHADOW, w, h, RADIUS), &shadow);
-                canvas
-                    .dc
-                    .FillRoundedRectangle(&rounded(0.0, 0.0, w, h, RADIUS), &ink);
+                canvas.dc.FillRoundedRectangle(&rounded(0.0, 0.0, w, h, RADIUS), &ink);
                 canvas.dc.FillRoundedRectangle(
-                    &rounded(
-                        BORDER,
-                        BORDER,
-                        w - 2.0 * BORDER,
-                        h - 2.0 * BORDER,
-                        RADIUS - BORDER,
-                    ),
+                    &rounded(BORDER, BORDER, w - 2.0 * BORDER, h - 2.0 * BORDER, RADIUS - BORDER),
                     &paper,
                 );
                 let x = w - ACTION / 2.0 - 2.0;
@@ -430,18 +392,16 @@ impl ListCard {
                         None
                     };
                     if let Some(fill) = fill {
-                        canvas.dc.FillRoundedRectangle(
-                            &rounded(PAD / 2.0, y + 1.0, w - PAD, ROW - 2.0, 5.0),
-                            fill,
-                        );
+                        canvas
+                            .dc
+                            .FillRoundedRectangle(&rounded(PAD / 2.0, y + 1.0, w - PAD, ROW - 2.0, 5.0), fill);
                     }
                     if hover {
                         let cy = y + ROW / 2.0;
                         if remove {
-                            canvas.dc.FillRoundedRectangle(
-                                &rounded(x - 8.0, cy - 8.0, 16.0, 16.0, 4.0),
-                                &paper,
-                            );
+                            canvas
+                                .dc
+                                .FillRoundedRectangle(&rounded(x - 8.0, cy - 8.0, 16.0, 16.0, 4.0), &paper);
                         }
                         canvas.line((x - 4.0, cy - 4.0), (x + 4.0, cy + 4.0), &pen, 1.7);
                         canvas.line((x - 4.0, cy + 4.0), (x + 4.0, cy - 4.0), &pen, 1.7);
@@ -453,21 +413,25 @@ impl ListCard {
                 canvas.fill_circle(w - ACTION, top + 4.0, 1.5, &muted.clone().into());
             }
             if more_below {
-                canvas.fill_circle(
-                    w - ACTION,
-                    h - PAD / 2.0 - BORDER - 3.0,
-                    1.5,
-                    &muted.clone().into(),
-                );
+                canvas.fill_circle(w - ACTION, h - PAD / 2.0 - BORDER - 3.0, 1.5, &muted.clone().into());
             }
             // Chữ theo pixel màn hình cho nét.
             canvas.reset();
             let text_y = |y: f32| ((y + (ROW - LINE) / 2.0) * k).round();
             canvas.text(&text.header, PAD * k, text_y(BORDER + 2.0), &ink);
-            let ink_hex = if drawn.autoplay { super::INK_HEX } else { super::MUTED_HEX };
+            let ink_hex = if drawn.autoplay {
+                super::INK_HEX
+            } else {
+                super::MUTED_HEX
+            };
             let size = 14.0;
             let (auto_x, cy) = (w - ACTION / 2.0 - 2.0 - ACTION, BORDER + HEADER / 2.0 - 1.0);
-            canvas.svg(&autoplay_svg(ink_hex), ((auto_x - size / 2.0) * k).round(), ((cy - size / 2.0) * k).round(), size * k)?;
+            canvas.svg(
+                &autoplay_svg(ink_hex),
+                ((auto_x - size / 2.0) * k).round(),
+                ((cy - size / 2.0) * k).round(),
+                size * k,
+            )?;
             if let Some(empty) = text.empty.as_ref().filter(|_| !drawn.editing) {
                 canvas.text(empty, PAD * k, text_y(BORDER + HEADER), &muted);
             }
@@ -516,13 +480,14 @@ mod tests {
         let x = WIDTH - 14.0;
         let y = f64::from(BORDER + HEADER + ROW / 2.0);
         assert_eq!(hit(x, y, 0, 1, true), None);
-        assert_eq!(
-            hit(x, y + f64::from(INPUT_ROW), 0, 1, true),
-            Some(Part::Remove(0))
-        );
+        assert_eq!(hit(x, y + f64::from(INPUT_ROW), 0, 1, true), Some(Part::Remove(0)));
         assert_eq!(hit(x, 12.0, 0, 0, false), Some(Part::Add));
         assert_eq!(hit(x - f64::from(ACTION), 12.0, 0, 0, false), Some(Part::Auto));
-        assert_eq!(hit(x - f64::from(ACTION), 12.0, 0, 3, true), Some(Part::Auto), "cả lúc đang nhập link");
+        assert_eq!(
+            hit(x - f64::from(ACTION), 12.0, 0, 3, true),
+            Some(Part::Auto),
+            "cả lúc đang nhập link"
+        );
         assert_eq!(hit(20.0, 12.0, 0, 3, false), None, "chữ đầu thẻ không bấm được");
         assert_eq!(hit(x, y, 0, 0, false), None);
         assert_eq!(hit(20.0, y, 3, 10, false), Some(Part::Row(3)));

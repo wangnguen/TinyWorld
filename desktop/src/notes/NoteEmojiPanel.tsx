@@ -1,28 +1,35 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { fold } from "@tinyworld/core";
-import { fill, useLang, useMessages } from "../i18n";
-import { supportedEmoji } from "./emojiSupport";
+import { useEffect, useMemo, useRef, useState } from 'react';
 
-type Emoji = (typeof import("emojibase-data/en/compact.json").default)[number];
-type EmojiMessages = typeof import("emojibase-data/en/messages.json").default;
+import { fold } from '@tinyworld/core';
+
+import { fill, useLang, useMessages } from '../i18n';
+import { supportedEmoji } from './emojiSupport';
+
+type Emoji = (typeof import('emojibase-data/en/compact.json').default)[number];
+type EmojiMessages = typeof import('emojibase-data/en/messages.json').default;
 
 const loadCatalog = {
-  en: () => Promise.all([import("emojibase-data/en/compact.json"), import("emojibase-data/en/messages.json")]),
-  vi: () => Promise.all([import("emojibase-data/vi/compact.json"), import("emojibase-data/vi/messages.json")]),
+  en: () => Promise.all([import('emojibase-data/en/compact.json'), import('emojibase-data/en/messages.json')]),
+  vi: () => Promise.all([import('emojibase-data/vi/compact.json'), import('emojibase-data/vi/messages.json')]),
 };
 
-/** Emoji font của máy vẽ được (dò một lần, cho mọi lần mở bộ chọn). */
+/** Probe installed font support once across picker sessions. */
 let drawable: Promise<((hexcode: string) => boolean) | null> | undefined;
 const loadDrawable = () =>
-  (drawable ??= import("emojibase-data/versions/emoji.json").then((versions) => supportedEmoji(versions.default)));
+  (drawable ??= import('emojibase-data/versions/emoji.json').then((versions) => supportedEmoji(versions.default)));
 
 export function NoteEmojiPanel({ onPick }: { onPick: (unicode: string) => void }) {
   const lang = useLang();
   const t = useMessages().notes.emojiPicker;
-  const [catalog, setCatalog] = useState<{ lang: typeof lang; emojis: Emoji[]; groups: EmojiMessages["groups"] }>();
+  const [catalog, setCatalog] = useState<{ lang: typeof lang; emojis: Emoji[]; groups: EmojiMessages['groups'] }>();
   const [failed, setFailed] = useState(false);
-  const [query, setQuery] = useState("");
-  const [group, setGroup] = useState("0");
+  const [catalogLanguage, setCatalogLanguage] = useState(lang);
+  if (catalogLanguage !== lang) {
+    setCatalogLanguage(lang);
+    setFailed(false);
+  }
+  const [query, setQuery] = useState('');
+  const [group, setGroup] = useState('0');
   const [variants, setVariants] = useState<Emoji | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -30,12 +37,11 @@ export function NoteEmojiPanel({ onPick }: { onPick: (unicode: string) => void }
 
   useEffect(() => {
     let active = true;
-    setFailed(false);
     Promise.all([loadCatalog[lang](), loadDrawable()]).then(
       ([[data, labels], draws]) => {
         if (!active) return;
         const ok = draws ?? (() => true);
-        // Bộ dữ liệu còn có 26 ký tự chỉ thị vùng riêng lẻ dùng để ghép cờ. Emoji (và tông da) máy không vẽ được thì bỏ.
+        // Skip standalone regional indicators and unsupported emoji or skin tones.
         const emojis = data.default
           .filter((emoji) => emoji.group !== undefined && ok(emoji.hexcode))
           .map((emoji) => (emoji.skins ? { ...emoji, skins: emoji.skins.filter((skin) => ok(skin.hexcode)) } : emoji));
@@ -45,20 +51,29 @@ export function NoteEmojiPanel({ onPick }: { onPick: (unicode: string) => void }
         if (active) setFailed(true);
       },
     );
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [lang]);
 
-  const entries = useMemo(() => (catalog?.emojis ?? []).map((emoji) => ({
-    emoji,
-    keywords: fold([emoji.label, ...(emoji.tags ?? [])].join(" ")),
-  })), [catalog]);
-  const words = fold(query).split(" ").filter(Boolean);
+  const entries = useMemo(
+    () =>
+      (catalog?.emojis ?? []).map((emoji) => ({
+        emoji,
+        keywords: fold([emoji.label, ...(emoji.tags ?? [])].join(' ')),
+      })),
+    [catalog],
+  );
+  const words = fold(query).split(' ').filter(Boolean);
   const results = variants
     ? [variants, ...(variants.skins ?? [])]
-    : entries.filter(({ emoji, keywords }) => words.length
-      ? words.every((word) => keywords.includes(word)) || emoji.unicode === query.trim()
-      : group === "all" || String(emoji.group) === group,
-    ).map(({ emoji }) => emoji);
+    : entries
+        .filter(({ emoji, keywords }) =>
+          words.length
+            ? words.every((word) => keywords.includes(word)) || emoji.unicode === query.trim()
+            : group === 'all' || String(emoji.group) === group,
+        )
+        .map(({ emoji }) => emoji);
 
   useEffect(() => {
     list.current?.scrollTo({ top: 0 });
@@ -91,10 +106,10 @@ export function NoteEmojiPanel({ onPick }: { onPick: (unicode: string) => void }
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing) return;
-              if (event.key === "ArrowDown") {
+              if (event.key === 'ArrowDown') {
                 event.preventDefault();
-                list.current?.querySelector("button")?.focus();
-              } else if (event.key === "Enter") {
+                list.current?.querySelector('button')?.focus();
+              } else if (event.key === 'Enter') {
                 event.preventDefault();
                 event.stopPropagation();
                 if (results[0] && ready) onPick(results[0].unicode);
@@ -110,7 +125,9 @@ export function NoteEmojiPanel({ onPick }: { onPick: (unicode: string) => void }
           >
             <option value="all">{t.all}</option>
             {catalog?.groups.map((category) => (
-              <option key={category.key} value={category.order}>{category.message}</option>
+              <option key={category.key} value={category.order}>
+                {category.message}
+              </option>
             ))}
           </select>
         </div>
@@ -142,7 +159,9 @@ export function NoteEmojiPanel({ onPick }: { onPick: (unicode: string) => void }
             ))}
           </div>
         ) : (
-          <p className="rich__emoji-status" role="status">{failed ? t.failed : ready ? t.empty : t.loading}</p>
+          <p className="rich__emoji-status" role="status">
+            {failed ? t.failed : ready ? t.empty : t.loading}
+          </p>
         )}
       </div>
     </div>

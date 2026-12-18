@@ -35,7 +35,10 @@ pub struct Added {
 
 impl FishBook {
     pub fn load(path: PathBuf) -> Self {
-        std::fs::read(path).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default()
+        std::fs::read(path)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default()
     }
 
     pub fn add(&mut self, id: &str, catch: &Catch, day: &str) -> Added {
@@ -95,16 +98,39 @@ mod tests {
     use super::*;
 
     fn catch(size: Option<f64>, variant: Option<Variant>, record: bool) -> Catch {
-        Catch { species: 0, size, variant, record, practice: false }
+        Catch {
+            species: 0,
+            size,
+            variant,
+            record,
+            practice: false,
+        }
     }
 
     #[test]
     fn ghi_so_con_con_to_nhat_bien_the_ngay_dau() {
         let mut book = BTreeMap::new();
         let first = add(&mut book, "chep", &catch(Some(30.0), None, false), "2026-12-06");
-        assert_eq!(first, Added { first: true, bigger: true });
-        let smaller = add(&mut book, "chep", &catch(Some(25.0), Some(Variant::Gold), false), "2026-12-07");
-        assert_eq!(smaller, Added { first: false, bigger: false });
+        assert_eq!(
+            first,
+            Added {
+                first: true,
+                bigger: true
+            }
+        );
+        let smaller = add(
+            &mut book,
+            "chep",
+            &catch(Some(25.0), Some(Variant::Gold), false),
+            "2026-12-07",
+        );
+        assert_eq!(
+            smaller,
+            Added {
+                first: false,
+                bigger: false
+            }
+        );
         let bigger = add(&mut book, "chep", &catch(Some(58.0), None, true), "2026-12-08");
         assert!(bigger.bigger);
         let entry = &book["chep"];
@@ -125,7 +151,11 @@ mod tests {
             let entry = &book.fish[&species.id];
             assert!(entry.count >= 1);
             assert_eq!(entry.best, species.size.map(|[_, hi]| hi), "{}", species.id);
-            let all = if species.tier == Tier::Junk { 0 } else { Variant::ALL.len() };
+            let all = if species.tier == Tier::Junk {
+                0
+            } else {
+                Variant::ALL.len()
+            };
             assert_eq!(entry.variants.len(), all, "{}", species.id);
         }
         // Mục đã có giữ ngày đầu; đủ rồi thì không đổi gì.
@@ -137,7 +167,13 @@ mod tests {
     fn rac_khong_co_co() {
         let mut book = BTreeMap::new();
         let added = add(&mut book, "dep-to-ong", &catch(None, None, false), "2026-12-06");
-        assert_eq!(added, Added { first: true, bigger: false });
+        assert_eq!(
+            added,
+            Added {
+                first: true,
+                bigger: false
+            }
+        );
         assert_eq!(book["dep-to-ong"].best, None);
     }
 }

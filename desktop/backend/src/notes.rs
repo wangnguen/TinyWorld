@@ -28,7 +28,9 @@ pub const FORMAT: u32 = 2;
 const MAX_TITLE: usize = 120;
 const MAX_GROUP_NAME: usize = 30;
 /// Màu cho nhóm mới, lần lượt (cửa sổ Ghi chú cho đổi màu).
-pub const GROUP_COLORS: [&str; 8] = ["#7fd8be", "#ffb86b", "#8ab4ff", "#ff8fab", "#c3a6ff", "#ffe066", "#6ee7f2", "#b5e48c"];
+pub const GROUP_COLORS: [&str; 8] = [
+    "#7fd8be", "#ffb86b", "#8ab4ff", "#ff8fab", "#c3a6ff", "#ffe066", "#6ee7f2", "#b5e48c",
+];
 
 /// Một nhóm ghi chú, khớp `NoteGroup` trong packages/core.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -86,9 +88,11 @@ impl NotesState {
             }
         }
         let mut seen = std::collections::HashSet::new();
-        self.groups.retain(|group| !group.id.is_empty() && seen.insert(group.id.clone()));
+        self.groups
+            .retain(|group| !group.id.is_empty() && seen.insert(group.id.clone()));
         let mut seen = std::collections::HashSet::new();
-        self.notes.retain(|note| !note.id.is_empty() && seen.insert(note.id.clone()));
+        self.notes
+            .retain(|note| !note.id.is_empty() && seen.insert(note.id.clone()));
         self.notes.truncate(MAX_NOTES);
         let groups: Vec<String> = self.groups.iter().map(|g| g.id.clone()).collect();
         for note in &mut self.notes {
@@ -146,7 +150,9 @@ struct StoredNotes {
 impl NotesStore {
     pub fn load(data_dir: &Path) -> Self {
         let path = data_dir.join("notes.json");
-        let read = std::fs::read(&path).ok().and_then(|bytes| serde_json::from_slice::<NotesState>(&bytes).ok());
+        let read = std::fs::read(&path)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<NotesState>(&bytes).ok());
         let old = read.as_ref().is_some_and(|state| state.format < FORMAT);
         // Chỉ dọn ảnh khi đọc được bộ ghi chú: file hỏng mà dọn theo bộ rỗng thì mất hết ảnh.
         let prune = read.is_some();
@@ -159,10 +165,16 @@ impl NotesStore {
                 }
                 state.clean()
             })
-            .unwrap_or_else(|| NotesState { format: FORMAT, ..NotesState::default() });
+            .unwrap_or_else(|| NotesState {
+                format: FORMAT,
+                ..NotesState::default()
+            });
         let store = Self {
             path,
-            state: Mutex::new(StoredNotes { state, removed: HashSet::new() }),
+            state: Mutex::new(StoredNotes {
+                state,
+                removed: HashSet::new(),
+            }),
             image_writes: Mutex::new(()),
         };
         if old {
@@ -183,7 +195,12 @@ impl NotesStore {
         let Ok(entries) = std::fs::read_dir(&dir) else {
             return;
         };
-        let used: HashSet<String> = self.get().notes.iter().flat_map(|note| image_references(&note.text)).collect();
+        let used: HashSet<String> = self
+            .get()
+            .notes
+            .iter()
+            .flat_map(|note| image_references(&note.text))
+            .collect();
         let _writing = self.image_writes.lock().unwrap_or_else(|e| e.into_inner());
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
@@ -241,12 +258,27 @@ impl NotesStore {
             }
             let id = new_id("g", |id| state.groups.iter().any(|g| g.id == id));
             let color = GROUP_COLORS[state.groups.len() % GROUP_COLORS.len()].to_owned();
-            state.groups.push(NoteGroup { id: id.clone(), name: clip(name, MAX_GROUP_NAME), color });
+            state.groups.push(NoteGroup {
+                id: id.clone(),
+                name: clip(name, MAX_GROUP_NAME),
+                color,
+            });
             id
         });
         let now = now_ms();
-        let id = new_id("n", |id| stored.removed.contains(id) || state.notes.iter().any(|n| n.id == id));
-        let note = Note { id, group, title: String::new(), text, pinned: false, sticky: false, created: now, updated: now };
+        let id = new_id("n", |id| {
+            stored.removed.contains(id) || state.notes.iter().any(|n| n.id == id)
+        });
+        let note = Note {
+            id,
+            group,
+            title: String::new(),
+            text,
+            pinned: false,
+            sticky: false,
+            created: now,
+            updated: now,
+        };
         state.notes.insert(0, note.clone());
         self.save_locked(&mut stored, state)?;
         Ok(Some(note))
@@ -312,7 +344,9 @@ impl NotesStore {
 fn image_references(text: &str) -> Vec<String> {
     Parser::new(text)
         .filter_map(|event| match event {
-            Event::Start(Tag::Image { dest_url, .. }) if is_note_image_reference(&dest_url) => Some(dest_url.into_string()),
+            Event::Start(Tag::Image { dest_url, .. }) if is_note_image_reference(&dest_url) => {
+                Some(dest_url.into_string())
+            }
             _ => None,
         })
         .collect()
@@ -323,7 +357,8 @@ fn note_image_path(dir: &Path, reference: &str) -> Option<PathBuf> {
 }
 
 pub fn is_note_image_reference(reference: &str) -> bool {
-    reference.strip_prefix(IMAGE_DIR)
+    reference
+        .strip_prefix(IMAGE_DIR)
         .and_then(|tail| tail.strip_prefix('/'))
         .and_then(|tail| tail.strip_suffix(".png"))
         .is_some_and(|hash| hash.len() == 64 && hash.bytes().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()))
@@ -333,7 +368,9 @@ pub fn read_note_image(dir: &Path, reference: &str) -> AppResult<Vec<u8>> {
     let bad_image = || AppError::bad_request(crate::i18n::t("errors.noteImage"));
     let path = note_image_path(dir, reference).ok_or_else(bad_image)?;
     let mut bytes = Vec::new();
-    std::fs::File::open(path)?.take((MAX_IMAGE_BYTES + 1) as u64).read_to_end(&mut bytes)?;
+    std::fs::File::open(path)?
+        .take((MAX_IMAGE_BYTES + 1) as u64)
+        .read_to_end(&mut bytes)?;
     if bytes.len() > MAX_IMAGE_BYTES {
         return Err(bad_image());
     }
@@ -344,8 +381,11 @@ pub fn read_note_image(dir: &Path, reference: &str) -> AppResult<Vec<u8>> {
 /// đề thì chỉ có chữ, cách ghi chú trước bằng `---`). Tiêu đề theo ngôn ngữ đang dùng.
 pub fn to_markdown(state: &NotesState) -> String {
     let mut out = format!("# {}\n", crate::i18n::t("notes.title"));
-    let mut sections: Vec<(Option<&str>, Option<String>)> =
-        state.groups.iter().map(|g| (Some(g.id.as_str()), Some(g.name.clone()))).collect();
+    let mut sections: Vec<(Option<&str>, Option<String>)> = state
+        .groups
+        .iter()
+        .map(|g| (Some(g.id.as_str()), Some(g.name.clone())))
+        .collect();
     sections.push((None, None));
     for (group, name) in sections {
         let mut notes: Vec<&Note> = state.notes.iter().filter(|n| n.group.as_deref() == group).collect();
@@ -353,7 +393,10 @@ pub fn to_markdown(state: &NotesState) -> String {
             continue;
         }
         notes.sort_by_key(|n| !n.pinned);
-        out.push_str(&format!("\n## {}\n", name.unwrap_or_else(|| crate::i18n::t("notes.ungrouped"))));
+        out.push_str(&format!(
+            "\n## {}\n",
+            name.unwrap_or_else(|| crate::i18n::t("notes.ungrouped"))
+        ));
         for (i, note) in notes.into_iter().enumerate() {
             let text = note.text.trim();
             if !note.title.trim().is_empty() {
@@ -369,7 +412,10 @@ pub fn to_markdown(state: &NotesState) -> String {
 /// `- [ ] việc`, `- [x] việc` (cả `*`, `+` hay kiểu cũ không có gạch đầu dòng): ô tích (đã tích chưa) và chữ.
 pub fn check_item(line: &str) -> Option<(bool, &str)> {
     let line = line.trim_start();
-    let line = ["- ", "* ", "+ "].iter().find_map(|bullet| line.strip_prefix(bullet)).unwrap_or(line);
+    let line = ["- ", "* ", "+ "]
+        .iter()
+        .find_map(|bullet| line.strip_prefix(bullet))
+        .unwrap_or(line);
     let (done, rest) = match line.strip_prefix("[ ]") {
         Some(rest) => (false, rest),
         None => (true, line.strip_prefix("[x]").or_else(|| line.strip_prefix("[X]"))?),
@@ -388,7 +434,11 @@ pub fn toggle_check(text: &str, line: usize) -> String {
         return text.to_owned();
     };
     let next = if done {
-        let mark = if current.contains("[X]") && !current.contains("[x]") { "[X]" } else { "[x]" };
+        let mark = if current.contains("[X]") && !current.contains("[x]") {
+            "[X]"
+        } else {
+            "[x]"
+        };
         current.replacen(mark, "[ ]", 1)
     } else {
         current.replacen("[ ]", "[x]", 1)
@@ -446,7 +496,11 @@ mod tests {
         // Mở lại vẫn còn.
         assert_eq!(NotesStore::load(&dir).get(), state);
         store.add("[ ] sữa", None).unwrap();
-        assert_eq!(store.get().notes[0].text, "- [ ] sữa", "ô tích gõ kiểu cũ thành Markdown");
+        assert_eq!(
+            store.get().notes[0].text,
+            "- [ ] sữa",
+            "ô tích gõ kiểu cũ thành Markdown"
+        );
     }
 
     #[test]
@@ -465,7 +519,11 @@ mod tests {
         let saved = store
             .save(NotesState {
                 format: FORMAT,
-                groups: vec![NoteGroup { id: "g1".into(), name: "Việc".into(), color: "đỏ".into() }],
+                groups: vec![NoteGroup {
+                    id: "g1".into(),
+                    name: "Việc".into(),
+                    color: "đỏ".into(),
+                }],
                 notes: vec![note("a", Some("g1")), note("a", None), note("b", Some("mất"))],
             })
             .unwrap();
@@ -478,10 +536,32 @@ mod tests {
     fn xuat_markdown_theo_nhom() {
         let state = NotesState {
             format: FORMAT,
-            groups: vec![NoteGroup { id: "g".into(), name: "Mua sắm".into(), color: "#ffffff".into() }],
+            groups: vec![NoteGroup {
+                id: "g".into(),
+                name: "Mua sắm".into(),
+                color: "#ffffff".into(),
+            }],
             notes: vec![
-                Note { id: "1".into(), group: Some("g".into()), title: String::new(), text: "- [ ] sữa\n- [x] trứng".into(), pinned: false, sticky: false, created: 0, updated: 0 },
-                Note { id: "2".into(), group: None, title: "Ý tưởng".into(), text: "cá mập".into(), pinned: true, sticky: false, created: 0, updated: 0 },
+                Note {
+                    id: "1".into(),
+                    group: Some("g".into()),
+                    title: String::new(),
+                    text: "- [ ] sữa\n- [x] trứng".into(),
+                    pinned: false,
+                    sticky: false,
+                    created: 0,
+                    updated: 0,
+                },
+                Note {
+                    id: "2".into(),
+                    group: None,
+                    title: "Ý tưởng".into(),
+                    text: "cá mập".into(),
+                    pinned: true,
+                    sticky: false,
+                    created: 0,
+                    updated: 0,
+                },
             ],
         };
         let md = to_markdown(&state);
@@ -523,7 +603,9 @@ mod tests {
         assert_eq!(store.read_image(&reference).unwrap(), bytes);
         assert!(store.read_image("notes-images/../notes.json").is_err());
         let note = store.add("Ảnh", None).unwrap().unwrap();
-        store.patch(&note.id, |note| note.text = format!("![Ảnh]({reference})")).unwrap();
+        store
+            .patch(&note.id, |note| note.text = format!("![Ảnh]({reference})"))
+            .unwrap();
 
         let exported = dir.join("export");
         let markdown = exported.join("notes.md");
@@ -541,7 +623,9 @@ mod tests {
         let orphan = store.store_image(b"orphan").unwrap();
         let note = store.add("Ảnh", None).unwrap().unwrap();
         store
-            .patch(&note.id, |note| note.text = format!("- [ ] ![a]({kept})\n\n| A |\n| --- |\n| ![b]({in_table}) |"))
+            .patch(&note.id, |note| {
+                note.text = format!("- [ ] ![a]({kept})\n\n| A |\n| --- |\n| ![b]({in_table}) |")
+            })
             .unwrap();
         std::fs::write(dir.join(IMAGE_DIR).join("ghi-chu-cua-toi.txt"), "giữ").unwrap();
 
@@ -549,7 +633,10 @@ mod tests {
         assert!(dir.join(&kept).exists());
         assert!(dir.join(&in_table).exists());
         assert!(!dir.join(&orphan).exists());
-        assert!(dir.join(IMAGE_DIR).join("ghi-chu-cua-toi.txt").exists(), "chỉ xoá file đúng dạng ảnh ghi chú");
+        assert!(
+            dir.join(IMAGE_DIR).join("ghi-chu-cua-toi.txt").exists(),
+            "chỉ xoá file đúng dạng ảnh ghi chú"
+        );
 
         // notes.json hỏng: không dọn gì cả.
         std::fs::write(dir.join("notes.json"), "{hỏng").unwrap();

@@ -29,13 +29,13 @@ Góc rộng `WIDTH` 180 px, sát mép trái hay phải màn hình. Từ mép và
 ngồi quay mặt ra máy, rồi loa to phía trong sát cạnh pet. Chủ repo muốn góc ra chất nhạc: **không** đặt đèn,
 chậu cây (đã bỏ). Góc ở mép trái thì cả cảnh lật ngang (vẽ cho mép phải).
 
-| Thứ | Cỡ |
-|---|---|
-| Pet (Boggo) | rộng thân ~60 px, cao ~64 px |
-| Cả cảnh | 180 × 110 px trên mặt đất (nốt nhạc, hiệu ứng bay trong khung này) |
+| Thứ           | Cỡ                                                                       |
+| ------------- | ------------------------------------------------------------------------ |
+| Pet (Boggo)   | rộng thân ~60 px, cao ~64 px                                             |
+| Cả cảnh       | 180 × 110 px trên mặt đất (nốt nhạc, hiệu ứng bay trong khung này)       |
 | Máy phát nhạc | cao 25–28 px, rộng tối đa ~40 px (vừa `PLAYER_ROOM` trừ lề 4 px mỗi bên) |
-| Loa to | cao 44–48 px (ngang vai pet), rộng 24–30 px |
-| Thảm | dày 3 px trên mặt đất, từ trước mặt pet tới sát máy |
+| Loa to        | cao 44–48 px (ngang vai pet), rộng 24–30 px                              |
+| Thảm          | dày 3 px trên mặt đất, từ trước mặt pet tới sát máy                      |
 
 Cỡ cả góc theo cỡ pet (`Area::scale`, như `Pond::scale` của góc câu): code vẽ ở cỡ gốc rồi phóng, `pixel_art(true)`
 luôn bật. Đồ nhỏ hơn ~20 px chiều cao thì ở cỡ thật trông như chấm: máy phát nhạc bản đầu cao 19–22 px đã phải vẽ lại.
@@ -91,9 +91,9 @@ Mọi ô vẽ qua `rect_abs`: mép ô làm tròn theo điểm ảnh thật, ô c
    trái) trên nền ngày và nền đêm, bên phải phóng 4 lần chỉ để tìm lỗi. **Kết luận ở hình nhỏ 1:1.**
 2. Trên app thật: chạy overlay dev (`cargo run -p tinyworld-native`, kiểm tra trước xem chủ repo có đang chạy bản dev
    không), mở góc bằng lệnh debug `debug_music` qua `ipc.json` (`{"open": true, "seed": n, "side": -1, "effect":
-   "snow"}`; `seed` đổi bộ đồ, `side` -1 mép trái, `"effect": null` thôi ép), đợi pet ngồi (`debug_state` → `music.
-   listener`), rồi chụp vùng góc: `powershell -File .claude/skills/music-art/shot.ps1 -X <x> -Y <y> -W 220 -H 144
-   -Out <png>` (pixel vật lý; ra bản 1:1 và bản phóng 3 lần). Chụp cả mép trái lẫn mép phải.
+"snow"}`; `seed` đổi bộ đồ, `side` -1 mép trái, `"effect": null` thôi ép), đợi pet ngồi (`debug_state` → `music.
+listener`), rồi chụp vùng góc: `powershell -File .claude/skills/music-art/shot.ps1 -X <x> -Y <y> -W 220 -H 144
+-Out <png>` (pixel vật lý; ra bản 1:1 và bản phóng 3 lần). Chụp cả mép trái lẫn mép phải.
 3. Cỡ pet: `node .claude/skills/music-art/sizes.mjs <thư mục> [1|-1]` đổi cỡ pet bản dev lần lượt 50, 75, 100, 150,
    200% (`set_settings`), mở góc, chờ pet ngồi, chụp từng cỡ, xong trả cài đặt cũ (`SIZES=0.5,1.5` chỉ chụp vài cỡ).
    Rê chuột vào góc thì góc mờ còn 20%: ảnh mờ thì xem `debug_state` → `cursor` và hàng nút cạnh pet trước khi kết

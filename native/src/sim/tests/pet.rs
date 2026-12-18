@@ -296,7 +296,13 @@ fn dang_bi_keo_tren_cao_thi_mo_lai_dung_tren_mat_dat() {
 #[test]
 fn vi_tri_cu_ngoai_man_hinh_thi_kep_lai() {
     let mut world = one(1);
-    world.pet(0).restore(&PetSnapshot { id: "p".into(), x: 5000.0, facing: -1, asleep: false, since_interaction: 12.0 });
+    world.pet(0).restore(&PetSnapshot {
+        id: "p".into(),
+        x: 5000.0,
+        facing: -1,
+        asleep: false,
+        since_interaction: 12.0,
+    });
     assert_eq!(world.pets[0].x, 970.0);
     assert_eq!(world.pets[0].since_interaction, 12.0);
 }
@@ -319,7 +325,13 @@ fn file_sai_version_sai_kieu_thi_bo_qua() {
     .unwrap();
     assert_eq!(
         parsed.pets,
-        [PetSnapshot { id: "p".into(), x: 1.0, facing: 1, asleep: false, since_interaction: 0.0 }]
+        [PetSnapshot {
+            id: "p".into(),
+            x: 1.0,
+            facing: 1,
+            asleep: false,
+            since_interaction: 0.0
+        }]
     );
 }
 

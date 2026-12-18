@@ -94,8 +94,14 @@ pub enum Effect {
 }
 
 impl Effect {
-    pub const ALL: [Effect; 6] =
-        [Effect::Fireflies, Effect::Petals, Effect::Bubbles, Effect::Sparkles, Effect::Leaves, Effect::Snow];
+    pub const ALL: [Effect; 6] = [
+        Effect::Fireflies,
+        Effect::Petals,
+        Effect::Bubbles,
+        Effect::Sparkles,
+        Effect::Leaves,
+        Effect::Snow,
+    ];
 
     pub fn key(self) -> &'static str {
         match self {
@@ -155,9 +161,23 @@ pub fn layout(side: Facing, left: f64, right: f64, floor: f64, width: f64, scale
     let span = (WIDTH * scale).min(right - left);
     let room = PLAYER_ROOM * scale + width / 2.0;
     if side < 0 {
-        Area { side, left, right: left + span, floor, scale, spot: left + room }
+        Area {
+            side,
+            left,
+            right: left + span,
+            floor,
+            scale,
+            spot: left + room,
+        }
     } else {
-        Area { side, left: right - span, right, floor, scale, spot: right - room }
+        Area {
+            side,
+            left: right - span,
+            right,
+            floor,
+            scale,
+            spot: right - room,
+        }
     }
 }
 
@@ -183,13 +203,18 @@ impl Rhythm {
         self.flight_time += elapsed * speed;
         if !playing {
             // Hạt nền vẫn bay trong lúc dừng nhạc.
-            *self = Self { last: Some(now), flight_time: self.flight_time, ..Self::default() };
+            *self = Self {
+                last: Some(now),
+                flight_time: self.flight_time,
+                ..Self::default()
+            };
             return;
         }
         let dt = elapsed.min(0.5) as f32;
         let level = peak.clamp(0.0, 1.0);
         // Chỉ kích hoạt khi âm lượng tăng đột ngột so với nền gần đây. Giãn các lần bật sáng.
-        if level > self.average * 1.12 + 0.025 && level - self.previous > 0.035
+        if level > self.average * 1.12 + 0.025
+            && level - self.previous > 0.035
             && self.last_hit.is_none_or(|last| now - last >= 0.20)
         {
             self.last_hit = Some(now);

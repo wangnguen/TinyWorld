@@ -1,27 +1,28 @@
 import {
   ANIMATION_NAMES,
   ATLAS_FILE,
-  MAX_PETS,
   frameRects,
+  MAX_PETS,
   parseSpriteManifest,
   type AnimationName,
   type Rect,
   type SpriteManifest,
   type UserPet,
-} from "@tinyworld/core";
-import { createPlaceholderSprite } from "./placeholder";
-import { buildAnimation, withFallback, type Animation, type SpriteSet } from "./spriteSet";
+} from '@tinyworld/core';
+
+import { createPlaceholderSprite } from './placeholder';
+import { buildAnimation, withFallback, type Animation, type SpriteSet } from './spriteSet';
 
 // Mỗi sprite pack là một thư mục trong assets/sprites/ có pet.json (định dạng: assets/README.md).
 // Vite gom pack vào bản build, nên thêm pack mới chỉ cần chạy lại app.
-const manifests = import.meta.glob<unknown>("../../../assets/sprites/*/pet.json", {
+const manifests = import.meta.glob<unknown>('../../../assets/sprites/*/pet.json', {
   eager: true,
-  import: "default",
+  import: 'default',
 });
-const imageFiles = import.meta.glob<string>("../../../assets/sprites/**/*.{png,webp,PNG,WEBP}", {
+const imageFiles = import.meta.glob<string>('../../../assets/sprites/**/*.{png,webp,PNG,WEBP}', {
   eager: true,
-  query: "?url",
-  import: "default",
+  query: '?url',
+  import: 'default',
 });
 // Windows không phân biệt hoa thường, nên pet.json ghi "idle.png" cho file "Idle.png" vẫn phải chạy.
 const imageUrls = new Map(Object.entries(imageFiles).map(([path, url]) => [path.toLowerCase(), url]));
@@ -53,7 +54,13 @@ const builtIn: Pack[] = Object.keys(manifests)
     try {
       const manifest = parseSpriteManifest(manifests[path]);
       const dir = dirOf(path);
-      return [{ info: { id, name: manifest.name }, manifest, url: (file: string) => imageUrls.get((dir + file).toLowerCase()) }];
+      return [
+        {
+          info: { id, name: manifest.name },
+          manifest,
+          url: (file: string) => imageUrls.get((dir + file).toLowerCase()),
+        },
+      ];
     } catch (error) {
       console.warn(`Sprite pack ${id} lỗi, bỏ qua:`, error);
       return [];
@@ -76,11 +83,11 @@ export function setUserPets(pets: UserPet[]): void {
   imported = pets.flatMap((pet) => {
     try {
       const manifest = parseSpriteManifest(pet.manifest);
-      const atlas = URL.createObjectURL(new Blob([base64Bytes(pet.atlas)], { type: "image/webp" }));
+      const atlas = URL.createObjectURL(new Blob([base64Bytes(pet.atlas)], { type: 'image/webp' }));
       const source = pet.info?.source;
       const credit = {
-        author: source?.author ?? "",
-        page: source?.type === "petdex" ? source.page : null,
+        author: source?.author ?? '',
+        page: source?.type === 'petdex' ? source.page : null,
       };
       const info: PackInfo = { id: pet.id, name: manifest.name, imported: credit, version: atlas };
       return [{ info, manifest, url: (file: string) => (file === ATLAS_FILE ? atlas : undefined) }];
@@ -107,7 +114,7 @@ export function listPacks(): PackInfo[] {
  * Nhân vật mặc định khi chưa chọn gì hoặc pack đã chọn không còn. Giữ giống `DEFAULT_PACK` ở
  * `native/src/sprites.rs` (`scripts/prepare-sprites.mjs --check` so cả hai).
  */
-export const DEFAULT_PACK = "c-boggo";
+export const DEFAULT_PACK = 'c-boggo';
 
 /**
  * Pack sẽ được dùng cho `id`: đúng pack đó nếu còn, không thì `DEFAULT_PACK`, thiếu cả nó thì pack đầu tiên;
@@ -150,7 +157,7 @@ export interface Thumbnail {
   /** Điểm chân trong frame. */
   anchor: { x: number; y: number };
   pixelArt: boolean;
-  facing: "left" | "right";
+  facing: 'left' | 'right';
 }
 
 export async function loadThumbnail(id: string): Promise<Thumbnail> {
@@ -188,17 +195,11 @@ async function loadPack(pack: Pack): Promise<SpriteSet> {
     const spec = manifest.animations[name];
     if (!spec) continue;
     const image = await loadImage(spec.image);
-    const frames = frameRects(
-      spec,
-      manifest.frameWidth,
-      manifest.frameHeight,
-      image.naturalWidth,
-      image.naturalHeight,
-    );
+    const frames = frameRects(spec, manifest.frameWidth, manifest.frameHeight, image.naturalWidth, image.naturalHeight);
     animations[name] = buildAnimation(image, frames, spec.fps, spec.loop);
   }
   const idle = animations.idle;
-  if (!idle) throw new Error("Thiếu animation idle.");
+  if (!idle) throw new Error('Thiếu animation idle.');
 
   return {
     id: pack.info.id,
@@ -224,10 +225,10 @@ async function decodeImage(pack: Pack, file: string): Promise<HTMLImageElement> 
 }
 
 function dirOf(path: string): string {
-  return path.slice(0, path.lastIndexOf("/") + 1);
+  return path.slice(0, path.lastIndexOf('/') + 1);
 }
 
 /** "../../../assets/sprites/c-boggo/pet.json" -> "c-boggo". */
 function packName(path: string): string {
-  return path.split("/sprites/")[1]?.split("/")[0] ?? path;
+  return path.split('/sprites/')[1]?.split('/')[0] ?? path;
 }

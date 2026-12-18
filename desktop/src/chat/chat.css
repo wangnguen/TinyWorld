@@ -10,7 +10,7 @@
   --accent: #4f86ff;
   --danger: #ff8a8a;
   color-scheme: dark;
-  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   font-size: 14px;
   color: var(--text);
   background: var(--bg);
@@ -142,7 +142,9 @@ body {
   font: inherit;
   font-size: 13px;
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
 }
 
 .chip:hover:not(:disabled) {
@@ -317,22 +319,22 @@ body {
 }
 
 .typing__dots::after {
-  content: "";
+  content: '';
   animation: dots 1.2s steps(4) infinite;
 }
 
 @keyframes dots {
   0% {
-    content: "";
+    content: '';
   }
   25% {
-    content: ".";
+    content: '.';
   }
   50% {
-    content: "..";
+    content: '..';
   }
   75% {
-    content: "...";
+    content: '...';
   }
 }
 

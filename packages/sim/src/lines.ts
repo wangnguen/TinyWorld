@@ -3,11 +3,12 @@
  * `occasions`) trong `packages/core/src/i18n/vi.json`, `en.json`: giọng thân mật, không dùng emoji hay biểu tượng cảm xúc.
  * Mỗi cửa sổ (overlay, Cài đặt) gọi `setLang` khi đọc cài đặt và mỗi lần ngôn ngữ đổi.
  */
-import { fill, messages, type Lang, type Occasion } from "@tinyworld/core";
-import type { LunarDate } from "./lunar";
-import type { Sky, Warmth } from "./weather";
+import { fill, messages, type Lang, type Occasion } from '@tinyworld/core';
 
-let lang: Lang = "vi";
+import type { LunarDate } from './lunar';
+import type { Sky, Warmth } from './weather';
+
+let lang: Lang = 'vi';
 
 /** Đổi ngôn ngữ của mọi câu pet nói từ giờ trở đi. */
 export function setLang(next: Lang): void {
@@ -30,7 +31,7 @@ const degrees = (temperature: number) => `${Math.round(temperature)}°C`;
 /** Câu khi trời vừa đổi, kèm nhiệt độ nếu biết, ví dụ "Mưa rồi, 24°C". Nắng mà nóng thì kêu nóng. */
 export function skyLine(sky: Sky, temperature: number | null, warmth: Warmth | null): string {
   const pet = text().pet;
-  const line = sky === "sunny" && warmth === "hot" ? pet.sunnyHot : pet.sky[sky];
+  const line = sky === 'sunny' && warmth === 'hot' ? pet.sunnyHot : pet.sky[sky];
   if (temperature === null) return fill(pet.skyAlone, { text: line });
   return fill(pet.skyWithTemperature, { text: line, temperature: degrees(temperature) });
 }
@@ -85,13 +86,17 @@ export interface PlaceWeather {
   problem?: string;
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
+const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Một dòng thời tiết, ví dụ "Hà Nội: mưa, 27°C"; lấy không được thì là câu báo lỗi (`problem`). */
 export function weatherLine(weather: PlaceWeather): string {
   const pet = text().pet;
   if (weather.sky && weather.temperature !== undefined) {
-    return fill(pet.place, { place: weather.place, sky: pet.skyNames[weather.sky], temperature: degrees(weather.temperature) });
+    return fill(pet.place, {
+      place: weather.place,
+      sky: pet.skyNames[weather.sky],
+      temperature: degrees(weather.temperature),
+    });
   }
   return weather.problem ?? `${weather.place}: ${pet.weatherUnknown}`;
 }
@@ -112,8 +117,8 @@ export function nowText(date: Date, lunar: LunarDate, weather: PlaceWeather | nu
       day: date.getDate(),
       shortMonth: calendar.shortMonths[date.getMonth()],
     }),
-    fill(pet.lunar, { day: lunar.day, month: lunar.month, leap: lunar.leap ? pet.leap : "" }),
+    fill(pet.lunar, { day: lunar.day, month: lunar.month, leap: lunar.leap ? pet.leap : '' }),
   ];
   if (weather) lines.push(weatherLine(weather));
-  return lines.join("\n");
+  return lines.join('\n');
 }

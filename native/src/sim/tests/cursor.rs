@@ -44,7 +44,9 @@ fn some_seed(scenario: impl Fn(u64) -> Option<World>) -> World {
 
 /// Đợi pet đứng yên (`Idle`) rồi mới bắt đầu.
 fn until_idle(world: &mut World) {
-    drive(world, 10.0, no_cursor, |w| w.pets[0].state() == PetState::Idle && w.pets[0].state_time() < DT * 1.5);
+    drive(world, 10.0, no_cursor, |w| {
+        w.pets[0].state() == PetState::Idle && w.pets[0].state_time() < DT * 1.5
+    });
 }
 
 fn leaving(world: &World) -> Option<Point> {
@@ -60,7 +62,17 @@ fn dung_yen_thi_quay_ve_phia_con_tro_o_gan() {
     let mut world = setup(1, 500.0, 60.0);
     until_idle(&mut world);
     let side = -world.pets[0].facing;
-    drive(&mut world, 0.2, |w, _| Some(Point { x: w.pets[0].x + f64::from(side) * 120.0, y: 650.0 }), |_| false);
+    drive(
+        &mut world,
+        0.2,
+        |w, _| {
+            Some(Point {
+                x: w.pets[0].x + f64::from(side) * 120.0,
+                y: 650.0,
+            })
+        },
+        |_| false,
+    );
     assert_eq!(world.pets[0].facing, side);
 }
 
@@ -69,14 +81,39 @@ fn con_tro_ngay_tren_dau_hoac_o_xa_thi_khong_quay() {
     let mut world = setup(1, 500.0, 60.0);
     until_idle(&mut world);
     let facing = f64::from(world.pets[0].facing);
-    drive(&mut world, 0.2, |w, _| Some(Point { x: w.pets[0].x - facing * 5.0, y: 600.0 }), |_| false);
+    drive(
+        &mut world,
+        0.2,
+        |w, _| {
+            Some(Point {
+                x: w.pets[0].x - facing * 5.0,
+                y: 600.0,
+            })
+        },
+        |_| false,
+    );
     assert_eq!(f64::from(world.pets[0].facing), facing);
-    drive(&mut world, 0.2, |w, _| Some(Point { x: w.pets[0].x - facing * 400.0, y: 650.0 }), |_| false);
+    drive(
+        &mut world,
+        0.2,
+        |w, _| {
+            Some(Point {
+                x: w.pets[0].x - facing * 400.0,
+                y: 650.0,
+            })
+        },
+        |_| false,
+    );
     assert_eq!(f64::from(world.pets[0].facing), facing);
 }
 
 /// Màn hình bên phải cao bằng, cùng DPI.
-const RIGHT: Rect = Rect { x: 1000.0, y: 0.0, width: 800.0, height: 700.0 };
+const RIGHT: Rect = Rect {
+    x: 1000.0,
+    y: 0.0,
+    width: 800.0,
+    height: 700.0,
+};
 
 fn leave(seed: u64, width: f64) -> Option<World> {
     let mut world = setup(seed, 900.0, width);
@@ -87,9 +124,23 @@ fn leave(seed: u64, width: f64) -> Option<World> {
 /// Overlay sang màn hình bên phải: gốc toạ độ dời sang phải 1000 px.
 fn overlay_moves_right(world: &mut World) {
     world.set_screen(
-        Bounds { left: 0.0, right: 800.0, top: 0.0, floor: 700.0 },
-        vec![Rect { x: -1000.0, y: 0.0, width: 1000.0, height: 700.0 }],
-        Some(Remap { scale: 1.0, x: -1000.0, y: 0.0 }),
+        Bounds {
+            left: 0.0,
+            right: 800.0,
+            top: 0.0,
+            floor: 700.0,
+        },
+        vec![Rect {
+            x: -1000.0,
+            y: 0.0,
+            width: 1000.0,
+            height: 700.0,
+        }],
+        Some(Remap {
+            scale: 1.0,
+            x: -1000.0,
+            y: 0.0,
+        }),
     );
 }
 
@@ -123,7 +174,15 @@ fn pet_to_di_bo_cham_ra_mep_van_kip_ra_toi_cho_cho() {
 #[test]
 fn man_hinh_doi_tai_cho_luc_dang_di_ra_mep_thi_vao_lai_trong_man_hinh() {
     let mut world = some_seed(|seed| leave(seed, 60.0));
-    world.set_screen(BOUNDS, vec![RIGHT], Some(Remap { scale: 1.0, x: 0.0, y: 0.0 }));
+    world.set_screen(
+        BOUNDS,
+        vec![RIGHT],
+        Some(Remap {
+            scale: 1.0,
+            x: 0.0,
+            y: 0.0,
+        }),
+    );
     run(&mut world, 5.0);
     assert!(world.pets[0].crossing.is_none());
     assert!(world.pets[0].x <= 970.0);
@@ -132,7 +191,9 @@ fn man_hinh_doi_tai_cho_luc_dang_di_ra_mep_thi_vao_lai_trong_man_hinh() {
 #[test]
 fn overlay_khong_sang_duoc_thi_quay_lai() {
     let mut world = some_seed(|seed| leave(seed, 60.0));
-    drive(&mut world, t::CROSS_TIMEOUT + 3.0, no_cursor, |w| w.pets[0].crossing.is_none());
+    drive(&mut world, t::CROSS_TIMEOUT + 3.0, no_cursor, |w| {
+        w.pets[0].crossing.is_none()
+    });
     assert!(world.pets[0].crossing.is_none());
     assert!(world.pets[0].x <= 970.0);
 }
@@ -144,7 +205,9 @@ fn dang_vat_qua_mep_thi_cua_so_keo_toi_cung_khong_lam_pet_quay_dau_di_lac() {
     world.set_windows(vec![win(9, 800.0, 560.0, 150.0, 100.0)], &[]);
     assert!(world.pets[0].goal.is_none());
     // Không sang được: quay vào, cả con nằm lại trong màn hình.
-    drive(&mut world, t::CROSS_TIMEOUT + 4.0, no_cursor, |w| w.pets[0].crossing.is_none());
+    drive(&mut world, t::CROSS_TIMEOUT + 4.0, no_cursor, |w| {
+        w.pets[0].crossing.is_none()
+    });
     assert!(world.pets[0].crossing.is_none());
     assert!(world.pets[0].x <= 970.0);
     run(&mut world, 5.0);
@@ -329,13 +392,30 @@ fn doi_dpi_thi_pet_dung_tren_cua_so_van_dung_dung_mep_cua_so_do() {
     assert_eq!(world.pets[0].mount.map(|m| m.id), Some(1));
     // 100% → 125%: toạ độ CSS nhỏ lại còn 0,8.
     world.set_screen(
-        Bounds { left: 0.0, right: 800.0, top: 0.0, floor: 560.0 },
+        Bounds {
+            left: 0.0,
+            right: 800.0,
+            top: 0.0,
+            floor: 560.0,
+        },
         Vec::new(),
-        Some(Remap { scale: 0.8, x: 0.0, y: 0.0 }),
+        Some(Remap {
+            scale: 0.8,
+            x: 0.0,
+            y: 0.0,
+        }),
     );
     assert_eq!(world.pets[0].mount.map(|m| m.id), Some(1));
     assert!(close(world.pets[0].y, 320.0));
-    assert_eq!(world.terrain.window(1), Some(Rect { x: 240.0, y: 320.0, width: 320.0, height: 240.0 }));
+    assert_eq!(
+        world.terrain.window(1),
+        Some(Rect {
+            x: 240.0,
+            y: 320.0,
+            width: 320.0,
+            height: 240.0
+        })
+    );
     run(&mut world, 1.0);
     assert_eq!(world.pets[0].mount.map(|m| m.id), Some(1));
 }

@@ -49,7 +49,9 @@ fn star_color(c: u8) -> Option<Color> {
         _ => return None,
     })
 }
-const NEAR: [&str; 7] = ["...o...", "..oyo..", "oooyooo", "oyywyyo", ".oyyyo.", ".oyoyo.", ".oo.oo."];
+const NEAR: [&str; 7] = [
+    "...o...", "..oyo..", "oooyooo", "oyywyyo", ".oyyyo.", ".oyoyo.", ".oo.oo.",
+];
 const FAR: [&str; 5] = ["..o..", ".odo.", "odddo", ".odo.", "..o.."];
 const PAD: i32 = NEAR.len() as i32 / 2;
 
@@ -93,7 +95,15 @@ pub struct DizzyStars {
 impl DizzyStars {
     /// `back`, `front`: hai lớp ngay dưới và ngay trên sprite của pet.
     pub fn new(back: Layer, front: Layer) -> Result<Self> {
-        let mut stars = Self { back, front, rx: 6, ry: 2, scale: 1.0, drawn: Vec::new(), shown: true };
+        let mut stars = Self {
+            back,
+            front,
+            rx: 6,
+            ry: 2,
+            scale: 1.0,
+            drawn: Vec::new(),
+            shown: true,
+        };
         stars.hide()?;
         Ok(stars)
     }
@@ -135,14 +145,15 @@ impl DizzyStars {
             let (cx, cy) = (self.rx + PAD, self.ry + PAD);
             for (layer, near) in [(&self.back, false), (&self.front, true)] {
                 layer.draw(|canvas| {
-                    let brushes = (*b"oywd")
-                        .map(|c| star_color(c).map(|color| canvas.brush(color)).transpose());
+                    let brushes = (*b"oywd").map(|c| star_color(c).map(|color| canvas.brush(color)).transpose());
                     for star in stars.iter().filter(|s| s.near == near) {
                         let art: &[&str] = if star.near { &NEAR } else { &FAR };
                         let half = art.len() as i32 / 2;
                         for (dy, row) in art.iter().enumerate() {
                             for (dx, c) in row.bytes().enumerate() {
-                                let Some(slot) = b"oywd".iter().position(|&k| k == c) else { continue };
+                                let Some(slot) = b"oywd".iter().position(|&k| k == c) else {
+                                    continue;
+                                };
                                 let Ok(Some(brush)) = &brushes[slot] else { continue };
                                 let px_x = cx + star.x - half + dx as i32;
                                 let px_y = cy + star.y - half + dy as i32;
@@ -176,7 +187,9 @@ mod tests {
     #[test]
     fn lao_dao_diu_dan_ve_dung_thang() {
         assert_eq!(dizzy_lean(0.0, 100.0), 0.0);
-        let peak = (0..100).map(|i| dizzy_lean(f64::from(i) / 100.0, 100.0).abs()).fold(0.0, f64::max);
+        let peak = (0..100)
+            .map(|i| dizzy_lean(f64::from(i) / 100.0, 100.0).abs())
+            .fold(0.0, f64::max);
         assert_eq!(peak, 12.0);
         assert_eq!(dizzy_lean(t::DIZZY_TIME, 100.0), 0.0);
         assert_eq!(dizzy_reach(192), 24.0);

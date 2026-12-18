@@ -1,9 +1,11 @@
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import "./settings.css";
-import { SettingsApp } from "./SettingsApp";
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
 
-createRoot(document.getElementById("root")!).render(
+import './settings.css';
+
+import { SettingsApp } from './SettingsApp';
+
+createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <SettingsApp />
   </StrictMode>,

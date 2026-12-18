@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import Image from "@tiptap/extension-image";
-import Paragraph from "@tiptap/extension-paragraph";
-import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import { api } from "../api";
-import { useMessages } from "../i18n";
+import { useEffect, useRef, useState } from 'react';
+import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
+
+import { api } from '../api';
+import { useMessages } from '../i18n';
 
 const localImage = /^notes-images\/[0-9a-f]{64}\.png$/;
 /**
@@ -33,23 +32,7 @@ function loadImage(reference: string): Promise<string> {
   return request;
 }
 
-export const NoteImageExtension = Image.extend({
-  addNodeView() {
-    return ReactNodeViewRenderer(NoteImageView);
-  },
-}).configure({ inline: true });
-
-export const NoteParagraph = Paragraph.extend({
-  parseMarkdown(token, helpers) {
-    // Giữ ảnh đứng riêng trong paragraph vì ảnh ghi chú là node inline.
-    if (token.tokens?.length === 1 && token.tokens[0].type === "image") {
-      return helpers.createNode("paragraph", undefined, helpers.parseInline(token.tokens));
-    }
-    return this.parent?.(token, helpers) ?? [];
-  },
-});
-
-function NoteImageView({ node }: NodeViewProps) {
+export function NoteImageView({ node }: NodeViewProps) {
   return (
     <NodeViewWrapper as="span" className="note-image-node" contentEditable={false}>
       <NoteImage reference={node.attrs.src} alt={node.attrs.alt} />
@@ -94,37 +77,11 @@ export function NoteImage({ reference, alt, lazy = false }: { reference?: string
   const current = image?.reference === reference ? image : undefined;
   return (
     <span ref={element} className="note-image">
-      {current?.src ? <img src={current.src} alt={alt || m.notes.format.image} draggable={false} /> : (alt || m.notes.format.image)}
+      {current?.src ? (
+        <img src={current.src} alt={alt || m.notes.format.image} draggable={false} />
+      ) : (
+        alt || m.notes.format.image
+      )}
     </span>
   );
-}
-
-export async function storeClipboardImage(file: File) {
-  const bitmap = await createImageBitmap(file);
-  try {
-    const maxBytes = 4 * 1024 * 1024;
-    const canvas = document.createElement("canvas");
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("2D canvas unavailable");
-    const encode = (maxSide: number) => {
-      const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-    };
-    let png = await encode(1600);
-    if (png && png.size > maxBytes) png = await encode(960);
-    if (!png || png.size > maxBytes) throw new Error("Invalid PNG size");
-    const payload = png;
-    const data = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result).split(",", 2)[1]);
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(payload);
-    });
-    return api.storeNoteImage(data);
-  } finally {
-    bitmap.close();
-  }
 }

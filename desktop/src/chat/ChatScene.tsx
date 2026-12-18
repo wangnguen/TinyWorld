@@ -1,9 +1,7 @@
-import { starPath } from "../settings/scenery";
+import { starPath } from '../settings/sceneGeometry';
 
 /** Cỡ cảnh (CSS pixel), khớp `.chat__head` trong chat.css. */
-export const SCENE = { width: 360, height: 112 };
-/** Chỗ pet đứng trên đồi trong `ChatScene` (CSS pixel, tính từ góc trên phải của cảnh). */
-export const HILL_FOOT = { right: 62, y: 92 };
+const SCENE = { width: 360, height: 112 };
 
 /** [x, y, bán kính, độ sáng] */
 const DOTS = [

@@ -1,17 +1,19 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from 'react';
+
 import {
   BREAK_MINUTES,
-  WATER_MINUTES,
   errorMessage,
   fill,
+  WATER_MINUTES,
   type Messages,
   type ScreenStats,
   type Settings,
-} from "@tinyworld/core";
-import { api } from "../api";
-import { useMessages } from "../i18n";
-import { BellIcon, ClockIcon } from "./icons";
-import { Toggle } from "./Toggle";
+} from '@tinyworld/core';
+
+import { api } from '../api';
+import { useMessages } from '../i18n';
+import { BellIcon, ClockIcon } from './icons';
+import { Toggle } from './Toggle';
 
 /** Đọc lại giờ ngồi máy mỗi chừng này ms lúc tab đang mở. */
 const REFRESH_MS = 30_000;
@@ -29,7 +31,7 @@ interface Props {
 }
 
 /** "3 giờ 12 phút", "42 phút", "< 1 phút" ("3 h 12 min", "42 min", "< 1 min"). */
-export function formatDuration(ms: number, m: Messages): string {
+function formatDuration(ms: number, m: Messages): string {
   const minutes = Math.floor(ms / MINUTE);
   if (minutes < 1) return m.health.underMinute;
   const h = Math.floor(minutes / 60);
@@ -49,12 +51,12 @@ function shortDuration(ms: number, m: Messages): string {
 
 /** Ngày "2026-10-01" lùi `back` ngày, tính theo lịch (không theo múi giờ). */
 function shiftDate(date: string, back: number): Date {
-  const [y, m, d] = date.split("-").map(Number);
+  const [y, m, d] = date.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d - back));
 }
 
 const keyOf = (date: Date) => date.toISOString().slice(0, 10);
-const pad = (n: number) => String(n).padStart(2, "0");
+const pad = (n: number) => String(n).padStart(2, '0');
 
 function timeOf(minutes: number): string {
   return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
@@ -180,7 +182,7 @@ function MinuteChoices({
           role="radio"
           aria-checked={value === minutes}
           aria-label={fill(m.health.minutes, { n: minutes })}
-          className={value === minutes ? "segment segment--active" : "segment"}
+          className={value === minutes ? 'segment segment--active' : 'segment'}
           onClick={() => onChange(minutes)}
         >
           {minutes}
@@ -254,7 +256,10 @@ function StatsPanel({ enabled }: { enabled: boolean }) {
         <Tile label={m.health.today} value={formatDuration(today?.activeMs ?? 0, m)} />
         {enabled && <Tile label={m.health.session} value={formatDuration(stats.sessionMs, m)} />}
         <Tile label={m.health.longest} value={formatDuration(today?.longestMs ?? 0, m)} />
-        <Tile label={m.health.breaks} value={breaks === 0 ? m.health.noBreaks : fill(m.health.breakCount, { n: breaks })} />
+        <Tile
+          label={m.health.breaks}
+          value={breaks === 0 ? m.health.noBreaks : fill(m.health.breakCount, { n: breaks })}
+        />
       </dl>
       <div className="stats__part">
         <span className="stats__label">{m.health.week}</span>
@@ -266,7 +271,7 @@ function StatsPanel({ enabled }: { enabled: boolean }) {
       </div>
       <button
         type="button"
-        className={confirming ? "stats__clear stats__clear--confirm" : "stats__clear"}
+        className={confirming ? 'stats__clear stats__clear--confirm' : 'stats__clear'}
         onClick={clear}
         onBlur={() => setConfirming(false)}
       >
@@ -312,7 +317,7 @@ function WeekChart({ days }: { days: WeekDay[] }) {
           const height = empty ? 2 : Math.max(3, Math.round((day.ms / top) * PLOT_HEIGHT));
           const today = i === days.length - 1;
           // Cột ở hai đầu thì ô số canh theo mép cột cho khỏi tràn ra ngoài khung.
-          const align = i < 2 ? "start" : i > days.length - 3 ? "end" : "center";
+          const align = i < 2 ? 'start' : i > days.length - 3 ? 'end' : 'center';
           return (
             <button
               key={day.key}
@@ -337,7 +342,7 @@ function WeekChart({ days }: { days: WeekDay[] }) {
                   </span>
                 )
               )}
-              <span className={empty ? "days__bar days__bar--empty" : "days__bar"} style={{ height }} />
+              <span className={empty ? 'days__bar days__bar--empty' : 'days__bar'} style={{ height }} />
             </button>
           );
         })}

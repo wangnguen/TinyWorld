@@ -10,10 +10,10 @@ mod art;
 
 use crate::gfx::{scale, Canvas, Color, Gfx, Layer};
 use crate::sim::music::{hash, Area, Effect, Player, Props, Rhythm, Speaker};
-use tinyworld_backend::settings::{MusicEffects, MusicIntensity};
 use anyhow::Result;
 use art::Art;
 use std::f32::consts::TAU;
+use tinyworld_backend::settings::{MusicEffects, MusicIntensity};
 
 /// Lớp vẽ cao chừng này px trên mặt đất (pet 100%): đủ cho phòng, nốt nhạc, hiệu ứng bay trên đầu pet.
 pub const ABOVE: f64 = 110.0;
@@ -40,7 +40,11 @@ const SPEAKER_GAP: f32 = 4.0;
 /// Viền tối chung của đồ vật (bóng của nốt nhạc).
 const LINE: u32 = 0x2b2633;
 /// Thảm: viền, nền, hoa văn.
-const RUGS: [(u32, u32, u32); 3] = [(0x7e3f48, 0xa8565a, 0xd99a6c), (0x35626a, 0x4f8a8b, 0xa7d0c2), (0x8e6a32, 0xc49a48, 0xf0d79a)];
+const RUGS: [(u32, u32, u32); 3] = [
+    (0x7e3f48, 0xa8565a, 0xd99a6c),
+    (0x35626a, 0x4f8a8b, 0xa7d0c2),
+    (0x8e6a32, 0xc49a48, 0xf0d79a),
+];
 /// Nốt nhạc: số nốt cùng bay, một vòng bay (giây), bay cao chừng này px.
 const NOTES: usize = 6;
 const NOTE_CYCLE: f64 = 3.2;
@@ -97,7 +101,10 @@ impl MusicCorner {
         // Vẽ ở cỡ gốc rồi phóng theo cỡ pet, luôn tắt làm mịn (như góc câu cá).
         let k = v.area.scale;
         let (x0, y0) = (v.area.left, v.area.floor - ABOVE * k);
-        let (w, h) = (((v.area.right - v.area.left) * px).ceil() as u32, (ABOVE * k * px).ceil() as u32);
+        let (w, h) = (
+            ((v.area.right - v.area.left) * px).ceil() as u32,
+            (ABOVE * k * px).ceil() as u32,
+        );
         self.layer.resize(gfx, w.max(1), h.max(1))?;
         self.layer.move_to((x0 * px).round() as f32, (y0 * px).round() as f32)?;
         self.layer.set_opacity(v.fade as f32)?;
@@ -151,10 +158,15 @@ impl Scene<'_> {
         let props = self.v.props;
         let player = player_art(props.player);
         let lift = RUG_LIFT as f32;
-        let (px, py) = (self.width - EDGE_GAP - player.width(), self.floor - lift - player.height());
+        let (px, py) = (
+            self.width - EDGE_GAP - player.width(),
+            self.floor - lift - player.height(),
+        );
         let speaker = speaker_art(props.speaker);
         // Loa luôn trong nẹp gỗ (pet rộng thì loa lấn sau lưng pet một chút).
-        let sx = (self.pet_x - self.pet_half - SPEAKER_GAP - speaker.0.width()).max(FRAME_IN).round();
+        let sx = (self.pet_x - self.pet_half - SPEAKER_GAP - speaker.0.width())
+            .max(FRAME_IN)
+            .round();
         let sy = self.floor - speaker.0.height();
         self.room(sx, speaker.0.width(), px, player.width())?;
         self.effect()?;
@@ -247,7 +259,14 @@ impl Scene<'_> {
         let night = matches!(self.v.effect, Effect::Fireflies | Effect::Sparkles | Effect::Snow);
         self.rect(x, y, 22.0, 16.0, mid, 1.0)?;
         self.rect(x, y, 22.0, 1.0, light, 1.0)?;
-        self.rect(x + 2.0, y + 2.0, 18.0, 12.0, if night { 0x56628c } else { 0xbcd6e8 }, 1.0)?;
+        self.rect(
+            x + 2.0,
+            y + 2.0,
+            18.0,
+            12.0,
+            if night { 0x56628c } else { 0xbcd6e8 },
+            1.0,
+        )?;
         if night {
             self.rect(x + 14.0, y + 4.0, 3.0, 3.0, 0xece2c0, 1.0)?;
             for (sx, sy) in [(4.0, 4.0), (8.0, 10.0), (17.0, 11.0)] {
@@ -309,7 +328,14 @@ impl Scene<'_> {
     fn disco(&self, top: f32) -> Result<()> {
         let power = self.intensity();
         let pulse = self.v.rhythm.pulse;
-        self.rect(4.0, top, self.width - 8.0, WALL - FLOOR_BAND, 0x241942, 0.44 + 0.22 * power)?;
+        self.rect(
+            4.0,
+            top,
+            self.width - 8.0,
+            WALL - FLOOR_BAND,
+            0x241942,
+            0.44 + 0.22 * power,
+        )?;
         for i in 0..4 {
             let source = 12.0 + (1 + 3 * i) as f32 * BULB_GAP;
             let sweep = (self.t * 1.6 + i as f32 * 2.3).sin() * 21.0;
@@ -383,7 +409,8 @@ impl Scene<'_> {
                 (start / s, (end - start) / s)
             };
             let ((x, w), (y, h)) = (snap(x, w), snap(y, h));
-            self.canvas.fill_rect(x, y, w, h, &self.canvas.brush(Color::hex(hex, alpha.min(1.0)))?.into());
+            self.canvas
+                .fill_rect(x, y, w, h, &self.canvas.brush(Color::hex(hex, alpha.min(1.0)))?.into());
         }
         Ok(())
     }
@@ -447,7 +474,14 @@ impl Scene<'_> {
         let r = r.max(1.0);
         for dy in -(r as i32)..=(r as i32) {
             let half = ((r * r - (dy * dy) as f32).max(0.0)).sqrt().round();
-            self.rect((cx - half).round(), (cy + dy as f32).round(), half * 2.0 + 1.0, 1.0, hex, alpha)?;
+            self.rect(
+                (cx - half).round(),
+                (cy + dy as f32).round(),
+                half * 2.0 + 1.0,
+                1.0,
+                hex,
+                alpha,
+            )?;
         }
         Ok(())
     }
@@ -514,7 +548,9 @@ impl Scene<'_> {
         }
         for delay in [0.0, 0.24] {
             let age = phase - delay;
-            if age < 0.0 { continue; }
+            if age < 0.0 {
+                continue;
+            }
             let radius = 5.0 + age * (12.0 + self.intensity() * 11.0);
             let alpha = (1.0 - phase) * (0.5 + self.intensity() * 0.5);
             for dx in -(radius as i32)..=radius as i32 {
@@ -539,7 +575,12 @@ impl Scene<'_> {
             let nx = x - inset + (i as f32 % 3.0 - 1.0) * 4.0 + sway - a * 18.0;
             let ny = y - a * NOTE_RISE;
             let gw = glyph[0].len() as f32;
-            let gx = if self.mirror { self.width - nx - gw / 2.0 } else { nx - gw / 2.0 }.round();
+            let gx = if self.mirror {
+                self.width - nx - gw / 2.0
+            } else {
+                nx - gw / 2.0
+            }
+            .round();
             let gy = (ny - glyph.len() as f32).round();
             let color = NOTE_COLORS[i % NOTE_COLORS.len()];
             self.glyph(glyph, gx + 1.0, gy + 1.0, LINE, alpha * 0.85)?;
@@ -573,7 +614,14 @@ impl Scene<'_> {
             let length = (6.0 + self.intensity() * 12.0) as usize;
             for n in 1..=length {
                 let fade = 1.0 - n as f32 / length as f32;
-                self.rect(x - n as f32, y - (n as f32 * 0.17).round(), 1.0, 1.0, 0xffad58, alpha * fade)?;
+                self.rect(
+                    x - n as f32,
+                    y - (n as f32 * 0.17).round(),
+                    1.0,
+                    1.0,
+                    0xffad58,
+                    alpha * fade,
+                )?;
             }
             let gx = if self.mirror { self.width - x - 1.0 } else { x };
             self.glyph(STAR, gx - 2.0, y - 2.0, 0xffc747, alpha)?;
@@ -684,7 +732,14 @@ mod tests {
 
     #[test]
     fn hinh_do_vat_du_mau_va_hang_bang_nhau() {
-        let all = [&art::BOOMBOX, &art::TURNTABLE, &art::RADIO, &art::TOWER, &art::STACK, &art::PA];
+        let all = [
+            &art::BOOMBOX,
+            &art::TURNTABLE,
+            &art::RADIO,
+            &art::TOWER,
+            &art::STACK,
+            &art::PA,
+        ];
         for a in all {
             let width = a.width() as usize;
             for row in a.rows {

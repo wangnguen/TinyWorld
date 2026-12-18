@@ -125,9 +125,7 @@ impl Weather {
 }
 
 fn now_secs() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs())
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
 fn client() -> AppResult<reqwest::Client> {
@@ -233,7 +231,12 @@ pub async fn search(query: &str) -> AppResult<Vec<CityResult>> {
     }
     let body = client()?
         .get(GEOCODING_URL)
-        .query(&[("name", query), ("count", SEARCH_COUNT), ("language", language()), ("format", "json")])
+        .query(&[
+            ("name", query),
+            ("count", SEARCH_COUNT),
+            ("language", language()),
+            ("format", "json"),
+        ])
         .send()
         .await
         .and_then(reqwest::Response::error_for_status)
@@ -275,8 +278,8 @@ struct CurrentBody {
 }
 
 fn parse_forecast(body: &str, city: &City, fetched_at: u64) -> AppResult<Report> {
-    let body: ForecastBody = serde_json::from_str(body)
-        .map_err(|e| AppError::internal(i18n::tf("errors.weatherOdd", &[("error", &e)])))?;
+    let body: ForecastBody =
+        serde_json::from_str(body).map_err(|e| AppError::internal(i18n::tf("errors.weatherOdd", &[("error", &e)])))?;
     let current = body.current;
     Ok(Report {
         latitude: city.latitude,
@@ -309,8 +312,8 @@ struct SearchItem {
 }
 
 fn parse_search(body: &str) -> AppResult<Vec<CityResult>> {
-    let body: SearchBody = serde_json::from_str(body)
-        .map_err(|e| AppError::internal(i18n::tf("errors.weatherOdd", &[("error", &e)])))?;
+    let body: SearchBody =
+        serde_json::from_str(body).map_err(|e| AppError::internal(i18n::tf("errors.weatherOdd", &[("error", &e)])))?;
     Ok(body
         .results
         .into_iter()

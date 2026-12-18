@@ -1,25 +1,25 @@
-import type { Point, Rect } from "./types";
+import type { Point, Rect } from './types';
 
 /**
  * Animation engine dùng, mỗi cái ứng với một state của pet. Chỉ `idle` là bắt buộc:
  * pack thiếu animation nào thì app dùng animation gần giống hoặc `idle` thay (bảng thay thế: assets/README.md).
  */
 export const ANIMATION_NAMES = [
-  "idle",
-  "walk",
-  "run",
-  "sleep",
-  "dragged",
-  "fall",
-  "land",
-  "react",
-  "dizzy",
+  'idle',
+  'walk',
+  'run',
+  'sleep',
+  'dragged',
+  'fall',
+  'land',
+  'react',
+  'dizzy',
   /** Leo cạnh cửa sổ: mặt quay vào tường, tay bám lên phía trước. */
-  "climb",
+  'climb',
   /** Ngồi ở mép cửa sổ. */
-  "perch",
+  'perch',
   /** Nhảy giữa cửa sổ: frame 0 lấy đà, 1 bay, 2–3 tiếp đất. */
-  "jump",
+  'jump',
 ] as const;
 
 export type AnimationName = (typeof ANIMATION_NAMES)[number];
@@ -48,7 +48,7 @@ export interface SpriteManifest {
   /** true: phóng to kiểu pixel art, không làm mờ. */
   pixelArt: boolean;
   /** Hướng nhân vật nhìn trong ảnh gốc. */
-  facing: "left" | "right";
+  facing: 'left' | 'right';
   /** Điểm chân nhân vật trong frame (pixel của frame), dùng để đặt pet lên mặt đất. */
   anchor: Point;
   /** Hàng pixel của miệng ở frame đầu của `idle` (chỗ thở ra khói lúc lạnh); không có thì app tự đoán. */
@@ -63,39 +63,37 @@ type Json = Record<string, unknown>;
 
 /** Đọc và kiểm tra pet.json. Sai chỗ nào thì ném Error chỉ rõ trường đó. */
 export function parseSpriteManifest(value: unknown): SpriteManifest {
-  const root = object(value, "pet.json");
-  const frameWidth = integer(root.frameWidth, "frameWidth", 1, MAX_FRAME_SIZE);
-  const frameHeight = integer(root.frameHeight, "frameHeight", 1, MAX_FRAME_SIZE);
+  const root = object(value, 'pet.json');
+  const frameWidth = integer(root.frameWidth, 'frameWidth', 1, MAX_FRAME_SIZE);
+  const frameHeight = integer(root.frameHeight, 'frameHeight', 1, MAX_FRAME_SIZE);
 
   const animations: Partial<Record<AnimationName, AnimationSpec>> = {};
-  for (const [name, spec] of Object.entries(object(root.animations, "animations"))) {
+  for (const [name, spec] of Object.entries(object(root.animations, 'animations'))) {
     if (!isAnimationName(name)) {
-      throw new Error(
-        `animations.${name}: tên không hợp lệ, chỉ nhận ${ANIMATION_NAMES.join(", ")}.`,
-      );
+      throw new Error(`animations.${name}: tên không hợp lệ, chỉ nhận ${ANIMATION_NAMES.join(', ')}.`);
     }
     animations[name] = parseAnimation(spec, `animations.${name}`);
   }
   const idle = animations.idle;
-  if (!idle) throw new Error("animations.idle: bắt buộc phải có.");
+  if (!idle) throw new Error('animations.idle: bắt buộc phải có.');
 
   const anchor = optional(root.anchor, { x: frameWidth / 2, y: frameHeight }, (v) => {
-    const point = object(v, "anchor");
+    const point = object(v, 'anchor');
     return {
-      x: number(point.x, "anchor.x", 0, frameWidth),
-      y: number(point.y, "anchor.y", 0, frameHeight),
+      x: number(point.x, 'anchor.x', 0, frameWidth),
+      y: number(point.y, 'anchor.y', 0, frameHeight),
     };
   });
 
   return {
-    name: optional(root.name, "pet", (v) => string(v, "name")),
+    name: optional(root.name, 'pet', (v) => string(v, 'name')),
     frameWidth,
     frameHeight,
-    scale: optional(root.scale, 2, (v) => number(v, "scale", 0.25, 16)),
-    pixelArt: optional(root.pixelArt, true, (v) => boolean(v, "pixelArt")),
-    facing: optional(root.facing, "right", (v) => oneOf(v, "facing", ["left", "right"] as const)),
+    scale: optional(root.scale, 2, (v) => number(v, 'scale', 0.25, 16)),
+    pixelArt: optional(root.pixelArt, true, (v) => boolean(v, 'pixelArt')),
+    facing: optional(root.facing, 'right', (v) => oneOf(v, 'facing', ['left', 'right'] as const)),
     anchor,
-    mouthY: optional(root.mouthY, undefined, (v) => number(v, "mouthY", 0, frameHeight)),
+    mouthY: optional(root.mouthY, undefined, (v) => number(v, 'mouthY', 0, frameHeight)),
     animations: { ...animations, idle },
   };
 }
@@ -165,14 +163,14 @@ function optional<T, D>(value: unknown, fallback: D, parse: (value: unknown) => 
 }
 
 function object(value: unknown, path: string): Json {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new Error(`${path}: phải là object.`);
   }
   return value as Json;
 }
 
 function number(value: unknown, path: string, min: number, max: number): number {
-  if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
     throw new Error(`${path}: phải là số trong khoảng ${min}–${max}.`);
   }
   return value;
@@ -185,28 +183,30 @@ function integer(value: unknown, path: string, min: number, max: number): number
 }
 
 function boolean(value: unknown, path: string): boolean {
-  if (typeof value !== "boolean") throw new Error(`${path}: phải là true hoặc false.`);
+  if (typeof value !== 'boolean') throw new Error(`${path}: phải là true hoặc false.`);
   return value;
 }
 
 function string(value: unknown, path: string): string {
-  if (typeof value !== "string" || value.trim() === "") {
+  if (typeof value !== 'string' || value.trim() === '') {
     throw new Error(`${path}: phải là chuỗi không rỗng.`);
   }
   return value.trim();
 }
 
 function oneOf<T extends string>(value: unknown, path: string, options: readonly T[]): T {
-  if (typeof value !== "string" || !(options as readonly string[]).includes(value)) {
-    throw new Error(`${path}: chỉ nhận ${options.join(" hoặc ")}.`);
+  if (typeof value !== 'string' || !(options as readonly string[]).includes(value)) {
+    throw new Error(`${path}: chỉ nhận ${options.join(' hoặc ')}.`);
   }
   return value as T;
 }
 
 /** Đường dẫn ảnh tương đối, không cho ra ngoài thư mục pack. */
 function imagePath(value: unknown, path: string): string {
-  const file = string(value, path).replace(/\\/g, "/").replace(/^(\.\/)+/, "");
-  if (file.startsWith("/") || file.includes(":") || file.split("/").includes("..")) {
+  const file = string(value, path)
+    .replace(/\\/g, '/')
+    .replace(/^(\.\/)+/, '');
+  if (file.startsWith('/') || file.includes(':') || file.split('/').includes('..')) {
     throw new Error(`${path}: phải là đường dẫn nằm trong thư mục pack.`);
   }
   return file;

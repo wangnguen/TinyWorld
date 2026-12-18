@@ -119,7 +119,10 @@ impl Petdex {
 /// slug gõ thẳng (`boba`).
 pub fn slug_of(input: &str) -> Option<String> {
     let input = input.trim();
-    let rest = input.strip_prefix("https://").or_else(|| input.strip_prefix("http://")).unwrap_or(input);
+    let rest = input
+        .strip_prefix("https://")
+        .or_else(|| input.strip_prefix("http://"))
+        .unwrap_or(input);
     let rest = rest.strip_prefix("www.").unwrap_or(rest);
     let slug = match rest.strip_prefix("petdex.dev/") {
         Some(path) => {
@@ -135,7 +138,9 @@ pub fn slug_of(input: &str) -> Option<String> {
     };
     let valid = !slug.is_empty()
         && slug.len() <= SLUG_MAX_LEN
-        && slug.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+        && slug
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
     valid.then(|| slug.to_ascii_lowercase())
 }
 
@@ -207,7 +212,16 @@ mod tests {
         ] {
             assert_eq!(slug_of(input).as_deref(), Some(slug), "{input}");
         }
-        for input in ["", "https://petdex.dev/", "https://petdex.dev/docs", "https://evil.dev/pets/boba", "a/b", "boba.zip", "bo ba", "https://petdex.dev/pets/../x"] {
+        for input in [
+            "",
+            "https://petdex.dev/",
+            "https://petdex.dev/docs",
+            "https://evil.dev/pets/boba",
+            "a/b",
+            "boba.zip",
+            "bo ba",
+            "https://petdex.dev/pets/../x",
+        ] {
             assert_eq!(slug_of(input), None, "{input}");
         }
     }

@@ -6,15 +6,15 @@ sổ. Dưới đó là demo thời tiết, phần góc câu cá, bảng nhân v�
 
 ## Cấu trúc
 
-| Đường dẫn | Là gì | Sửa tay? |
-|---|---|---|
-| `i18n/vi.json`, `i18n/en.json` | Chữ của trang, hai file phải có đúng các mục như nhau | Có |
-| `i18n/page.html` | Khung trang chung cho mọi ngôn ngữ (`{{t.mục}}` là chữ) | Có |
-| `style.css`, `js/main.js`, `js/desk.js`, `js/demo.js`, `js/sprite.js` | Giao diện và hành vi | Có |
-| `src/weather.ts` | Thời tiết quanh pet cho demo (bản TypeScript của `native/src/weather.rs`, sửa cả hai cho khớp) | Có |
-| `_headers` | Header HTTP trên Cloudflare (cache ảnh) | Có |
-| `index.html`, `en/index.html` | Trang đã điền chữ | Không, sinh ra |
-| `pets/`, `img/`, `favicon.ico`, `js/gen/` | Sprite, ảnh, và code dùng chung với app (thời tiết, câu pet nói, âm lịch) | Không, sinh ra |
+| Đường dẫn                                                             | Là gì                                                                                          | Sửa tay?       |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------- |
+| `i18n/vi.json`, `i18n/en.json`                                        | Chữ của trang, hai file phải có đúng các mục như nhau                                          | Có             |
+| `i18n/page.html`                                                      | Khung trang chung cho mọi ngôn ngữ (`{{t.mục}}` là chữ)                                        | Có             |
+| `style.css`, `js/main.js`, `js/desk.js`, `js/demo.js`, `js/sprite.js` | Giao diện và hành vi                                                                           | Có             |
+| `src/weather.ts`                                                      | Thời tiết quanh pet cho demo (bản TypeScript của `native/src/weather.rs`, sửa cả hai cho khớp) | Có             |
+| `_headers`                                                            | Header HTTP trên Cloudflare (cache ảnh)                                                        | Có             |
+| `index.html`, `en/index.html`                                         | Trang đã điền chữ                                                                              | Không, sinh ra |
+| `pets/`, `img/`, `favicon.ico`, `js/gen/`                             | Sprite, ảnh, và code dùng chung với app (thời tiết, câu pet nói, âm lịch)                      | Không, sinh ra |
 
 Tên và tính cách nhân vật, câu pet nói lấy từ file chữ của app (`packages/core/src/i18n/`), nên trang luôn khớp
 với app.

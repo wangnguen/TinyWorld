@@ -1,9 +1,9 @@
 // Demo thời tiết: một con đứng giữa cảnh nhỏ, bấm nút là đổi thời tiết, nóng lạnh. Hiệu ứng là đúng code của
 // app (gen/weather.js từ desktop/src/overlay/weather.ts), câu pet nói cũng của app (gen/lines.js).
-import { WeatherEffect } from "./gen/weather.js";
-import { skyLine, warmthLine } from "./gen/lines.js";
-import { skyIconSvg } from "./gen/skyIcons.js";
-import { Bubble, Sprite, preload } from "./sprite.js";
+import { skyLine, warmthLine } from './gen/lines.js';
+import { skyIconSvg } from './gen/skyIcons.js';
+import { WeatherEffect } from './gen/weather.js';
+import { Bubble, preload, Sprite } from './sprite.js';
 
 /** Pet trong demo to gần gấp đôi cỡ mặc định, để hiệu ứng quanh nó (theo cỡ thân) dễ nhìn. */
 const SCALE = 0.95;
@@ -17,19 +17,19 @@ const COLD_UNTIL = 15;
 const THUNDER_GAP = [3500, 7000];
 
 const between = (min, max) => min + Math.random() * (max - min);
-const warmthOf = (t) => (t >= HOT_FROM ? "hot" : t <= COLD_UNTIL ? "cold" : null);
+const warmthOf = (t) => (t >= HOT_FROM ? 'hot' : t <= COLD_UNTIL ? 'cold' : null);
 
 export class WeatherDemo {
   constructor(root, def) {
-    this.stage = root.querySelector("[data-demo-stage]");
-    this.reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.stage = root.querySelector('[data-demo-stage]');
+    this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.effect = new WeatherEffect();
-    this.tag = document.createElement("div");
-    this.tag.className = "temperature";
+    this.tag = document.createElement('div');
+    this.tag.className = 'temperature';
     this.bubble = new Bubble(this.stage);
-    this.sky = "rain";
+    this.sky = 'rain';
     this.override = null;
-    this.state = "idle";
+    this.state = 'idle';
     this.until = 0;
     this.nextThunder = 0;
     this.visible = false;
@@ -37,11 +37,11 @@ export class WeatherDemo {
     this.setPet(def, false);
     this.stage.append(this.effect.element, this.tag);
 
-    this.skyChips = [...document.querySelectorAll("[data-sky-chips] [data-sky]")];
-    this.warmthChips = [...document.querySelectorAll("[data-warmth-chips] [data-warmth]")];
-    for (const chip of this.skyChips) chip.addEventListener("click", () => this.setSky(chip.dataset.sky));
+    this.skyChips = [...document.querySelectorAll('[data-sky-chips] [data-sky]')];
+    this.warmthChips = [...document.querySelectorAll('[data-warmth-chips] [data-warmth]')];
+    for (const chip of this.skyChips) chip.addEventListener('click', () => this.setSky(chip.dataset.sky));
     for (const chip of this.warmthChips) {
-      chip.addEventListener("click", () => {
+      chip.addEventListener('click', () => {
         const temperature = Number(chip.dataset.temperature);
         this.setOverride(this.override === temperature ? null : temperature);
       });
@@ -59,13 +59,13 @@ export class WeatherDemo {
   setPet(def, speak = true) {
     preload(def);
     this.sprite?.el.remove();
-    this.sprite = new Sprite(def, SCALE, "demo-pet");
+    this.sprite = new Sprite(def, SCALE, 'demo-pet');
     this.stage.insertBefore(this.sprite.el, this.effect.element.parentNode ? this.effect.element : null);
     this.x = (this.stage.clientWidth || 420) / 2;
     this.dir = 1;
     this.target = this.x;
-    this.state = "idle";
-    this.sprite.play("idle", performance.now());
+    this.state = 'idle';
+    this.sprite.play('idle', performance.now());
     if (speak) this.say();
     this.run();
   }
@@ -89,9 +89,9 @@ export class WeatherDemo {
     this.stage.dataset.sky = this.sky;
     this.effect.setSky(this.sky);
     this.effect.setWarmth(warmth);
-    for (const chip of this.skyChips) chip.setAttribute("aria-pressed", String(chip.dataset.sky === this.sky));
+    for (const chip of this.skyChips) chip.setAttribute('aria-pressed', String(chip.dataset.sky === this.sky));
     for (const chip of this.warmthChips) {
-      chip.setAttribute("aria-pressed", String(Number(chip.dataset.temperature) === this.override));
+      chip.setAttribute('aria-pressed', String(Number(chip.dataset.temperature) === this.override));
     }
     this.tag.innerHTML = `${skyIconSvg(this.sky)}<span>${Math.round(this.temperature)}°C</span>`;
     if (warmth) this.tag.dataset.warmth = warmth;
@@ -105,7 +105,9 @@ export class WeatherDemo {
   say() {
     const warmth = warmthOf(this.temperature);
     const line =
-      this.override !== null && warmth ? warmthLine(warmth, this.temperature) : skyLine(this.sky, this.temperature, warmth);
+      this.override !== null && warmth
+        ? warmthLine(warmth, this.temperature)
+        : skyLine(this.sky, this.temperature, warmth);
     this.bubble.say(line, performance.now(), 4);
   }
 
@@ -131,33 +133,33 @@ export class WeatherDemo {
   /** Đứng một lúc, đi vài bước qua lại; có sấm thì giật mình. */
   step(dt, now) {
     const width = this.stage.clientWidth;
-    if (this.sky === "storm" && !this.reduced) {
+    if (this.sky === 'storm' && !this.reduced) {
       if (this.nextThunder === 0) this.nextThunder = now + 1200;
       else if (now >= this.nextThunder) {
         this.nextThunder = now + between(...THUNDER_GAP);
         this.effect.flash(now);
-        this.stage.classList.remove("demo__stage--flash");
+        this.stage.classList.remove('demo__stage--flash');
         void this.stage.offsetWidth;
-        this.stage.classList.add("demo__stage--flash");
-        this.state = "react";
-        this.sprite.play("react", now, true);
+        this.stage.classList.add('demo__stage--flash');
+        this.state = 'react';
+        this.sprite.play('react', now, true);
       }
     }
-    if (this.state === "react") {
+    if (this.state === 'react') {
       if (this.sprite.done(now)) {
-        this.state = "idle";
+        this.state = 'idle';
         this.until = now + between(800, 1600);
-        this.sprite.play("idle", now);
+        this.sprite.play('idle', now);
       }
       return;
     }
-    if (this.state === "walk") {
+    if (this.state === 'walk') {
       const dx = this.target - this.x;
       this.x += Math.sign(dx) * Math.min(Math.abs(dx), WALK * dt);
       if (Math.abs(this.target - this.x) < 0.5) {
-        this.state = "idle";
+        this.state = 'idle';
         this.until = now + between(2500, 5000);
-        this.sprite.play("idle", now);
+        this.sprite.play('idle', now);
       }
       return;
     }
@@ -168,8 +170,8 @@ export class WeatherDemo {
       return;
     }
     this.dir = this.target > this.x ? 1 : -1;
-    this.state = "walk";
-    this.sprite.play("walk", now);
+    this.state = 'walk';
+    this.sprite.play('walk', now);
   }
 
   draw(now) {
@@ -179,7 +181,7 @@ export class WeatherDemo {
     this.sprite.update(now);
     this.sprite.place(this.x, y, this.dir);
     const body = this.sprite.body(this.x, y, this.dir);
-    const effort = this.state === "walk" ? 0.5 : 0;
+    const effort = this.state === 'walk' ? 0.5 : 0;
     this.effect.update(body, now, true, this.sprite.mouth(this.x, y, this.dir), effort);
     // Nhãn nhiệt độ đứng sau lưng pet, như trong app.
     const tagWidth = this.tag.offsetWidth;

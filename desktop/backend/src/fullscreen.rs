@@ -72,7 +72,7 @@ pub fn spawn(mut changed: impl FnMut(Vec<String>) + Send + 'static) {
         let mut checked: Option<Instant> = None;
         loop {
             let now = Instant::now();
-            let due = checked.map_or(true, |at| {
+            let due = checked.is_none_or(|at| {
                 let since = now - at;
                 since >= FULL || (since >= MIN_INTERVAL && win32::dirty())
             });
@@ -112,8 +112,8 @@ mod win32 {
         GetWindowRect, IsIconic, IsWindowVisible, IsZoomed, MsgWaitForMultipleObjects, PeekMessageW, CHILDID_SELF,
         EVENT_OBJECT_CLOAKED, EVENT_OBJECT_CREATE, EVENT_OBJECT_DESTROY, EVENT_OBJECT_REORDER, EVENT_OBJECT_UNCLOAKED,
         EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND,
-        GA_ROOT, GWL_EXSTYLE, GWL_STYLE, MSG, OBJID_WINDOW, PM_REMOVE, QS_ALLINPUT, WINEVENT_OUTOFCONTEXT,
-        WS_CAPTION, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+        GA_ROOT, GWL_EXSTYLE, GWL_STYLE, MSG, OBJID_WINDOW, PM_REMOVE, QS_ALLINPUT, WINEVENT_OUTOFCONTEXT, WS_CAPTION,
+        WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
     };
 
     /// Có cửa sổ vừa đổi, chưa xét lại.
@@ -166,7 +166,15 @@ mod win32 {
             for (min, max) in EVENTS {
                 // SAFETY: `on_event` đúng chữ ký WINEVENTPROC; WINEVENT_OUTOFCONTEXT không cần DLL.
                 let hook = unsafe {
-                    SetWinEventHook(min, max, std::ptr::null_mut(), Some(on_event), 0, 0, WINEVENT_OUTOFCONTEXT)
+                    SetWinEventHook(
+                        min,
+                        max,
+                        std::ptr::null_mut(),
+                        Some(on_event),
+                        0,
+                        0,
+                        WINEVENT_OUTOFCONTEXT,
+                    )
                 };
                 if hook.is_null() {
                     log!("Không theo dõi được cửa sổ toàn màn hình (event {min:#x}–{max:#x}).");
@@ -225,7 +233,12 @@ mod win32 {
         // SAFETY: chỉ đọc thông tin cửa sổ; `r` là biến cục bộ hợp lệ.
         unsafe {
             let hwnd = GetForegroundWindow();
-            let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+            let mut r = RECT {
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: 0,
+            };
             if !hwnd.is_null() {
                 GetWindowRect(hwnd, &mut r);
             }
@@ -285,7 +298,12 @@ mod win32 {
     /// Khung nhìn thấy của cửa sổ. `GetWindowRect` trên Windows 10/11 tính cả viền kéo giãn trong suốt (khoảng 7 px
     /// mỗi bên, cửa sổ phóng to tràn sang màn hình bên cạnh) nên hỏi DWM trước.
     unsafe fn frame(hwnd: HWND) -> Option<PhysicalRect> {
-        let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+        let mut r = RECT {
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+        };
         // SAFETY: `r` là biến cục bộ đúng kích thước truyền vào.
         let dwm = unsafe {
             DwmGetWindowAttribute(
@@ -333,7 +351,12 @@ mod win32 {
         let mut list: Vec<Monitor> = Vec::new();
         // SAFETY: `each` chỉ dùng `data` như con trỏ tới `list`, còn sống suốt lúc liệt kê.
         unsafe {
-            EnumDisplayMonitors(std::ptr::null_mut(), std::ptr::null(), Some(each), &mut list as *mut Vec<Monitor> as LPARAM)
+            EnumDisplayMonitors(
+                std::ptr::null_mut(),
+                std::ptr::null(),
+                Some(each),
+                &mut list as *mut Vec<Monitor> as LPARAM,
+            )
         };
         list
     }
@@ -378,18 +401,37 @@ mod tests {
     }
 
     fn window(x: i32, y: i32, width: u32, height: u32) -> Layer {
-        Layer { rect: rect(x, y, width, height), maximized: false }
+        Layer {
+            rect: rect(x, y, width, height),
+            maximized: false,
+        }
     }
 
     /// Hai màn hình 1920×1080 cạnh nhau, taskbar cao 40 ở màn hình chính, màn hình phụ taskbar tự ẩn.
     fn monitors() -> Vec<Monitor> {
         vec![
-            Monitor { name: "A".into(), monitor: rect(0, 0, 1920, 1080), work_area: rect(0, 0, 1920, 1040) },
-            Monitor { name: "B".into(), monitor: rect(1920, 0, 1920, 1080), work_area: rect(1920, 0, 1920, 1080) },
+            Monitor {
+                name: "A".into(),
+                monitor: rect(0, 0, 1920, 1080),
+                work_area: rect(0, 0, 1920, 1040),
+            },
+            Monitor {
+                name: "B".into(),
+                monitor: rect(1920, 0, 1920, 1080),
+                work_area: rect(1920, 0, 1920, 1080),
+            },
         ]
     }
 
-    const VIDEO: Layer = Layer { rect: PhysicalRect { x: 0, y: 0, width: 1920, height: 1080 }, maximized: false };
+    const VIDEO: Layer = Layer {
+        rect: PhysicalRect {
+            x: 0,
+            y: 0,
+            width: 1920,
+            height: 1080,
+        },
+        maximized: false,
+    };
 
     #[test]
     fn video_toan_man_hinh_chi_an_pet_o_man_hinh_do() {
@@ -397,7 +439,10 @@ mod tests {
         let on_b = window(1920, 0, 1920, 1080);
         assert_eq!(fullscreen_monitors(&[on_b], &monitors()), ["B"]);
         // Game kéo dài qua cả hai màn hình.
-        assert_eq!(fullscreen_monitors(&[window(0, 0, 3840, 1080)], &monitors()), ["A", "B"]);
+        assert_eq!(
+            fullscreen_monitors(&[window(0, 0, 3840, 1080)], &monitors()),
+            ["A", "B"]
+        );
     }
 
     #[test]
@@ -410,7 +455,10 @@ mod tests {
     #[test]
     fn cua_so_phong_to_de_len_video_thi_khong_con_toan_man_hinh() {
         // Phóng to bình thường: khung DWM vừa bằng vùng làm việc.
-        let maximized = Layer { rect: rect(0, 0, 1920, 1040), maximized: true };
+        let maximized = Layer {
+            rect: rect(0, 0, 1920, 1040),
+            maximized: true,
+        };
         assert!(fullscreen_monitors(&[maximized, VIDEO], &monitors()).is_empty());
         // Cửa sổ không viền phủ hết vùng làm việc (không phủ chỗ taskbar) cũng che video bên dưới.
         assert!(fullscreen_monitors(&[window(0, 0, 1920, 1040), VIDEO], &monitors()).is_empty());
@@ -419,7 +467,10 @@ mod tests {
     #[test]
     fn phong_to_con_thanh_tieu_de_phu_kin_man_hinh_khong_phai_toan_man_hinh() {
         // Màn hình B taskbar tự ẩn: cửa sổ phóng to phủ kín cả màn hình.
-        let maximized = Layer { rect: rect(1920, 0, 1920, 1080), maximized: true };
+        let maximized = Layer {
+            rect: rect(1920, 0, 1920, 1080),
+            maximized: true,
+        };
         assert!(fullscreen_monitors(&[maximized], &monitors()).is_empty());
         // Bỏ viền rồi phóng to (WPF, WinForms) thì vẫn là toàn màn hình.
         assert_eq!(fullscreen_monitors(&[window(1920, 0, 1920, 1080)], &monitors()), ["B"]);

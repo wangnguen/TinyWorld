@@ -26,7 +26,7 @@ body:
     id: displays
     attributes:
       label: Monitor count and scaling on each monitor
-      placeholder: "Two monitors, 100% on both"
+      placeholder: 'Two monitors, 100% on both'
     validations:
       required: true
   - type: dropdown

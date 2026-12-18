@@ -2,33 +2,36 @@
 # (desktop/src-tauri) gọi `tinyworld_native::run`; chạy riêng crate này để thử nhanh overlay (xem README.md).
 [package]
 name = "tinyworld-native"
-version = "0.1.0"
+version.workspace = true
 description = "TinyWorld desktop pet overlay (DirectComposition)"
-edition = "2021"
-publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
 
 [dependencies]
-anyhow = "1"
+anyhow.workspace = true
 # Giải mã sprite (WebP, PNG cho pack tự làm), icon khay, ảnh chụp màn hình lấy từ clipboard (BMP).
-image = { version = "0.25", default-features = false, features = ["bmp", "png", "webp"] }
+image = { workspace = true, features = ["bmp", "png", "webp"] }
 # Ảnh chụp màn hình gửi khung chat dạng `data:` (snip.rs).
-base64 = "0.22"
-pulldown-cmark = { version = "0.13", default-features = false }
+base64.workspace = true
+pulldown-cmark.workspace = true
 # Giờ theo múi giờ của thành phố đã chọn (IANA), lịch sự kiện.
-jiff = "0.2"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 # Ký tackle.json (HMAC-SHA256) để sửa tay số xu thì bị phát hiện; đã có sẵn qua backend.
-sha2 = "0.10"
+sha2.workspace = true
 # Runtime cho các luồng nền của backend (thời tiết, cập nhật) và command chờ mạng; đã có sẵn qua reqwest.
-tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 # Icon khay, cùng phiên bản Tauri đang dùng.
-tray-icon = { version = "0.25", default-features = false }
-windows-numerics = "0.3"
-tinyworld-backend = { path = "../desktop/backend" }
+tray-icon.workspace = true
+windows-numerics.workspace = true
+tinyworld-backend.workspace = true
 
 [dependencies.windows]
-version = "0.62"
+workspace = true
 features = [
     "Win32_Foundation",
     "Win32_Graphics_Direct2D",
@@ -53,3 +56,6 @@ features = [
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ]
+
+[lints]
+workspace = true

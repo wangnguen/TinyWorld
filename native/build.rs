@@ -12,7 +12,10 @@ fn main() {
     files.sort();
     let mut out = String::from("pub static FILES: &[(&str, &[u8])] = &[\n");
     for (name, path) in &files {
-        out.push_str(&format!("    ({name:?}, include_bytes!({:?})),\n", path.display().to_string()));
+        out.push_str(&format!(
+            "    ({name:?}, include_bytes!({:?})),\n",
+            path.display().to_string()
+        ));
     }
     out.push_str("];\n");
     let target = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("assets.rs");
@@ -38,6 +41,10 @@ fn collect(dir: &Path, name: &str, files: &mut Vec<(String, PathBuf)>) {
 }
 
 fn is_asset(path: &Path) -> bool {
-    let extension = path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_lowercase();
+    let extension = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or_default()
+        .to_lowercase();
     matches!(extension.as_str(), "json" | "png" | "webp")
 }

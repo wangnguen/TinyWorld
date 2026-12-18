@@ -1,5 +1,6 @@
-import type { Sky } from "@tinyworld/core";
-import { Rng } from "./rng";
+import type { Sky } from '@tinyworld/core';
+
+import { Rng } from './rng';
 
 /** Thời tiết quanh pet (khai báo ở packages/core để Cài đặt và Rust dùng chung). */
 export type { Sky };
@@ -9,13 +10,13 @@ export const HOT_FROM = 33;
 /** Từ nhiệt độ này trở xuống là lạnh (pet thở ra khói), °C. */
 export const COLD_UNTIL = 15;
 
-export type Warmth = "hot" | "cold";
+export type Warmth = 'hot' | 'cold';
 
 /** Nóng, lạnh hay bình thường (`null`, kể cả khi chưa biết nhiệt độ). */
 export function warmthOf(temperature: number | null): Warmth | null {
   if (temperature === null) return null;
-  if (temperature >= HOT_FROM) return "hot";
-  if (temperature <= COLD_UNTIL) return "cold";
+  if (temperature >= HOT_FROM) return 'hot';
+  if (temperature <= COLD_UNTIL) return 'cold';
   return null;
 }
 
@@ -28,13 +29,13 @@ export const REPORT_MAX_AGE = 3 * 3600;
  * sau đó.
  */
 export function skyOf(code: number): Sky {
-  if (code <= 1) return "clear";
-  if (code <= 3) return "cloudy";
-  if (code === 45 || code === 48) return "fog";
-  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return "rain";
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "snow";
-  if (code >= 95 && code <= 99) return "storm";
-  return "cloudy";
+  if (code <= 1) return 'clear';
+  if (code <= 3) return 'cloudy';
+  if (code === 45 || code === 48) return 'fog';
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return 'rain';
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
+  if (code >= 95 && code <= 99) return 'storm';
+  return 'cloudy';
 }
 
 /**
@@ -42,45 +43,45 @@ export function skyOf(code: number): Sky {
  * là trời quang (sao). `month`: 0–11.
  */
 export function daySky(sky: Sky, month: number, day: boolean): Sky {
-  if (sky !== "clear" || !day) return sky;
-  return month >= 1 && month <= 3 ? "petals" : "sunny";
+  if (sky !== 'clear' || !day) return sky;
+  return month >= 1 && month <= 3 ? 'petals' : 'sunny';
 }
 
-type Season = "spring" | "summer" | "autumn" | "winter";
+type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 
 function seasonOf(month: number): Season {
-  if (month >= 1 && month <= 3) return "spring";
-  if (month >= 4 && month <= 7) return "summer";
-  if (month >= 8 && month <= 10) return "autumn";
-  return "winter";
+  if (month >= 1 && month <= 3) return 'spring';
+  if (month >= 4 && month <= 7) return 'summer';
+  if (month >= 8 && month <= 10) return 'autumn';
+  return 'winter';
 }
 
 /** Tỉ lệ từng kiểu thời tiết giả lập theo mùa (cộng lại bằng 1). */
 const SEASONS: Record<Season, [Sky, number][]> = {
   spring: [
-    ["clear", 0.45],
-    ["cloudy", 0.3],
-    ["rain", 0.15],
-    ["fog", 0.1],
+    ['clear', 0.45],
+    ['cloudy', 0.3],
+    ['rain', 0.15],
+    ['fog', 0.1],
   ],
   summer: [
-    ["clear", 0.4],
-    ["cloudy", 0.25],
-    ["rain", 0.25],
-    ["storm", 0.1],
+    ['clear', 0.4],
+    ['cloudy', 0.25],
+    ['rain', 0.25],
+    ['storm', 0.1],
   ],
   autumn: [
-    ["clear", 0.45],
-    ["cloudy", 0.3],
-    ["rain", 0.2],
-    ["fog", 0.05],
+    ['clear', 0.45],
+    ['cloudy', 0.3],
+    ['rain', 0.2],
+    ['fog', 0.05],
   ],
   winter: [
-    ["clear", 0.35],
-    ["cloudy", 0.35],
-    ["fog", 0.15],
-    ["rain", 0.1],
-    ["snow", 0.05],
+    ['clear', 0.35],
+    ['cloudy', 0.35],
+    ['fog', 0.15],
+    ['rain', 0.1],
+    ['snow', 0.05],
   ],
 };
 
@@ -100,5 +101,5 @@ export function simulatedSky(date: Date): Sky {
     sum += share;
     if (roll < sum) return sky;
   }
-  return "clear";
+  return 'clear';
 }

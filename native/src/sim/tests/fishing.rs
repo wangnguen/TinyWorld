@@ -26,7 +26,13 @@ fn bam_di_cau_thi_pet_ra_goc_trai_ngoi_cau() {
     assert_eq!(pet.facing, 1);
     assert!(pet.fishing);
     let events = std::mem::take(&mut world.fish_events);
-    assert_eq!(events, [FishEvent::Start { uid: pet.uid(), called: true }]);
+    assert_eq!(
+        events,
+        [FishEvent::Start {
+            uid: pet.uid(),
+            called: true
+        }]
+    );
 }
 
 #[test]
@@ -39,7 +45,10 @@ fn bam_di_cau_thi_ao_hien_ngay_luc_pet_con_dang_di() {
     assert!(matches!(world.pets[0].state(), PetState::Walk | PetState::Run));
     assert!(world.fisher().is_some());
     assert!(run_until(&mut world, 30.0, seated));
-    assert!(matches!(world.session.as_ref().unwrap().phase, Phase::Cast | Phase::Wait { .. }));
+    assert!(matches!(
+        world.session.as_ref().unwrap().phase,
+        Phase::Cast | Phase::Wait { .. }
+    ));
 }
 
 #[test]
@@ -69,7 +78,8 @@ fn bam_lan_nua_thi_thoi_cau_ca_luc_dang_di_lan_luc_dang_ngoi() {
 fn dang_ngu_hay_dang_o_tren_cua_so_van_di_ngay() {
     let mut world = fisher(4, 900.0);
     world.pets[0].since_interaction = 1e6;
-    assert!(run_until(&mut world, 120.0, |w| w.pets[0].state() == PetState::Sleep && w.session.is_none()));
+    assert!(run_until(&mut world, 120.0, |w| w.pets[0].state() == PetState::Sleep
+        && w.session.is_none()));
     assert_eq!(world.request_fishing(), FishCall::Going(0));
     run(&mut world, 0.3);
     assert!(world.session.is_some(), "đang ngủ được gọi mà không đi ngay");
@@ -103,7 +113,10 @@ fn bam_vao_pet_luc_ca_can_thi_giat_duoc_ca() {
     let mut world = fisher(3, 200.0);
     world.request_fishing();
     assert!(run_until(&mut world, 30.0, seated));
-    assert!(run_until(&mut world, 120.0, |w| w.session.as_ref().is_some_and(|s| s.biting())));
+    assert!(run_until(&mut world, 120.0, |w| w
+        .session
+        .as_ref()
+        .is_some_and(|s| s.biting())));
     world.fish_events.clear();
     assert!(world.fish_click(0));
     run(&mut world, 1.0);
@@ -150,7 +163,12 @@ fn doi_dpi_luc_dang_cau_thi_van_cau_tiep() {
     assert!(run_until(&mut world, 30.0, seated));
     for scale in [2.0 / 3.0, 0.75] {
         let b = world.bounds();
-        let bounds = Bounds { left: b.left * scale, right: b.right * scale, top: b.top * scale, floor: b.floor * scale };
+        let bounds = Bounds {
+            left: b.left * scale,
+            right: b.right * scale,
+            top: b.top * scale,
+            floor: b.floor * scale,
+        };
         world.set_screen(bounds, Vec::new(), Some(Remap { scale, x: 0.0, y: 0.0 }));
         let session = world.session.as_ref().unwrap();
         assert_ne!(session.phase, Phase::End);
@@ -199,7 +217,9 @@ fn gio_day_thi_khong_di_cau_ban_bot_thi_di_duoc() {
     let mut world = fisher(7, 500.0);
     world.basket_full = true;
     assert_eq!(world.request_fishing(), FishCall::Full(0));
-    simulate(&mut world, 1800.0, |w, _| assert!(w.session.is_none(), "giỏ đầy mà vẫn đi câu"));
+    simulate(&mut world, 1800.0, |w, _| {
+        assert!(w.session.is_none(), "giỏ đầy mà vẫn đi câu")
+    });
     world.basket_full = false;
     assert_eq!(world.request_fishing(), FishCall::Going(0));
 }
@@ -213,10 +233,14 @@ fn dang_o_tren_hay_dang_leo_cua_so_duoc_goi_thi_van_ra_ao() {
         run(&mut world, f64::from(seed as u32) * 0.7);
         let before = world.pets[0].state();
         assert_eq!(world.request_fishing(), FishCall::Going(0));
-        assert!(run_until(&mut world, 60.0, seated), "seed {seed}: đang {before:?} trên cửa sổ, được gọi mà không ra ao (đang {:?}, gọi {:?})", world.pets[0].state(), world.fisher());
+        assert!(
+            run_until(&mut world, 60.0, seated),
+            "seed {seed}: đang {before:?} trên cửa sổ, được gọi mà không ra ao (đang {:?}, gọi {:?})",
+            world.pets[0].state(),
+            world.fisher()
+        );
     }
 }
-
 
 #[test]
 fn con_duoc_goi_di_cau_bi_bo_thi_khay_khong_ket_o_thoi_cau_ca() {
@@ -224,8 +248,13 @@ fn con_duoc_goi_di_cau_bi_bo_thi_khay_khong_ket_o_thoi_cau_ca() {
     world.set_fishing(true);
     world.pets[0].since_interaction = 1e6;
     world.pets[1].since_interaction = 1e6;
-    assert!(run_until(&mut world, 120.0, |w| w.pets.iter().all(|p| p.state() == PetState::Sleep)));
-    let FishCall::Going(i) = world.request_fishing() else { panic!("không gọi được con nào") };
+    assert!(run_until(&mut world, 120.0, |w| w
+        .pets
+        .iter()
+        .all(|p| p.state() == PetState::Sleep)));
+    let FishCall::Going(i) = world.request_fishing() else {
+        panic!("không gọi được con nào")
+    };
     let id = world.pets[i].id.clone();
     world.session = None;
     world.remove(&id);

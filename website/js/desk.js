@@ -2,9 +2,9 @@
 // đi, chạy, leo cạnh cửa sổ, ngồi mép, nhảy sang cửa sổ khác, ngủ; bấm thì nhảy lên, kéo thả thì rơi, vung
 // thì bay, thả cao thì choáng, bấm đúp thì nói giờ. Kéo thanh tiêu đề cửa sổ thì pet trên đó đi theo, đóng
 // cửa sổ thì pet rơi và các con gần đó ăn mừng. Đây là bản rút gọn để xem trên web, không phải code của app.
-import { Bubble, Sprite, preload } from "./sprite.js";
-import { greetings, nowText } from "./gen/lines.js";
-import { toLunar } from "./gen/lunar.js";
+import { greetings, nowText } from './gen/lines.js';
+import { toLunar } from './gen/lunar.js';
+import { Bubble, preload, Sprite } from './sprite.js';
 
 /** Cỡ pet: 96 CSS px như cỡ mặc định trong app. */
 const SCALE = 0.5;
@@ -31,15 +31,15 @@ export class Desk {
   /** `root`: phần tử [data-desk]; `defs`: pets.json; `text`: chữ của trang (#tw-text). */
   constructor(root, defs, text) {
     this.root = root;
-    this.screen = root.querySelector(".desk__screen");
-    this.world = root.querySelector("[data-world]");
-    this.layer = root.querySelector("[data-pets]");
+    this.screen = root.querySelector('.desk__screen');
+    this.world = root.querySelector('[data-world]');
+    this.layer = root.querySelector('[data-pets]');
     this.defs = new Map(defs.map((def) => [def.id, def]));
     this.text = text;
-    this.reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.pets = [];
     this.meetings = new Map();
-    this.windows = [...root.querySelectorAll("[data-win]")].map((el) => ({
+    this.windows = [...root.querySelectorAll('[data-win]')].map((el) => ({
       el,
       id: el.dataset.win,
       x: 0,
@@ -76,7 +76,7 @@ export class Desk {
     this.scale = Math.min(1, outer / MIN_WIDTH);
     this.width = Math.round(outer / this.scale);
     this.world.style.width = `${this.width}px`;
-    this.world.style.transform = this.scale < 1 ? `scale(${this.scale})` : "";
+    this.world.style.transform = this.scale < 1 ? `scale(${this.scale})` : '';
     this.screen.style.height = `${Math.round(HEIGHT * this.scale)}px`;
     const [notes, music] = this.windows;
     if (notes && !notes.placed) {
@@ -98,7 +98,7 @@ export class Desk {
     }
     for (const p of this.pets) {
       p.x = clamp(p.x, 24, this.width - 24);
-      if (p.on === "ground") p.y = this.ground;
+      if (p.on === 'ground') p.y = this.ground;
     }
     this.draw(performance.now());
   }
@@ -107,18 +107,18 @@ export class Desk {
 
   bindWindows() {
     for (const w of this.windows) {
-      w.icon?.classList.add("tb--open");
-      w.el.addEventListener("pointerdown", () => this.raise(w));
-      const bar = w.el.querySelector("[data-win-bar]");
-      bar.addEventListener("pointerdown", (event) => {
-        if (event.button !== 0 || event.target.closest("button")) return;
+      w.icon?.classList.add('tb--open');
+      w.el.addEventListener('pointerdown', () => this.raise(w));
+      const bar = w.el.querySelector('[data-win-bar]');
+      bar.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0 || event.target.closest('button')) return;
         event.preventDefault();
         bar.setPointerCapture(event.pointerId);
         const start = this.toWorld(event);
         w.grab = { id: event.pointerId, dx: start.x - w.x, dy: start.y - w.y };
         w.placed = true;
       });
-      bar.addEventListener("pointermove", (event) => {
+      bar.addEventListener('pointermove', (event) => {
         if (!w.grab || w.grab.id !== event.pointerId) return;
         const point = this.toWorld(event);
         const x = clamp(point.x - w.grab.dx, 0, this.width - w.w);
@@ -127,18 +127,18 @@ export class Desk {
         this.run();
       });
       const drop = () => (w.grab = null);
-      bar.addEventListener("pointerup", drop);
-      bar.addEventListener("pointercancel", drop);
-      w.el.addEventListener("click", (event) => {
-        const act = event.target.closest("[data-win-act]")?.dataset.winAct;
-        if (act) this.closeWindow(w, act === "close");
+      bar.addEventListener('pointerup', drop);
+      bar.addEventListener('pointercancel', drop);
+      w.el.addEventListener('click', (event) => {
+        const act = event.target.closest('[data-win-act]')?.dataset.winAct;
+        if (act) this.closeWindow(w, act === 'close');
       });
-      w.icon?.addEventListener("click", () => (w.open ? this.closeWindow(w, false) : this.openWindow(w)));
+      w.icon?.addEventListener('click', () => (w.open ? this.closeWindow(w, false) : this.openWindow(w)));
     }
   }
 
   raise(w) {
-    for (const other of this.windows) other.el.style.zIndex = other === w ? "1" : "0";
+    for (const other of this.windows) other.el.style.zIndex = other === w ? '1' : '0';
   }
 
   /** Dời cửa sổ; pet đứng trên đó đi theo, ra khỏi mép hay hết chỗ đứng thì rơi. */
@@ -149,7 +149,7 @@ export class Desk {
     w.el.style.top = `${w.y}px`;
     const now = performance.now();
     for (const p of this.pets) {
-      if (p.state === "climb" && p.climbWin === w) p.y += dy;
+      if (p.state === 'climb' && p.climbWin === w) p.y += dy;
       if (p.on !== w) continue;
       p.x += dx;
       p.target += dx;
@@ -161,11 +161,11 @@ export class Desk {
   closeWindow(w, celebrate) {
     if (!w.open) return;
     w.open = false;
-    w.el.classList.add("win--closed");
-    w.icon?.classList.remove("tb--open");
+    w.el.classList.add('win--closed');
+    w.icon?.classList.remove('tb--open');
     const now = performance.now();
     for (const p of this.pets) {
-      if (p.on === w || (p.state === "climb" && p.climbWin === w)) this.fall(p, now);
+      if (p.on === w || (p.state === 'climb' && p.climbWin === w)) this.fall(p, now);
     }
     if (celebrate) this.cheer(w, now);
     window.clearTimeout(w.reopen);
@@ -177,8 +177,8 @@ export class Desk {
     window.clearTimeout(w.reopen);
     if (w.open) return;
     w.open = true;
-    w.el.classList.remove("win--closed");
-    w.icon?.classList.add("tb--open");
+    w.el.classList.remove('win--closed');
+    w.icon?.classList.add('tb--open');
     this.raise(w);
   }
 
@@ -187,7 +187,7 @@ export class Desk {
     const center = w.x + w.w / 2;
     let said = false;
     for (const p of this.pets) {
-      if (p.on === null || !["idle", "walk", "run", "perch", "land"].includes(p.state)) continue;
+      if (p.on === null || !['idle', 'walk', 'run', 'perch', 'land'].includes(p.state)) continue;
       if (Math.abs(p.x - center) > 400) continue;
       p.dir = center >= p.x ? 1 : -1;
       p.hops = 1;
@@ -219,10 +219,10 @@ export class Desk {
     const def = this.defs.get(id);
     if (!def) return null;
     preload(def);
-    const sprite = new Sprite(def, SCALE, "desk-pet");
+    const sprite = new Sprite(def, SCALE, 'desk-pet');
     sprite.el.tabIndex = 0;
-    sprite.el.setAttribute("role", "button");
-    sprite.el.setAttribute("aria-label", fill(this.text.desk.petLabel, { name: def.name }));
+    sprite.el.setAttribute('role', 'button');
+    sprite.el.setAttribute('aria-label', fill(this.text.desk.petLabel, { name: def.name }));
     this.layer.append(sprite.el);
     const p = {
       def,
@@ -232,7 +232,7 @@ export class Desk {
       y,
       dir: Math.random() < 0.5 ? 1 : -1,
       on,
-      state: "idle",
+      state: 'idle',
       until: 0,
       target: x,
       goal: null,
@@ -250,7 +250,7 @@ export class Desk {
       zzz: null,
       stars: null,
     };
-    sprite.play("idle", performance.now());
+    sprite.play('idle', performance.now());
     this.bindPet(p);
     this.pets.push(p);
     this.onChange(this.pets.map((pet) => pet.def.id));
@@ -271,12 +271,12 @@ export class Desk {
     const now = performance.now();
     const [notes, music] = this.windows;
     const [first, second, third] = ids;
-    const climber = this.add(first, Math.min(notes.x + notes.w + 150, this.width - 60), this.ground, "ground");
+    const climber = this.add(first, Math.min(notes.x + notes.w + 150, this.width - 60), this.ground, 'ground');
     if (climber) {
       climber.dir = -1;
       this.idle(climber, now, 1.2, 1.2);
       if (!this.reduced) {
-        climber.goal = { type: "climb", win: notes, side: 1, footX: notes.x + notes.w + climber.def.reach * SCALE };
+        climber.goal = { type: 'climb', win: notes, side: 1, footX: notes.x + notes.w + climber.def.reach * SCALE };
       }
     }
     const percher = this.add(second, music.x + music.w * 0.62, music.y, music);
@@ -285,21 +285,29 @@ export class Desk {
       this.idle(percher, now, 2, 3);
       window.setTimeout(() => percher.bubble.say(this.text.desk.invite, performance.now(), 4), 1400);
     }
-    const sleeper = this.add(third, this.width - 80, this.ground, "ground");
+    const sleeper = this.add(third, this.width - 80, this.ground, 'ground');
     if (sleeper) this.sleep(sleeper, now, 22000);
   }
 
   bindPet(p) {
     const el = p.sprite.el;
-    el.addEventListener("pointerdown", (event) => {
+    el.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
       event.preventDefault();
       el.setPointerCapture(event.pointerId);
       const point = this.toWorld(event);
       const now = performance.now();
-      p.press = { id: event.pointerId, x: point.x, y: point.y, dx: p.x - point.x, dy: p.y - point.y, dragging: false, samples: [{ t: now, ...point }] };
+      p.press = {
+        id: event.pointerId,
+        x: point.x,
+        y: point.y,
+        dx: p.x - point.x,
+        dy: p.y - point.y,
+        dragging: false,
+        samples: [{ t: now, ...point }],
+      };
     });
-    el.addEventListener("pointermove", (event) => {
+    el.addEventListener('pointermove', (event) => {
       const press = p.press;
       if (!press || press.id !== event.pointerId) return;
       const point = this.toWorld(event);
@@ -339,14 +347,14 @@ export class Desk {
       p.vy = vy;
       p.dropped = true;
     };
-    el.addEventListener("pointerup", (event) => release(event, false));
-    el.addEventListener("pointercancel", (event) => release(event, true));
-    el.addEventListener("dblclick", () => this.tellTime(p));
-    el.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
+    el.addEventListener('pointerup', (event) => release(event, false));
+    el.addEventListener('pointercancel', (event) => release(event, true));
+    el.addEventListener('dblclick', () => this.tellTime(p));
+    el.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
         this.poke(p, performance.now());
-      } else if (event.key.toLowerCase() === "t") this.tellTime(p);
+      } else if (event.key.toLowerCase() === 't') this.tellTime(p);
     });
   }
 
@@ -359,50 +367,50 @@ export class Desk {
 
   /** Bấm: đang ngủ thì dậy, đang leo thì tuột tay, còn lại nhảy lên một cái. Đang bay thì thôi. */
   poke(p, now) {
-    if (p.state === "air" || p.state === "dragged") return;
-    if (p.state === "climb") return this.fall(p, now);
+    if (p.state === 'air' || p.state === 'dragged') return;
+    if (p.state === 'climb') return this.fall(p, now);
     // Đang ngồi đúng mép: nhích vào trong một chút để nhảy lên rồi đáp lại chỗ cũ.
-    if (p.state === "perch") p.x -= p.dir * 6;
+    if (p.state === 'perch') p.x -= p.dir * 6;
     if (Math.random() < 0.3) p.bubble.say(pick(greetings()), now);
     this.hop(p, now, 300);
   }
 
   grab(p, now) {
     this.decor(p, null);
-    p.state = "dragged";
+    p.state = 'dragged';
     p.on = null;
     p.goal = null;
     p.hops = 0;
-    p.sprite.play("dragged", now);
+    p.sprite.play('dragged', now);
   }
 
   setState(p, state, animation, now, restart = false) {
     p.state = state;
     p.sprite.play(animation, now, restart);
-    if (state !== "sleep" && state !== "dizzy") this.decor(p, null);
+    if (state !== 'sleep' && state !== 'dizzy') this.decor(p, null);
   }
 
   idle(p, now, min = 1.5, max = 4.5) {
-    this.setState(p, "idle", "idle", now);
+    this.setState(p, 'idle', 'idle', now);
     p.until = now + between(min, max) * 1000;
   }
 
   sleep(p, now, ms) {
-    this.setState(p, "sleep", "sleep", now);
+    this.setState(p, 'sleep', 'sleep', now);
     p.until = now + ms;
-    this.decor(p, "zzz");
+    this.decor(p, 'zzz');
   }
 
   land(p, now) {
-    this.setState(p, "land", "land", now, true);
+    this.setState(p, 'land', 'land', now, true);
     const a = p.def.animations.land;
     p.until = now + (a.frames / a.fps) * 1000;
   }
 
   dizzy(p, now) {
-    this.setState(p, "dizzy", "dizzy", now, true);
+    this.setState(p, 'dizzy', 'dizzy', now, true);
     p.until = now + 2200;
-    this.decor(p, "stars");
+    this.decor(p, 'stars');
     if (Math.random() < 0.6) p.bubble.say(this.text.desk.dizzy, now, 2.2);
   }
 
@@ -410,7 +418,7 @@ export class Desk {
     const w = p.on;
     p.dir = side;
     p.x = side < 0 ? w.x : w.x + w.w;
-    this.setState(p, "perch", "perch", now);
+    this.setState(p, 'perch', 'perch', now);
     p.until = now + between(4000, 9000);
   }
 
@@ -419,35 +427,35 @@ export class Desk {
     p.goal = goal;
     if (Math.abs(x - p.x) < 1) return this.arrive(p, now);
     p.dir = x > p.x ? 1 : -1;
-    this.setState(p, run ? "run" : "walk", run ? "run" : "walk", now);
+    this.setState(p, run ? 'run' : 'walk', run ? 'run' : 'walk', now);
   }
 
   /** Bay lên (rơi, nhảy, ném): `vx`, `vy` đặt sau. */
   fall(p, now) {
     this.decor(p, null);
-    p.state = "air";
+    p.state = 'air';
     p.on = null;
     p.goal = null;
     p.vx = 0;
     p.vy = 0;
     p.peak = p.y;
     p.dropped = false;
-    p.air = "fall";
-    p.sprite.play("fall", now);
+    p.air = 'fall';
+    p.sprite.play('fall', now);
   }
 
   hop(p, now, power) {
     this.decor(p, null);
-    p.state = "air";
+    p.state = 'air';
     p.on = null;
     p.goal = null;
     p.vx = 0;
     p.vy = -power;
     p.peak = p.y;
     p.dropped = false;
-    p.air = "react";
+    p.air = 'react';
     p.ignore = null;
-    p.sprite.play("react", now, true);
+    p.sprite.play('react', now, true);
   }
 
   /** Nhảy theo đường parabol tới (`tx`, `ty`). */
@@ -458,7 +466,7 @@ export class Desk {
     p.ignore = p.on;
     p.ignoreUntil = now + 180;
     this.decor(p, null);
-    p.state = "air";
+    p.state = 'air';
     p.on = null;
     p.goal = null;
     p.vx = dx / t;
@@ -466,19 +474,19 @@ export class Desk {
     p.peak = p.y;
     p.dropped = false;
     p.dir = dx >= 0 ? 1 : -1;
-    p.air = "jump";
-    p.sprite.play("jump", now, true);
+    p.air = 'jump';
+    p.sprite.play('jump', now, true);
   }
 
   surfaceOf(on) {
-    return on === "ground" ? { x0: 0, x1: this.width, y: this.ground } : { x0: on.x, x1: on.x + on.w, y: on.y };
+    return on === 'ground' ? { x0: 0, x1: this.width, y: this.ground } : { x0: on.x, x1: on.x + on.w, y: on.y };
   }
 
   /** Mặt có thể đáp xuống, từ trên xuống dưới. */
   surfaces() {
     const list = this.windows.filter((w) => w.open).map((w) => ({ on: w, x0: w.x + 2, x1: w.x + w.w - 2, y: w.y }));
     list.sort((a, b) => a.y - b.y);
-    list.push({ on: "ground", x0: -Infinity, x1: Infinity, y: this.ground });
+    list.push({ on: 'ground', x0: -Infinity, x1: Infinity, y: this.ground });
     return list;
   }
 
@@ -492,7 +500,8 @@ export class Desk {
         const footX = side < 0 ? w.x - reach : w.x + w.w + reach;
         if (footX < 24 || footX > this.width - 24) continue;
         const distance = Math.abs(footX - p.x);
-        if (distance < 260 && (!best || distance < best.distance)) best = { type: "climb", win: w, side, footX, distance };
+        if (distance < 260 && (!best || distance < best.distance))
+          best = { type: 'climb', win: w, side, footX, distance };
       }
     }
     return best;
@@ -507,10 +516,11 @@ export class Desk {
       return this.walkTo(p, goal.footX, now, false, goal);
     }
     const r = Math.random();
-    if (p.on === "ground") {
+    if (p.on === 'ground') {
       const wall = this.wallNear(p);
       if (wall && r < 0.3) return this.walkTo(p, wall.footX, now, Math.random() < 0.3, wall);
-      if (r < 0.34 && !this.pets.some((other) => other.state === "sleep")) return this.sleep(p, now, between(14000, 24000));
+      if (r < 0.34 && !this.pets.some((other) => other.state === 'sleep'))
+        return this.sleep(p, now, between(14000, 24000));
       const x = clamp(p.x + (Math.random() < 0.5 ? -1 : 1) * between(60, 260), 30, this.width - 30);
       if (r < 0.78) return this.walkTo(p, x, now);
       if (r < 0.9) return this.walkTo(p, x, now, true);
@@ -519,7 +529,7 @@ export class Desk {
     const s = this.surfaceOf(p.on);
     if (r < 0.45) {
       const side = Math.random() < 0.5 ? -1 : 1;
-      return this.walkTo(p, side < 0 ? s.x0 + 3 : s.x1 - 3, now, false, { type: "edge", side });
+      return this.walkTo(p, side < 0 ? s.x0 + 3 : s.x1 - 3, now, false, { type: 'edge', side });
     }
     if (r < 0.8) return this.walkTo(p, between(s.x0 + 14, s.x1 - 14), now);
     return this.idle(p, now);
@@ -528,8 +538,8 @@ export class Desk {
   arrive(p, now) {
     const goal = p.goal;
     p.goal = null;
-    if (goal?.type === "climb") return this.startClimb(p, goal, now);
-    if (goal?.type === "edge" && p.on !== "ground" && p.on) return this.atEdge(p, goal.side, now);
+    if (goal?.type === 'climb') return this.startClimb(p, goal, now);
+    if (goal?.type === 'edge' && p.on !== 'ground' && p.on) return this.atEdge(p, goal.side, now);
     this.idle(p, now);
   }
 
@@ -546,7 +556,7 @@ export class Desk {
     p.climbSide = goal.side;
     p.climbDir = -1;
     p.dir = goal.side < 0 ? 1 : -1;
-    this.setState(p, "climb", "climb", now);
+    this.setState(p, 'climb', 'climb', now);
   }
 
   /** Tới đầu mép cửa sổ: ngồi mép, nhảy đi, leo xuống, hoặc quay lại. */
@@ -565,7 +575,7 @@ export class Desk {
       p.climbSide = side;
       p.climbDir = 1;
       p.dir = -side;
-      return this.setState(p, "climb", "climb", now);
+      return this.setState(p, 'climb', 'climb', now);
     }
     const s = this.surfaceOf(w);
     this.walkTo(p, between(s.x0 + 14, s.x1 - 14), now);
@@ -589,24 +599,24 @@ export class Desk {
 
   /** Chữ z lúc ngủ, sao quanh đầu lúc choáng (`kind`), hoặc bỏ hết (`null`). */
   decor(p, kind) {
-    if (kind !== "zzz" && p.zzz) {
+    if (kind !== 'zzz' && p.zzz) {
       p.zzz.remove();
       p.zzz = null;
     }
-    if (kind !== "stars" && p.stars) {
+    if (kind !== 'stars' && p.stars) {
       p.stars.remove();
       p.stars = null;
     }
-    if (kind === "zzz" && !p.zzz) {
-      p.zzz = document.createElement("div");
-      p.zzz.className = "zzz";
-      p.zzz.innerHTML = "<span>z</span><span>z</span><span>z</span>";
+    if (kind === 'zzz' && !p.zzz) {
+      p.zzz = document.createElement('div');
+      p.zzz.className = 'zzz';
+      p.zzz.innerHTML = '<span>z</span><span>z</span><span>z</span>';
       this.layer.append(p.zzz);
     }
-    if (kind === "stars" && !p.stars) {
+    if (kind === 'stars' && !p.stars) {
       // Lớp ngoài đặt chỗ, lớp trong quay (animation CSS dùng transform của lớp trong).
-      p.stars = document.createElement("div");
-      p.stars.className = "stars";
+      p.stars = document.createElement('div');
+      p.stars.className = 'stars';
       p.stars.innerHTML =
         '<div class="stars-orbit"><span style="left:12px;top:-8px">✦</span><span style="left:-20px;top:-6px">✧</span><span style="left:-4px;top:8px">✦</span></div>';
       this.layer.append(p.stars);
@@ -637,28 +647,28 @@ export class Desk {
 
   step(p, dt, now) {
     switch (p.state) {
-      case "dragged":
+      case 'dragged':
         return;
-      case "air":
+      case 'air':
         return this.fly(p, dt, now);
-      case "walk":
-      case "run": {
-        const speed = p.state === "run" ? SPEED.run : SPEED.walk;
+      case 'walk':
+      case 'run': {
+        const speed = p.state === 'run' ? SPEED.run : SPEED.walk;
         const dx = p.target - p.x;
         p.x += Math.sign(dx) * Math.min(Math.abs(dx), speed * dt);
         if (Math.abs(p.target - p.x) < 0.5) this.arrive(p, now);
         return;
       }
-      case "climb":
+      case 'climb':
         return this.climb(p, dt, now);
       default:
         if (now < p.until) return;
-        if (p.state === "perch") {
+        if (p.state === 'perch') {
           const s = this.surfaceOf(p.on);
           if (!this.reduced && Math.random() < 0.5) return this.jumpFrom(p, p.dir, now);
           return this.walkTo(p, between(s.x0 + 14, s.x1 - 14), now);
         }
-        if (p.state === "land" || p.state === "dizzy" || p.state === "sleep") return this.idle(p, now, 0.4, 1.2);
+        if (p.state === 'land' || p.state === 'dizzy' || p.state === 'sleep') return this.idle(p, now, 0.4, 1.2);
         return this.decide(p, now);
     }
   }
@@ -680,7 +690,7 @@ export class Desk {
     }
     if (p.climbDir > 0 && p.y >= this.ground) {
       p.y = this.ground;
-      p.on = "ground";
+      p.on = 'ground';
       p.dir = p.climbSide;
       return this.land(p, now);
     }
@@ -706,9 +716,9 @@ export class Desk {
       p.vy = Math.max(0, p.vy);
     }
     p.peak = Math.min(p.peak, p.y);
-    if (p.air === "jump" && p.vy > 0 && p.sprite.done(now)) {
-      p.air = "fall";
-      p.sprite.play("fall", now);
+    if (p.air === 'jump' && p.vy > 0 && p.sprite.done(now)) {
+      p.air = 'fall';
+      p.sprite.play('fall', now);
     }
     if (p.vy <= 0) return;
     for (const s of this.surfaces()) {
@@ -743,7 +753,7 @@ export class Desk {
         const a = this.pets[i];
         const b = this.pets[j];
         if (a.on === null || a.on !== b.on || Math.abs(a.x - b.x) > 40) continue;
-        if (![a, b].every((p) => p.state === "idle" || p.state === "walk")) continue;
+        if (![a, b].every((p) => p.state === 'idle' || p.state === 'walk')) continue;
         const key = `${a.def.id}/${b.def.id}`;
         if ((this.meetings.get(key) ?? 0) > now) continue;
         this.meetings.set(key, now + 15000);
@@ -761,7 +771,7 @@ export class Desk {
   draw(now) {
     for (const p of this.pets) {
       p.sprite.update(now);
-      const tilt = p.state === "dizzy" ? Math.sin(now / 110) * 9 : 0;
+      const tilt = p.state === 'dizzy' ? Math.sin(now / 110) * 9 : 0;
       p.sprite.place(p.x, p.y, p.dir, tilt);
       const body = p.sprite.body(p.x, p.y, p.dir);
       p.bubble.place(now, p.x, body.y, this.width);
@@ -779,12 +789,12 @@ export class Desk {
 
   /** Đồng hồ trên taskbar theo giờ máy người xem. */
   startClock() {
-    const time = this.root.querySelector("[data-clock-time]");
-    const date = this.root.querySelector("[data-clock-date]");
-    const locale = document.documentElement.lang === "vi" ? "vi-VN" : "en-US";
+    const time = this.root.querySelector('[data-clock-time]');
+    const date = this.root.querySelector('[data-clock-date]');
+    const locale = document.documentElement.lang === 'vi' ? 'vi-VN' : 'en-US';
     const tick = () => {
       const now = new Date();
-      time.textContent = now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+      time.textContent = now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
       date.textContent = now.toLocaleDateString(locale);
     };
     tick();

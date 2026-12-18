@@ -34,7 +34,10 @@ pub fn parse_world_snapshot(value: &Value) -> Option<WorldSnapshot> {
         return None;
     }
     let pets = object.get("pets")?.as_array()?.iter().filter_map(parse_pet).collect();
-    Some(WorldSnapshot { version: SNAPSHOT_VERSION, pets })
+    Some(WorldSnapshot {
+        version: SNAPSHOT_VERSION,
+        pets,
+    })
 }
 
 fn parse_pet(value: &Value) -> Option<PetSnapshot> {
@@ -47,6 +50,15 @@ fn parse_pet(value: &Value) -> Option<PetSnapshot> {
         _ => return None,
     };
     let asleep = object.get("asleep")?.as_bool()?;
-    let since_interaction = object.get("sinceInteraction")?.as_f64().filter(|s| s.is_finite() && *s >= 0.0)?;
-    Some(PetSnapshot { id, x, facing, asleep, since_interaction })
+    let since_interaction = object
+        .get("sinceInteraction")?
+        .as_f64()
+        .filter(|s| s.is_finite() && *s >= 0.0)?;
+    Some(PetSnapshot {
+        id,
+        x,
+        facing,
+        asleep,
+        since_interaction,
+    })
 }

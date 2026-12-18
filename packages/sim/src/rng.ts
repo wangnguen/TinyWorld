@@ -29,7 +29,7 @@ export class Rng {
   }
 
   pick<T>(items: readonly T[]): T {
-    if (items.length === 0) throw new Error("Rng.pick: danh sách rỗng.");
+    if (items.length === 0) throw new Error('Rng.pick: danh sách rỗng.');
     return items[Math.floor(this.next() * items.length)] as T;
   }
 }

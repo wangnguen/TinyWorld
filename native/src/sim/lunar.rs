@@ -136,7 +136,12 @@ pub fn to_lunar(date: Date) -> LunarDate {
     if month >= 11.0 && diff < 4.0 {
         year -= 1.0;
     }
-    LunarDate { day: (day - month_start + 1.0) as i32, month: month as i32, year: year as i32, leap }
+    LunarDate {
+        day: (day - month_start + 1.0) as i32,
+        month: month as i32,
+        year: year as i32,
+        leap,
+    }
 }
 
 #[cfg(test)]
@@ -150,19 +155,59 @@ mod tests {
 
     #[test]
     fn mung_1_tet_dung_cac_nam_da_biet() {
-        let tet = [(2023, 1, 22), (2024, 2, 10), (2025, 1, 29), (2026, 2, 17), (2027, 2, 6), (2028, 1, 26)];
+        let tet = [
+            (2023, 1, 22),
+            (2024, 2, 10),
+            (2025, 1, 29),
+            (2026, 2, 17),
+            (2027, 2, 6),
+            (2028, 1, 26),
+        ];
         for (y, m, d) in tet {
-            assert_eq!(lunar(y, m, d), LunarDate { day: 1, month: 1, year: i32::from(y), leap: false }, "{d}/{m}/{y}");
+            assert_eq!(
+                lunar(y, m, d),
+                LunarDate {
+                    day: 1,
+                    month: 1,
+                    year: i32::from(y),
+                    leap: false
+                },
+                "{d}/{m}/{y}"
+            );
         }
     }
 
     #[test]
     fn ngay_thuong_ram_trung_thu_va_thang_nhuan() {
         // Trung thu 2026 (rằm tháng 8) là 25/9/2026.
-        assert_eq!(lunar(2026, 9, 25), LunarDate { day: 15, month: 8, year: 2026, leap: false });
-        assert_eq!(lunar(2026, 10, 1), LunarDate { day: 21, month: 8, year: 2026, leap: false });
+        assert_eq!(
+            lunar(2026, 9, 25),
+            LunarDate {
+                day: 15,
+                month: 8,
+                year: 2026,
+                leap: false
+            }
+        );
+        assert_eq!(
+            lunar(2026, 10, 1),
+            LunarDate {
+                day: 21,
+                month: 8,
+                year: 2026,
+                leap: false
+            }
+        );
         // Năm 2025 nhuận tháng 6: mùng 1 tháng 6 nhuận là 25/7/2025.
-        assert_eq!(lunar(2025, 7, 25), LunarDate { day: 1, month: 6, year: 2025, leap: true });
+        assert_eq!(
+            lunar(2025, 7, 25),
+            LunarDate {
+                day: 1,
+                month: 6,
+                year: 2025,
+                leap: true
+            }
+        );
         // 31/12 dương lịch vẫn thuộc năm âm lịch trước Tết.
         assert_eq!(lunar(2026, 12, 31).year, 2026);
     }

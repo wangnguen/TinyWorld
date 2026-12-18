@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { ZipError, findPetJson, findSheet, readZip } from "./zip";
+import { describe, expect, it } from 'vitest';
+
+import { findPetJson, findSheet, readZip, ZipError } from './zip';
 
 interface File {
   name: string;
@@ -60,40 +61,40 @@ function makeZip(files: File[]): Uint8Array {
 }
 
 async function deflate(data: Uint8Array): Promise<Uint8Array> {
-  const stream = new Blob([new Uint8Array(data)]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+  const stream = new Blob([new Uint8Array(data)]).stream().pipeThrough(new CompressionStream('deflate-raw'));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-describe("zip", () => {
-  it("reads stored and deflated files", async () => {
+describe('zip', () => {
+  it('reads stored and deflated files', async () => {
     const json = new TextEncoder().encode('{"id":"boba","spritesheetPath":"spritesheet.webp"}');
     const sheet = new Uint8Array(5000).map((_, i) => i % 7);
     const zip = makeZip([
-      { name: "pet.json", data: json },
-      { name: "spritesheet.webp", data: sheet, deflated: await deflate(sheet) },
-      { name: "extra/", data: new Uint8Array() },
+      { name: 'pet.json', data: json },
+      { name: 'spritesheet.webp', data: sheet, deflated: await deflate(sheet) },
+      { name: 'extra/', data: new Uint8Array() },
     ]);
     const entries = readZip(zip);
-    expect(entries.map((e) => e.name)).toEqual(["pet.json", "spritesheet.webp"]);
-    expect(new TextDecoder().decode(await entries[0].read())).toContain("boba");
+    expect(entries.map((e) => e.name)).toEqual(['pet.json', 'spritesheet.webp']);
+    expect(new TextDecoder().decode(await entries[0].read())).toContain('boba');
     expect(await entries[1].read()).toEqual(sheet);
   });
 
-  it("rejects files that are not zips, and entries that inflate past their size", async () => {
+  it('rejects files that are not zips, and entries that inflate past their size', async () => {
     expect(() => readZip(new Uint8Array(100))).toThrow(ZipError);
     const data = new Uint8Array(4000).fill(1);
-    const zip = makeZip([{ name: "big.webp", data, deflated: await deflate(data), size: 100 }]);
+    const zip = makeZip([{ name: 'big.webp', data, deflated: await deflate(data), size: 100 }]);
     await expect(readZip(zip)[0].read()).rejects.toThrow(ZipError);
   });
 });
 
-describe("pet files", () => {
-  it("find the shallowest pet.json and its sheet", () => {
-    const names = ["boba/pet.json", "boba/spritesheet.webp", "boba/preview/x.png", "other/deep/pet.json"];
-    expect(findPetJson(names)).toBe("boba/pet.json");
-    expect(findSheet(names, "boba/pet.json", "spritesheet.webp")).toBe("boba/spritesheet.webp");
-    expect(findSheet(names, "boba/pet.json", "missing.webp")).toBe("boba/spritesheet.webp");
-    expect(findSheet(["a/b/sheet.png", "c.webp"])).toBe("c.webp");
-    expect(findPetJson(["sheet.webp"])).toBeUndefined();
+describe('pet files', () => {
+  it('find the shallowest pet.json and its sheet', () => {
+    const names = ['boba/pet.json', 'boba/spritesheet.webp', 'boba/preview/x.png', 'other/deep/pet.json'];
+    expect(findPetJson(names)).toBe('boba/pet.json');
+    expect(findSheet(names, 'boba/pet.json', 'spritesheet.webp')).toBe('boba/spritesheet.webp');
+    expect(findSheet(names, 'boba/pet.json', 'missing.webp')).toBe('boba/spritesheet.webp');
+    expect(findSheet(['a/b/sheet.png', 'c.webp'])).toBe('c.webp');
+    expect(findPetJson(['sheet.webp'])).toBeUndefined();
   });
 });

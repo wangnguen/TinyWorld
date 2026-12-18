@@ -4,9 +4,9 @@
  * build). Thêm hay sửa câu thì sửa cả hai file, giữ đúng các mục như nhau (`en.json` thiếu mục nào thì
  * typecheck báo lỗi, test so cả hai chiều). Chỗ `{tên}` được thay bằng giá trị lúc dùng (`fill`).
  */
-import type { Lang } from "../types";
-import en from "./en.json";
-import vi from "./vi.json";
+import type { Lang } from '../types';
+import en from './en.json';
+import vi from './vi.json';
 
 /** Chữ của một ngôn ngữ, theo cấu trúc của `vi.json`. */
 export type Messages = typeof vi;

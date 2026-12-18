@@ -28,13 +28,19 @@ pub fn sky_line(lang: Lang, sky: Sky, temperature: Option<f64>, warmth: Option<W
     let line = lang.t(&key);
     match temperature {
         None => lang.tf("pet.skyAlone", &[("text", &line)]),
-        Some(t) => lang.tf("pet.skyWithTemperature", &[("text", &line), ("temperature", &degrees(t))]),
+        Some(t) => lang.tf(
+            "pet.skyWithTemperature",
+            &[("text", &line), ("temperature", &degrees(t))],
+        ),
     }
 }
 
 /// Câu khi trời vừa chuyển nóng hay lạnh (thời tiết không đổi), ví dụ "Nóng quá, 36°C".
 pub fn warmth_line(lang: Lang, warmth: Warmth, temperature: f64) -> String {
-    lang.tf(&format!("pet.{}", warmth.key()), &[("temperature", &degrees(temperature))])
+    lang.tf(
+        &format!("pet.{}", warmth.key()),
+        &[("temperature", &degrees(temperature))],
+    )
 }
 
 /// Không lấy được thời tiết: mất mạng.
@@ -90,7 +96,10 @@ pub fn catch_line(lang: Lang, catch: &CatchText, pick: usize) -> String {
     let size = size as i64;
     if let Some(variant) = catch.variant {
         let name = lang.t(&format!("pet.fishing.variants.{variant}"));
-        return lang.tf("pet.fishing.variant", &[("fish", &fish), ("variant", &name), ("size", &size)]);
+        return lang.tf(
+            "pet.fishing.variant",
+            &[("fish", &fish), ("variant", &name), ("size", &size)],
+        );
     }
     let key = if catch.first {
         "pet.fishing.caughtNew"
@@ -148,7 +157,10 @@ pub fn sky_name(lang: Lang, sky: Sky) -> String {
 
 /// Tên dịp và câu nói của dịp: dịp có sẵn chưa sửa thì theo ngôn ngữ `lang`, còn lại như người dùng ghi.
 pub fn occasion_text(occasion: &Occasion, lang: Lang) -> (String, String) {
-    let preset = occasion.preset.as_ref().map(|preset| lang.value(&format!("occasions.{preset}")));
+    let preset = occasion
+        .preset
+        .as_ref()
+        .map(|preset| lang.value(&format!("occasions.{preset}")));
     match preset.and_then(|p| Some((p["name"].as_str()?, p["message"].as_str()?))) {
         Some((name, message)) => (name.to_owned(), message.to_owned()),
         None => (occasion.name.clone(), occasion.message.clone()),
@@ -172,10 +184,17 @@ pub fn weather_line(lang: Lang, weather: &PlaceWeather) -> String {
         let sky = sky_name(lang, sky);
         return lang.tf(
             "pet.place",
-            &[("place", &weather.place), ("sky", &sky), ("temperature", &degrees(temperature))],
+            &[
+                ("place", &weather.place),
+                ("sky", &sky),
+                ("temperature", &degrees(temperature)),
+            ],
         );
     }
-    weather.problem.clone().unwrap_or_else(|| format!("{}: {}", weather.place, lang.t("pet.weatherUnknown")))
+    weather
+        .problem
+        .clone()
+        .unwrap_or_else(|| format!("{}: {}", weather.place, lang.t("pet.weatherUnknown")))
 }
 
 /// Câu khi bấm đúp vào pet: giờ, thứ, ngày dương lịch, ngày âm lịch, và thời tiết nếu đã chọn thành phố. Ví dụ
@@ -197,7 +216,10 @@ pub fn now_text(lang: Lang, date: DateTime, lunar: LunarDate, weather: Option<&P
         ],
     );
     let leap = if lunar.leap { lang.t("pet.leap") } else { String::new() };
-    let lunar = lang.tf("pet.lunar", &[("day", &lunar.day), ("month", &lunar.month), ("leap", &leap)]);
+    let lunar = lang.tf(
+        "pet.lunar",
+        &[("day", &lunar.day), ("month", &lunar.month), ("leap", &leap)],
+    );
     let mut lines = vec![clock, lunar];
     if let Some(weather) = weather {
         lines.push(weather_line(lang, weather));
@@ -216,7 +238,10 @@ mod tests {
         let vi = Lang::Vi;
         assert_eq!(sky_line(vi, Sky::Rain, Some(24.4), None), "Mưa rồi, 24°C");
         assert_eq!(sky_line(vi, Sky::Rain, None, None), "Mưa rồi");
-        assert_eq!(sky_line(vi, Sky::Sunny, Some(36.2), Some(Warmth::Hot)), "Nắng to quá, 36°C");
+        assert_eq!(
+            sky_line(vi, Sky::Sunny, Some(36.2), Some(Warmth::Hot)),
+            "Nắng to quá, 36°C"
+        );
         assert_eq!(sky_line(vi, Sky::Sunny, Some(28.0), None), "Nắng đẹp ghê, 28°C");
         assert_eq!(warmth_line(vi, Warmth::Cold, 9.6), "Lạnh ghê, 10°C");
         assert_eq!(warmth_line(vi, Warmth::Hot, 35.0), "Nóng quá, 35°C");
@@ -224,8 +249,14 @@ mod tests {
 
     #[test]
     fn noi_hai_cau_them_dau_cham_khi_cau_truoc_chua_ket() {
-        assert_eq!(join("Được con cá rô 12 cm nè", "Câu thử thôi, thả về ao nhé"), "Được con cá rô 12 cm nè. Câu thử thôi, thả về ao nhé");
-        assert_eq!(join("Cá rô 12 cm! Hiếm lắm đó!", "Câu thử thôi"), "Cá rô 12 cm! Hiếm lắm đó! Câu thử thôi");
+        assert_eq!(
+            join("Được con cá rô 12 cm nè", "Câu thử thôi, thả về ao nhé"),
+            "Được con cá rô 12 cm nè. Câu thử thôi, thả về ao nhé"
+        );
+        assert_eq!(
+            join("Cá rô 12 cm! Hiếm lắm đó!", "Câu thử thôi"),
+            "Cá rô 12 cm! Hiếm lắm đó! Câu thử thôi"
+        );
         assert_eq!(join("Vui ghê :)))", "Đi câu nào"), "Vui ghê :))) Đi câu nào");
         assert_eq!(join("", "Giỏ đầy rồi"), "Giỏ đầy rồi");
         assert_eq!(join("Được con cá rô nè ", ""), "Được con cá rô nè");
@@ -240,8 +271,12 @@ mod tests {
     #[test]
     fn bam_dup_du_gio_thu_ngay_duong_ngay_am_va_thoi_tiet() {
         let now = date(2026, 10, 1).at(15, 4, 0, 0);
-        let weather =
-            PlaceWeather { place: "Hà Nội".into(), sky: Some(Sky::Rain), temperature: Some(26.6), problem: None };
+        let weather = PlaceWeather {
+            place: "Hà Nội".into(),
+            sky: Some(Sky::Rain),
+            temperature: Some(26.6),
+            problem: None,
+        };
         assert_eq!(
             now_text(Lang::Vi, now, to_lunar(now.date()), Some(&weather)),
             "15:04 · Thứ Năm 01/10\nÂm lịch 21/8\nHà Nội: mưa, 27°C"
@@ -253,11 +288,25 @@ mod tests {
         // Mùng 1 Tết 2026.
         let now = date(2026, 2, 17).at(8, 30, 0, 0);
         let lunar = to_lunar(now.date());
-        assert_eq!(now_text(Lang::Vi, now, lunar, None), "08:30 · Thứ Ba 17/02\nÂm lịch 1/1");
-        let hue = PlaceWeather { place: "Huế".into(), sky: None, temperature: None, problem: None };
+        assert_eq!(
+            now_text(Lang::Vi, now, lunar, None),
+            "08:30 · Thứ Ba 17/02\nÂm lịch 1/1"
+        );
+        let hue = PlaceWeather {
+            place: "Huế".into(),
+            sky: None,
+            temperature: None,
+            problem: None,
+        };
         assert!(now_text(Lang::Vi, now, lunar, Some(&hue)).contains("Huế: chưa có thời tiết"));
-        let offline = PlaceWeather { problem: Some(no_network(Lang::Vi)), ..hue };
-        assert_eq!(now_text(Lang::Vi, now, lunar, Some(&offline)), "08:30 · Thứ Ba 17/02\nÂm lịch 1/1\nKhông có mạng");
+        let offline = PlaceWeather {
+            problem: Some(no_network(Lang::Vi)),
+            ..hue
+        };
+        assert_eq!(
+            now_text(Lang::Vi, now, lunar, Some(&offline)),
+            "08:30 · Thứ Ba 17/02\nÂm lịch 1/1\nKhông có mạng"
+        );
     }
 
     #[test]
@@ -269,13 +318,22 @@ mod tests {
     #[test]
     fn tieng_anh_ten_thu_thang_va_thoi_tiet_bang_tieng_anh() {
         let now = date(2026, 10, 1).at(15, 4, 0, 0);
-        let weather =
-            PlaceWeather { place: "Hanoi".into(), sky: Some(Sky::Rain), temperature: Some(26.6), problem: None };
+        let weather = PlaceWeather {
+            place: "Hanoi".into(),
+            sky: Some(Sky::Rain),
+            temperature: Some(26.6),
+            problem: None,
+        };
         assert_eq!(
             now_text(Lang::En, now, to_lunar(now.date()), Some(&weather)),
             "15:04 · Thursday, Oct 1\nLunar date 8/21\nHanoi: rainy, 27°C"
         );
-        let hue = PlaceWeather { place: "Hue".into(), sky: None, temperature: None, problem: Some(no_network(Lang::En)) };
+        let hue = PlaceWeather {
+            place: "Hue".into(),
+            sky: None,
+            temperature: None,
+            problem: Some(no_network(Lang::En)),
+        };
         assert_eq!(weather_line(Lang::En, &hue), "No internet");
     }
 
@@ -291,8 +349,14 @@ mod tests {
             enabled: true,
             preset: None,
         };
-        assert_eq!(occasion_text(&custom, Lang::En), ("Sinh nhật".into(), "Chúc mừng".into()));
-        let missing = Occasion { preset: Some("khongco".into()), ..custom };
+        assert_eq!(
+            occasion_text(&custom, Lang::En),
+            ("Sinh nhật".into(), "Chúc mừng".into())
+        );
+        let missing = Occasion {
+            preset: Some("khongco".into()),
+            ..custom
+        };
         assert_eq!(occasion_text(&missing, Lang::En).0, "Sinh nhật");
     }
 }

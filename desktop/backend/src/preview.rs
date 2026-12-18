@@ -119,18 +119,15 @@ mod tests {
 
     #[test]
     fn doc_lenh_xem_thu_tu_cai_dat() {
-        let preview: WeatherPreview =
-            serde_json::from_str(r#"{"sky":"sunny","temperature":36}"#).unwrap();
+        let preview: WeatherPreview = serde_json::from_str(r#"{"sky":"sunny","temperature":36}"#).unwrap();
         assert_eq!(preview.sky, Some(Sky::Sunny));
         assert!(preview.check().is_ok() && !preview.is_stop());
-        let stop: WeatherPreview =
-            serde_json::from_str(r#"{"sky":null,"temperature":null}"#).unwrap();
+        let stop: WeatherPreview = serde_json::from_str(r#"{"sky":null,"temperature":null}"#).unwrap();
         assert!(stop.is_stop());
         // Thời tiết lạ, nhiệt độ vô lý thì từ chối.
         let tornado = r#"{"sky":"tornado","temperature":null}"#;
         assert!(serde_json::from_str::<WeatherPreview>(tornado).is_err());
-        let hot: WeatherPreview =
-            serde_json::from_str(r#"{"sky":null,"temperature":500}"#).unwrap();
+        let hot: WeatherPreview = serde_json::from_str(r#"{"sky":null,"temperature":500}"#).unwrap();
         assert!(hot.check().is_err());
     }
 

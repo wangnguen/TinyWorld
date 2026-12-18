@@ -55,10 +55,12 @@ pub struct Playlist {
 impl Playlist {
     pub fn load(data_dir: &Path) -> Self {
         let path = data_dir.join("playlist.json");
-        let read = std::fs::read(&path).map_err(|e| (e.kind(), e.to_string())).and_then(|bytes| {
-            serde_json::from_slice::<Vec<Track>>(&bytes)
-                .map_err(|e| (std::io::ErrorKind::InvalidData, e.to_string()))
-        });
+        let read = std::fs::read(&path)
+            .map_err(|e| (e.kind(), e.to_string()))
+            .and_then(|bytes| {
+                serde_json::from_slice::<Vec<Track>>(&bytes)
+                    .map_err(|e| (std::io::ErrorKind::InvalidData, e.to_string()))
+            });
         let (mut tracks, locked) = match read {
             Ok(tracks) => (tracks, false),
             Err((std::io::ErrorKind::NotFound, _)) => (Vec::new(), false),
@@ -108,8 +110,7 @@ impl Playlist {
         if self.locked {
             return Err(AppError::internal(i18n::t("errors.playlistSave")));
         }
-        let bytes =
-            serde_json::to_vec_pretty(tracks).map_err(|e| AppError::internal(e.to_string()))?;
+        let bytes = serde_json::to_vec_pretty(tracks).map_err(|e| AppError::internal(e.to_string()))?;
         write_atomic(path, &bytes)
     }
 
@@ -183,10 +184,7 @@ impl Playlist {
     }
 
     pub fn session(&self) -> Vec<String> {
-        self.session
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
+        self.session.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 }
 
@@ -196,10 +194,7 @@ fn clip(text: &str) -> String {
 
 /// Mã video YouTube: 11 ký tự chữ, số, `-`, `_`.
 fn valid_id(id: &str) -> bool {
-    id.len() == 11
-        && id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    id.len() == 11 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
 /// Tách `https://host/path?query` thành tên miền (chữ thường, bỏ `www.`, `m.`) và phần sau.
@@ -227,9 +222,7 @@ fn youtube_id(word: &str) -> Option<String> {
         "youtube.com" | "music.youtube.com" => {
             let (route, query) = path.split_once('?').unwrap_or((path, ""));
             match route.split('/').collect::<Vec<_>>().as_slice() {
-                ["watch"] | ["watch", ""] => query
-                    .split(['&', '#'])
-                    .find_map(|pair| pair.strip_prefix("v="))?,
+                ["watch"] | ["watch", ""] => query.split(['&', '#']).find_map(|pair| pair.strip_prefix("v="))?,
                 ["shorts" | "live" | "embed", id, ..] => id,
                 _ => return None,
             }
@@ -242,9 +235,7 @@ fn youtube_id(word: &str) -> Option<String> {
 /// Các chữ trong `text` trông như link (bỏ dấu câu dính hai đầu).
 fn links(text: &str) -> impl Iterator<Item = &str> {
     text.split_whitespace()
-        .map(|w| {
-            w.trim_matches(|c: char| matches!(c, '<' | '>' | '(' | ')' | '"' | '\'' | ',' | '.'))
-        })
+        .map(|w| w.trim_matches(|c: char| matches!(c, '<' | '>' | '(' | ')' | '"' | '\'' | ',' | '.')))
         .filter(|w| w.starts_with("http://") || w.starts_with("https://") || w.contains("youtu"))
 }
 
@@ -282,21 +273,16 @@ pub fn music_link(text: &str) -> Option<(String, String)> {
 
 /// Từ (đã bỏ dấu) được đi kèm link mà vẫn là lệnh mở nhạc: "mở bài này", "nghe nhạc này giúp mình nha", "play this".
 const LINK_WORDS: [&str; 30] = [
-    "mo", "bat", "phat", "nghe", "nhac", "bai", "nay", "video", "link", "di", "nha", "nhe", "voi",
-    "giup", "minh", "tui", "toi", "cho", "len", "play", "open", "this", "song", "music", "please",
-    "listen", "to", "the", "pet", "oi",
+    "mo", "bat", "phat", "nghe", "nhac", "bai", "nay", "video", "link", "di", "nha", "nhe", "voi", "giup", "minh",
+    "tui", "toi", "cho", "len", "play", "open", "this", "song", "music", "please", "listen", "to", "the", "pet", "oi",
 ];
 
 /// Dán link (kèm vài chữ như "mở bài này") là lệnh mở nhạc; câu khác kèm link (hỏi video nói gì, nhờ tóm tắt...) thì
 /// không.
 pub fn only_link(text: &str) -> bool {
-    let rest: Vec<&str> = text
-        .split_whitespace()
-        .filter(|w| links(w).next().is_none())
-        .collect();
+    let rest: Vec<&str> = text.split_whitespace().filter(|w| links(w).next().is_none()).collect();
     let rest = crate::assistant::fold_vi(&rest.join(" "));
-    rest.split_whitespace()
-        .all(|word| LINK_WORDS.contains(&word))
+    rest.split_whitespace().all(|word| LINK_WORDS.contains(&word))
 }
 
 pub fn watch_url(id: &str) -> String {
@@ -311,10 +297,7 @@ pub fn session_from(tracks: &[Track], start: usize) -> Vec<String> {
 
 /// Link phát các bài `ids` theo thứ tự trong một tab (YouTube dựng playlist tạm).
 pub fn play_url(ids: &[String]) -> String {
-    format!(
-        "https://www.youtube.com/watch_videos?video_ids={}",
-        ids.join(",")
-    )
+    format!("https://www.youtube.com/watch_videos?video_ids={}", ids.join(","))
 }
 
 /// Tên gần khớp cần ít nhất chừng này chữ (tên ngắn quá dễ trùng nhầm).
@@ -322,11 +305,7 @@ const SIMILAR_MIN_WORDS: usize = 3;
 
 /// Các chữ của tên bài để so: chữ thường, bỏ dấu câu, bỏ đuôi " - YouTube" trình duyệt có khi thêm.
 fn title_words(title: &str) -> Vec<String> {
-    let text = title
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .to_lowercase();
+    let text = title.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
     let text = text.strip_suffix(" - youtube").unwrap_or(&text);
     text.split(|c: char| !c.is_alphanumeric())
         .filter(|word| !word.is_empty())
@@ -339,9 +318,7 @@ fn title_words(title: &str) -> Vec<String> {
 /// lấy từ oEmbed là tên gốc.
 fn similar(a: &[String], b: &[String]) -> bool {
     let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
-    short.len() >= SIMILAR_MIN_WORDS
-        && short.len() * 2 >= long.len()
-        && short.iter().all(|word| long.contains(word))
+    short.len() >= SIMILAR_MIN_WORDS && short.len() * 2 >= long.len() && short.iter().all(|word| long.contains(word))
 }
 
 /// Bài trong `tracks` đang phát (theo tên `playing`): khớp đúng tên trước, không có thì tên gần khớp.
@@ -365,9 +342,11 @@ pub const AUTO_MIN: f64 = 30.0;
 pub fn is_browser(app: &str) -> bool {
     let app = app.to_ascii_lowercase();
     app == "308046b0af4a39cb"
-        || ["chrome", "msedge", "brave", "firefox", "opera", "coccoc", "vivaldi", "browser"]
-            .iter()
-            .any(|name| app.contains(name))
+        || [
+            "chrome", "msedge", "brave", "firefox", "opera", "coccoc", "vivaldi", "browser",
+        ]
+        .iter()
+        .any(|name| app.contains(name))
 }
 
 /// Bài `now` trên trình duyệt sắp hết lúc `now_ms` (còn không quá `AUTO_LEAD` giây) mà vẫn đang phát. Người dùng bấm
@@ -430,7 +409,8 @@ pub fn plan_jump(session: &[String], current: Option<&str>, target: &str) -> Jum
 /// Tên video `id` qua oEmbed của YouTube (chỉ gửi mã video, không cần khoá), lỗi mạng thì thử lại một lần. Chặn luồng
 /// gọi (chạy ở luồng nền).
 pub fn fetch_title(id: &str) -> Option<String> {
-    let url = format!("https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D{id}");
+    let url =
+        format!("https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D{id}");
     let fetch = async {
         let client = reqwest::Client::builder()
             .timeout(TITLE_TIMEOUT)
@@ -452,8 +432,7 @@ pub fn fetch_title(id: &str) -> Option<String> {
                 }
             };
             let bytes = response.bytes().await.map_err(|e| e.to_string())?;
-            let body: serde_json::Value =
-                serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+            let body: serde_json::Value = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
             return body["title"]
                 .as_str()
                 .map(clip)
@@ -496,10 +475,7 @@ mod tests {
     fn doc_ma_video_tu_cac_kieu_link() {
         let id = Some("dQw4w9WgXcQ".to_owned());
         assert_eq!(video_id("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), id);
-        assert_eq!(
-            video_id("https://youtube.com/watch?list=PL1&v=dQw4w9WgXcQ&t=30s"),
-            id
-        );
+        assert_eq!(video_id("https://youtube.com/watch?list=PL1&v=dQw4w9WgXcQ&t=30s"), id);
         assert_eq!(video_id("https://youtu.be/dQw4w9WgXcQ?si=abc"), id);
         assert_eq!(video_id("https://m.youtube.com/watch?v=dQw4w9WgXcQ"), id);
         assert_eq!(
@@ -508,11 +484,7 @@ mod tests {
         );
         assert_eq!(video_id("https://www.youtube.com/shorts/dQw4w9WgXcQ"), id);
         assert_eq!(video_id("mở bài này (https://youtu.be/dQw4w9WgXcQ)"), id);
-        assert_eq!(
-            video_id("youtube.com/watch?v=dQw4w9WgXcQ"),
-            id,
-            "thiếu https vẫn nhận"
-        );
+        assert_eq!(video_id("youtube.com/watch?v=dQw4w9WgXcQ"), id, "thiếu https vẫn nhận");
         assert_eq!(video_id("https://www.youtube.com/watch?v=ngan"), None);
         assert_eq!(video_id("https://www.youtube.com/@kenh"), None);
         assert_eq!(video_id("https://example.com/watch?v=dQw4w9WgXcQ"), None);
@@ -535,12 +507,8 @@ mod tests {
     fn chi_dan_link_hay_kem_vai_chu_moi_la_lenh_mo_nhac() {
         assert!(only_link("https://youtu.be/dQw4w9WgXcQ"));
         assert!(only_link("mở bài này https://youtu.be/dQw4w9WgXcQ"));
-        assert!(!only_link(
-            "video này nói về gì vậy https://youtu.be/dQw4w9WgXcQ"
-        ));
-        assert!(!only_link(
-            "tóm tắt giúp mình https://youtu.be/dQw4w9WgXcQ?"
-        ));
+        assert!(!only_link("video này nói về gì vậy https://youtu.be/dQw4w9WgXcQ"));
+        assert!(!only_link("tóm tắt giúp mình https://youtu.be/dQw4w9WgXcQ?"));
         assert!(only_link(
             "Pet ơi phát bài này giúp mình nha https://youtu.be/dQw4w9WgXcQ"
         ));
@@ -558,10 +526,7 @@ mod tests {
         );
         list.set_title("bbbbbbbbbbb", "B").unwrap();
         assert_eq!(list.list()[1].title, "B");
-        assert_eq!(
-            list.remove(0).unwrap().map(|t| t.id),
-            Some("aaaaaaaaaaa".to_owned())
-        );
+        assert_eq!(list.remove(0).unwrap().map(|t| t.id), Some("aaaaaaaaaaa".to_owned()));
         assert_eq!(list.remove(5).unwrap(), None);
         for i in 0..MAX_TRACKS {
             let _ = list.add(&format!("{i:0>11}"), "");
@@ -613,10 +578,7 @@ mod tests {
     #[test]
     fn khop_bai_dang_phat_theo_ten() {
         let tracks = [track("a", "ĐỢI (2023 Remaster) / VŨ."), track("b", "")];
-        assert_eq!(
-            find(&tracks, "đợi (2023 remaster)  / vũ. - YouTube"),
-            Some(0)
-        );
+        assert_eq!(find(&tracks, "đợi (2023 remaster)  / vũ. - YouTube"), Some(0));
         assert_eq!(find(&tracks, "Bài khác"), None);
         assert_eq!(find(&tracks, ""), None);
     }
@@ -627,22 +589,38 @@ mod tests {
         let tracks = [
             track("a", "Vũ. - Lạ Lùng (Official MV)"),
             track("b", "Chuyện những người yêu xa / Vũ. (Original)"),
-            track("c", "Chuyện những người yêu xa (Long-distance Relationship) / Vũ. (Original)"),
+            track(
+                "c",
+                "Chuyện những người yêu xa (Long-distance Relationship) / Vũ. (Original)",
+            ),
         ];
         assert_eq!(
-            find(&tracks[..2], "Chuyện những người yêu xa (Long-distance Relationship) / Vũ. (Original)"),
+            find(
+                &tracks[..2],
+                "Chuyện những người yêu xa (Long-distance Relationship) / Vũ. (Original)"
+            ),
             Some(1)
         );
         assert_eq!(
-            find(&tracks, "Chuyện những người yêu xa (Long-distance Relationship) / Vũ. (Original)"),
+            find(
+                &tracks,
+                "Chuyện những người yêu xa (Long-distance Relationship) / Vũ. (Original)"
+            ),
             Some(2),
             "khớp đúng tên trước"
         );
-        assert_eq!(find(&tracks, "Vũ. - Bước Qua Nhau (Official MV)"), None, "cùng ca sĩ khác bài");
+        assert_eq!(
+            find(&tracks, "Vũ. - Bước Qua Nhau (Official MV)"),
+            None,
+            "cùng ca sĩ khác bài"
+        );
         assert_eq!(find(&tracks[..1], "Vũ. Lạ Lùng"), Some(0), "bỏ phần (Official MV)");
         assert_eq!(find(&tracks[..1], "Lạ Lùng"), None, "tên ngắn quá");
         assert_eq!(
-            find(&[track("d", "Official Video")], "Rick Astley - Never Gonna Give You Up (Official Video)"),
+            find(
+                &[track("d", "Official Video")],
+                "Rick Astley - Never Gonna Give You Up (Official Video)"
+            ),
             None,
             "tên ngắn quá so với tên kia"
         );
@@ -676,7 +654,10 @@ mod tests {
         let mut paused = playing("Chrome", 200.0, 199.0);
         paused.playing = false;
         assert!(!ending(&paused, at), "người dùng bấm dừng");
-        assert!(!ending(&playing("Spotify.exe", 200.0, 199.0), at), "app nghe nhạc có hàng đợi riêng");
+        assert!(
+            !ending(&playing("Spotify.exe", 200.0, 199.0), at),
+            "app nghe nhạc có hàng đợi riêng"
+        );
         assert!(!ending(&playing("Chrome", 15.0, 14.0), at), "quảng cáo, short");
         assert!(!ending(&playing("Chrome", 0.0, 0.0), at), "phát trực tiếp");
         assert!(is_browser("brave.exe") && is_browser("308046B0AF4A39CB"));
@@ -690,10 +671,19 @@ mod tests {
             "(2) Queen – Bohemian Rhapsody (Official Video Remastered) - YouTube - Phát âm thanh".to_owned(),
         ];
         assert!(shown_in_tabs(&tabs, "Luis Fonsi - Despacito ft. Daddy Yankee"));
-        assert!(shown_in_tabs(&tabs, "queen – bohemian  rhapsody (official video remastered)"));
-        assert!(!shown_in_tabs(&tabs, "68.000 GIẢI THƯỞNG TỔNG GIÁ TRỊ ĐẾN 3 TỶ ĐỒNG KHI MUA COMFORT TẾT"));
+        assert!(shown_in_tabs(
+            &tabs,
+            "queen – bohemian  rhapsody (official video remastered)"
+        ));
+        assert!(!shown_in_tabs(
+            &tabs,
+            "68.000 GIẢI THƯỞNG TỔNG GIÁ TRỊ ĐẾN 3 TỶ ĐỒNG KHI MUA COMFORT TẾT"
+        ));
         assert!(!shown_in_tabs(&tabs, ""));
-        assert!(!shown_in_tabs(&[], "Luis Fonsi - Despacito ft. Daddy Yankee"), "không đọc được tab thì không chuyển");
+        assert!(
+            !shown_in_tabs(&[], "Luis Fonsi - Despacito ft. Daddy Yankee"),
+            "không đọc được tab thì không chuyển"
+        );
     }
 
     #[test]
@@ -705,8 +695,16 @@ mod tests {
         assert_eq!(auto_start(&tracks, &[], "C"), Some(0), "bài cuối thì vòng lại đầu");
         assert_eq!(auto_start(&[], &[], "A"), None);
         let session = ids(&["b", "c", "a"]);
-        assert_eq!(auto_start(&tracks, &session, "B"), None, "giữa tab danh sách: YouTube tự sang bài kế");
-        assert_eq!(auto_start(&tracks, &session, "A"), Some(1), "hết tab thì mở lại từ bài đầu của tab");
+        assert_eq!(
+            auto_start(&tracks, &session, "B"),
+            None,
+            "giữa tab danh sách: YouTube tự sang bài kế"
+        );
+        assert_eq!(
+            auto_start(&tracks, &session, "A"),
+            Some(1),
+            "hết tab thì mở lại từ bài đầu của tab"
+        );
         assert_eq!(auto_start(&tracks, &ids(&["b"]), "B"), Some(2), "tab mở một bài");
     }
 
@@ -716,11 +714,7 @@ mod tests {
         assert_eq!(plan_jump(&session, Some("v2"), "v2"), Jump::Here);
         assert_eq!(plan_jump(&session, Some("v2"), "v7"), Jump::Forward(5));
         assert_eq!(plan_jump(&session, Some("v2"), "v13"), Jump::Open, "xa quá");
-        assert_eq!(
-            plan_jump(&session, Some("v7"), "v2"),
-            Jump::Open,
-            "bài phía trước"
-        );
+        assert_eq!(plan_jump(&session, Some("v7"), "v2"), Jump::Open, "bài phía trước");
         assert_eq!(
             plan_jump(&session, None, "v2"),
             Jump::Open,

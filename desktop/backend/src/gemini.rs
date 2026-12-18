@@ -154,7 +154,10 @@ impl Gemini {
                 continue;
             };
             let lines: Vec<u8> = pending.drain(..=end).collect();
-            if !String::from_utf8_lossy(&lines).lines().fold(false, |grew, line| parser.line(line) | grew) {
+            if !String::from_utf8_lossy(&lines)
+                .lines()
+                .fold(false, |grew, line| parser.line(line) | grew)
+            {
                 continue;
             }
             let text = parser.partial();
@@ -174,7 +177,13 @@ impl Gemini {
     /// Tải ảnh thu nhỏ của `image`: trả về kiểu ảnh ("image/jpeg") và nội dung; lỗi, lớn quá hay không phải
     /// ảnh thì `None`.
     pub async fn thumbnail(&self, image: &Image) -> Option<(&'static str, Vec<u8>)> {
-        let response = self.http.get(&image.thumbnail).timeout(IMAGE_TIMEOUT).send().await.ok()?;
+        let response = self
+            .http
+            .get(&image.thumbnail)
+            .timeout(IMAGE_TIMEOUT)
+            .send()
+            .await
+            .ok()?;
         if !response.status().is_success() || response.content_length().is_some_and(|n| n > IMAGE_MAX_BYTES as u64) {
             return None;
         }
@@ -296,7 +305,12 @@ fn parse_images(cell: Option<&serde_json::Value>) -> Vec<Image> {
         v?.as_str().map(str::trim).filter(|s| !s.is_empty())
     }
     let mut out: Vec<Image> = Vec::new();
-    for item in cell.and_then(|c| c.get(1)).and_then(|v| v.as_array()).into_iter().flatten() {
+    for item in cell
+        .and_then(|c| c.get(1))
+        .and_then(|v| v.as_array())
+        .into_iter()
+        .flatten()
+    {
         let (thumb, source) = (item.get(3), item.get(1));
         let Some(thumbnail) = link(thumb).filter(|url| is_google_thumbnail(url)) else {
             continue;
@@ -307,7 +321,12 @@ fn parse_images(cell: Option<&serde_json::Value>) -> Vec<Image> {
         if out.iter().any(|known| known.thumbnail == thumbnail) {
             continue;
         }
-        let size = |i: usize| thumb.and_then(|t| t.get(i)?.as_u64()).and_then(|n| u32::try_from(n).ok()).unwrap_or(0);
+        let size = |i: usize| {
+            thumb
+                .and_then(|t| t.get(i)?.as_u64())
+                .and_then(|n| u32::try_from(n).ok())
+                .unwrap_or(0)
+        };
         let title = text(source.and_then(|s| s.get(1)))
             .or_else(|| text(item.get(7).and_then(|t| t.get(2))))
             .unwrap_or_default();
@@ -336,14 +355,19 @@ fn is_google_thumbnail(url: &str) -> bool {
     let host = &rest[..rest.find(['/', '?', '#']).unwrap_or(rest.len())];
     host.starts_with("encrypted-tbn")
         && host.ends_with(".gstatic.com")
-        && host.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'.' || c == b'-')
+        && host
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'.' || c == b'-')
 }
 
 /// Tên miền của link http/https ("www.wikihow.com"); không phải link http/https thì `None`.
 fn web_host(url: &str) -> Option<&str> {
     let rest = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://"))?;
     let host = &rest[..rest.find(['/', '?', '#']).unwrap_or(rest.len())];
-    let ok = !host.is_empty() && host.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'.' || c == b'-');
+    let ok = !host.is_empty()
+        && host
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'.' || c == b'-');
     ok.then_some(host)
 }
 
@@ -406,10 +430,10 @@ fn strip_prose(text: &str, follow_ups: &mut Vec<FollowUp>) -> String {
     while let Some(at) = rest.find(['<', '`']) {
         out.push_str(&rest[..at]);
         rest = &rest[at..];
-        let keep = if rest.starts_with('`') {
-            rest[1..]
+        let keep = if let Some(inline) = rest.strip_prefix('`') {
+            inline
                 .find(['`', '\n'])
-                .filter(|&end| rest[1 + end..].starts_with('`'))
+                .filter(|&end| inline[end..].starts_with('`'))
                 .map_or(1, |end| end + 2)
         } else if let Some(tag) = tag_at(rest) {
             out.push_str(&replace_tag(&tag, follow_ups));
@@ -455,12 +479,18 @@ fn tag_at(s: &str) -> Option<Tag<'_>> {
         return None;
     }
     let mut i = start;
-    while b.get(i).is_some_and(|&c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_') {
+    while b
+        .get(i)
+        .is_some_and(|&c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
+    {
         i += 1;
     }
     let name_end = i;
     let name = s[start..name_end].to_ascii_lowercase();
-    if !b.get(i).is_some_and(|&c| c == b'>' || c == b'/' || c.is_ascii_whitespace()) {
+    if !b
+        .get(i)
+        .is_some_and(|&c| c == b'>' || c == b'/' || c.is_ascii_whitespace())
+    {
         return None;
     }
     let mut has_attrs = false;
@@ -497,15 +527,23 @@ fn tag_at(s: &str) -> Option<Tag<'_>> {
 /// Chữ thay cho thẻ: câu hỏi chung của `<ElicitationsGroup>` thành một đoạn, `<Elicitation>` thành câu hỏi
 /// tiếp (không để lại chữ), thẻ xuống dòng thành xuống dòng, thẻ khác bỏ.
 fn replace_tag(tag: &Tag, follow_ups: &mut Vec<FollowUp>) -> String {
-    let line_break = if BREAK_TAGS.contains(&tag.name.as_str()) { "\n" } else { "" };
+    let line_break = if BREAK_TAGS.contains(&tag.name.as_str()) {
+        "\n"
+    } else {
+        ""
+    };
     if tag.closing {
         return line_break.to_string();
     }
     match tag.name.as_str() {
-        "elicitationsgroup" => attr(tag.attrs, "message").map_or_else(String::new, |message| format!("\n\n{message}\n\n")),
+        "elicitationsgroup" => {
+            attr(tag.attrs, "message").map_or_else(String::new, |message| format!("\n\n{message}\n\n"))
+        }
         "elicitation" => {
             let query = attr(tag.attrs, "query").unwrap_or_default();
-            let label = attr(tag.attrs, "label").filter(|l| !l.is_empty()).unwrap_or_else(|| query.clone());
+            let label = attr(tag.attrs, "label")
+                .filter(|l| !l.is_empty())
+                .unwrap_or_else(|| query.clone());
             let query = if query.is_empty() { label.clone() } else { query };
             let follow_up = FollowUp {
                 label: label.chars().take(LABEL_MAX_CHARS).collect(),
@@ -580,7 +618,10 @@ mod tests {
         let raw = format!(
             ")]}}'\n\n123\n{}\n456\n{}\n[[\"di\",80]]\n",
             line("3.5 Flash-Lite", "Xin"),
-            line("3.5 Flash-Lite", "Xin chào! Xem http://googleusercontent.com/card_content/0 nhé")
+            line(
+                "3.5 Flash-Lite",
+                "Xin chào! Xem http://googleusercontent.com/card_content/0 nhé"
+            )
         );
         let reply = Reply {
             text: "Xin chào! Xem  nhé".into(),
@@ -592,7 +633,10 @@ mod tests {
         // Không có `rt=c` thì Google gửi cả mảng trên một dòng.
         let one_line = serde_json::json!([
             entry("3.5 Flash-Lite", "Xin"),
-            entry("3.5 Flash-Lite", "Xin chào! Xem http://googleusercontent.com/card_content/0 nhé"),
+            entry(
+                "3.5 Flash-Lite",
+                "Xin chào! Xem http://googleusercontent.com/card_content/0 nhé"
+            ),
             ["di", 80]
         ]);
         assert_eq!(parse_reply(&format!(")]}}'\n\n{one_line}\n")), reply);
@@ -607,7 +651,10 @@ mod tests {
         assert_eq!(parser.partial(), "Mèo ngủ 16 giờ");
         // Bản gửi lại y hệt thì không tính là đổi.
         assert!(!parser.line(&line("m", "Mèo ngủ 16 giờ")));
-        assert!(parser.line(&line("m", "Mèo ngủ 16 giờ một ngày, a < b.\n\n<ElicitationsGroup message=\"Hỏi")));
+        assert!(parser.line(&line(
+            "m",
+            "Mèo ngủ 16 giờ một ngày, a < b.\n\n<ElicitationsGroup message=\"Hỏi"
+        )));
         assert_eq!(parser.partial(), "Mèo ngủ 16 giờ một ngày, a < b.");
         let done = "Mèo ngủ 16 giờ một ngày.\n\n<Elicitation label=\"Vì sao?\" query=\"Vì sao mèo ngủ nhiều?\"/>";
         assert!(parser.line(&line("m", done)));
@@ -622,10 +669,16 @@ mod tests {
         let mut parser = Parser::default();
         let typing = "Nghỉ 7 ngày. Xem [thư viện pháp luật](https://thuvienphapluat.vn/phap-luat/tet-nguyen-dan-2027-la-ngay-nao-duong-lich-lich-";
         assert!(parser.line(&line("m", typing)));
-        assert!(parser.line(&line("m", "Nghỉ 7 ngày. Xem [thư viện pháp luật](https://thuvienphapluat.vn/)")));
+        assert!(parser.line(&line(
+            "m",
+            "Nghỉ 7 ngày. Xem [thư viện pháp luật](https://thuvienphapluat.vn/)"
+        )));
         // Mục không có chữ (hay chỉ khoảng trắng) không xoá câu đã có.
         assert!(!parser.line(&line("m", "  ")));
-        assert_eq!(parser.finish().text, "Nghỉ 7 ngày. Xem [thư viện pháp luật](https://thuvienphapluat.vn/)");
+        assert_eq!(
+            parser.finish().text,
+            "Nghỉ 7 ngày. Xem [thư viện pháp luật](https://thuvienphapluat.vn/)"
+        );
     }
 
     #[test]
@@ -638,32 +691,67 @@ mod tests {
                 [[page], "Chiikawa Characters Guide", 7, null, null, site],
                 null,
                 [[thumb], null, 565, 543],
-                null, null, null,
-                ["http://googleusercontent.com/image_agent_tag_1", null, "Chiikawa and friends"]
+                null,
+                null,
+                null,
+                [
+                    "http://googleusercontent.com/image_agent_tag_1",
+                    null,
+                    "Chiikawa and friends"
+                ]
             ])
         };
         let tbn = "https://encrypted-tbn0.gstatic.com/images?q=tbn:abc&s=10";
-        let mut inner = json!([null, ["c_1", "r_1"], null, null, [["rc_1", ["Đây nè:\n\nhttp://googleusercontent.com/lmdx_content/x"]]]]);
+        let mut inner = json!([
+            null,
+            ["c_1", "r_1"],
+            null,
+            null,
+            [["rc_1", ["Đây nè:\n\nhttp://googleusercontent.com/lmdx_content/x"]]]
+        ]);
         let candidate = &mut inner[4][0];
         candidate.as_array_mut().unwrap().resize(13, serde_json::Value::Null);
-        candidate[12] = json!([null, [
-            image(tbn, "https://www.wikihow.com/Chiikawa-Characters", json!("wikiHow")),
-            // Trùng ảnh thu nhỏ, ảnh thu nhỏ không phải của Google, trang không phải http/https: bỏ.
-            image(tbn, "https://example.com/a", json!("Khác")),
-            image("https://evil.com@encrypted-tbn0.gstatic.com/x", "https://example.com/b", json!(null)),
-            image("https://encrypted-tbn1.gstatic.com/images?q=2", "javascript:alert(1)", json!(null)),
-            // Không có tên trang thì lấy tên miền.
-            image("https://encrypted-tbn1.gstatic.com/images?q=3", "https://www.example.com/c", json!(null)),
-        ]]);
+        candidate[12] = json!([
+            null,
+            [
+                image(tbn, "https://www.wikihow.com/Chiikawa-Characters", json!("wikiHow")),
+                // Trùng ảnh thu nhỏ, ảnh thu nhỏ không phải của Google, trang không phải http/https: bỏ.
+                image(tbn, "https://example.com/a", json!("Khác")),
+                image(
+                    "https://evil.com@encrypted-tbn0.gstatic.com/x",
+                    "https://example.com/b",
+                    json!(null)
+                ),
+                image(
+                    "https://encrypted-tbn1.gstatic.com/images?q=2",
+                    "javascript:alert(1)",
+                    json!(null)
+                ),
+                // Không có tên trang thì lấy tên miền.
+                image(
+                    "https://encrypted-tbn1.gstatic.com/images?q=3",
+                    "https://www.example.com/c",
+                    json!(null)
+                ),
+            ]
+        ]);
         let raw = serde_json::json!([["wrb.fr", null, inner.to_string()]]).to_string();
         let reply = parse_reply(&raw);
         assert_eq!(reply.text, "Đây nè:");
-        let images: Vec<_> = reply.images.iter().map(|i| (i.thumbnail.as_str(), i.page.as_str(), i.site.as_str())).collect();
+        let images: Vec<_> = reply
+            .images
+            .iter()
+            .map(|i| (i.thumbnail.as_str(), i.page.as_str(), i.site.as_str()))
+            .collect();
         assert_eq!(
             images,
             [
                 (tbn, "https://www.wikihow.com/Chiikawa-Characters", "wikiHow"),
-                ("https://encrypted-tbn1.gstatic.com/images?q=3", "https://www.example.com/c", "example.com"),
+                (
+                    "https://encrypted-tbn1.gstatic.com/images?q=3",
+                    "https://www.example.com/c",
+                    "example.com"
+                ),
             ]
         );
         assert_eq!((reply.images[0].width, reply.images[0].height), (565, 543));
@@ -702,7 +790,9 @@ mod tests {
             clean("<ElicitationsGroup><Elicitation label=\"x\" query=\"y\"/></ElicitationsGroup>"),
             (String::new(), vec![follow_up("x", "y")])
         );
-        let many: String = (0..9).map(|i| format!("<Elicitation label=\"Nút {i}\" query=\"Câu {i}\"/>")).collect();
+        let many: String = (0..9)
+            .map(|i| format!("<Elicitation label=\"Nút {i}\" query=\"Câu {i}\"/>"))
+            .collect();
         assert_eq!(clean(&many).1.len(), FOLLOW_UP_MAX);
     }
 
@@ -744,20 +834,36 @@ mod tests {
 
     #[test]
     fn chi_gui_cau_hoi() {
-        assert_eq!(request_body("Chào \"pet\""), r#"[null,"[[\"Chào \\\"pet\\\"\"],null,null]"]"#);
+        assert_eq!(
+            request_body("Chào \"pet\""),
+            r#"[null,"[[\"Chào \\\"pet\\\"\"],null,null]"]"#
+        );
     }
 
     #[test]
     #[ignore = "cần mạng, gọi Gemini thật"]
     fn gemini_that() {
-        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
         runtime.block_on(async {
             let gemini = Gemini::new(Duration::from_secs(60));
-            let reply = gemini.chat("What is 2 + 3? Answer with just the number.").await.unwrap();
+            let reply = gemini
+                .chat("What is 2 + 3? Answer with just the number.")
+                .await
+                .unwrap();
             println!("{:?} | {}", reply.model, reply.text);
-            assert!(reply.text.contains('5') && !reply.text.contains("code_event_index"), "{}", reply.text);
+            assert!(
+                reply.text.contains('5') && !reply.text.contains("code_event_index"),
+                "{}",
+                reply.text
+            );
             // Câu cần tra mạng.
-            let reply = gemini.chat("Tỷ giá USD/VND hôm nay bao nhiêu? Trả lời một câu.").await.unwrap();
+            let reply = gemini
+                .chat("Tỷ giá USD/VND hôm nay bao nhiêu? Trả lời một câu.")
+                .await
+                .unwrap();
             println!("{:?} | {} | {:?}", reply.model, reply.text, reply.follow_ups);
             // Câu xin ảnh: Google thường kèm ảnh tìm được.
             let reply = gemini.chat("Show me a picture of a red panda.").await.unwrap();

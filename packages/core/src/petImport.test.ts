@@ -1,38 +1,39 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from 'vitest';
+
 import {
-  IMPORT_STATES,
-  JUMP_PHASES,
-  MOTIONS,
-  PET_BASELINE,
-  PET_FRAME,
-  PET_SHEET,
-  FLIP_SCORE,
-  PetBuilder,
-  PetImportError,
-  SHEET_ROWS,
   animate,
   buildStates,
   cleanFrame,
   cleanRows,
   directionScore,
   emptyImage,
+  FLIP_SCORE,
   formatFrameRef,
+  IMPORT_STATES,
+  JUMP_PHASES,
   jumpPhases,
+  MOTIONS,
   packAtlas,
   parseFrameRef,
+  PET_BASELINE,
+  PET_FRAME,
+  PET_SHEET,
+  PetBuilder,
+  PetImportError,
   petManifest,
   pickFrames,
   place,
   resample,
   resizeRows,
+  SHEET_ROWS,
   sheetRows,
   solidBounds,
   type BuiltState,
   type ImportSpec,
   type ImportState,
   type PetImage,
-} from "./petImport";
-import { ANIMATION_NAMES, parseSpriteManifest } from "./sprite";
+} from './petImport';
+import { ANIMATION_NAMES, parseSpriteManifest } from './sprite';
 
 const CELL = PET_SHEET.cell;
 
@@ -64,8 +65,8 @@ function sheet(counts: number[]): PetImage {
   return image;
 }
 
-describe("pet sheet", () => {
-  it("yields the leading run of drawn cells per row", () => {
+describe('pet sheet', () => {
+  it('yields the leading run of drawn cells per row', () => {
     const counts = [7, 8, 8, 4, 5, 8, 6, 6, 6];
     const image = sheet(counts);
     // A stray cell after a gap is not part of the animation.
@@ -74,7 +75,7 @@ describe("pet sheet", () => {
     expect(SHEET_ROWS.map((name) => rows[name].length)).toEqual(counts);
   });
 
-  it("rejects sheets that are not the Codex pet grid", () => {
+  it('rejects sheets that are not the Codex pet grid', () => {
     const error = (() => {
       try {
         sheetRows(emptyImage(1024, 1024));
@@ -83,57 +84,63 @@ describe("pet sheet", () => {
       }
     })();
     expect(error).toBeInstanceOf(PetImportError);
-    expect((error as PetImportError).code).toBe("sheetSize");
+    expect((error as PetImportError).code).toBe('sheetSize');
   });
 });
 
-describe("frame picks", () => {
-  it("follow the frame lifted highest for jump phases", () => {
+describe('frame picks', () => {
+  it('follow the frame lifted highest for jump phases', () => {
     // crouch (short), take-off, air (feet raised), touchdown (short), stand.
-    const frames = [cell(60, 200, 60, 90), cell(60, 200, 60, 120), cell(60, 150, 60, 120), cell(60, 200, 60, 95), cell(60, 200, 60, 120)];
+    const frames = [
+      cell(60, 200, 60, 90),
+      cell(60, 200, 60, 120),
+      cell(60, 150, 60, 120),
+      cell(60, 200, 60, 95),
+      cell(60, 200, 60, 120),
+    ];
     expect(jumpPhases(frames)).toEqual({ crouch: 0, air: 2, touchdown: 3, stand: 4 });
-    expect(pickFrames(state("jump"), { jumping: frames })).toEqual([frames[0], frames[2], frames[3], frames[4]]);
-    expect(pickFrames(state("land"), { jumping: frames })).toEqual([frames[3], frames[3], frames[4], frames[4]]);
+    expect(pickFrames(state('jump'), { jumping: frames })).toEqual([frames[0], frames[2], frames[3], frames[4]]);
+    expect(pickFrames(state('land'), { jumping: frames })).toEqual([frames[3], frames[3], frames[4], frames[4]]);
     // Without a lifted frame the phases are spread evenly.
     const flat = [0, 1, 2, 3].map(() => cell(60, 200, 60, 120));
     expect(jumpPhases(flat)).toEqual({ crouch: 0, air: 1, touchdown: 2, stand: 3 });
   });
 
-  it("choose rows and frames by index", () => {
+  it('choose rows and frames by index', () => {
     const failed = [cell(10, 200, 40, 100), cell(20, 200, 40, 100), cell(30, 200, 40, 100)];
-    expect(pickFrames(state("dizzy"), { failed })).toEqual([failed[0]]);
-    expect(pickFrames(state("dizzy"), { failed }, { frames: [2] })).toEqual([failed[2]]);
-    expect(() => pickFrames(state("dizzy"), { failed }, { frames: [5] })).toThrow(/frame 5/);
+    expect(pickFrames(state('dizzy'), { failed })).toEqual([failed[0]]);
+    expect(pickFrames(state('dizzy'), { failed }, { frames: [2] })).toEqual([failed[2]]);
+    expect(() => pickFrames(state('dizzy'), { failed }, { frames: [5] })).toThrow(/frame 5/);
   });
 
-  it("take a whole other row when only the row is chosen", () => {
+  it('take a whole other row when only the row is chosen', () => {
     const waiting = [cell(10, 200, 40, 100), cell(20, 200, 40, 100)];
-    expect(pickFrames(state("fall"), { waiting }, { row: "waiting" })).toEqual(waiting);
+    expect(pickFrames(state('fall'), { waiting }, { row: 'waiting' })).toEqual(waiting);
   });
 
-  it("name other rows and mirror frames", () => {
+  it('name other rows and mirror frames', () => {
     const waving = [cell(10, 200, 40, 100), cell(20, 200, 40, 100)];
-    const rows = { "running-right": [cell(0, 200, 10, 10)], waving };
-    const [same, flipped] = pickFrames(state("climb"), rows, { frames: ["waving:1", "waving:1:flip"] });
+    const rows = { 'running-right': [cell(0, 200, 10, 10)], waving };
+    const [same, flipped] = pickFrames(state('climb'), rows, { frames: ['waving:1', 'waving:1:flip'] });
     expect(same).toBe(waving[1]);
     expect(solidBounds(flipped)).toEqual({ ...solidBounds(waving[1]), left: CELL.width - 60, right: CELL.width - 21 });
-    expect(() => pickFrames(state("climb"), rows, { frames: ["waving:1:upside"] })).toThrow(/flip/);
+    expect(() => pickFrames(state('climb'), rows, { frames: ['waving:1:upside'] })).toThrow(/flip/);
   });
 
-  it("read and write frame refs", () => {
-    expect(parseFrameRef(2, "waving")).toEqual({ row: "waving", index: 2, flip: false });
-    expect(parseFrameRef("failed:3:flip", "waving")).toEqual({ row: "failed", index: 3, flip: true });
-    expect(parseFrameRef("failed:x", "waving")).toBeNull();
-    expect(parseFrameRef(-1, "waving")).toBeNull();
-    expect(formatFrameRef({ row: "idle", index: 4, flip: true })).toBe("idle:4:flip");
+  it('read and write frame refs', () => {
+    expect(parseFrameRef(2, 'waving')).toEqual({ row: 'waving', index: 2, flip: false });
+    expect(parseFrameRef('failed:3:flip', 'waving')).toEqual({ row: 'failed', index: 3, flip: true });
+    expect(parseFrameRef('failed:x', 'waving')).toBeNull();
+    expect(parseFrameRef(-1, 'waving')).toBeNull();
+    expect(formatFrameRef({ row: 'idle', index: 4, flip: true })).toBe('idle:4:flip');
   });
 });
 
-describe("frame transforms", () => {
-  it("pivot code motions where the pet is held or stands", () => {
+describe('frame transforms', () => {
+  it('pivot code motions where the pet is held or stands', () => {
     const body = cell(70, 190, 50, 120);
     // Swinging from the scruff: the top stays put while the feet move sideways.
-    const swing = animate([body], "swing");
+    const swing = animate([body], 'swing');
     expect(swing).toHaveLength(MOTIONS.swing.frames);
     const [still, side] = [swing[0], swing[2]].map((frame) => solidBounds(frame)!);
     const shift = Math.abs((side.left + side.right) / 2 - (still.left + still.right) / 2);
@@ -141,12 +148,12 @@ describe("frame transforms", () => {
     // The top corners tip a little around the held point, far less than the feet swing.
     expect(Math.abs(side.top - still.top)).toBeLessThan(shift / 2);
     // Breathing keeps the feet on the ground and only lowers the head.
-    const breathe = animate([body], "breathe").map((frame) => solidBounds(frame)!);
+    const breathe = animate([body], 'breathe').map((frame) => solidBounds(frame)!);
     expect(breathe.every((box) => box.bottom === breathe[0].bottom)).toBe(true);
     expect(Math.max(...breathe.map((box) => box.top))).toBeGreaterThan(breathe[0].top);
   });
 
-  it("stand placed frames on the baseline and keep their relative offsets", () => {
+  it('stand placed frames on the baseline and keep their relative offsets', () => {
     const [a, b] = place([cell(20, 150, 40, 100), cell(50, 170, 40, 60)]).map((frame) => solidBounds(frame)!);
     expect(a.bottom).toBe(PET_BASELINE);
     expect(b.bottom).toBe(PET_BASELINE);
@@ -154,7 +161,7 @@ describe("frame transforms", () => {
     expect(Math.round((a.left + b.right) / 2)).toBe(96);
   });
 
-  it("drop background-removal specks but keep drawn effects", () => {
+  it('drop background-removal specks but keep drawn effects', () => {
     const frame = cell(60, 190, 60, 120);
     block(frame, 10, 20, 2, 2); // a speck: 4 solid pixels, away from the body
     block(frame, 150, 40, 8, 8); // a drawn effect (bubble, sparkle): 64 solid pixels
@@ -167,7 +174,7 @@ describe("frame transforms", () => {
     expect(alpha(80, 150)).toBe(255);
   });
 
-  it("resample to the rounded size without dark fringes", () => {
+  it('resample to the rounded size without dark fringes', () => {
     const image = cell(60, 190, 60, 120);
     const half = resample(image, 0.5);
     expect([half.width, half.height]).toEqual([96, 104]);
@@ -183,10 +190,14 @@ describe("frame transforms", () => {
   });
 });
 
-describe("built pack", () => {
-  it("has all 12 animations on the baseline, with repeated states sharing a row", async () => {
+describe('built pack', () => {
+  it('has all 12 animations on the baseline, with repeated states sharing a row', async () => {
     const rows = cleanRows(sheetRows(sheet([6, 8, 8, 4, 5, 8, 6, 6, 6])));
-    const states = await buildStates({ pick: { sleep: { row: "waiting", frames: [1], motion: "breathe" } } }, rows, resample);
+    const states = await buildStates(
+      { pick: { sleep: { row: 'waiting', frames: [1], motion: 'breathe' } } },
+      rows,
+      resample,
+    );
     expect(states.map((s) => s.name).sort()).toEqual([...ANIMATION_NAMES].sort());
     const byName = Object.fromEntries(states.map((s) => [s.name, s]));
     expect(byName.jump.frames).toHaveLength(4);
@@ -204,39 +215,44 @@ describe("built pack", () => {
     // walk and run use the same frames, so does perch with idle.
     expect(animations.run.row).toBe(animations.walk.row);
     expect(animations.perch.row).toBe(animations.idle.row);
-    expect(atlas.height).toBe(PET_FRAME * (new Set(Object.values(animations).map((a) => a.row)).size));
-    const manifest = parseSpriteManifest(petManifest("Test", animations));
+    expect(atlas.height).toBe(PET_FRAME * new Set(Object.values(animations).map((a) => a.row)).size);
+    const manifest = parseSpriteManifest(petManifest('Test', animations));
     expect(Object.keys(manifest.animations).sort()).toEqual([...ANIMATION_NAMES].sort());
-    expect(manifest.facing).toBe("right");
+    expect(manifest.facing).toBe('right');
     // Sheet vẽ nhân vật nhìn sang trái: chỉ pet.json đổi, overlay lật ngược lại.
-    expect(parseSpriteManifest(petManifest("Test", animations, { facing: "left" })).facing).toBe("left");
+    expect(parseSpriteManifest(petManifest('Test', animations, { facing: 'left' })).facing).toBe('left');
   });
 
-  it("re-picks jump as exactly four phase frames, and plays every picked land frame within the land time", async () => {
+  it('re-picks jump as exactly four phase frames, and plays every picked land frame within the land time', async () => {
     const rows = cleanRows(sheetRows(sheet([6, 8, 8, 4, 5, 8, 6, 6, 6])));
-    const jump = ["idle:0", "waving:1", "failed:2", "idle:3"];
-    const land = ["failed:0", "failed:1", "failed:2", "failed:3", "idle:0", "idle:1"];
+    const jump = ['idle:0', 'waving:1', 'failed:2', 'idle:3'];
+    const land = ['failed:0', 'failed:1', 'failed:2', 'failed:3', 'idle:0', 'idle:1'];
     const states = await buildStates({ pick: { jump: { frames: jump }, land: { frames: land } } }, rows, resample);
     const byName = Object.fromEntries(states.map((s) => [s.name, s]));
     expect(byName.jump.frames).toHaveLength(JUMP_PHASES.length);
     // 6 frame trong 0,25 giây.
     expect([byName.land.frames.length, byName.land.fps]).toEqual([6, 24]);
     // Thiếu pha, hay thêm chuyển động (ra 8 frame), thì engine hiện sai pha.
-    for (const pick of [{ frames: jump.slice(0, 3) }, { frames: jump, motion: "swing" as const }]) {
-      await expect(buildStates({ pick: { jump: pick } }, rows, resample)).rejects.toMatchObject({ code: "jumpFrames" });
+    for (const pick of [{ frames: jump.slice(0, 3) }, { frames: jump, motion: 'swing' as const }]) {
+      await expect(buildStates({ pick: { jump: pick } }, rows, resample)).rejects.toMatchObject({ code: 'jumpFrames' });
     }
   }, 30_000);
 
-  it("is rebuilt by PetBuilder exactly like buildStates, also after edits", async () => {
+  it('is rebuilt by PetBuilder exactly like buildStates, also after edits', async () => {
     const rows = cleanRows(sheetRows(sheet([6, 8, 8, 4, 5, 8, 6, 6, 6])));
     const builder = new PetBuilder(rows, resample);
     const specs: ImportSpec[] = [
       {},
-      { pick: { sleep: { row: "waiting", frames: [1], motion: "breathe" } } },
-      { pick: { sleep: { row: "waiting", frames: [1], motion: "breathe" }, climb: { frames: ["waving:2:flip"] } } },
-      { height: 110, sizes: { jumping: 1.1 }, pick: { dizzy: { frames: ["failed:3"] } } },
-      { pick: { idle: { flip: true }, walk: { frames: ["running-left:0:flip", "running-left:1:flip"] } } },
-      { pick: { jump: { frames: ["idle:0", "waving:1", "failed:2", "idle:3:flip"] }, land: { frames: ["failed:0", "idle:1"] } } },
+      { pick: { sleep: { row: 'waiting', frames: [1], motion: 'breathe' } } },
+      { pick: { sleep: { row: 'waiting', frames: [1], motion: 'breathe' }, climb: { frames: ['waving:2:flip'] } } },
+      { height: 110, sizes: { jumping: 1.1 }, pick: { dizzy: { frames: ['failed:3'] } } },
+      { pick: { idle: { flip: true }, walk: { frames: ['running-left:0:flip', 'running-left:1:flip'] } } },
+      {
+        pick: {
+          jump: { frames: ['idle:0', 'waving:1', 'failed:2', 'idle:3:flip'] },
+          land: { frames: ['failed:0', 'idle:1'] },
+        },
+      },
     ];
     // So mã băm của pixel: toEqual trên vài chục mảng 147 KB chậm cả phút.
     const digest = (states: BuiltState[]) =>
@@ -269,7 +285,8 @@ function facingSheet(dirs: Partial<Record<string, 1 | -1>>): PetImage {
   const image = emptyImage(CELL.width * 8, CELL.height * 11);
   const counts = [6, 8, 8, 4, 5, 8, 6, 6, 6];
   SHEET_ROWS.forEach((row, r) => {
-    for (let col = 0; col < counts[r]; col++) figure(image, col * CELL.width + 60, r * CELL.height + 190, dirs[row] ?? -1);
+    for (let col = 0; col < counts[r]; col++)
+      figure(image, col * CELL.width + 60, r * CELL.height + 190, dirs[row] ?? -1);
   });
   return image;
 }
@@ -290,23 +307,23 @@ function headSide(frame: PetImage): number {
   return sum / count > (box.left + box.right) / 2 ? 1 : -1;
 }
 
-describe("direction", () => {
+describe('direction', () => {
   const right = cell(60, 190, 60, 100);
   figure(right, 60, 190, 1);
   const left = cell(60, 190, 60, 100);
   figure(left, 60, 190, -1);
 
-  it("scores frames facing like the walk frames above zero, mirrored ones below, symmetric ones near zero", () => {
+  it('scores frames facing like the walk frames above zero, mirrored ones below, symmetric ones near zero', () => {
     expect(directionScore([right], [right])).toBeGreaterThan(FLIP_SCORE);
     expect(directionScore([left], [right])).toBeLessThan(-FLIP_SCORE);
     expect(Math.abs(directionScore([cell(60, 190, 60, 120)], [right]))).toBeLessThan(FLIP_SCORE);
   });
 
-  it("flips whole states drawn facing away from the walk frames, but never walk or climb", async () => {
-    const rows = cleanRows(sheetRows(facingSheet({ "running-right": 1 })));
+  it('flips whole states drawn facing away from the walk frames, but never walk or climb', async () => {
+    const rows = cleanRows(sheetRows(facingSheet({ 'running-right': 1 })));
     const states = await buildStates({}, rows, resample);
     const byName = Object.fromEntries(states.map((s) => [s.name, s]));
-    for (const name of ["idle", "sleep", "react", "fall", "dragged", "land", "dizzy", "perch", "jump"]) {
+    for (const name of ['idle', 'sleep', 'react', 'fall', 'dragged', 'land', 'dizzy', 'perch', 'jump']) {
       expect(byName[name].flipped, name).toBe(true);
     }
     expect(byName.walk.flipped).toBe(false);
@@ -317,16 +334,16 @@ describe("direction", () => {
     expect(headSide(byName.climb.frames[0])).toBe(-1);
   }, 30_000);
 
-  it("follows pick.flip over the automatic choice, and the walk frames as picked", async () => {
-    const rows = cleanRows(sheetRows(facingSheet({ "running-right": 1 })));
+  it('follows pick.flip over the automatic choice, and the walk frames as picked', async () => {
+    const rows = cleanRows(sheetRows(facingSheet({ 'running-right': 1 })));
     const spec: ImportSpec = { pick: { idle: { flip: false }, climb: { flip: true } } };
     const byName = Object.fromEntries((await buildStates(spec, rows, resample)).map((s) => [s.name, s]));
     expect(byName.idle.flipped).toBe(false);
     expect(byName.climb.flipped).toBe(true);
     expect(headSide(byName.climb.frames[0])).toBe(1);
     // Đi lấy hàng running-left (nhìn trái): các hàng nhìn trái giờ cùng phía, không lật nữa.
-    const walkLeft: ImportSpec = { pick: { walk: { row: "running-left" } } };
+    const walkLeft: ImportSpec = { pick: { walk: { row: 'running-left' } } };
     const turned = (await buildStates(walkLeft, rows, resample)).filter((s) => s.flipped).map((s) => s.name);
-    expect(turned).toEqual(["run"]);
+    expect(turned).toEqual(['run']);
   }, 30_000);
 });

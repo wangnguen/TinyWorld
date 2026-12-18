@@ -85,7 +85,9 @@ fn spot(body: Rect, facing: i8, bounds: &Bounds) -> Point {
     let fits = |x: f64| x >= bounds.left + GAP && x + width <= bounds.right - GAP;
     let (ahead, behind) = if facing > 0 { (right, left) } else { (left, right) };
     let x = if fits(ahead) || !fits(behind) { ahead } else { behind };
-    let y = (body.y + (body.height - height) / 2.0).max(bounds.top + GAP).min(bounds.floor - height);
+    let y = (body.y + (body.height - height) / 2.0)
+        .max(bounds.top + GAP)
+        .min(bounds.floor - height);
     Point { x, y }
 }
 
@@ -94,7 +96,14 @@ impl PetActions {
         let group = gfx.group()?;
         let mut layer = gfx.layer(Some(&group))?;
         layer.set_visible(false)?;
-        Ok(Self { group, layer, shown: false, origin: None, hot: None, drawn: None })
+        Ok(Self {
+            group,
+            layer,
+            shown: false,
+            origin: None,
+            hot: None,
+            drawn: None,
+        })
     }
 
     /// Đang hiện.
@@ -123,13 +132,19 @@ impl PetActions {
         let at = spot(body, facing, bounds);
         self.origin = Some(at);
         let (width, height) = column();
-        let resized =
-            self.layer.resize(gfx, (width * px).ceil() as u32, ((height + f64::from(SHADOW)) * px).ceil() as u32)?;
+        let resized = self.layer.resize(
+            gfx,
+            (width * px).ceil() as u32,
+            ((height + f64::from(SHADOW)) * px).ceil() as u32,
+        )?;
         if resized || self.drawn != Some((self.hot, px)) {
             self.drawn = Some((self.hot, px));
             self.draw(px)?;
         }
-        self.layer.move_to((js_round(at.x) * px).round() as f32, (js_round(at.y) * px).round() as f32)
+        self.layer.move_to(
+            (js_round(at.x) * px).round() as f32,
+            (js_round(at.y) * px).round() as f32,
+        )
     }
 
     /// Nút dưới `point` (CSS pixel của overlay).
@@ -172,7 +187,11 @@ impl PetActions {
             let paper = canvas.brush(PAPER)?;
             let light = canvas.brush(HOT)?;
             let shadow = canvas.brush(Color::rgba(42, 35, 64, 0.35))?;
-            let circle = |cx: f32, cy: f32, radius: f32| D2D1_ELLIPSE { point: point(cx, cy), radiusX: radius, radiusY: radius };
+            let circle = |cx: f32, cy: f32, radius: f32| D2D1_ELLIPSE {
+                point: point(cx, cy),
+                radiusX: radius,
+                radiusY: radius,
+            };
             for (i, action) in ACTIONS.into_iter().enumerate() {
                 let cy = i as f32 * (SIZE + SPACING) as f32 + r;
                 unsafe {
@@ -198,12 +217,22 @@ mod tests {
     use super::*;
 
     fn bounds() -> Bounds {
-        Bounds { left: 0.0, right: 1000.0, top: 0.0, floor: 600.0 }
+        Bounds {
+            left: 0.0,
+            right: 1000.0,
+            top: 0.0,
+            floor: 600.0,
+        }
     }
 
     #[test]
     fn dung_ve_phia_pet_nhin_sat_mep_thi_sang_ben_kia() {
-        let body = Rect { x: 400.0, y: 500.0, width: 60.0, height: 60.0 };
+        let body = Rect {
+            x: 400.0,
+            y: 500.0,
+            width: 60.0,
+            height: 60.0,
+        };
         assert_eq!(spot(body, 1, &bounds()).x, 400.0 + 60.0 + GAP);
         assert_eq!(spot(body, -1, &bounds()).x, 400.0 - GAP - SIZE);
         let edge = Rect { x: 960.0, ..body };

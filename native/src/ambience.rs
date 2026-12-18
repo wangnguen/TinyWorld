@@ -1,8 +1,8 @@
 //! Những thứ quanh nhóm pet theo giờ ở thành phố đã chọn (`ambience.ts`): thời tiết (thật hoặc giả lập), ban đêm, câu
 //! của dịp lễ, con ma lúc 2 giờ sáng, câu giờ/ngày/thời tiết khi bấm đúp, nhắc nghỉ, báo bản mới, mục Xem thử.
 
-use crate::ghost::{self, Ghost};
 use crate::gfx::Gfx;
+use crate::ghost::{self, Ghost};
 use crate::member::Member;
 use crate::random::{between, random};
 use crate::said::Said;
@@ -56,7 +56,10 @@ const WEATHER_AHEAD: usize = 4;
 
 /// Con `uid` đang ngồi câu ở ao (buổi câu chưa kết thúc).
 fn at_pond(world: &World, uid: u32) -> bool {
-    world.session.as_ref().is_some_and(|s| s.uid == uid && s.phase != crate::sim::fishing::Phase::End)
+    world
+        .session
+        .as_ref()
+        .is_some_and(|s| s.uid == uid && s.phase != crate::sim::fishing::Phase::End)
 }
 
 /// Đang chạy, leo, nhảy thì thở dồn (1), đang đi thì vừa (0.5), còn lại thở đều (0).
@@ -83,7 +86,14 @@ struct Notice {
 
 impl Notice {
     fn new(text: String) -> Self {
-        Self { text, day: None, seconds: NOTICE_SECONDS, urgent: false, update: None, alarm: false }
+        Self {
+            text,
+            day: None,
+            seconds: NOTICE_SECONDS,
+            urgent: false,
+            update: None,
+            alarm: false,
+        }
     }
 }
 
@@ -202,7 +212,10 @@ impl Ambience {
         if self.ghost.flying() {
             return 0.0;
         }
-        members.iter().map(|member| member.effect.frame_ms()).fold(f64::INFINITY, f64::min)
+        members
+            .iter()
+            .map(|member| member.effect.frame_ms())
+            .fold(f64::INFINITY, f64::min)
     }
 
     pub fn previewing_mutation(&self) -> bool {
@@ -211,7 +224,10 @@ impl Ambience {
 
     /// Lúc nào phải tính lại (mỗi phút, hết xem thử).
     pub fn next_due(&self) -> Instant {
-        [self.preview_ends, self.mutation_preview_ends].into_iter().flatten().fold(self.next_refresh, Instant::min)
+        [self.preview_ends, self.mutation_preview_ends]
+            .into_iter()
+            .flatten()
+            .fold(self.next_refresh, Instant::min)
     }
 
     /// Tới giờ tính lại thì tính.
@@ -259,7 +275,8 @@ impl Ambience {
             self.announce = false;
             let wall = self.wall();
             if let Some(weather) = self.place_weather(&wall) {
-                self.notices.push_back(Notice::new(lines::weather_line(ctx.world.lang, &weather)));
+                self.notices
+                    .push_back(Notice::new(lines::weather_line(ctx.world.lang, &weather)));
             }
             self.wake = true;
         }
@@ -273,7 +290,11 @@ impl Ambience {
             return;
         }
         let lang = ctx.world.lang;
-        let text = if failure.offline { lines::no_network(lang) } else { lines::no_weather(lang) };
+        let text = if failure.offline {
+            lines::no_network(lang)
+        } else {
+            lines::no_weather(lang)
+        };
         self.notices.push_back(Notice::new(text));
         self.refresh(ctx, false);
         self.wake = true;
@@ -293,14 +314,20 @@ impl Ambience {
     }
 
     fn wall(&self) -> DateTime {
-        wall_clock(Timestamp::now(), self.settings.city.as_ref().and_then(|c| c.timezone.as_deref()))
+        wall_clock(
+            Timestamp::now(),
+            self.settings.city.as_ref().and_then(|c| c.timezone.as_deref()),
+        )
     }
 
     /// Phút trong giờ (có phần lẻ theo giây) và trời của ao lúc này, tính mỗi khung hình để cá đổi theo trời mới ngay đúng
     /// mốc đổi quãng, khớp lịch trong Cài đặt (`refresh` chỉ chạy mỗi phút).
     pub fn pond_now(&self) -> (f64, pond_weather::Weather) {
         let wall = self.wall();
-        (f64::from(wall.minute()) + f64::from(wall.second()) / 60.0, self.pond_weather_at(&wall))
+        (
+            f64::from(wall.minute()) + f64::from(wall.second()) / 60.0,
+            self.pond_weather_at(&wall),
+        )
     }
 
     /// Thời tiết của ao lúc `wall`: lệnh debug ép, đột biến đang xem thử (thời tiết kỳ ảo của nó), không thì theo lịch.
@@ -314,7 +341,12 @@ impl Ambience {
     /// Bấm đúp vào pet `i`: nói giờ, thứ, ngày dương lịch, âm lịch và thời tiết ở thành phố đã chọn.
     pub fn tell_time(&self, world: &mut World, i: usize) {
         let wall = self.wall();
-        let text = lines::now_text(world.lang, wall, to_lunar(wall.date()), self.place_weather(&wall).as_ref());
+        let text = lines::now_text(
+            world.lang,
+            wall,
+            to_lunar(wall.date()),
+            self.place_weather(&wall).as_ref(),
+        );
         world.pets[i].say(text, INFO_SECONDS);
     }
 
@@ -329,7 +361,11 @@ impl Ambience {
                 pond_weather::Weather::Snow => Some(Warmth::Cold),
                 _ => None,
             };
-            if self.settings.weather { (Some(weather.sky()), warmth) } else { (None, None) }
+            if self.settings.weather {
+                (Some(weather.sky()), warmth)
+            } else {
+                (None, None)
+            }
         });
         let bounds = ctx.world.bounds();
         for member in ctx.members.iter_mut() {
@@ -350,7 +386,9 @@ impl Ambience {
             member.effect.set_sky(sky);
             member.effect.set_warmth(warmth);
             let mouth = member.view.mouth_at();
-            member.effect.update(ctx.gfx, body, now, visible, mouth, effort(pet.state()), ctx.px)?;
+            member
+                .effect
+                .update(ctx.gfx, body, now, visible, mouth, effort(pet.state()), ctx.px)?;
             if !tagged {
                 // Pet đang câu: nhãn lên trên đầu, khỏi đè cần câu và bến; pet đang nói thì nhường chỗ cho bong bóng.
                 let fishing = ctx.world.fisher() == Some(pet.uid());
@@ -371,8 +409,12 @@ impl Ambience {
         if self.sky == Some(Some(Sky::Storm)) && animating {
             let previewing = self.preview.is_some_and(|(p, _)| p.sky == Some(Sky::Storm));
             if self.next_thunder == 0.0 {
-                self.next_thunder =
-                    now + if previewing { PREVIEW_FIRST_THUNDER_MS } else { between(THUNDER_GAP) };
+                self.next_thunder = now
+                    + if previewing {
+                        PREVIEW_FIRST_THUNDER_MS
+                    } else {
+                        between(THUNDER_GAP)
+                    };
             } else if now >= self.next_thunder {
                 self.next_thunder = now + between(if previewing { PREVIEW_THUNDER_GAP } else { THUNDER_GAP });
                 for member in ctx.members.iter_mut() {
@@ -393,7 +435,10 @@ impl Ambience {
         let targets: Vec<Point> = (ctx.members.iter())
             .filter_map(|m| {
                 let pet = &ctx.world.pets[ctx.world.index_of(m.uid)?];
-                Some(Point { x: pet.x, y: pet.y - m.view.height * GHOST_HEIGHT - ghost::HEIGHT / 2.0 })
+                Some(Point {
+                    x: pet.x,
+                    y: pet.y - m.view.height * GHOST_HEIGHT - ghost::HEIGHT / 2.0,
+                })
             })
             .collect();
         let ghost = self.ghost.update(ctx.gfx, now, &targets, ctx.px)?;
@@ -405,7 +450,9 @@ impl Ambience {
             None => self.scared.clear(),
             Some(ghost) => {
                 for member in ctx.members.iter() {
-                    let Some(i) = ctx.world.index_of(member.uid) else { continue };
+                    let Some(i) = ctx.world.index_of(member.uid) else {
+                        continue;
+                    };
                     let pet = &ctx.world.pets[i];
                     if self.scared.contains(&member.uid) {
                         continue;
@@ -445,7 +492,9 @@ impl Ambience {
         if self.notices.front().is_some_and(|n| !ctx.world.quiet || n.alarm) && !speaking {
             let urgent = self.notices[0].urgent;
             let speaker = pick_awake(ctx).or_else(|| {
-                urgent.then(|| ctx.members.first().and_then(|m| ctx.world.index_of(m.uid))).flatten()
+                urgent
+                    .then(|| ctx.members.first().and_then(|m| ctx.world.index_of(m.uid)))
+                    .flatten()
             });
             if let Some(i) = speaker {
                 let notice = self.notices.pop_front().expect("có câu chờ");
@@ -570,7 +619,12 @@ impl Ambience {
         for k in 0..=hours {
             let at = wall.saturating_add(jiff::SignedDuration::from_hours(i64::from(k)));
             let base = hour_start + f64::from(k) * 3_600_000.0;
-            let (y, mo, d, h) = (i32::from(at.year()), at.month() as u32, at.day() as u32, at.hour() as u32);
+            let (y, mo, d, h) = (
+                i32::from(at.year()),
+                at.month() as u32,
+                at.day() as u32,
+                at.hour() as u32,
+            );
             for s in pond_weather::stretches(y, mo, d, h) {
                 let (start, end) = (base + f64::from(s.start) * 60_000.0, base + f64::from(s.end) * 60_000.0);
                 match stretches.last_mut() {
@@ -580,11 +634,14 @@ impl Ambience {
                 }
             }
         }
-        let item = |(w, start, end): (pond_weather::Weather, f64, f64), preview: bool| {
-            serde_json::json!({ "weather": w.key(), "start": start, "end": end, "preview": preview })
-        };
+        let item = |(w, start, end): (pond_weather::Weather, f64, f64), preview: bool| serde_json::json!({ "weather": w.key(), "start": start, "end": end, "preview": preview });
         let weather: Vec<serde_json::Value> = (preview.into_iter().map(|s| item(s, true)))
-            .chain(stretches.iter().take(WEATHER_AHEAD + usize::from(preview.is_none())).map(|s| item(*s, false)))
+            .chain(
+                stretches
+                    .iter()
+                    .take(WEATHER_AHEAD + usize::from(preview.is_none()))
+                    .map(|s| item(*s, false)),
+            )
             .collect();
         let spells: Vec<serde_json::Value> = (preview.into_iter().map(|s| (s, true)))
             .chain(stretches.iter().map(|s| (*s, false)))
@@ -612,7 +669,10 @@ impl Ambience {
         }
         let lang = world.lang;
         let notice = match reminder {
-            Reminder::SaveSpam => Notice { urgent: true, ..Notice::new(lines::save_spam_line(lang)) },
+            Reminder::SaveSpam => Notice {
+                urgent: true,
+                ..Notice::new(lines::save_spam_line(lang))
+            },
             other => {
                 let now = jiff::Zoned::now();
                 let time = format!("{:02}:{:02}", now.hour(), now.minute());
@@ -621,7 +681,11 @@ impl Ambience {
                     Reminder::Water => lines::water_line(lang),
                     _ => lines::bedtime_line(lang, &time),
                 };
-                Notice { seconds: REMINDER_SECONDS, urgent: true, ..Notice::new(text) }
+                Notice {
+                    seconds: REMINDER_SECONDS,
+                    urgent: true,
+                    ..Notice::new(text)
+                }
             }
         };
         self.notices.push_back(notice);
@@ -632,7 +696,15 @@ impl Ambience {
     /// đang Im lặng; xếp trước các câu đang chờ khác.
     pub fn alarm(&mut self, text: String) {
         let at = self.notices.iter().take_while(|n| n.alarm).count();
-        self.notices.insert(at, Notice { seconds: REMINDER_SECONDS, urgent: true, alarm: true, ..Notice::new(text) });
+        self.notices.insert(
+            at,
+            Notice {
+                seconds: REMINDER_SECONDS,
+                urgent: true,
+                alarm: true,
+                ..Notice::new(text)
+            },
+        );
         self.wake = true;
     }
 
@@ -645,7 +717,11 @@ impl Ambience {
         }
         self.queued.insert(key);
         let text = lines::update_line(world.lang, version);
-        self.notices.push_back(Notice { seconds: REMINDER_SECONDS, update: Some(version.to_owned()), ..Notice::new(text) });
+        self.notices.push_back(Notice {
+            seconds: REMINDER_SECONDS,
+            update: Some(version.to_owned()),
+            ..Notice::new(text)
+        });
         self.wake = true;
     }
 
@@ -657,12 +733,18 @@ impl Ambience {
         let wall = self.wall();
         let report = self.fresh_report();
         let hour = wall.hour();
-        ctx.world.night = report.as_ref().map_or(!(NIGHT_UNTIL..NIGHT_FROM).contains(&hour), |r| !r.is_day);
+        ctx.world.night = report
+            .as_ref()
+            .map_or(!(NIGHT_UNTIL..NIGHT_FROM).contains(&hour), |r| !r.is_day);
 
         // Đang xem thử thì thay trời thật, kể cả khi tắt hiệu ứng thời tiết.
         let preview = self.preview.map(|(p, _)| p);
-        let sky = preview.and_then(|p| p.sky).or_else(|| self.sky_at(&wall, report.as_ref(), ctx.world.night));
-        let temperature = preview.and_then(|p| p.temperature).or(report.as_ref().map(|r| r.temperature));
+        let sky = preview
+            .and_then(|p| p.sky)
+            .or_else(|| self.sky_at(&wall, report.as_ref(), ctx.world.night));
+        let temperature = preview
+            .and_then(|p| p.temperature)
+            .or(report.as_ref().map(|r| r.temperature));
         let warmth = warmth_of(temperature);
         // Cá nào ra tuỳ giờ của góc câu (theo phút, `fishing::pond_hour`), thời tiết riêng của ao (`pond_weather`, không
         // theo trời thật hay trời đang xem thử).
@@ -673,14 +755,24 @@ impl Ambience {
         // Kiểu hồ do app đặt (đồ đang dùng), giữ nguyên. Đột biến đang xem thử thì cá bốc lúc này là cá câu thử.
         let pond = ctx.world.fish_env.pond;
         let practice = self.mutation_preview.is_some();
-        ctx.world.fish_env = Env { hour: hour_of_day, weather: Some(weather), mutation, pond, practice };
+        ctx.world.fish_env = Env {
+            hour: hour_of_day,
+            weather: Some(weather),
+            mutation,
+            pond,
+            practice,
+        };
         if self.mutation != Some(mutation) {
             self.mutation = Some(mutation);
             if let Some(m) = mutation.filter(|_| !suppress_change && ctx.world.fishing) {
                 self.announce_mutation(ctx, m);
             }
         }
-        let shown = if self.settings.weather || preview.is_some_and(|p| p.temperature.is_some()) { warmth } else { None };
+        let shown = if self.settings.weather || preview.is_some_and(|p| p.temperature.is_some()) {
+            warmth
+        } else {
+            None
+        };
         // Câu nói: trời đổi từ kiểu này sang kiểu khác thì nói câu của trời mới (kèm nhiệt độ); trời không đổi mà chuyển
         // nóng, lạnh thì kêu nóng, lạnh. Lúc mới mở app, mới có thời tiết, hay đang xem thử thì không nói.
         let known = matches!(self.sky, Some(Some(_))) && !suppress_change && preview.is_none();
@@ -688,7 +780,9 @@ impl Ambience {
         let before = self.sky.flatten();
         if let Some(next) = sky.filter(|_| known && sky != before) {
             self.sky_line = Some(lines::sky_line(lang, next, temperature, warmth));
-        } else if let (true, Some(shown), Some(t)) = (known && sky == before && warmth != self.warmth, shown, temperature) {
+        } else if let (true, Some(shown), Some(t)) =
+            (known && sky == before && warmth != self.warmth, shown, temperature)
+        {
             self.sky_line = Some(lines::warmth_line(lang, shown, t));
         } else if sky.is_none() {
             self.sky_line = None;
@@ -713,15 +807,23 @@ impl Ambience {
         let icon = preview
             .and_then(|p| p.sky)
             .or_else(|| report.as_ref().map(|r| day_sky(sky_of(r.code), wall.month(), r.is_day)));
-        let tagged =
-            preview.and_then(|p| p.temperature).or(if self.settings.temperature_tag { temperature } else { None });
+        let tagged = preview
+            .and_then(|p| p.temperature)
+            .or(if self.settings.temperature_tag {
+                temperature
+            } else {
+                None
+            });
         if self.tag.set(icon, tagged, warmth) {
             changed = true;
         }
 
         let day = day_key(&wall);
-        let occasions =
-            if self.settings.events { active_occasions(&self.settings.occasions, wall.date()) } else { Vec::new() };
+        let occasions = if self.settings.events {
+            active_occasions(&self.settings.occasions, wall.date())
+        } else {
+            Vec::new()
+        };
         for occasion in occasions {
             let key = format!("occasion:{}", occasion.name);
             // Dịp có sẵn nói theo ngôn ngữ đang dùng; `name` lưu trong file không đổi theo ngôn ngữ nên khoá vẫn đúng.
@@ -731,7 +833,10 @@ impl Ambience {
                 continue;
             }
             self.queued.insert(queued);
-            self.notices.push_back(Notice { day: Some((day.clone(), key)), ..Notice::new(message) });
+            self.notices.push_back(Notice {
+                day: Some((day.clone(), key)),
+                ..Notice::new(message)
+            });
             changed = true;
         }
 
@@ -787,11 +892,26 @@ impl Ambience {
     fn place_weather(&self, wall: &DateTime) -> Option<PlaceWeather> {
         let city = self.settings.city.as_ref()?;
         let short = city.name.split(',').next().unwrap_or_default().trim();
-        let place = if short.is_empty() { city.name.clone() } else { short.to_owned() };
+        let place = if short.is_empty() {
+            city.name.clone()
+        } else {
+            short.to_owned()
+        };
         let lang = tinyworld_backend::i18n::current();
         let Some(report) = self.fresh_report() else {
-            let problem = self.failure.map(|f| if f.offline { lines::no_network(lang) } else { lines::no_weather(lang) });
-            return Some(PlaceWeather { place, sky: None, temperature: None, problem });
+            let problem = self.failure.map(|f| {
+                if f.offline {
+                    lines::no_network(lang)
+                } else {
+                    lines::no_weather(lang)
+                }
+            });
+            return Some(PlaceWeather {
+                place,
+                sky: None,
+                temperature: None,
+                problem,
+            });
         };
         Some(PlaceWeather {
             place,

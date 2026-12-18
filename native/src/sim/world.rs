@@ -258,14 +258,30 @@ impl World {
     /// sổ, con trỏ) sang toạ độ mới; danh sách cửa sổ theo toạ độ mới sẽ tới ngay sau đó.
     pub fn set_screen(&mut self, bounds: Bounds, neighbors: Vec<Rect>, remap: Option<Remap>) {
         let map = |r: Rect| match remap {
-            Some(m) => Rect { x: r.x * m.scale + m.x, y: r.y * m.scale + m.y, width: r.width * m.scale, height: r.height * m.scale },
+            Some(m) => Rect {
+                x: r.x * m.scale + m.x,
+                y: r.y * m.scale + m.y,
+                width: r.width * m.scale,
+                height: r.height * m.scale,
+            },
             None => r,
         };
-        let windows = self.terrain.windows.iter().map(|w| WindowInfo { id: w.id, rect: map(w.rect) }).collect();
+        let windows = self
+            .terrain
+            .windows
+            .iter()
+            .map(|w| WindowInfo {
+                id: w.id,
+                rect: map(w.rect),
+            })
+            .collect();
         self.terrain = Terrain::new(bounds, windows);
         self.neighbors = neighbors;
         if let (Some(m), Some(cursor)) = (remap, self.cursor) {
-            self.cursor = Some(Point { x: cursor.x * m.scale + m.x, y: cursor.y * m.scale + m.y });
+            self.cursor = Some(Point {
+                x: cursor.x * m.scale + m.x,
+                y: cursor.y * m.scale + m.y,
+            });
         }
         if let Some(m) = remap {
             for i in 0..self.pets.len() {
@@ -298,7 +314,9 @@ impl World {
         let mut behind = [f64::NEG_INFINITY; 2];
         for (i, side, distance) in followers {
             let slot = usize::from(side > 0);
-            let at = (distance * FOLLOW_SCALE).min(FOLLOW_MAX).max(behind[slot] + self.pets[i].width * FOLLOW_GAP);
+            let at = (distance * FOLLOW_SCALE)
+                .min(FOLLOW_MAX)
+                .max(behind[slot] + self.pets[i].width * FOLLOW_GAP);
             self.pet(i).join_from(side, at);
             behind[slot] = at;
         }
@@ -325,7 +343,11 @@ impl World {
     pub fn exit(&self, side: Facing, y: f64) -> bool {
         let b = self.bounds();
         self.neighbors.iter().any(|n| {
-            let edge = if side > 0 { n.x - b.right } else { b.left - (n.x + n.width) };
+            let edge = if side > 0 {
+                n.x - b.right
+            } else {
+                b.left - (n.x + n.width)
+            };
             edge.abs() <= EDGE_SLACK && y >= n.y && y < n.y + n.height
         })
     }
@@ -353,7 +375,9 @@ impl World {
 
     /// Mọi pet đều đang ngủ, không con nào đang nói: không có gì chuyển động, overlay có thể dừng vòng lặp vẽ.
     pub fn resting(&self) -> bool {
-        self.pets.iter().all(|pet| pet.state() == PetState::Sleep && pet.speech.is_none())
+        self.pets
+            .iter()
+            .all(|pet| pet.state() == PetState::Sleep && pet.speech.is_none())
     }
 
     pub fn step(&mut self, dt: f64) {
@@ -368,7 +392,11 @@ impl World {
         if self.pets.len() < 2 {
             return;
         }
-        let since = self.pets.iter().map(|pet| pet.since_interaction).fold(f64::INFINITY, f64::min);
+        let since = self
+            .pets
+            .iter()
+            .map(|pet| pet.since_interaction)
+            .fold(f64::INFINITY, f64::min);
         for pet in &mut self.pets {
             pet.since_interaction = since;
         }
@@ -474,7 +502,11 @@ impl World {
     /// Người dùng bấm vào ao ở `x`: thả câu vào đó (trúng bóng cá thì con đó bơi lại); đang kéo co, cá đang cắn thì
     /// như bấm vào pet.
     pub fn fish_pond(&mut self, x: f64) -> bool {
-        match self.session.as_mut().filter(|s| !matches!(s.phase, Phase::End | Phase::Travel)) {
+        match self
+            .session
+            .as_mut()
+            .filter(|s| !matches!(s.phase, Phase::End | Phase::Travel))
+        {
             Some(session) => {
                 session.press_pond(x, &mut self.rng, &mut self.fish_events);
                 true
@@ -531,7 +563,8 @@ impl World {
         let seated = fisher.is_some_and(|i| {
             let pet = &self.pets[i];
             if travel {
-                return matches!(pet.goal, Some(Goal::Fish { .. })) && matches!(pet.state(), PetState::Walk | PetState::Run);
+                return matches!(pet.goal, Some(Goal::Fish { .. }))
+                    && matches!(pet.state(), PetState::Walk | PetState::Run);
             }
             let spot = self.session.as_ref().map_or(pet.x, |s| s.spot);
             pet.fishing
@@ -566,7 +599,7 @@ impl World {
             if ended {
                 self.pets[i].fishing = false;
                 self.fish_events.push(FishEvent::End { uid });
-                    }
+            }
         }
     }
 
@@ -606,7 +639,8 @@ impl World {
         loop {
             let seed = 1 + (self.rng.next() * 4_294_967_296.0) as u64;
             let next = music::Props::pick(seed);
-            if self.music_seed == 0 || (next.player != old.player && next.speaker != old.speaker && next.rug != old.rug) {
+            if self.music_seed == 0 || (next.player != old.player && next.speaker != old.speaker && next.rug != old.rug)
+            {
                 self.music_seed = seed;
                 break;
             }
@@ -628,7 +662,11 @@ impl World {
 
     /// Bên của góc nhạc khi người dùng chọn `pref`: chọn trái mà góc câu cá (bên trái) đang dùng thì tạm sang phải.
     fn side_for(&self, pref: Facing) -> Facing {
-        if pref < 0 && self.fishing_corner_busy() { 1 } else { pref }
+        if pref < 0 && self.fishing_corner_busy() {
+            1
+        } else {
+            pref
+        }
     }
 
     /// Có buổi câu hay có con được gọi đi câu: góc trái mặt đất là của ao.
@@ -638,7 +676,9 @@ impl World {
 
     /// Con đang ngồi nghe nhạc, đang đi ra góc nhạc hay đã được gọi ra.
     pub fn listener(&self) -> Option<u32> {
-        self.music_listener.or(self.music_call).filter(|&uid| self.index_of(uid).is_some())
+        self.music_listener
+            .or(self.music_call)
+            .filter(|&uid| self.index_of(uid).is_some())
     }
 
     /// Người dùng bấm nút nghe nhạc cạnh con `uid`: góc đang mở (`set_music`) thì con này ra nghe, con đang nghe (nếu là
@@ -649,7 +689,8 @@ impl World {
             return false;
         };
         let pet = &self.pets[i];
-        let busy = pet.state() == PetState::Dragged || pet.fishing || self.fisher() == Some(uid) || self.on_icon_task(uid);
+        let busy =
+            pet.state() == PetState::Dragged || pet.fishing || self.fisher() == Some(uid) || self.on_icon_task(uid);
         if !(self.music_open && self.music_on) || busy {
             return false;
         }
@@ -753,7 +794,10 @@ impl World {
     }
 
     pub fn snapshot(&self) -> WorldSnapshot {
-        WorldSnapshot { version: SNAPSHOT_VERSION, pets: self.pets.iter().map(Pet::snapshot).collect() }
+        WorldSnapshot {
+            version: SNAPSHOT_VERSION,
+            pets: self.pets.iter().map(Pet::snapshot).collect(),
+        }
     }
 
     /// Giao cho một pet rảnh nhất chạy (hoặc bật nhảy) tới vị trí icon `(x, y)` để mở ứng dụng / trang web.

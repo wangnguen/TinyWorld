@@ -10,12 +10,12 @@ Mỗi nhân vật không phải GIF: đó là bốn sheet tư thế được tá
 
 Mỗi sheet là **một ảnh PNG RGBA nền trong suốt**, 4 cột, mỗi hàng một animation 4 frame, ô vuông bằng nhau. Nhân vật quay sang phải ở mọi frame, nằm trọn trong ô của nó, có khoảng trong suốt giữa các pose. Không dùng nền, chữ, ô lưới, đổ bóng hoặc hiệu ứng hạt. Nền trống phải có alpha bằng 0.
 
-| File | Lưới | Hàng (trên xuống) |
-|---|---|---|
-| `idle-walk-run.png` | 4 × 3 (tỉ lệ 4:3) | `idle`, `walk`, `run` |
-| `sleep-react-fall.png` | 4 × 4 (vuông) | `ref`, `sleep`, `react`, `fall` |
-| `dragged-land-dizzy.png` | 4 × 4 (vuông) | `ref`, `dragged`, `land`, `dizzy` |
-| `climb-perch-jump.png` | 4 × 4 (vuông) | `ref`, `climb`, `perch`, `jump` |
+| File                     | Lưới              | Hàng (trên xuống)                 |
+| ------------------------ | ----------------- | --------------------------------- |
+| `idle-walk-run.png`      | 4 × 3 (tỉ lệ 4:3) | `idle`, `walk`, `run`             |
+| `sleep-react-fall.png`   | 4 × 4 (vuông)     | `ref`, `sleep`, `react`, `fall`   |
+| `dragged-land-dizzy.png` | 4 × 4 (vuông)     | `ref`, `dragged`, `land`, `dizzy` |
+| `climb-perch-jump.png`   | 4 × 4 (vuông)     | `ref`, `climb`, `perch`, `jump`   |
 
 Vẽ `idle-walk-run.png` trước. Ba sheet còn lại vẽ **kèm `idle-walk-run.png` làm ảnh mẫu nhận diện**, để mọi trạng thái cùng nét vẽ, màu, phụ kiện và cỡ đầu. Hàng `ref` chép lại tư thế đứng yên của ảnh mẫu, chỉ dùng để đo cỡ.
 

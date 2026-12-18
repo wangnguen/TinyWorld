@@ -152,34 +152,286 @@ impl Style {
             glint,
         };
         match self {
-            Self::Lotus => p((0x72d4dc, 0x2a6c9c), (0x3f7a92, 0x16304e), 0x8a5e36, 0x6a4426, 0x3a2414, 0xd8c08a, 0x4f8f4a, 0xd4f2f6),
-            Self::Stone => p((0x7adce0, 0x2a7aa0), (0x427e96, 0x163450), 0x9a9a90, 0x76766e, 0x3c3c38, 0xc8c0a8, 0x4f8f4a, 0xdaf4f8),
-            Self::Swamp => p((0x8aa65e, 0x34482a), (0x46583a, 0x182414), 0x5a4a30, 0x423620, 0x241c10, 0x6a5a3a, 0x3e6a2a, 0xc8dca0),
-            Self::Sea => p((0x4ec8e8, 0x1a4e9a), (0x2a6a9a, 0x0c1e46), 0xe8d39a, 0xcdb47a, 0x8a7448, 0xf0dca8, 0x3aa070, 0xf0fcff),
-            Self::River => p((0x6ac4d8, 0x2c6488), (0x3a7088, 0x142c44), 0x7a6a50, 0x5c4e3a, 0x30281c, 0xb8a888, 0x4f8f4a, 0xd8f0f6),
-            Self::Falls => p((0x8ae0e8, 0x2e8aa8), (0x4a8aa0, 0x163a52), 0x8a8a7e, 0x6a6a60, 0x34342e, 0xb0a890, 0x5a9a50, 0xf0ffff),
-            Self::Ice => p((0xb4e8f4, 0x4a90c0), (0x6aa0c0, 0x1c3a5c), 0xf2f8fc, 0xc8dcec, 0x6a8aa4, 0xd8e4ec, 0x6aa0a0, 0xffffff),
-            Self::Bamboo => p((0x86d8c0, 0x2e7a6a), (0x4a8a7a, 0x16362e), 0x7a6a3e, 0x5a4c2a, 0x2e2614, 0xc8b88a, 0x4f9f4a, 0xe0fff0),
-            Self::Sakura => p((0x9ad8ec, 0x4870b0), (0x506c96, 0x1c2a4e), 0x8a5e46, 0x6a4434, 0x3a2218, 0xe0c8b8, 0x5a9a5a, 0xffeef6),
-            Self::Oasis => p((0x5ad8d0, 0x1e8a96), (0x2e7a86, 0x123a46), 0xe0b870, 0xc09450, 0x7a5a2a, 0xf0d890, 0x4f9f4a, 0xeaffff),
-            Self::Galaxy => p((0x7a52c0, 0x1a0e3e), (0x4a2e8a, 0x0c0628), 0x3a3456, 0x28243e, 0x120f20, 0x4a4068, 0x8a6ad0, 0xe8d8ff),
-            Self::Lava => p((0xffa040, 0xb8240a), (0xff8a2a, 0x901c08), 0x3a3434, 0x282424, 0x100c0c, 0x5a2a1a, 0x6a2a14, 0xfff0a0),
-            Self::Rice => p((0x8cc4a8, 0x4a7a5a), (0x4a7262, 0x1a2e24), 0x8a6a3e, 0x6a4e2a, 0x3a2814, 0x7a6a4a, 0x6a9a3a, 0xe8f4d8),
-            Self::Tet => p((0x74d0d4, 0x2a6e96), (0x3e7890, 0x162e4c), 0x8a5e36, 0x6a4426, 0x3a2414, 0xd8c08a, 0x4f8f4a, 0xfff4d0),
-            Self::Autumn => p((0x7ab8c4, 0x2e5a7a), (0x44708a, 0x162a44), 0x8a5e36, 0x6a4426, 0x3a2414, 0xc8a878, 0x7a8a3a, 0xfff0d8),
-            Self::Candy => p((0xf8a8c8, 0xc8508a), (0xa86890, 0x4a1a3a), 0xd8a060, 0xb07a3a, 0x5a3a1a, 0xf0d8e0, 0x8ad8a8, 0xfff0f8),
-            Self::Spooky => p((0x5a8a7a, 0x1e3a34), (0x3a5a52, 0x0c1a18), 0x4a4038, 0x342c26, 0x141010, 0x3a3a30, 0x3a5a3a, 0xb8f0d0),
-            Self::Jungle => p((0x5ac0a0, 0x1e6a5a), (0x2e6a5a, 0x0e2a24), 0x6a4a2a, 0x4a321a, 0x24180c, 0x8a7a50, 0x3a9a3a, 0xd8fff0),
-            Self::Duckweed => p((0x7ac0a0, 0x2e6a52), (0x3e7262, 0x142e26), 0x7a5a36, 0x5a4026, 0x2e2014, 0x9a8a60, 0x4a8a3a, 0xe0f8e8),
-            Self::Well => p((0x5aa0a8, 0x1e4a5a), (0x2e5a6a, 0x0e2232), 0xb0603a, 0x8a4428, 0x3a1a10, 0x8a6a4a, 0x4a7a3a, 0xd8f0f0),
-            Self::Mushroom => p((0x4aa0b8, 0x163a5a), (0x2a5a7a, 0x0a1a30), 0x3a4a3a, 0x2a362a, 0x101810, 0x4a5a48, 0x3a8a6a, 0xa8f0f0),
-            Self::Cloud => p((0xa8e4f8, 0x5aa8e0), (0x5a7ab8, 0x1e2e5a), 0xf4f8ff, 0xc8d8ec, 0x7a90b8, 0xe0ecf8, 0x8ad0e8, 0xffffff),
-            Self::Temple => p((0x6ac0b0, 0x23605a), (0x3a6a6a, 0x122a2e), 0x8a8a7a, 0x6a6a5c, 0x2e2e26, 0x9a9478, 0x4a8a4a, 0xe0f4ec),
-            Self::Polar => p((0x7ab8e0, 0x2a5a9a), (0x2a4a7a, 0x0a1a3a), 0xf2f8fc, 0xc8dcec, 0x5a7a9a, 0xd8e4ec, 0x6aa0a0, 0xffffff),
-            Self::Palace => p((0x3ac0e0, 0x0e4a8a), (0x1e5a9a, 0x061a46), 0xf0dcc0, 0xc8aa88, 0x5a3a2a, 0xf0dcc0, 0x3aa08a, 0xe8ffff),
-            Self::Moon => p((0x8ab0e8, 0x2a3a8a), (0x3a4a9a, 0x0e1440), 0xd8d8e8, 0xa8a8c0, 0x3a3a5a, 0xc8c8dc, 0x5a8aa0, 0xffffff),
-            Self::Worldtree => p((0x5ad0b0, 0x146a5a), (0x2a6a6a, 0x0a2a2a), 0x5a4a30, 0x3e3220, 0x1a140a, 0x7a6a4a, 0x3ab07a, 0xe0fff0),
-            Self::Golddragon => p((0x5ac8c0, 0x1a5a6a), (0x2a5a6a, 0x0a2030), 0xa8301e, 0x7a2018, 0x3a0a08, 0xd8b060, 0x3a9a7a, 0xfff0a0),
+            Self::Lotus => p(
+                (0x72d4dc, 0x2a6c9c),
+                (0x3f7a92, 0x16304e),
+                0x8a5e36,
+                0x6a4426,
+                0x3a2414,
+                0xd8c08a,
+                0x4f8f4a,
+                0xd4f2f6,
+            ),
+            Self::Stone => p(
+                (0x7adce0, 0x2a7aa0),
+                (0x427e96, 0x163450),
+                0x9a9a90,
+                0x76766e,
+                0x3c3c38,
+                0xc8c0a8,
+                0x4f8f4a,
+                0xdaf4f8,
+            ),
+            Self::Swamp => p(
+                (0x8aa65e, 0x34482a),
+                (0x46583a, 0x182414),
+                0x5a4a30,
+                0x423620,
+                0x241c10,
+                0x6a5a3a,
+                0x3e6a2a,
+                0xc8dca0,
+            ),
+            Self::Sea => p(
+                (0x4ec8e8, 0x1a4e9a),
+                (0x2a6a9a, 0x0c1e46),
+                0xe8d39a,
+                0xcdb47a,
+                0x8a7448,
+                0xf0dca8,
+                0x3aa070,
+                0xf0fcff,
+            ),
+            Self::River => p(
+                (0x6ac4d8, 0x2c6488),
+                (0x3a7088, 0x142c44),
+                0x7a6a50,
+                0x5c4e3a,
+                0x30281c,
+                0xb8a888,
+                0x4f8f4a,
+                0xd8f0f6,
+            ),
+            Self::Falls => p(
+                (0x8ae0e8, 0x2e8aa8),
+                (0x4a8aa0, 0x163a52),
+                0x8a8a7e,
+                0x6a6a60,
+                0x34342e,
+                0xb0a890,
+                0x5a9a50,
+                0xf0ffff,
+            ),
+            Self::Ice => p(
+                (0xb4e8f4, 0x4a90c0),
+                (0x6aa0c0, 0x1c3a5c),
+                0xf2f8fc,
+                0xc8dcec,
+                0x6a8aa4,
+                0xd8e4ec,
+                0x6aa0a0,
+                0xffffff,
+            ),
+            Self::Bamboo => p(
+                (0x86d8c0, 0x2e7a6a),
+                (0x4a8a7a, 0x16362e),
+                0x7a6a3e,
+                0x5a4c2a,
+                0x2e2614,
+                0xc8b88a,
+                0x4f9f4a,
+                0xe0fff0,
+            ),
+            Self::Sakura => p(
+                (0x9ad8ec, 0x4870b0),
+                (0x506c96, 0x1c2a4e),
+                0x8a5e46,
+                0x6a4434,
+                0x3a2218,
+                0xe0c8b8,
+                0x5a9a5a,
+                0xffeef6,
+            ),
+            Self::Oasis => p(
+                (0x5ad8d0, 0x1e8a96),
+                (0x2e7a86, 0x123a46),
+                0xe0b870,
+                0xc09450,
+                0x7a5a2a,
+                0xf0d890,
+                0x4f9f4a,
+                0xeaffff,
+            ),
+            Self::Galaxy => p(
+                (0x7a52c0, 0x1a0e3e),
+                (0x4a2e8a, 0x0c0628),
+                0x3a3456,
+                0x28243e,
+                0x120f20,
+                0x4a4068,
+                0x8a6ad0,
+                0xe8d8ff,
+            ),
+            Self::Lava => p(
+                (0xffa040, 0xb8240a),
+                (0xff8a2a, 0x901c08),
+                0x3a3434,
+                0x282424,
+                0x100c0c,
+                0x5a2a1a,
+                0x6a2a14,
+                0xfff0a0,
+            ),
+            Self::Rice => p(
+                (0x8cc4a8, 0x4a7a5a),
+                (0x4a7262, 0x1a2e24),
+                0x8a6a3e,
+                0x6a4e2a,
+                0x3a2814,
+                0x7a6a4a,
+                0x6a9a3a,
+                0xe8f4d8,
+            ),
+            Self::Tet => p(
+                (0x74d0d4, 0x2a6e96),
+                (0x3e7890, 0x162e4c),
+                0x8a5e36,
+                0x6a4426,
+                0x3a2414,
+                0xd8c08a,
+                0x4f8f4a,
+                0xfff4d0,
+            ),
+            Self::Autumn => p(
+                (0x7ab8c4, 0x2e5a7a),
+                (0x44708a, 0x162a44),
+                0x8a5e36,
+                0x6a4426,
+                0x3a2414,
+                0xc8a878,
+                0x7a8a3a,
+                0xfff0d8,
+            ),
+            Self::Candy => p(
+                (0xf8a8c8, 0xc8508a),
+                (0xa86890, 0x4a1a3a),
+                0xd8a060,
+                0xb07a3a,
+                0x5a3a1a,
+                0xf0d8e0,
+                0x8ad8a8,
+                0xfff0f8,
+            ),
+            Self::Spooky => p(
+                (0x5a8a7a, 0x1e3a34),
+                (0x3a5a52, 0x0c1a18),
+                0x4a4038,
+                0x342c26,
+                0x141010,
+                0x3a3a30,
+                0x3a5a3a,
+                0xb8f0d0,
+            ),
+            Self::Jungle => p(
+                (0x5ac0a0, 0x1e6a5a),
+                (0x2e6a5a, 0x0e2a24),
+                0x6a4a2a,
+                0x4a321a,
+                0x24180c,
+                0x8a7a50,
+                0x3a9a3a,
+                0xd8fff0,
+            ),
+            Self::Duckweed => p(
+                (0x7ac0a0, 0x2e6a52),
+                (0x3e7262, 0x142e26),
+                0x7a5a36,
+                0x5a4026,
+                0x2e2014,
+                0x9a8a60,
+                0x4a8a3a,
+                0xe0f8e8,
+            ),
+            Self::Well => p(
+                (0x5aa0a8, 0x1e4a5a),
+                (0x2e5a6a, 0x0e2232),
+                0xb0603a,
+                0x8a4428,
+                0x3a1a10,
+                0x8a6a4a,
+                0x4a7a3a,
+                0xd8f0f0,
+            ),
+            Self::Mushroom => p(
+                (0x4aa0b8, 0x163a5a),
+                (0x2a5a7a, 0x0a1a30),
+                0x3a4a3a,
+                0x2a362a,
+                0x101810,
+                0x4a5a48,
+                0x3a8a6a,
+                0xa8f0f0,
+            ),
+            Self::Cloud => p(
+                (0xa8e4f8, 0x5aa8e0),
+                (0x5a7ab8, 0x1e2e5a),
+                0xf4f8ff,
+                0xc8d8ec,
+                0x7a90b8,
+                0xe0ecf8,
+                0x8ad0e8,
+                0xffffff,
+            ),
+            Self::Temple => p(
+                (0x6ac0b0, 0x23605a),
+                (0x3a6a6a, 0x122a2e),
+                0x8a8a7a,
+                0x6a6a5c,
+                0x2e2e26,
+                0x9a9478,
+                0x4a8a4a,
+                0xe0f4ec,
+            ),
+            Self::Polar => p(
+                (0x7ab8e0, 0x2a5a9a),
+                (0x2a4a7a, 0x0a1a3a),
+                0xf2f8fc,
+                0xc8dcec,
+                0x5a7a9a,
+                0xd8e4ec,
+                0x6aa0a0,
+                0xffffff,
+            ),
+            Self::Palace => p(
+                (0x3ac0e0, 0x0e4a8a),
+                (0x1e5a9a, 0x061a46),
+                0xf0dcc0,
+                0xc8aa88,
+                0x5a3a2a,
+                0xf0dcc0,
+                0x3aa08a,
+                0xe8ffff,
+            ),
+            Self::Moon => p(
+                (0x8ab0e8, 0x2a3a8a),
+                (0x3a4a9a, 0x0e1440),
+                0xd8d8e8,
+                0xa8a8c0,
+                0x3a3a5a,
+                0xc8c8dc,
+                0x5a8aa0,
+                0xffffff,
+            ),
+            Self::Worldtree => p(
+                (0x5ad0b0, 0x146a5a),
+                (0x2a6a6a, 0x0a2a2a),
+                0x5a4a30,
+                0x3e3220,
+                0x1a140a,
+                0x7a6a4a,
+                0x3ab07a,
+                0xe0fff0,
+            ),
+            Self::Golddragon => p(
+                (0x5ac8c0, 0x1a5a6a),
+                (0x2a5a6a, 0x0a2030),
+                0xa8301e,
+                0x7a2018,
+                0x3a0a08,
+                0xd8b060,
+                0x3a9a7a,
+                0xfff0a0,
+            ),
         }
     }
 }
@@ -445,14 +697,28 @@ impl Scene<'_> {
             let k = inset(floor - 1.0 - y);
             let (x0, x1) = (left - 6.0 + k, right + 6.0 - k);
             let tone = if y > floor - 4.0 { pal.bank_dark } else { pal.bank };
-            self.rect(x0, y, x1 - x0, 1.0, if y >= floor - 1.0 { pal.outline } else { tone }, 1.0)?;
+            self.rect(
+                x0,
+                y,
+                x1 - x0,
+                1.0,
+                if y >= floor - 1.0 { pal.outline } else { tone },
+                1.0,
+            )?;
             self.rect(x0, y, 1.0, 1.0, pal.outline, 1.0)?;
             self.rect(x1 - 1.0, y, 1.0, 1.0, pal.outline, 1.0)?;
             y += 1.0;
         }
         for i in 0..12 {
             let side = if i % 2 == 0 { left - 4.0 } else { right + 2.0 };
-            self.rect(side + (i % 3) as f32, top + 2.0 + (i * 5 % 20) as f32, 1.0, 1.0, pal.bank_dark, 1.0)?;
+            self.rect(
+                side + (i % 3) as f32,
+                top + 2.0 + (i * 5 % 20) as f32,
+                1.0,
+                1.0,
+                pal.bank_dark,
+                1.0,
+            )?;
         }
         // Nước, từng hàng một cho ra dải màu kiểu pixel.
         let (surface, deep) = self.water_colors();
@@ -477,7 +743,10 @@ impl Scene<'_> {
         }
         if !matches!(self.style, Style::Lava | Style::Ice | Style::Cloud | Style::Polar) {
             let weed = mix(pal.weed, deep, 0.25);
-            for (i, h) in [(0.12, 9.0), (0.18, 6.0), (0.63, 11.0), (0.7, 7.0), (0.88, 8.0)].into_iter().enumerate() {
+            for (i, h) in [(0.12, 9.0), (0.18, 6.0), (0.63, 11.0), (0.7, 7.0), (0.88, 8.0)]
+                .into_iter()
+                .enumerate()
+            {
                 let base = left + (right - left) * h.0;
                 for j in 0..h.1 as i32 {
                     let sway = ((self.now * 1.3 + i as f32 + j as f32 * 0.35).sin() * (j as f32 / h.1) * 2.0).round();
@@ -490,7 +759,8 @@ impl Scene<'_> {
             for i in 0..4 {
                 let x = left + 20.0 + i as f32 * (right - left) / 4.0 + (self.now * 0.7 + i as f32).sin() * 3.0;
                 for j in 0..(depth - 6.0) as i32 {
-                    self.canvas.fill_rect(x + j as f32 * 0.5, top + 1.0 + j as f32, 3.0, 1.0, &ray);
+                    self.canvas
+                        .fill_rect(x + j as f32 * 0.5, top + 1.0 + j as f32, 3.0, 1.0, &ray);
                 }
             }
         }
@@ -504,7 +774,10 @@ impl Scene<'_> {
         let w = right - left;
         match self.style {
             Style::Sea => {
-                for (i, (fx, tone)) in [(0.25, 0xf06a8a), (0.32, 0xf0a04a), (0.78, 0xb06ad8)].into_iter().enumerate() {
+                for (i, (fx, tone)) in [(0.25, 0xf06a8a), (0.32, 0xf0a04a), (0.78, 0xb06ad8)]
+                    .into_iter()
+                    .enumerate()
+                {
                     let x = left + w * fx;
                     for j in 0..8 {
                         let sway = ((t + i as f32 + j as f32 * 0.3).sin() * 0.6).round();
@@ -516,7 +789,17 @@ impl Scene<'_> {
                     }
                 }
                 let sx = left + w * 0.55;
-                for (dx, dy) in [(0.0, -2.0), (-2.0, 0.0), (2.0, 0.0), (-1.0, 1.0), (1.0, 1.0), (0.0, -1.0), (-1.0, 0.0), (1.0, 0.0), (0.0, 0.0)] {
+                for (dx, dy) in [
+                    (0.0, -2.0),
+                    (-2.0, 0.0),
+                    (2.0, 0.0),
+                    (-1.0, 1.0),
+                    (1.0, 1.0),
+                    (0.0, -1.0),
+                    (-1.0, 0.0),
+                    (1.0, 0.0),
+                    (0.0, 0.0),
+                ] {
                     self.px(sx + dx, floor - 5.0 + dy, 0xf0a030)?;
                 }
                 self.rect(left + w * 0.66, floor - 5.0, 3.0, 2.0, 0xf8e8d8, 1.0)?;
@@ -527,7 +810,8 @@ impl Scene<'_> {
                     let speed = if self.style == Style::Falls { 18.0 } else { 26.0 };
                     let x = left + (t * speed + hash(i) * w) % w;
                     let y = top + 3.0 + hash(i + 40) * (floor - top - 9.0);
-                    self.canvas.fill_rect(x, y.round(), (5.0 + hash(i + 80) * 6.0).min(right - x), 1.0, &flow);
+                    self.canvas
+                        .fill_rect(x, y.round(), (5.0 + hash(i + 80) * 6.0).min(right - x), 1.0, &flow);
                 }
             }
             Style::Galaxy => {
@@ -620,7 +904,11 @@ impl Scene<'_> {
             Style::Lava => 0.6,
             _ => 1.0,
         };
-        let drift = if matches!(self.style, Style::River | Style::Falls) { self.now * 6.0 } else { 0.0 };
+        let drift = if matches!(self.style, Style::River | Style::Falls) {
+            self.now * 6.0
+        } else {
+            0.0
+        };
         let mut x = left;
         while x < right {
             let wave = ((x * 0.22 + self.now * 2.2 - drift * 0.2).sin() + (x * 0.07 - self.now).sin() * 0.6) * rough;
@@ -699,7 +987,14 @@ impl Scene<'_> {
             Style::Sakura => {
                 for i in 0..9 {
                     let x = left + (hash(i) * w + self.now * 1.5).rem_euclid(w);
-                    self.rect(x.round(), top - 1.0, 2.0, 1.0, if i % 2 == 0 { 0xf8b8d0 } else { 0xf090b4 }, 1.0)?;
+                    self.rect(
+                        x.round(),
+                        top - 1.0,
+                        2.0,
+                        1.0,
+                        if i % 2 == 0 { 0xf8b8d0 } else { 0xf090b4 },
+                        1.0,
+                    )?;
                 }
             }
             Style::Bamboo => {
@@ -716,7 +1011,14 @@ impl Scene<'_> {
                     let k = (self.now * 0.7 + hash(i + 90) * 3.0) % 1.0;
                     let x = left + 20.0 + hash(i + 70) * (w - 40.0);
                     let r = 1.0 + k * 3.0;
-                    self.canvas.stroke_ellipse(x, top - r * 0.6, r, r * 0.7, &self.solid(0xffe070, 0.9 * (1.0 - k))?, 0.8);
+                    self.canvas.stroke_ellipse(
+                        x,
+                        top - r * 0.6,
+                        r,
+                        r * 0.7,
+                        &self.solid(0xffe070, 0.9 * (1.0 - k))?,
+                        0.8,
+                    );
                 }
             }
             Style::Oasis => {
@@ -726,21 +1028,35 @@ impl Scene<'_> {
                 // Khóm lúa trổ bông, ngọn lúa nghiêng theo gió.
                 for (i, fx) in RICE.into_iter().enumerate() {
                     let x = (left + w * fx).round();
-                    for (j, (dx, h)) in [(-3.0, 12.0), (-1.0, 16.0), (1.0, 14.0), (3.0, 11.0)].into_iter().enumerate() {
+                    for (j, (dx, h)) in [(-3.0, 12.0), (-1.0, 16.0), (1.0, 14.0), (3.0, 11.0)]
+                        .into_iter()
+                        .enumerate()
+                    {
                         let sway = ((self.now * 1.2 + i as f32 + j as f32 * 0.6).sin() * 1.0).round();
                         let stem = if j % 2 == 0 { 0x6aa83a } else { 0x4a8a2a };
                         let half = (h / 2.0_f32).round();
                         self.rect(x + dx, top - half + 2.0, 1.0, half, stem, 1.0)?;
                         self.rect(x + dx + sway, top - h + 2.0, 1.0, h - half, stem, 1.0)?;
                         self.rect(x + dx + sway, top - h - 2.0, 1.0, 4.0, 0xd8b440, 1.0)?;
-                        self.px(x + dx + sway + if dx < 0.0 { -1.0 } else { 1.0 }, top - h + 1.0, 0xc89a30)?;
+                        self.px(
+                            x + dx + sway + if dx < 0.0 { -1.0 } else { 1.0 },
+                            top - h + 1.0,
+                            0xc89a30,
+                        )?;
                     }
                 }
             }
             Style::Tet => {
                 for i in 0..8 {
                     let x = left + (hash(i + 5) * w + self.now * 1.2).rem_euclid(w);
-                    self.rect(x.round(), top - 1.0, 2.0, 1.0, if i % 2 == 0 { 0xf8d040 } else { 0xf0b020 }, 1.0)?;
+                    self.rect(
+                        x.round(),
+                        top - 1.0,
+                        2.0,
+                        1.0,
+                        if i % 2 == 0 { 0xf8d040 } else { 0xf0b020 },
+                        1.0,
+                    )?;
                 }
                 // Bao lì xì trôi trên mặt nước.
                 let bob = ((self.now * 1.2).sin() * 0.6).round();
@@ -774,7 +1090,8 @@ impl Scene<'_> {
                 let puff = self.solid(0xa8f0c8, 0.18)?;
                 for i in 0..6 {
                     let x = left - 10.0 + (self.now * 3.0 + i as f32 * 41.0) % (w + 20.0);
-                    self.canvas.fill_ellipse(x, top - 2.0 + (i % 2) as f32 * 2.0, 12.0, 3.0, &puff);
+                    self.canvas
+                        .fill_ellipse(x, top - 2.0 + (i % 2) as f32 * 2.0, 12.0, 3.0, &puff);
                 }
             }
             Style::Jungle => {
@@ -806,7 +1123,8 @@ impl Scene<'_> {
         }
         if t % 3.0 < 0.6 {
             let k = ((t % 3.0) / 0.6 * PI).sin();
-            self.canvas.fill_ellipse(x + 1.0, y - 1.5, 2.0 + k, 1.0 + k, &self.solid(0xe8f0a0, 0.9)?);
+            self.canvas
+                .fill_ellipse(x + 1.0, y - 1.5, 2.0 + k, 1.0 + k, &self.solid(0xe8f0a0, 0.9)?);
         }
         Ok(())
     }
@@ -818,7 +1136,11 @@ impl Scene<'_> {
             Style::Falls => {
                 // Vách đá xếp tầng bên phải, thác đổ từ đỉnh xuống ao.
                 let (rock, light, edge) = (0x7a7a70, 0x9a9a90, 0x34342e);
-                for (x, y, w, h) in [(right - 18.0, top - 40.0, 30.0, 40.0), (right - 30.0, top - 22.0, 16.0, 22.0), (right - 4.0, top - 56.0, 18.0, 18.0)] {
+                for (x, y, w, h) in [
+                    (right - 18.0, top - 40.0, 30.0, 40.0),
+                    (right - 30.0, top - 22.0, 16.0, 22.0),
+                    (right - 4.0, top - 56.0, 18.0, 18.0),
+                ] {
                     self.rect(x - 1.0, y - 1.0, w + 2.0, h + 2.0, edge, 1.0)?;
                     self.rect(x, y, w, h, rock, 1.0)?;
                     self.rect(x, y, w, 2.0, light, 1.0)?;
@@ -828,11 +1150,25 @@ impl Scene<'_> {
                 self.rect(fx, top - 44.0, fw, 44.0, 0x9ae8f4, 0.9)?;
                 for i in 0..8 {
                     let k = (self.now * 1.6 + i as f32 / 8.0) % 1.0;
-                    self.rect(fx + 1.0 + (i % 4) as f32 * 2.0, top - 44.0 + k * 40.0, 1.0, 5.0, 0xffffff, 0.8)?;
+                    self.rect(
+                        fx + 1.0 + (i % 4) as f32 * 2.0,
+                        top - 44.0 + k * 40.0,
+                        1.0,
+                        5.0,
+                        0xffffff,
+                        0.8,
+                    )?;
                 }
                 for i in 0..6 {
                     let k = (self.now * 1.2 + i as f32 / 6.0) % 1.0;
-                    self.rect(fx - 4.0 + i as f32 * 3.0, top - 2.0 - k * 6.0, 2.0, 2.0, 0xffffff, 0.7 * (1.0 - k))?;
+                    self.rect(
+                        fx - 4.0 + i as f32 * 3.0,
+                        top - 2.0 - k * 6.0,
+                        2.0,
+                        2.0,
+                        0xffffff,
+                        0.7 * (1.0 - k),
+                    )?;
                 }
             }
             Style::Bamboo => {
@@ -874,11 +1210,13 @@ impl Scene<'_> {
         // Đèn lồng treo ở cành dưới, đung đưa; đêm thì sáng.
         let (lx, ly) = at(1, 0.7);
         let sway = (self.now * 1.2).sin();
-        self.canvas.line((lx, ly + 1.0), (lx + sway, ly + 6.0), &self.solid(0x3a2414, 1.0)?, 0.6);
+        self.canvas
+            .line((lx, ly + 1.0), (lx + sway, ly + 6.0), &self.solid(0x3a2414, 1.0)?, 0.6);
         let cx = (lx + sway).round();
         let ly = ly.round();
         if self.night {
-            self.canvas.fill_circle(cx, ly + 10.0, 8.0, &self.solid(0xff9a40, 0.18)?);
+            self.canvas
+                .fill_circle(cx, ly + 10.0, 8.0, &self.solid(0xff9a40, 0.18)?);
         }
         self.rect(cx - 2.0, ly + 6.0, 4.0, 1.0, 0xe0b040, 1.0)?;
         self.rect(cx - 3.0, ly + 7.0, 6.0, 5.0, 0x8a1410, 1.0)?;
@@ -890,7 +1228,10 @@ impl Scene<'_> {
         for i in 0..39u32 {
             let k = (0.15 + hash(i) * 0.9).min(1.0);
             let (bx, by) = at((i % 3) as usize, k);
-            let (fx, fy) = ((bx + (hash(i + 50) - 0.5) * 8.0).round(), (by + (hash(i + 90) - 0.5) * 7.0).round());
+            let (fx, fy) = (
+                (bx + (hash(i + 50) - 0.5) * 8.0).round(),
+                (by + (hash(i + 90) - 0.5) * 7.0).round(),
+            );
             for (dx, dy) in [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
                 self.px(fx + dx, fy + dy, if i % 3 == 0 { 0xfff0a0 } else { 0xf8d040 })?;
             }
@@ -923,7 +1264,12 @@ impl Scene<'_> {
                 ] {
                     self.stone(x, y, w, h, tone, edge)?;
                 }
-                for (x, y) in [(left - 7.0, top - 8.0), (left - 5.0, top - 8.0), (right + 3.0, top - 8.0), (right + 5.0, top - 8.0)] {
+                for (x, y) in [
+                    (left - 7.0, top - 8.0),
+                    (left - 5.0, top - 8.0),
+                    (right + 3.0, top - 8.0),
+                    (right + 5.0, top - 8.0),
+                ] {
                     self.rect(x, y, 2.0, 1.0, 0x6f9a48, 1.0)?;
                 }
                 let (lx, ly) = (right + 4.0, top - 8.0);
@@ -935,10 +1281,18 @@ impl Scene<'_> {
                 self.rect(lx - 4.0, ly - 17.0, 12.0, 3.0, 0x7a7a72, 1.0)?;
                 self.rect(lx - 1.0, ly - 20.0, 6.0, 3.0, edge, 1.0)?;
                 self.rect(lx, ly - 19.0, 4.0, 2.0, 0x8a8a82, 1.0)?;
-                self.rect(lx, ly - 11.0, 4.0, 4.0, if self.night { 0xffd27a } else { 0x5a5a54 }, 1.0)?;
+                self.rect(
+                    lx,
+                    ly - 11.0,
+                    4.0,
+                    4.0,
+                    if self.night { 0xffd27a } else { 0x5a5a54 },
+                    1.0,
+                )?;
                 if self.night {
                     let k = (self.now * 2.0).sin() * 0.05 + 0.18;
-                    self.canvas.fill_circle(lx + 2.0, ly - 9.0, 10.0, &self.solid(0xffd27a, k)?);
+                    self.canvas
+                        .fill_circle(lx + 2.0, ly - 9.0, 10.0, &self.solid(0xffd27a, k)?);
                 }
             }
             Style::Swamp => {
@@ -948,7 +1302,14 @@ impl Scene<'_> {
                 for (i, x) in [right - 2.0, right + 3.0].into_iter().enumerate() {
                     for j in 0..14 {
                         let k = j as f32 / 13.0;
-                        self.rect((x - 10.0 * (k * PI).sin() - i as f32 * 4.0).round(), top - 6.0 + k * 10.0, 2.0, 1.0, 0x5a4428, 1.0)?;
+                        self.rect(
+                            (x - 10.0 * (k * PI).sin() - i as f32 * 4.0).round(),
+                            top - 6.0 + k * 10.0,
+                            2.0,
+                            1.0,
+                            0x5a4428,
+                            1.0,
+                        )?;
                     }
                 }
                 // Nấm đỏ chấm trắng.
@@ -965,7 +1326,14 @@ impl Scene<'_> {
                 self.mound(left - 7.0, left + 3.0, top, 0xf0dca8, 0xfff0c8, 0x8a7448)?;
                 self.mound(right - 3.0, right + 9.0, top, 0xf0dca8, 0xfff0c8, 0x8a7448)?;
                 self.date_palm(right + TREE_GAP, floor, 70.0)?;
-                for (dx, dy) in [(0.0, -2.0), (-2.0, 0.0), (2.0, 0.0), (-1.0, 1.0), (1.0, 1.0), (0.0, 0.0)] {
+                for (dx, dy) in [
+                    (0.0, -2.0),
+                    (-2.0, 0.0),
+                    (2.0, 0.0),
+                    (-1.0, 1.0),
+                    (1.0, 1.0),
+                    (0.0, 0.0),
+                ] {
                     self.px(left - 3.0 + dx, top - 7.0 + dy, 0xf06a3a)?;
                 }
                 self.rect(right - 1.0, top - 7.0, 3.0, 2.0, 0xf8e0e8, 1.0)?;
@@ -994,7 +1362,10 @@ impl Scene<'_> {
                 self.mound(left - 7.0, left + 3.0, top, 0xffffff, 0xffffff, 0x6a8aa4)?;
                 self.mound(right - 3.0, right + 9.0, top, 0xffffff, 0xffffff, 0x6a8aa4)?;
                 // Nhũ băng rủ xuống mép bờ.
-                for (i, x) in [left - 1.0, left + 1.0, right - 2.0, right + 1.0].into_iter().enumerate() {
+                for (i, x) in [left - 1.0, left + 1.0, right - 2.0, right + 1.0]
+                    .into_iter()
+                    .enumerate()
+                {
                     let h = [4.0, 6.0, 5.0, 3.0][i];
                     self.rect(x, top - 1.0, 1.0, h, 0xc8ecff, 1.0)?;
                 }
@@ -1027,7 +1398,13 @@ impl Scene<'_> {
                 self.date_palm(right + TREE_GAP, floor, 64.0)?;
                 // Xương rồng có hoa.
                 let cx = right - 6.0;
-                for (x, y, w, h) in [(cx, top - 21.0, 4.0, 16.0), (cx - 4.0, top - 16.0, 3.0, 2.0), (cx - 4.0, top - 20.0, 2.0, 5.0), (cx + 4.0, top - 14.0, 3.0, 2.0), (cx + 5.0, top - 18.0, 2.0, 5.0)] {
+                for (x, y, w, h) in [
+                    (cx, top - 21.0, 4.0, 16.0),
+                    (cx - 4.0, top - 16.0, 3.0, 2.0),
+                    (cx - 4.0, top - 20.0, 2.0, 5.0),
+                    (cx + 4.0, top - 14.0, 3.0, 2.0),
+                    (cx + 5.0, top - 18.0, 2.0, 5.0),
+                ] {
                     self.rect(x - 1.0, y - 1.0, w + 2.0, h + 2.0, 0x24401a, 1.0)?;
                     self.rect(x, y, w, h, 0x4a9a4a, 1.0)?;
                 }
@@ -1038,16 +1415,27 @@ impl Scene<'_> {
                 self.stone(left - 9.0, top - 6.0, 11.0, 6.0, 0x4a4468, 0x120f20)?;
                 self.stone(right - 2.0, top - 6.0, 11.0, 6.0, 0x4a4468, 0x120f20)?;
                 // Cụm pha lê phát sáng.
-                for (x, h, tone) in [(left - 5.0, 10.0, 0xb08af8), (left - 2.0, 6.0, 0x7ae0f8), (right + 1.0, 12.0, 0x7ae0f8), (right + 5.0, 8.0, 0xf08ae0)] {
+                for (x, h, tone) in [
+                    (left - 5.0, 10.0, 0xb08af8),
+                    (left - 2.0, 6.0, 0x7ae0f8),
+                    (right + 1.0, 12.0, 0x7ae0f8),
+                    (right + 5.0, 8.0, 0xf08ae0),
+                ] {
                     let glow = (self.now * 2.0 + x * 0.1).sin() * 0.15 + 0.25;
-                    self.canvas.fill_circle(x + 1.0, top - 6.0 - h / 2.0, h * 0.7, &self.solid(tone, glow)?);
+                    self.canvas
+                        .fill_circle(x + 1.0, top - 6.0 - h / 2.0, h * 0.7, &self.solid(tone, glow)?);
                     self.rect(x, top - 6.0 - h, 3.0, h, tone, 1.0)?;
                     self.rect(x + 1.0, top - 7.0 - h, 1.0, 1.0, tone, 1.0)?;
                     self.rect(x, top - 6.0 - h, 1.0, h, 0xffffff, 0.6)?;
                 }
             }
             Style::Lava => {
-                for (x, y, w, h) in [(left - 9.0, top - 7.0, 11.0, 7.0), (left + 1.0, top - 4.0, 6.0, 5.0), (right - 4.0, top - 5.0, 8.0, 6.0), (right + 3.0, top - 9.0, 9.0, 9.0)] {
+                for (x, y, w, h) in [
+                    (left - 9.0, top - 7.0, 11.0, 7.0),
+                    (left + 1.0, top - 4.0, 6.0, 5.0),
+                    (right - 4.0, top - 5.0, 8.0, 6.0),
+                    (right + 3.0, top - 9.0, 9.0, 9.0),
+                ] {
                     self.stone(x, y, w, h, 0x2e2828, 0x0c0808)?;
                     let glow = (self.now * 2.0 + x).sin() * 0.3 + 0.6;
                     self.rect(x + 2.0, y + h - 2.0, w - 4.0, 1.0, 0xff6a20, glow)?;
@@ -1056,7 +1444,12 @@ impl Scene<'_> {
                 for i in 0..5 {
                     let k = (self.now * 0.25 + i as f32 / 5.0) % 1.0;
                     let x = left + 30.0 + hash(i) * (right - left - 60.0) + (k * 6.0 + i as f32).sin() * 3.0;
-                    self.canvas.fill_circle(x, top - 4.0 - k * 40.0, 2.0 + k * 4.0, &self.solid(0x5a5050, 0.25 * (1.0 - k))?);
+                    self.canvas.fill_circle(
+                        x,
+                        top - 4.0 - k * 40.0,
+                        2.0 + k * 4.0,
+                        &self.solid(0x5a5050, 0.25 * (1.0 - k))?,
+                    );
                 }
             }
             Style::Rice => {
@@ -1081,7 +1474,11 @@ impl Scene<'_> {
                 self.mound(right - 3.0, right + 9.0, top, dry, light, edge)?;
                 // Lá rụng thành đống trên bờ.
                 for i in 0..14 {
-                    let x = if i < 10 { right - 3.0 + hash(i + 3) * 11.0 } else { left - 7.0 + hash(i + 3) * 6.0 };
+                    let x = if i < 10 {
+                        right - 3.0 + hash(i + 3) * 11.0
+                    } else {
+                        left - 7.0 + hash(i + 3) * 6.0
+                    };
                     let tone = [0xc83a24, 0xe8642a, 0xf09a30][(i % 3) as usize];
                     self.rect(x.round(), top - 6.0 - (i % 2) as f32, 2.0, 1.0, tone, 1.0)?;
                 }
@@ -1101,7 +1498,14 @@ impl Scene<'_> {
                 // Kẹo gậy cắm bờ phải.
                 let cx = right - 2.0;
                 for j in 0..12 {
-                    self.rect(cx, top - 6.0 - j as f32, 2.0, 1.0, if (j / 2) % 2 == 0 { 0xd8303a } else { 0xffffff }, 1.0)?;
+                    self.rect(
+                        cx,
+                        top - 6.0 - j as f32,
+                        2.0,
+                        1.0,
+                        if (j / 2) % 2 == 0 { 0xd8303a } else { 0xffffff },
+                        1.0,
+                    )?;
                 }
                 self.rect(cx - 2.0, top - 19.0, 3.0, 2.0, 0xffffff, 1.0)?;
                 self.rect(cx - 3.0, top - 18.0, 2.0, 2.0, 0xd8303a, 1.0)?;
@@ -1116,7 +1520,14 @@ impl Scene<'_> {
                     let r = s as f32 * 0.3;
                     let ang = s as f32 * 0.8 + self.now * 1.5;
                     let tone = if s % 2 == 0 { 0xf0508a } else { 0x6ac0f0 };
-                    self.rect((cx + ang.cos() * r - 0.5).round(), (cy + ang.sin() * r - 0.5).round(), 1.0, 1.0, tone, 1.0)?;
+                    self.rect(
+                        (cx + ang.cos() * r - 0.5).round(),
+                        (cy + ang.sin() * r - 0.5).round(),
+                        1.0,
+                        1.0,
+                        tone,
+                        1.0,
+                    )?;
                 }
             }
             Style::Spooky => {
@@ -1143,7 +1554,10 @@ impl Scene<'_> {
                 for (x, dir) in [(right + 2.0, -1.0), (right + 6.0, 1.0), (left - 5.0, -1.0)] {
                     for s in 0..10 {
                         let k = s as f32 / 9.0;
-                        let (fx, fy) = ((x + dir * k * 8.0).round(), (top - 5.0 - (k * PI * 0.8).sin() * 9.0).round());
+                        let (fx, fy) = (
+                            (x + dir * k * 8.0).round(),
+                            (top - 5.0 - (k * PI * 0.8).sin() * 9.0).round(),
+                        );
                         self.px(fx, fy, 0x3a8a32)?;
                         if s % 2 == 1 {
                             self.px(fx, fy - 1.0, 0x6ac85a)?;
@@ -1185,14 +1599,33 @@ impl Scene<'_> {
         c.fill_ellipse(cx, cy, rx * 0.35, ry, &self.solid(0xf89a3a, 1.0)?);
         let ridge = self.solid(0xb8501a, 1.0)?;
         for dx in [-0.55, 0.55] {
-            c.line((cx + rx * dx, cy - ry * 0.75), (cx + rx * dx, cy + ry * 0.75), &ridge, 0.6);
+            c.line(
+                (cx + rx * dx, cy - ry * 0.75),
+                (cx + rx * dx, cy + ry * 0.75),
+                &ridge,
+                0.6,
+            );
         }
         self.rect((cx - 0.5).round(), (cy - ry - 2.0).round(), 1.0, 2.0, 0x4a7a2a, 1.0)?;
         if face {
             let glow = if self.night { 0xffe070 } else { 0x3a1a08 };
             self.rect((cx - rx * 0.5).round(), (cy - ry * 0.35).round(), 1.0, 1.0, glow, 1.0)?;
-            self.rect((cx + rx * 0.5 - 1.0).round(), (cy - ry * 0.35).round(), 1.0, 1.0, glow, 1.0)?;
-            self.rect((cx - rx * 0.45).round(), (cy + ry * 0.3).round(), (rx * 0.9).round().max(2.0), 1.0, glow, 1.0)?;
+            self.rect(
+                (cx + rx * 0.5 - 1.0).round(),
+                (cy - ry * 0.35).round(),
+                1.0,
+                1.0,
+                glow,
+                1.0,
+            )?;
+            self.rect(
+                (cx - rx * 0.45).round(),
+                (cy + ry * 0.3).round(),
+                (rx * 0.9).round().max(2.0),
+                1.0,
+                glow,
+                1.0,
+            )?;
         }
         Ok(())
     }
@@ -1241,7 +1674,14 @@ impl Scene<'_> {
                     let k = ((t * (0.6 + hash(i) * 1.2) + hash(i + 7) * 6.0).sin() * 0.5 + 0.5).powi(3);
                     let x = x0 + hash(i + 20) * w;
                     let y = top - 8.0 - hash(i + 50) * 70.0 - (t * 2.0 + hash(i) * 30.0) % 10.0;
-                    self.rect(x.round(), y.round(), 1.0, 1.0, [0xffffff, 0xd8c8ff, 0xa8e0ff][(i % 3) as usize], k)?;
+                    self.rect(
+                        x.round(),
+                        y.round(),
+                        1.0,
+                        1.0,
+                        [0xffffff, 0xd8c8ff, 0xa8e0ff][(i % 3) as usize],
+                        k,
+                    )?;
                 }
             }
             Style::Lava => {
@@ -1256,13 +1696,20 @@ impl Scene<'_> {
                 for i in 0..8 {
                     let k = (t * 0.3 + hash(i)) % 1.0;
                     let x = right - 20.0 + hash(i + 9) * 24.0 + k * 6.0;
-                    self.canvas.fill_circle(x, top - 4.0 - k * 14.0, 1.5 + k * 3.0, &self.solid(0xffffff, 0.25 * (1.0 - k))?);
+                    self.canvas.fill_circle(
+                        x,
+                        top - 4.0 - k * 14.0,
+                        1.5 + k * 3.0,
+                        &self.solid(0xffffff, 0.25 * (1.0 - k))?,
+                    );
                 }
             }
             Style::Rice => {
                 // Hai con chuồn chuồn bay lượn, cánh rung.
                 for i in 0..2 {
-                    let x = (x0 + ((t * 0.5 + i as f32 * 3.0).sin() * 0.5 + 0.5) * w + (t * 3.0 + i as f32).sin() * 4.0).round();
+                    let x =
+                        (x0 + ((t * 0.5 + i as f32 * 3.0).sin() * 0.5 + 0.5) * w + (t * 3.0 + i as f32).sin() * 4.0)
+                            .round();
                     let y = (top - 30.0 - i as f32 * 14.0 + (t * 2.3 + i as f32).cos() * 6.0).round();
                     self.rect(x - 3.0, y, 6.0, 1.0, [0xd8402a, 0x3a8ad8][i], 1.0)?;
                     self.px(x - 3.0, y - 1.0, 0x1a1a1a)?;
@@ -1323,9 +1770,12 @@ impl Scene<'_> {
                     let x = x0 + hash(i + 3) * w + (t * 0.6 + i as f32 * 2.0).sin() * 10.0;
                     let y = top - 14.0 - hash(i + 8) * 40.0 + (t * 1.1 + i as f32).cos() * 4.0;
                     let k = (t * 2.0 + i as f32 * 1.3).sin() * 0.5 + 0.5;
-                    self.canvas.fill_circle(x, y, 4.0, &self.solid(0x7af0c8, 0.12 + 0.12 * k)?);
-                    self.canvas.fill_circle(x - 1.0, y + 2.5, 1.0, &self.solid(0x7af0c8, 0.3 * k)?);
-                    self.canvas.fill_circle(x, y, 1.6, &self.solid(0xc8fff0, 0.5 + 0.4 * k)?);
+                    self.canvas
+                        .fill_circle(x, y, 4.0, &self.solid(0x7af0c8, 0.12 + 0.12 * k)?);
+                    self.canvas
+                        .fill_circle(x - 1.0, y + 2.5, 1.0, &self.solid(0x7af0c8, 0.3 * k)?);
+                    self.canvas
+                        .fill_circle(x, y, 1.6, &self.solid(0xc8fff0, 0.5 + 0.4 * k)?);
                 }
                 for i in 0..2 {
                     let k = (t * 0.12 + i as f32 * 0.5) % 1.0;
@@ -1385,7 +1835,18 @@ impl Scene<'_> {
             _ => (0x9a6a3e, 0xc08a52, 0x6a4526, 0x3e2a18),
         };
         self.rect(left, floor - 5.0, right - left, 5.0, wood, 1.0)?;
-        self.rect(left, floor - 5.0, right - left, 1.0, if matches!(self.style, Style::Ice | Style::Polar) { 0xffffff } else { light }, 1.0)?;
+        self.rect(
+            left,
+            floor - 5.0,
+            right - left,
+            1.0,
+            if matches!(self.style, Style::Ice | Style::Polar) {
+                0xffffff
+            } else {
+                light
+            },
+            1.0,
+        )?;
         self.rect(left, floor - 1.0, right - left, 1.0, dark, 1.0)?;
         let mut x = left + 7.0;
         while x < right - 2.0 {
@@ -1444,7 +1905,12 @@ impl Scene<'_> {
                 let sway = (t * 1.8).sin();
                 c.fill_circle(x, y + 1.5, 1.3, &solid(0xe0b040)?);
                 for dx in [-1.0, 0.0, 1.0] {
-                    c.line((x + dx * 0.8, y + 2.5), (x + dx + sway, y + 9.0), &solid(0xd02a24)?, 0.8);
+                    c.line(
+                        (x + dx * 0.8, y + 2.5),
+                        (x + dx + sway, y + 9.0),
+                        &solid(0xd02a24)?,
+                        0.8,
+                    );
                 }
             }
             Rod::Pro => {
@@ -1456,7 +1922,11 @@ impl Scene<'_> {
                 }
                 // Máy câu dưới cán: thân xám, guồng quay nhanh lúc kéo co, giật cần.
                 let (x, y) = side(0.13, -3.5);
-                let spin = if matches!(self.s.phase, super::Phase::Fight | super::Phase::Reel { .. }) { t * 18.0 } else { 0.4 };
+                let spin = if matches!(self.s.phase, super::Phase::Fight | super::Phase::Reel { .. }) {
+                    t * 18.0
+                } else {
+                    0.4
+                };
                 c.fill_circle(x, y, 3.0, &solid(0x1a1c20)?);
                 c.fill_circle(x, y, 2.3, &solid(0x8a8e98)?);
                 c.fill_circle(x, y, 0.8, &solid(0xd8dce4)?);
@@ -1493,13 +1963,24 @@ impl Scene<'_> {
                 for i in 0..3 {
                     let h = 3.0 + (t * 12.0 + i as f32 * 2.0).sin().abs() * 3.0;
                     let tone = [0xffe070, 0xff9a2a, 0xe03a1a][i];
-                    c.fill_ellipse(x + 2.0 + h / 2.0, y - 1.0, h / 2.0 + i as f32, 1.6 - i as f32 * 0.3, &self.solid(tone, 0.85)?);
+                    c.fill_ellipse(
+                        x + 2.0 + h / 2.0,
+                        y - 1.0,
+                        h / 2.0 + i as f32,
+                        1.6 - i as f32 * 0.3,
+                        &self.solid(tone, 0.85)?,
+                    );
                 }
             }
             Rod::Candy => {
                 let mut k = 0.0;
                 while k < 1.0 {
-                    c.line(at(k), at((k + 0.05).min(1.0)), &solid(0xf8f4f0)?, if k < 0.6 { 2.0 } else { 1.3 });
+                    c.line(
+                        at(k),
+                        at((k + 0.05).min(1.0)),
+                        &solid(0xf8f4f0)?,
+                        if k < 0.6 { 2.0 } else { 1.3 },
+                    );
                     k += 0.1;
                 }
                 // Đuôi cong như kẹo gậy.
@@ -1566,7 +2047,10 @@ impl Scene<'_> {
                 let back = ((base.0 - tip.0) / len, (base.1 - tip.1) / len);
                 let (x, y) = at(0.0);
                 for (i, spread) in [-3.0f32, -1.5, 0.0, 1.5, 3.0].into_iter().enumerate() {
-                    let end = (x + back.0 * 7.0 + normal.0 * spread, y + back.1 * 7.0 + normal.1 * spread);
+                    let end = (
+                        x + back.0 * 7.0 + normal.0 * spread,
+                        y + back.1 * 7.0 + normal.1 * spread,
+                    );
                     c.line((x, y), end, &solid(if i % 2 == 0 { 0xd8b050 } else { 0xb88a30 })?, 1.2);
                 }
                 let (x, y) = at(0.03);
@@ -1579,9 +2063,12 @@ impl Scene<'_> {
             }
             Rod::Xmas => {
                 // Dây đèn quấn thân, nhấp nháy lần lượt; nơ đỏ ở cán, chuông vàng ở ngọn.
-                for (i, k) in [0.22, 0.3, 0.38, 0.46, 0.54, 0.62, 0.7, 0.78, 0.86].into_iter().enumerate() {
+                for (i, k) in [0.22, 0.3, 0.38, 0.46, 0.54, 0.62, 0.7, 0.78, 0.86]
+                    .into_iter()
+                    .enumerate()
+                {
                     let (x, y) = side(k, if i % 2 == 0 { 1.4 } else { -1.4 });
-                    let on = ((t * 3.0) as usize + i) % 3 != 0;
+                    let on = !((t * 3.0) as usize + i).is_multiple_of(3);
                     let tone = [0xff4a4a, 0xffd040, 0x4ab0ff][i % 3];
                     if on {
                         c.fill_circle(x, y, 2.0, &self.solid(tone, 0.3)?);
@@ -1598,9 +2085,17 @@ impl Scene<'_> {
                 self.px(x + swing, y + 3.0, 0x8a6010)?;
             }
             Rod::Rainbow => {
-                for (i, tone) in [0xe04a4a, 0xf08a3a, 0xf0d040, 0x5ac05a, 0x4a9ae0, 0x6a5ad0, 0xb05ad0].into_iter().enumerate() {
+                for (i, tone) in [0xe04a4a, 0xf08a3a, 0xf0d040, 0x5ac05a, 0x4a9ae0, 0x6a5ad0, 0xb05ad0]
+                    .into_iter()
+                    .enumerate()
+                {
                     let a = 0.1 + i as f32 * 0.128;
-                    c.line(at(a), at((a + 0.128).min(1.0)), &solid(tone)?, if a < 0.6 { 2.0 } else { 1.3 });
+                    c.line(
+                        at(a),
+                        at((a + 0.128).min(1.0)),
+                        &solid(tone)?,
+                        if a < 0.6 { 2.0 } else { 1.3 },
+                    );
                 }
                 self.shine(&at, 0xffffff)?;
             }
@@ -1629,7 +2124,13 @@ impl Scene<'_> {
                 let (x, y) = at(1.0);
                 for a in 0..10 {
                     let ang = a as f32 * PI / 5.0 + t * 0.2;
-                    c.fill_ellipse(x + ang.cos() * 3.0, y + ang.sin() * 3.0, 1.4, 1.4, &solid(if a % 2 == 0 { 0xf8c820 } else { 0xf0a818 })?);
+                    c.fill_ellipse(
+                        x + ang.cos() * 3.0,
+                        y + ang.sin() * 3.0,
+                        1.4,
+                        1.4,
+                        &solid(if a % 2 == 0 { 0xf8c820 } else { 0xf0a818 })?,
+                    );
                 }
                 c.fill_circle(x, y, 2.2, &solid(0x5a3416)?);
                 c.fill_circle(x - 0.6, y - 0.6, 0.8, &solid(0x8a5a2a)?);
@@ -1706,8 +2207,11 @@ impl Scene<'_> {
         let pulse = |speed: f32, phase: f32| (t * speed + phase).sin() * 0.5 + 0.5;
         match self.rod {
             Rod::Xmas => {
-                for (i, k) in [0.22, 0.3, 0.38, 0.46, 0.54, 0.62, 0.7, 0.78, 0.86].into_iter().enumerate() {
-                    if ((t * 3.0) as usize + i) % 3 != 0 {
+                for (i, k) in [0.22, 0.3, 0.38, 0.46, 0.54, 0.62, 0.7, 0.78, 0.86]
+                    .into_iter()
+                    .enumerate()
+                {
+                    if !((t * 3.0) as usize + i).is_multiple_of(3) {
                         let (x, y) = side(k, if i % 2 == 0 { 1.4 } else { -1.4 });
                         self.halo(x, y, 4.0, [0xff4a4a, 0xffd040, 0x4ab0ff][i % 3], 0.35)?;
                     }
@@ -1721,7 +2225,10 @@ impl Scene<'_> {
             }
             Rod::Rainbow => {
                 // Thân cầu vồng toả quầng bảy màu, lung linh theo nhịp.
-                for (i, tone) in [0xe04a4a, 0xf08a3a, 0xf0d040, 0x5ac05a, 0x4a9ae0, 0x6a5ad0, 0xb05ad0].into_iter().enumerate() {
+                for (i, tone) in [0xe04a4a, 0xf08a3a, 0xf0d040, 0x5ac05a, 0x4a9ae0, 0x6a5ad0, 0xb05ad0]
+                    .into_iter()
+                    .enumerate()
+                {
                     let a = 0.1 + i as f32 * 0.128;
                     let glow = 0.2 + pulse(2.5, i as f32 * 0.8) * 0.18;
                     c.line(at(a), at((a + 0.128).min(1.0)), &self.solid(tone, glow)?, 6.0);
@@ -1744,7 +2251,14 @@ impl Scene<'_> {
                 for (i, k) in [0.25, 0.37, 0.5, 0.62, 0.75, 0.86].into_iter().enumerate() {
                     let (x, y) = side(k, -1.0);
                     let h = [3.0, 4.5, 2.5, 4.0, 3.0, 2.0][i];
-                    self.rect(x.round(), (y + h).round(), 1.0, 1.0, 0xffffff, pulse(2.0, i as f32 * 1.3))?;
+                    self.rect(
+                        x.round(),
+                        (y + h).round(),
+                        1.0,
+                        1.0,
+                        0xffffff,
+                        pulse(2.0, i as f32 * 1.3),
+                    )?;
                 }
             }
             Rod::Crystal => {
@@ -1802,7 +2316,8 @@ impl Scene<'_> {
     fn shine(&self, at: &impl Fn(f32) -> (f32, f32), tone: u32) -> Result<()> {
         let k = (self.now * 0.5) % 1.4;
         if k < 1.0 {
-            self.canvas.line(at((k - 0.06).max(0.0)), at(k), &self.solid(tone, 0.8)?, 1.4);
+            self.canvas
+                .line(at((k - 0.06).max(0.0)), at(k), &self.solid(tone, 0.8)?, 1.4);
         }
         Ok(())
     }
@@ -1810,7 +2325,12 @@ impl Scene<'_> {
     fn flower(&self, x: f32, y: f32, r: f32, tone: u32) -> Result<()> {
         for a in 0..5 {
             let ang = a as f32 * PI * 0.4 + self.now * 0.3;
-            self.canvas.fill_circle(x + ang.cos() * r * 1.3, y + ang.sin() * r * 1.3, r, &self.solid(tone, 1.0)?);
+            self.canvas.fill_circle(
+                x + ang.cos() * r * 1.3,
+                y + ang.sin() * r * 1.3,
+                r,
+                &self.solid(tone, 1.0)?,
+            );
         }
         self.canvas.fill_circle(x, y, r * 0.7, &self.solid(0xffe060, 1.0)?);
         Ok(())
@@ -1820,7 +2340,8 @@ impl Scene<'_> {
         let brush = self.solid(tone, 1.0)?;
         for a in 0..5 {
             let ang = -PI / 2.0 + a as f32 * PI * 0.4;
-            self.canvas.line((x, y), (x + ang.cos() * r, y + ang.sin() * r), &brush, 1.6);
+            self.canvas
+                .line((x, y), (x + ang.cos() * r, y + ang.sin() * r), &brush, 1.6);
         }
         self.canvas.fill_circle(x, y, r * 0.45, &brush);
         Ok(())
@@ -1835,7 +2356,10 @@ impl Scene<'_> {
         let t = self.now;
         let pulse = (t * 2.5).sin() * 0.5 + 0.5;
         match self.rod {
-            Rod::Lantern => self.canvas.fill_circle(x, cy - 2.0, 6.0, &self.solid(0xff9a40, 0.18 + (t * 3.0).sin() * 0.04)?),
+            Rod::Lantern => {
+                self.canvas
+                    .fill_circle(x, cy - 2.0, 6.0, &self.solid(0xff9a40, 0.18 + (t * 3.0).sin() * 0.04)?)
+            }
             Rod::Xmas => self.halo(x, cy - 2.0, 5.0, 0xff5a4a, 0.25 + pulse * 0.1)?,
             Rod::Pro => self.halo(x, cy - 6.0, 4.0, 0x7aff8a, 0.3 + pulse * 0.15)?,
             Rod::Rainbow => self.halo(x, cy - 3.0, 6.0, 0xffe8f8, 0.2 + pulse * 0.1)?,
@@ -1908,7 +2432,12 @@ impl Scene<'_> {
                 c.fill_circle(x, cy - 2.0, 2.6, &solid(0xf8f4f0)?);
                 for a in 0..3 {
                     let ang = t * 2.0 + a as f32 * PI * 2.0 / 3.0;
-                    c.line((x, cy - 2.0), (x + ang.cos() * 2.4, cy - 2.0 + ang.sin() * 2.4), &solid([0xe03a5a, 0x4ab0f0, 0xf0c040][a])?, 1.0);
+                    c.line(
+                        (x, cy - 2.0),
+                        (x + ang.cos() * 2.4, cy - 2.0 + ang.sin() * 2.4),
+                        &solid([0xe03a5a, 0x4ab0f0, 0xf0c040][a])?,
+                        1.0,
+                    );
                 }
             }
             Rod::Sakura => self.flower(x, cy - 1.5, 1.4, 0xf8b8d0)?,
@@ -1928,7 +2457,13 @@ impl Scene<'_> {
             Rod::Crystal => {
                 let glow = 0.3 + (t * 3.0).sin() * 0.1;
                 c.fill_circle(x, cy - 2.0, 5.0, &self.solid(0x9ae8ff, glow)?);
-                for (dy, w, tone) in [(-5.0, 1.0, 0xe8faff), (-4.0, 3.0, 0xa8e8ff), (-3.0, 5.0, 0x7ad0f8), (-2.0, 3.0, 0x4aa8e0), (-1.0, 1.0, 0x2a78c0)] {
+                for (dy, w, tone) in [
+                    (-5.0, 1.0, 0xe8faff),
+                    (-4.0, 3.0, 0xa8e8ff),
+                    (-3.0, 5.0, 0x7ad0f8),
+                    (-2.0, 3.0, 0x4aa8e0),
+                    (-1.0, 1.0, 0x2a78c0),
+                ] {
                     self.rect(x - w / 2.0, cy + dy, w, 1.0, tone, 1.0)?;
                 }
             }
@@ -1961,7 +2496,14 @@ impl Scene<'_> {
                 // Đám mây trắng, cầu vồng nhỏ vồng qua.
                 c.push_clip(x - 6.0, cy - 8.0, 12.0, 6.0);
                 for (i, tone) in [0xe04a4a, 0xf0d040, 0x4a9ae0].into_iter().enumerate() {
-                    c.stroke_ellipse(x, cy - 2.0, 4.6 - i as f32, 4.6 - i as f32, &self.solid(tone, 0.95)?, 0.9);
+                    c.stroke_ellipse(
+                        x,
+                        cy - 2.0,
+                        4.6 - i as f32,
+                        4.6 - i as f32,
+                        &self.solid(tone, 0.95)?,
+                        0.9,
+                    );
                 }
                 c.pop_clip();
                 let puffs = [(-2.4, -1.0, 2.0), (0.0, -2.0, 2.4), (2.4, -1.0, 2.0)];
@@ -1999,7 +2541,12 @@ impl Scene<'_> {
             }
             Rod::Thunder => {
                 // Quả cầu điện, tia lửa loé ra.
-                c.fill_circle(x, cy - 2.0, 5.0, &self.solid(0x9a8aff, 0.25 + (t * 8.0).sin().abs() * 0.15)?);
+                c.fill_circle(
+                    x,
+                    cy - 2.0,
+                    5.0,
+                    &self.solid(0x9a8aff, 0.25 + (t * 8.0).sin().abs() * 0.15)?,
+                );
                 c.fill_circle(x, cy - 2.0, 2.8, &edge);
                 c.fill_circle(x, cy - 2.0, 2.2, &solid(0x6a5ae0)?);
                 c.fill_circle(x - 0.6, cy - 2.6, 0.9, &solid(0xe0e8ff)?);
@@ -2007,7 +2554,12 @@ impl Scene<'_> {
                     for a in 0..3 {
                         let ang = a as f32 * 2.1 + t;
                         let spark = solid(0xfff07a)?;
-                        c.line((x + ang.cos() * 2.6, cy - 2.0 + ang.sin() * 2.6), (x + ang.cos() * 5.0, cy - 2.0 + ang.sin() * 5.0), &spark, 0.7);
+                        c.line(
+                            (x + ang.cos() * 2.6, cy - 2.0 + ang.sin() * 2.6),
+                            (x + ang.cos() * 5.0, cy - 2.0 + ang.sin() * 5.0),
+                            &spark,
+                            0.7,
+                        );
                     }
                 }
             }

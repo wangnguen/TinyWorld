@@ -8,8 +8,7 @@ use anyhow::Result;
 use windows::core::{w, HSTRING};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    CreateFontW, DeleteObject, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, HFONT,
-    OUT_DEFAULT_PRECIS,
+    CreateFontW, DeleteObject, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, HFONT, OUT_DEFAULT_PRECIS,
 };
 use windows::Win32::UI::{
     Controls::{EM_SETCUEBANNER, EM_SETSEL},
@@ -81,12 +80,7 @@ impl LinkInput {
                         w!("Segoe UI"),
                     );
                     if !font.is_invalid() {
-                        SendMessageW(
-                            hwnd,
-                            WM_SETFONT,
-                            Some(WPARAM(font.0 as usize)),
-                            Some(LPARAM(1)),
-                        );
+                        SendMessageW(hwnd, WM_SETFONT, Some(WPARAM(font.0 as usize)), Some(LPARAM(1)));
                         if let Some((old, _)) = self.font.replace((font, size)) {
                             let _ = DeleteObject(old.into());
                         }
@@ -161,14 +155,7 @@ mod tests {
     #[ignore = "Cần desktop Windows, ô nhập nhận focus"]
     fn enter_reads_link_escape_closes_edit() -> Result<()> {
         let mut input = LinkInput::default();
-        input.show(
-            HWND::default(),
-            Point {
-                x: -5000.0,
-                y: -5000.0,
-            },
-            1.0,
-        )?;
+        input.show(HWND::default(), Point { x: -5000.0, y: -5000.0 }, 1.0)?;
         assert!(input.focused());
         let hwnd = input.hwnd.unwrap();
         let url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL0123456789abcdefghijklmnopqrstuvwxyz&index=15";

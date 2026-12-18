@@ -36,13 +36,23 @@ pub struct Bubble {
 
 /// Như `offsetWidth/offsetHeight` của trình duyệt: cỡ khung làm tròn tới pixel.
 fn outer(width: f32, height: f32) -> (f64, f64) {
-    (f64::from(width.ceil() + 2.0 * (PAD_X + BORDER)), f64::from((height + 2.0 * (PAD_Y + BORDER)).round()))
+    (
+        f64::from(width.ceil() + 2.0 * (PAD_X + BORDER)),
+        f64::from((height + 2.0 * (PAD_Y + BORDER)).round()),
+    )
 }
 
 impl Bubble {
     pub fn new(mut layer: Layer) -> Result<Self> {
         layer.set_visible(false)?;
-        Ok(Self { layer, text: String::new(), layout: None, width: 0.0, height: 0.0, drawn: None })
+        Ok(Self {
+            layer,
+            text: String::new(),
+            layout: None,
+            width: 0.0,
+            height: 0.0,
+            drawn: None,
+        })
     }
 
     /// Đổi câu; rỗng là cất bubble. Câu mới thì đo lại cỡ và hiện dần lên.
@@ -95,7 +105,9 @@ impl Bubble {
                     radiusY: r,
                 };
                 unsafe {
-                    canvas.dc.FillRoundedRectangle(&rounded(0.0, SHADOW, w, h, RADIUS), &shadow);
+                    canvas
+                        .dc
+                        .FillRoundedRectangle(&rounded(0.0, SHADOW, w, h, RADIUS), &shadow);
                     canvas.dc.FillRoundedRectangle(&rounded(0.0, 0.0, w, h, RADIUS), &ink);
                     let inner = RADIUS - BORDER;
                     canvas.dc.FillRoundedRectangle(
@@ -122,7 +134,10 @@ impl Bubble {
 
 /// Như `white-space: pre-line`: giữ xuống dòng, gộp khoảng trắng liền nhau, bỏ khoảng trắng đầu và cuối dòng.
 fn pre_line(text: &str) -> String {
-    text.lines().map(|line| line.split_whitespace().collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join("\n")
+    text.lines()
+        .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 #[cfg(test)]
@@ -131,7 +146,10 @@ mod tests {
 
     #[test]
     fn giu_xuong_dong_gop_khoang_trang() {
-        assert_eq!(pre_line("  15:04 ·  Thứ Năm\nÂm lịch 21/8 "), "15:04 · Thứ Năm\nÂm lịch 21/8");
+        assert_eq!(
+            pre_line("  15:04 ·  Thứ Năm\nÂm lịch 21/8 "),
+            "15:04 · Thứ Năm\nÂm lịch 21/8"
+        );
     }
 
     #[test]
