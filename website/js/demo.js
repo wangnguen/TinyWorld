@@ -1,5 +1,5 @@
 // Demo thời tiết: một con đứng giữa cảnh nhỏ, bấm nút là đổi thời tiết, nóng lạnh. Hiệu ứng là đúng code của
-// app (gen/weather.js từ apps/desktop/src/overlay/weather.ts), câu pet nói cũng của app (gen/lines.js).
+// app (gen/weather.js từ website/src/weather.ts), câu pet nói cũng của app (gen/lines.js).
 import { skyLine, warmthLine } from './gen/lines.js';
 import { skyIconSvg } from './gen/skyIcons.js';
 import { WeatherEffect } from './gen/weather.js';

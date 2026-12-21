@@ -53,3 +53,7 @@ Wait for CI to pass. A maintainer will merge the PR.
 We use Semantic Versioning. During the 0.x series, features increment the minor version and fixes increment the patch.
 
 Contributions are licensed under the [Apache License 2.0](LICENSE). No separate contributor agreement is required.
+
+## Desktop imports
+
+Use `@/` across directories and relative imports inside a feature. Import features through `@/features/<name>` in windows. Compose multiple features in a window and keep shared components independent of features.

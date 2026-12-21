@@ -550,7 +550,7 @@ fn decode_image(file: &str, bytes: &[u8]) -> Result<image::RgbaImage, String> {
 }
 
 /// Nhân vật mặc định khi chưa chọn gì hoặc pack đã chọn không còn. Giữ giống `DEFAULT_PACK` ở
-/// `apps/desktop/src/sprites/sprites.ts` (`scripts/prepare-sprites.mjs --check` so cả hai).
+/// `apps/desktop/src/shared/sprites/sprites.ts` (`scripts/prepare-sprites.mjs --check` so cả hai).
 pub const DEFAULT_PACK: &str = "c-boggo";
 
 /// Pack sẽ được dùng cho `id`: đúng pack đó nếu còn, không thì `DEFAULT_PACK`, thiếu cả nó thì pack đầu tiên;

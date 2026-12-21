@@ -1,0 +1,1285 @@
+/* Cửa sổ Ghi chú: cùng nền xanh đêm của Cài đặt và Nhập pet; thẻ ghi chú có viền màu theo nhóm. */
+/* Emoji dùng font của Windows (Segoe UI Emoji) như tờ dán trên màn hình; bộ chọn emoji chỉ đưa emoji font đó vẽ được. */
+:root {
+  --bg: var(--color-bg);
+  --panel: var(--color-panel-alt);
+  --card: #15223f;
+  --line: var(--color-line);
+  --line-strong: var(--color-line-strong);
+  --text: var(--color-text);
+  --text-2: var(--color-text-2);
+  --muted: var(--color-muted);
+  --accent: var(--color-accent);
+  --gold: var(--color-gold);
+  --ok: var(--color-ok);
+  --danger: var(--color-danger);
+  color-scheme: dark;
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', 'Segoe UI Emoji', system-ui, sans-serif;
+  font-size: var(--font-size-14);
+  color: var(--text);
+  background: var(--bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  user-select: none;
+  background:
+    radial-gradient(80% 50% at 85% 0%, var(--color-navy-675) 0%, transparent 70%),
+    linear-gradient(180deg, var(--color-navy-875) 0%, var(--color-navy-950) 100%);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding: var(--space-16) var(--space-18) 0;
+  gap: var(--space-12);
+}
+
+/* --- Đầu cửa sổ ---------------------------------------------------------------------------------- */
+
+.notes__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+}
+
+.notes__head h1 {
+  margin: 0 var(--space-6) 0 0;
+  font-size: var(--font-size-20);
+  font-weight: 650;
+}
+
+.notes__search {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-9);
+  background: var(--color-navy-925);
+  user-select: text;
+}
+
+.notes__search::placeholder,
+.note__title-input::placeholder,
+.group__input::placeholder {
+  color: var(--color-slate-450);
+}
+
+.notes__search:focus,
+.group__input:focus {
+  outline: none;
+  border-color: var(--line-strong);
+}
+
+.notes__export,
+.notes__add {
+  height: 34px;
+  padding: 0 var(--space-14);
+  border-radius: var(--radius-9);
+  white-space: nowrap;
+}
+
+.notes__export {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-2);
+}
+
+.notes__export:hover {
+  border-color: var(--line-strong);
+}
+
+.notes__add {
+  border: none;
+  background: var(--accent);
+  color: var(--color-white);
+  font-weight: 600;
+}
+
+.notes__add:hover {
+  filter: brightness(1.1);
+}
+
+.notes__add:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: none;
+}
+
+.notes__error,
+.notes__notice {
+  margin: 0;
+  font-size: var(--font-size-13);
+  cursor: default;
+}
+
+.notes__error {
+  color: var(--danger);
+}
+
+.notes__notice {
+  color: var(--ok);
+  word-break: break-all;
+}
+
+/* --- Nhóm ---------------------------------------------------------------------------------------- */
+
+/* Một dòng; nhiều nhóm thì cuộn ngang, mép còn nhóm khuất thì mờ dần (`--fade-l`, `--fade-r`). */
+.groups {
+  --fade-l: 0px;
+  --fade-r: 0px;
+  flex: none;
+  display: flex;
+  gap: var(--space-6);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-padding-inline: 36px;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    var(--color-black) var(--fade-l),
+    var(--color-black) calc(100% - var(--fade-r)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    var(--color-black) var(--fade-l),
+    var(--color-black) calc(100% - var(--fade-r)),
+    transparent 100%
+  );
+}
+
+.groups::-webkit-scrollbar {
+  display: none;
+}
+
+.groups--fade-left {
+  --fade-l: 32px;
+}
+
+.groups--fade-right {
+  --fade-r: 32px;
+}
+
+.group {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  height: 30px;
+  padding: 0 var(--space-10);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-999);
+  background: var(--panel);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+span.group--active {
+  padding-right: var(--space-5);
+}
+
+.group__label {
+  display: inline-block;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+.group small {
+  color: var(--muted);
+  font-size: var(--font-size-12);
+}
+
+.group--active {
+  border-color: var(--line-strong);
+  background: #1d3564;
+  color: var(--text);
+}
+
+.group--add {
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+}
+
+.group__dot {
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+}
+
+.group__name {
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+/* Nút xoá nhóm: vòng tròn nhỏ, rê vào thì ửng đỏ; bấm lần đầu giãn thành viên đỏ "Xoá?" chờ bấm lần nữa. */
+.group__x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  min-width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-999);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--muted);
+  font-size: var(--font-size-12);
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.group__x svg {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.group__x:hover,
+.group__x:focus-visible {
+  background: color-mix(in srgb, var(--danger) 22%, transparent);
+  color: var(--danger);
+  outline: none;
+}
+
+.group__x--confirm,
+.group__x--confirm:hover {
+  padding: 0 var(--space-8) 0 var(--space-7);
+  background: var(--danger);
+  color: var(--color-white);
+}
+
+.group__input {
+  width: 120px;
+  height: 24px;
+  padding: 0 var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-6);
+  background: var(--color-navy-925);
+  user-select: text;
+}
+
+.group__input--new {
+  height: 30px;
+  border-radius: var(--radius-999);
+  padding: 0 var(--space-12);
+}
+
+/* --- Thẻ ghi chú --------------------------------------------------------------------------------- */
+
+/* Khung cuộn tách khỏi lưới: lưới cao theo thẻ, không bị ép (ép thì thẻ đè lên nhau). */
+.notes__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-6) var(--space-18) 0;
+}
+
+.notes__section + .notes__section {
+  margin-top: var(--space-18);
+}
+
+.notes__section-title {
+  margin: 0 0 var(--space-8) var(--space-2);
+  color: var(--muted);
+  font-size: var(--font-size-12);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.notes__section-title small {
+  margin-left: var(--space-4);
+  font-size: var(--font-size-11-5);
+  font-weight: 400;
+}
+
+/* Số cột do NotesApp tính (CARD_MIN, GAP, SCROLL_PAD); mỗi cột xếp thẻ sát nhau. */
+.notes__grid {
+  display: grid;
+  align-items: start;
+  gap: var(--space-12);
+}
+
+.notes__column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  min-width: 0;
+}
+
+.notes__empty {
+  margin: 40px 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+.note {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 90px;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--group);
+  border-radius: var(--radius-10);
+  background: var(--card);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+}
+
+.note:hover {
+  border-color: var(--line-strong);
+  border-top-color: var(--group);
+}
+
+.note--active {
+  border-color: var(--line-strong);
+  border-top-color: var(--group);
+}
+
+.note__body {
+  flex: 1;
+  padding: var(--space-10) 30px var(--space-6) var(--space-12);
+  max-height: 240px;
+  overflow: hidden;
+  cursor: text;
+  outline: none;
+}
+
+/* Chữ dài quá thẻ: mờ dần ở cuối, bấm vào để xem hết. */
+.note__body--clipped {
+  -webkit-mask-image: linear-gradient(to bottom, var(--color-black) calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to bottom, var(--color-black) calc(100% - 40px), transparent);
+}
+
+.note__body:focus-visible {
+  border-radius: var(--radius-8);
+  box-shadow: inset 0 0 0 2px var(--color-accent-a45);
+}
+
+.note__title {
+  margin: 0 0 var(--space-6);
+  font-size: var(--font-size-15);
+  font-weight: 650;
+  word-break: break-word;
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-7);
+  line-height: 1.45;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.check input {
+  margin: var(--space-3) 0 0;
+  accent-color: var(--ok);
+  cursor: pointer;
+}
+
+.check--done span {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+/* `z-index`: chữ dài bị làm mờ cuối (`mask-image`) thành một lớp riêng vẽ đè lên nút, chuột bấm trúng chữ thay vì nút. */
+.note__pin {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  padding: var(--space-3);
+  border: none;
+  border-radius: var(--radius-6);
+  background: none;
+  opacity: 0;
+}
+
+.note:hover .note__pin,
+.note__pin--on {
+  opacity: 1;
+}
+
+.note__pin:hover {
+  background: var(--color-white-a08);
+}
+
+.note__pin svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.note__pin--on svg {
+  fill: var(--gold);
+  stroke: var(--gold);
+}
+
+/* Nút "Dán lên màn hình": ngay dưới nút ghim; đang dán thì tờ giấy xanh. */
+.note__pin--stick {
+  top: 30px;
+}
+
+.note__pin--stick.note__pin--on svg {
+  fill: rgba(127, 214, 164, 0.3);
+  stroke: var(--ok);
+}
+
+.note__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-4) var(--space-12) var(--space-8);
+  color: var(--muted);
+  font-size: var(--font-size-11-5);
+}
+
+.note__tag {
+  min-width: 0;
+  max-width: 60%;
+  padding: var(--space-1) var(--space-7);
+  border-radius: var(--radius-999);
+  background: color-mix(in srgb, var(--group) 25%, transparent);
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note__meta time {
+  flex: none;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* --- Khung sửa ----------------------------------------------------------------------------------- */
+
+.editor-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-28) 24px;
+  background: rgba(5, 10, 22, 0.6);
+  animation: fade-in 0.12s ease-out;
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, 100%);
+  max-height: 100%;
+  border: 1px solid var(--line-strong);
+  border-top: 4px solid var(--group);
+  border-radius: var(--radius-12);
+  background: var(--card);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+  animation: pop-in 0.14s ease-out;
+}
+
+.editor__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.editor__scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.editor__scroll::-webkit-scrollbar-thumb {
+  border-radius: var(--radius-4);
+  background: var(--color-slate-725);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-backdrop,
+  .editor {
+    animation: none;
+  }
+}
+
+.note__title-input {
+  width: 100%;
+  border: none;
+  background: none;
+  outline: none;
+  user-select: text;
+}
+
+.note__title-input {
+  flex-shrink: 0;
+  padding: var(--space-14) var(--space-16) var(--space-4);
+  font-size: var(--font-size-17);
+  font-weight: 650;
+}
+
+/* --- Ô sửa kiểu Word (RichEditor.tsx): thanh công cụ dính trên cùng khi cuộn ------------------------ */
+
+.rich {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.rich__tools {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) var(--space-12) 0;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: rgba(13, 22, 40, 0.92);
+  box-shadow: 0 6px 16px var(--color-black-a25);
+  backdrop-filter: blur(6px);
+}
+
+.rich__tool {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-7);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    color 0.12s;
+}
+
+.rich__tool svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.rich__tool svg .fill {
+  fill: currentColor;
+  stroke: none;
+}
+
+.rich__tool:hover:not(:disabled) {
+  background: var(--color-white-a08);
+  color: var(--text);
+}
+
+.rich__tool:focus-visible {
+  outline: 2px solid rgba(79, 134, 255, 0.6);
+  outline-offset: -2px;
+}
+
+.rich__tool--on,
+.rich__tool--on:hover:not(:disabled) {
+  background: rgba(79, 134, 255, 0.22);
+  color: #cfe0ff;
+  box-shadow: inset 0 0 0 1px var(--color-accent-a45);
+}
+
+.rich__tool:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.rich__sep {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 var(--space-4);
+  background: var(--line);
+}
+
+.rich__spacer {
+  flex: 1;
+}
+
+/* Menu của nút bảng (con trỏ trong bảng): thêm, xoá hàng, cột, bảng. */
+.rich__menu-anchor {
+  position: relative;
+}
+
+.rich__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 2;
+  display: grid;
+  min-width: 150px;
+  padding: var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-10);
+  background: var(--card);
+  box-shadow: 0 8px 20px var(--color-black-a45);
+}
+
+.rich__menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-6) var(--space-10) var(--space-6) var(--space-8);
+  border: none;
+  border-radius: var(--radius-7);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--font-size-13);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rich__menu-item:hover,
+.rich__menu-item:focus-visible {
+  background: rgba(138, 180, 255, 0.14);
+  color: var(--text);
+  outline: none;
+}
+
+.rich__menu-item svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Ô nhập link (nút link, Ctrl+K): địa chỉ, chữ hiện khi chèn link mới, nút gắn và bỏ link. */
+.rich__link {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 2;
+  display: grid;
+  gap: var(--space-8);
+  width: 300px;
+  padding: var(--space-10);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-10);
+  background: var(--card);
+  box-shadow: 0 8px 20px var(--color-black-a45);
+}
+
+.rich__link-field {
+  display: grid;
+  gap: var(--space-4);
+  color: var(--muted);
+  font-size: var(--font-size-12);
+}
+
+.rich__link-field input {
+  min-width: 0;
+  height: 30px;
+  padding: 0 var(--space-8);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-6);
+  background: var(--color-navy-925);
+  color: var(--text);
+  font-size: var(--font-size-13);
+  user-select: text;
+}
+
+.rich__link-field input:focus {
+  border-color: var(--line-strong);
+  outline: none;
+}
+
+.rich__link-field input[aria-invalid] {
+  border-color: var(--danger);
+}
+
+.rich__link-error {
+  margin: 0;
+  color: var(--color-red-300);
+  font-size: var(--font-size-12);
+}
+
+.rich__link-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-6);
+}
+
+.rich__link-actions button {
+  height: 28px;
+  padding: 0 var(--space-12);
+  border-radius: var(--radius-7);
+  font-size: var(--font-size-13);
+}
+
+.rich__link-apply {
+  border: none;
+  background: var(--accent);
+  color: var(--color-white);
+  font-weight: 600;
+}
+
+.rich__link-apply:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.rich__link-apply:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.rich__link-remove {
+  margin-right: auto;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-2);
+}
+
+.rich__link-remove:hover {
+  border-color: var(--danger);
+  color: var(--color-red-300);
+}
+
+.rich__emoji-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: min(352px, 100%);
+  padding: var(--space-8);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-10);
+  background: var(--card);
+  box-shadow: 0 8px 20px var(--color-black-a45);
+}
+
+.rich__emoji-filters {
+  display: flex;
+  gap: var(--space-6);
+  margin-bottom: var(--space-8);
+}
+
+.rich__emoji-filters :is(input, select),
+.rich__emoji-back {
+  min-width: 0;
+  height: 30px;
+  padding: 0 var(--space-8);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-6);
+  background: var(--color-navy-925);
+}
+
+.rich__emoji-filters input {
+  flex: 1;
+  user-select: text;
+}
+
+.rich__emoji-filters select {
+  max-width: 48%;
+}
+
+.rich__emoji-back {
+  margin-bottom: var(--space-8);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rich__emoji-results {
+  max-height: min(214px, calc(100vh - 160px));
+  overflow-y: auto;
+}
+
+.rich__emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(35px, 1fr));
+  gap: var(--space-3);
+  padding: var(--space-2);
+}
+
+.rich__emoji-cell {
+  position: relative;
+}
+
+.rich__emoji-choice {
+  width: 100%;
+  height: 35px;
+  font:
+    20px 'Segoe UI Emoji',
+    sans-serif;
+}
+
+.rich__emoji-variants {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 13px;
+  height: 13px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-3);
+  background: none;
+  color: var(--muted);
+}
+
+.rich__emoji-variants:hover,
+.rich__emoji-variants:focus-visible {
+  color: var(--text);
+}
+
+.rich__emoji-variants::after {
+  content: '';
+  display: block;
+  margin: auto;
+  border-right: 5px solid currentColor;
+  border-top: 5px solid transparent;
+  width: 0;
+  height: 0;
+}
+
+.rich__emoji-status {
+  margin: var(--space-8) 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+.rich__error {
+  margin: var(--space-8) var(--space-16);
+  color: var(--color-red-300);
+}
+
+.note-image,
+.note-image-node {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.note-image img {
+  display: block;
+  max-width: 100%;
+  max-height: 360px;
+  border-radius: var(--radius-6);
+}
+
+.rich__content .tiptap {
+  min-height: 160px;
+  padding: var(--space-8) var(--space-16) var(--space-14);
+  outline: none;
+  user-select: text;
+}
+
+.rich__content .tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--color-slate-450);
+  pointer-events: none;
+}
+
+/* --- Chữ Markdown: chung cho thẻ (NoteMarkdown.tsx) và ô sửa ------------------------------------- */
+
+.md,
+.rich__content .tiptap {
+  color: var(--text-2);
+  line-height: 1.5;
+  /* Từ dài, link dài, code dài không dấu cách: xuống dòng trong thẻ (khối code thì cuộn ngang, xem `pre`). */
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.md > :first-child,
+.rich__content .tiptap > :first-child {
+  margin-top: 0;
+}
+
+.md > :last-child,
+.rich__content .tiptap > :last-child {
+  margin-bottom: 0;
+}
+
+.md p,
+.rich__content p {
+  margin: 0 0 var(--space-6);
+}
+
+.md :is(h1, h2, h3, h4, h5, h6),
+.rich__content :is(h1, h2, h3, h4, h5, h6) {
+  margin: var(--space-10) 0 var(--space-4);
+  color: var(--text);
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.md h1,
+.rich__content h1 {
+  font-size: 18px;
+}
+
+.md h2,
+.rich__content h2 {
+  font-size: var(--font-size-16);
+}
+
+.md :is(h3, h4, h5, h6),
+.rich__content :is(h3, h4, h5, h6) {
+  font-size: var(--font-size-14);
+}
+
+.md :is(ul, ol),
+.rich__content :is(ul, ol) {
+  margin: 0 0 var(--space-6);
+  padding-left: var(--space-20);
+}
+
+.md li > p,
+.rich__content li > p {
+  margin: 0;
+}
+
+.md strong,
+.rich__content strong {
+  color: var(--text);
+}
+
+.md a,
+.rich__content a {
+  color: #8ab4ff;
+}
+
+:is(.md, .rich__content) a:is([href^='https://'], [href^='http://']) {
+  cursor: pointer;
+}
+
+:is(.md, .rich__content) a:is([href^='https://'], [href^='http://']):hover {
+  color: #b6d1ff;
+}
+
+:is(.md, .rich__content) a:is([href^='https://'], [href^='http://']):active {
+  color: #dceaff;
+}
+
+.md code,
+.rich__content code {
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--radius-4);
+  background: var(--color-white-a08);
+  font-family: 'Cascadia Mono', Consolas, monospace;
+  font-size: var(--font-size-12-5);
+}
+
+.md pre,
+.rich__content pre {
+  margin: 0 0 var(--space-6);
+  padding: var(--space-8) var(--space-10);
+  border-radius: var(--radius-8);
+  background: var(--color-navy-925);
+  overflow-x: auto;
+}
+
+.md pre code,
+.rich__content pre code {
+  padding: 0;
+  background: none;
+}
+
+.md blockquote,
+.rich__content blockquote {
+  margin: 0 0 var(--space-6);
+  padding: var(--space-2) 0 var(--space-2) var(--space-10);
+  border-left: 3px solid var(--line-strong);
+  color: var(--muted);
+}
+
+.md hr,
+.rich__content hr {
+  margin: var(--space-10) 0;
+  border: none;
+  border-top: 1px solid var(--line);
+}
+
+/* Bảng ngắn (tối đa NOTE_LIMITS); thẻ hẹp thì bảng cuộn ngang bên trong, không đẩy thẻ rộng ra. */
+.md table {
+  display: block;
+  max-width: 100%;
+  margin: 0 0 var(--space-6);
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: var(--font-size-13);
+}
+
+.rich__content .tableWrapper {
+  max-width: 100%;
+  margin: 0 0 var(--space-6);
+  overflow-x: auto;
+}
+
+.rich__content table {
+  border-collapse: collapse;
+  font-size: var(--font-size-13);
+}
+
+.md :is(th, td),
+.rich__content :is(th, td) {
+  min-width: 48px;
+  padding: var(--space-3) var(--space-8);
+  border: 1px solid var(--line-strong);
+  text-align: left;
+  vertical-align: top;
+}
+
+.md th,
+.rich__content th {
+  color: var(--text);
+  font-weight: 650;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.rich__content :is(th, td) > p {
+  margin: 0;
+}
+
+.rich__content .selectedCell {
+  background: rgba(138, 180, 255, 0.18);
+}
+
+/* Ô tích: thẻ vẽ `li.check` (NoteMarkdown.tsx), ô sửa dùng `ul[data-type="taskList"]` của Tiptap. */
+.rich__content ul[data-type='taskList'] {
+  padding-left: 0;
+  list-style: none;
+}
+
+/* Mục có ô tích bỏ dấu chấm, lùi ra lề trái; mục thường cùng danh sách vẫn giữ dấu chấm. */
+.md li.check {
+  margin: var(--space-1) 0 var(--space-1) -20px;
+  list-style: none;
+}
+
+.md li.check--done :is(strong, a) {
+  color: inherit;
+}
+
+.rich__content ul[data-type='taskList'] li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-7);
+}
+
+.rich__content ul[data-type='taskList'] li > label {
+  flex: none;
+  user-select: none;
+}
+
+.rich__content ul[data-type='taskList'] li > label input {
+  margin: var(--space-4) 0 0;
+  accent-color: var(--ok);
+  cursor: pointer;
+}
+
+.rich__content ul[data-type='taskList'] li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.rich__content ul[data-type='taskList'] li[data-checked='true'] > div {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.note__tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-8) var(--space-10) var(--space-10);
+  border-top: 1px solid var(--line);
+}
+
+.note__pin--tool {
+  position: static;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-7);
+  opacity: 1;
+}
+
+.note__edited {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-size-11-5);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note__group {
+  flex: 0 1 180px;
+  min-width: 0;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-7);
+  background: var(--color-navy-925);
+  cursor: pointer;
+}
+
+.note__group-form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-8) var(--space-10);
+  border-top: 1px solid var(--line);
+}
+
+.note__group-form .group__input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+}
+
+.note__cancel-group {
+  height: 28px;
+  padding: 0 var(--space-10);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-7);
+  background: none;
+}
+
+.note__group-form button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.note__delete,
+.note__done {
+  height: 28px;
+  padding: 0 var(--space-10);
+  border-radius: var(--radius-7);
+  white-space: nowrap;
+}
+
+.note__delete {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--muted);
+}
+
+.note__delete svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.4;
+}
+
+.note__delete--card {
+  width: 22px;
+  height: 22px;
+  padding: var(--space-2);
+  border-color: transparent;
+}
+
+.note__delete:hover {
+  color: var(--danger);
+}
+
+.note__delete--confirm,
+.note__delete--confirm:hover {
+  width: auto;
+  padding: 0 var(--space-7);
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--color-white);
+}
+
+.note__done {
+  border: none;
+  background: var(--accent);
+  color: var(--color-white);
+}
+
+.notes__scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.notes__scroll::-webkit-scrollbar-thumb {
+  border-radius: var(--radius-4);
+  background: var(--color-slate-725);
+}

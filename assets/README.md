@@ -17,7 +17,7 @@ Each directory in `sprites/` contains a `pet.json` manifest. Choose a pet from t
 **Settings… → Pets**. The app stores the directory name in `settings.json`.
 
 If no pack is selected or the selection is missing, the app looks for **Boggo** (`c-boggo`).
-Both `crates/overlay/src/sprites.rs` and `apps/desktop/src/sprites/sprites.ts` define `DEFAULT_PACK`.
+Both `crates/overlay/src/sprites.rs` and `apps/desktop/src/shared/sprites/sprites.ts` define `DEFAULT_PACK`.
 If Boggo is missing, the app picks the first available pack in directory name order.
 Invalid manifests stay out of the list. If no pack is available or loading fails, the app draws
 a temporary 16 × 16 blob and logs the reason to the console. In development, choose **Open DevTools** from the tray.

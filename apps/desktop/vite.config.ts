@@ -9,6 +9,7 @@ export default defineConfig({
   plugins: [react()],
   clearScreen: false,
   resolve: {
+    alias: { '@': page('./src') },
     dedupe: ['react', 'react-dom'],
   },
   server: {
@@ -22,7 +23,7 @@ export default defineConfig({
   build: {
     target: 'chrome105',
     outDir: 'dist',
-    // Bốn trang: cửa sổ cài đặt, cửa sổ chat, cửa sổ Nhập pet và cửa sổ Ghi chú (React). Pet vẽ bằng overlay native (crates/overlay/).
+    // The four React windows share a build. The native overlay renders pets separately.
     rollupOptions: {
       input: {
         settings: page('settings.html'),
@@ -33,7 +34,7 @@ export default defineConfig({
     },
   },
   worker: {
-    // Cửa sổ Nhập pet dựng pack trong Web Worker (src/importer/worker.ts).
+    // The importer builds packs in features/pet-import/worker.ts.
     format: 'es',
   },
 });
