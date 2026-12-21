@@ -9,10 +9,7 @@ images outside `assets/sprites/` prevents Vite from bundling them with the app.
 | Cụt       | Midnight-purple penguin with a cream face, pink cheeks and a teal hoodie                                   | `../sprites/c-cut/`             |
 | Rơm       | White creature in an orange shirt and blue overalls, with a gray mouse on a straw hat tied with a blue bow | `../sprites/c-rom/`             |
 
-Boggo was created with the built-in imagegen tool on 2026-09-28 and redrawn in the four-sheet
-layout on 2026-11-11. On 2026-12-02, [Petdex imports](../pet-imports/README.md) replaced 31 earlier
-characters. Cụt and Rơm were drawn from references with Codex on 2026-12-10.
-See [Create a TinyWorld pet](../../CREATE_PET.md) for the original workflow.
+See the [sprite guide](../../docs/sprites.md) for artwork and review requirements.
 
 Boggo is the default when no pack is selected or the selected pack is unavailable. The `--check`
 command verifies `DEFAULT_PACK` in both `crates/overlay/src/sprites.rs` and `apps/desktop/src/shared/sprites/sprites.ts`.
