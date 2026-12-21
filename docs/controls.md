@@ -1,0 +1,100 @@
+# Living with your pets
+
+The app has no window on the taskbar. The first time, the pet appears in the bottom-right corner, standing
+on the edge of the taskbar; after that it comes back exactly where it was when the app closed (still
+asleep if it was sleeping). Control it with the **TinyWorld** icon in the system tray:
+
+| Item                 | What it does                                                                                                                                                                                                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Pause**            | Pets stand still and the mouse passes through them; click again to bring them back to life                                                                                                                                                                                            |
+| **Quiet**            | For 30 minutes, 1 hour or until you turn it off: pets say nothing (chit-chat and reminders are skipped, weather, event and update notices wait until Quiet ends) and walk around much less. Click the ticked choice again to turn it off; it also ends on its own when the time is up |
+| **Show / hide pets** | Hides the pets completely (the app stops its loop and uses no CPU)                                                                                                                                                                                                                    |
+| **Settings**         | Change pets, world effects, health options and fishing. Changes apply immediately.                                                                                                                                                                                                    |
+| **Quit**             | Saves the pets' state, then quits                                                                                                                                                                                                                                                     |
+
+## Settings
+
+- **Pets** lets you select one to three characters, import artwork, change pet size (50–200%), walking speed, motion smoothness, language and startup behavior.
+- **World** sets the city, weather, temperature label, pet dialogue, events and ghost. Preview a weather effect, temperature or ghost here. Click an active preview again to stop it.
+- **Health** shows screen time and controls reminders.
+- **Fish book** includes the catch collection, basket and shop. Pond weather follows its own schedule, independent of your city.
+
+The running version appears under the Settings title. **Open log folder** opens the directory containing `tinyworld.log`.
+
+## Chat and tasks
+
+Right-click a pet. **Tasks** is enabled by default. Type `/` to browse commands, use `/note` to add a note or choose a shortcut for an app, website, reminder or music control.
+
+**Chat** starts disabled. Enable **Settings > Pets > Chat with pets** to ask a question online. The two tabs can be enabled independently. When both are available, select the one you want at the top of the window.
+
+The pet waits while the window is open. Chat sends your question with recent conversation context to Google. You can copy an answer, follow a link or open the source of an image. Suggested questions change daily. Wait at least three seconds between messages. If a request is limited, the window tells you when to retry. Closing the window ends the conversation.
+
+## Gestures and windows
+
+Interacting with the pets:
+
+| Action                                                 | Pet                                                                                                                                                                                                                                                                                           |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Leave it alone                                         | Stands, walks and runs on its own; turns around at the screen edge. With a single pet, an edge that borders another screen sometimes leads it over there; with 2 or more, the group stays on one screen. Pets walk through each other                                                         |
+| A window nearby                                        | Climbs the side of the window up to its top edge (for a floating window it jumps up to grab the side, then climbs; it gives up if the bottom is more than about 270 px above where it stands), walks along it, perches on the edge, jumps to another window, or jumps or climbs down          |
+| Drag another window right up to a pet                  | The pet runs away the other way; on a window with nowhere left to go it gets down, and on the ground when cornered against the screen edge it jumps in fright. Maximizing or resizing a window doesn't count                                                                                  |
+| Close a window nearby (within about 400 px)            | The pet turns toward it and hops twice to celebrate (not every time; at most once every 15 seconds)                                                                                                                                                                                           |
+| Drag the window a pet is standing on                   | The pet rides along; drag it up against the top of the screen and there's no room left to stand, so the pet falls                                                                                                                                                                             |
+| Minimize or close that window                          | The pet falls onto the window below or the taskbar                                                                                                                                                                                                                                            |
+| Another window covers it                               | The part of the pet under that window is hidden (clicks there go to the window), and after a while it walks out to where it isn't covered. When it's fully covered (e.g. you click a maximized window underneath) it drops in front of every window right away, letting go if it was climbing |
+| Cursor nearby                                          | When standing still, it turns toward the cursor                                                                                                                                                                                                                                               |
+| Click                                                  | Hops once, then keeps walking or running; wakes up if asleep; lets go if climbing. Rapid clicks only make it hop once                                                                                                                                                                         |
+| Pick it up and drop it                                 | Falls to the edge of the window below or the taskbar and bounces a little on landing; dropped from high up it gets dizzy: wobbling, with stars circling its head                                                                                                                              |
+| Drag, fling the mouse and let go                       | Gets thrown with momentum and bounces off walls; thrown toward another screen it flies over there                                                                                                                                                                                             |
+| Drag a pet to another screen                           | The pet follows the cursor onto that screen                                                                                                                                                                                                                                                   |
+| With several pets, throw or drag one to another screen | The others run after it, coming in from the edge facing the old screen: the closest to that edge first, the farthest last; sleeping ones lie down right by that edge                                                                                                                          |
+| Click where two pets overlap                           | The one on top gets the click; the one just clicked or dragged goes on top of the others                                                                                                                                                                                                      |
+| Double-click                                           | That pet says the time, weekday, date, lunar date and the weather in the chosen city ("No internet" when offline)                                                                                                                                                                             |
+| Right-click                                            | Open the enabled Chat or Tasks tabs beside the pet.                                                                                                                                                                                                                                           |
+| Two pets meet                                          | They stop and face each other, sometimes say hello or walk together for a while; at bedtime they sleep side by side                                                                                                                                                                           |
+| No pet touched for 3 minutes                           | The whole group comes down to the taskbar (jumping or climbing down from windows) and falls asleep one by one: clicking or dragging any pet counts for the whole group. Clicking anywhere on the screen or dragging a pet wakes everyone up                                                   |
+| Hold **Ctrl** while clicking                           | The click goes through the pet to the app underneath                                                                                                                                                                                                                                          |
+
+If you change the resolution, DPI scale, taskbar position or size, or plug in or unplug a monitor while the
+app is running, the overlay readjusts within about a second: pets stand on the new ground, a pet standing
+on a window stays on that window's edge, and if the monitor a pet is on gets unplugged, the pet moves to
+the main screen. With an auto-hiding taskbar, pets stand on top of it when it slides up and drop to the
+bottom of the screen when it slides away. The app only supports 100% scaling.
+
+Clicking a pet doesn't take focus away from the app you're using. When an app goes fullscreen (videos,
+games, presentations: a window covering the entire screen, not counting maximized windows), the pets hide
+and come back when fullscreen ends. While hidden (including when hidden from the tray) the app stops its
+loop entirely, and the pets wait where they were until they reappear.
+
+## World and health
+
+Things that happen without you doing anything (each can be turned off in the **World** tab):
+
+- At night (from sunset in the chosen city, or 19:00–6:00 without a city) pets walk slower and get sleepy
+  sooner
+- Weather only around the pets, fitted to each one's shape: sunny (sunbeams, sparkles; falling petals in
+  spring), clear night (stars, the odd shooting star), cloudy (clouds drifting overhead), rain (drops
+  splashing on the ground), snow, fog, thunder (flashes, pets get startled). From 33°C heat haze rises on
+  both sides of a pet; at 15°C and below pets breathe out puffs of mist (puffing harder when walking or
+  running). Without a city the weather is simulated by season, with no temperature; with a city but no
+  internet, one pet says "No internet" and there are no effects
+- Temperature label next to the pets (needs a city): a weather icon and °C, standing behind one pet. When
+  the weather changes, the pet's line includes the temperature, e.g. "It's raining, 24°C"
+- Chit-chat (greeting each other, grumbling about the rain): one line every 15 minutes for the whole group
+- Event calendar: on the day (Tết, Mid-Autumn, Christmas... or events you add, on the solar or lunar
+  calendar) one pet says that occasion's line once a day. The World tab shows today's events
+- From 2:00 to 2:30 a.m., if you're at the computer (a key press or mouse input within the last minute), a
+  ghost flies around the screen once a night; it swoops down to each pet's height, and any pet it flies
+  past jumps in fright, waking up even if asleep
+
+**Health** tab (all off by default, the data stays on this computer):
+
+- Screen time: counted while you touch the mouse or keyboard; more than 5 minutes away counts as a break.
+  Shows today, the current stretch, the longest stretch, how many breaks you took and the last 7 days. Can
+  be cleared
+- After 50 minutes in a row (adjustable) a pet hops up to remind you to rest your eyes; every 60 minutes
+  at the computer (adjustable) it reminds you to drink water; past bedtime (23:00 by default) while you're
+  still at the computer it reminds you to go to bed every 30 minutes. Click the pet that's reminding you to
+  dismiss it
+- Press Ctrl+S 5 times in 10 seconds and a pet complains "It's already saved"
+- While you're typing (input while the mouse stands still), pets don't chit-chat

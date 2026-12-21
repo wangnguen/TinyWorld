@@ -1,6 +1,5 @@
-﻿# Đo CPU, GPU và RAM của TinyWorld (tinyworld.exe và mọi tiến trình con: cửa sổ Cài đặt/Chat và WebView2 của nó lúc đang
-# mở) theo thời gian, kèm đang cắm sạc hay chạy pin. Dùng cho bài chạy thử 8–24 tiếng (rò RAM) và đo lúc dùng pin
-# (PLAN.md, Phase 7).
+﻿# Sample CPU, GPU, memory and power status for TinyWorld and its child processes.
+# Use an 8-24 hour run to investigate memory growth or compare battery and AC operation.
 #
 #   powershell -ExecutionPolicy Bypass -File scripts/measure.ps1 -Minutes 480 -Every 60
 #   powershell -ExecutionPolicy Bypass -File scripts/measure.ps1 -Name tinyworld-overlay -Minutes 2 -Every 10

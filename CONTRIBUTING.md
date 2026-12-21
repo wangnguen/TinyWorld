@@ -11,7 +11,7 @@ Read our [code of conduct](CODE_OF_CONDUCT.md). Report security issues privately
 
 ## Development setup
 
-Follow the [README](README.md) for Windows prerequisites and development commands.
+Follow the [development guide](DEVELOPMENT.md) for Windows prerequisites and development commands.
 Run JavaScript checks from the repository root.
 
 ## Branches and commits
@@ -31,7 +31,7 @@ Choose a scope when appropriate from `overlay`, `sim`, `backend`, `settings`, `c
 
 - For a bug fix, add a regression test that fails before the fix whenever practical.
 - For UI, sprites and pixel art, include before and after images at 1:1 scale. Use GIFs to show motion.
-  Follow the [sprite guide](assets/README.md). Do not use AI to draw or edit pet frames.
+  Follow the [sprite guide](docs/sprites.md). Do not use AI to draw or edit pet frames.
 - Explain the safety invariants of new Rust `unsafe` blocks in a `// SAFETY:` comment.
 - Update both `vi.json` and `en.json` for user-facing text.
 - For Windows behavior, record the tested Windows build, monitor count and display scaling.
