@@ -22,7 +22,7 @@ const MAX_HEIGHT = BASELINE - 2;
 // Outline, pupil and mouth colours. Resampling favours them so lines survive.
 const DARK = 90;
 const DISPLAY_SIZE = 96;
-// Pack shown when nothing is picked; same constant in crates/overlay/src/sprites.rs and apps/desktop/src/sprites/sprites.ts.
+// Pack shown when nothing is picked; same constant in crates/overlay/src/sprites.rs and apps/desktop/src/shared/sprites/sprites.ts.
 const DEFAULT_PACK = 'c-boggo';
 const COLUMNS = 4;
 const ROWS = [
@@ -931,7 +931,7 @@ async function check(pets = PETS) {
     );
   }
   // The overlay and the Settings window both fall back to DEFAULT_PACK; it must exist and match in both.
-  for (const file of ['crates/overlay/src/sprites.rs', 'apps/desktop/src/sprites/sprites.ts']) {
+  for (const file of ['crates/overlay/src/sprites.rs', 'apps/desktop/src/shared/sprites/sprites.ts']) {
     const declared = readFileSync(join(ROOT, file), 'utf8').match(
       /DEFAULT_PACK(?::\s*&str)?\s*=\s*(["'])([^"']+)\1/,
     )?.[2];

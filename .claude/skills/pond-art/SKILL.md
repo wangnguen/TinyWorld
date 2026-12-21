@@ -26,7 +26,7 @@ Chủ repo duyệt bằng mắt ở **cỡ thật**. Không bao giờ báo "ổn
 - `scripts/fish.mjs` (CLI), `scripts/fish/draw.mjs` (cách vẽ cá), `scripts/fish/<nhóm>.mjs` (thông số từng loài) →
   `packages/core/src/fish/*.json`. Giá cần, hồ ở `packages/core/src/tackle.json`; tên, mô tả ở
   `packages/core/src/i18n/vi.json` và `en.json` (luôn sửa cả hai).
-- Cài đặt: `apps/desktop/src/settings/Fishing.tsx` (Giỏ cá, Cửa hàng), `FishBook.tsx` (Sổ cá, `FishSprite`), `settings.css`.
+- Cài đặt: `apps/desktop/src/features/fishing/components/Fishing.tsx` (Giỏ cá, Cửa hàng), `FishBook.tsx` (Sổ cá, `FishSprite`), `apps/desktop/src/windows/settings/settings.css`.
 
 ## Cỡ chuẩn (pet 100%, màn 100%)
 

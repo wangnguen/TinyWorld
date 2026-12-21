@@ -6,6 +6,17 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+const src = 'apps/desktop/src';
+const restrict = (...patterns) => ({ 'no-restricted-imports': ['error', { patterns }] });
+const windowImports = {
+  group: ['@/app', '@/app/**', '@/windows', '@/windows/**'],
+  message: 'Only entry points and windows can import window code.',
+};
+const featureImports = {
+  group: ['@/features', '@/features/**'],
+  message: 'Use relative imports inside a feature. Compose features in a window.',
+};
+
 export default defineConfig([
   globalIgnores(['**/dist/**', '**/target/**', '**/src-tauri/**', 'website/js/gen/**', 'website/pets/**']),
   {
@@ -24,6 +35,14 @@ export default defineConfig([
   },
   { files: ['scripts/**/*.mjs'], extends: [js.configs.recommended], languageOptions: { globals: globals.node } },
   { files: ['website/js/**/*.js'], extends: [js.configs.recommended], languageOptions: { globals: globals.browser } },
+  {
+    files: [src + '/{components,shared,features}/**/*.{ts,tsx}'],
+    rules: restrict(windowImports, featureImports),
+  },
+  {
+    files: [src + '/{app,windows}/**/*.{ts,tsx}'],
+    rules: restrict({ group: ['@/features/*/**'], message: 'Import features through their public index.' }),
+  },
   // Prettier owns formatting; keep this last.
   prettier,
 ]);

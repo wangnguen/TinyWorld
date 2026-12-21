@@ -55,7 +55,14 @@ to call commands such as `debug_state` and `debug_pet`.
 - `crates/backend/` handles settings, persistence, weather, screen time, chat, updates and window
   enumeration in Rust. Verify changes to Windows behavior on Windows.
 - `apps/desktop/src-tauri/` builds `tinyworld.exe`, which runs the overlay or opens Settings and chat
-  with `--ui`. The React components live in `apps/desktop/src/settings/` and `apps/desktop/src/chat/`.
+  with `--ui`. The React components live in `apps/desktop/src/windows/settings/` and `apps/desktop/src/windows/chat/`.
+
+### Desktop UI boundaries
+
+- Entry points in `apps/desktop/src/app/` mount the four windows. Compose features in `windows/`.
+- Use `@/features/<name>` from a window. Use relative paths within a feature and keep dependencies between features out of the feature layer.
+- Shared UI lives in `components/ui/`. Common modules live in `shared/`, including the Tauri transport. Keep domain commands in each feature's API.
+- Import `styles/tokens.css` once per entry point. Keep styles specific to a window beside that window.
 
 ### Pet assets and imports
 
@@ -68,7 +75,7 @@ to call commands such as `debug_state` and `debug_pet`.
   Users now import pets in the app. To bundle a `p-*` pack, `scripts/import-pet.mjs` reads
   `<pack>/import.json` and downloads original artwork to the Git-ignored `.cache/pets/` directory.
 - `packages/core/src/petImport.ts` converts Petdex sheets for both the script and the import window
-  in `apps/desktop/src/importer/`, which runs conversion in a Web Worker. If the repository contains
+  in `apps/desktop/src/features/pet-import/`, which runs conversion in a Web Worker. If the repository contains
   `p-*` packs, run `node scripts/import-pet.mjs build` after changing the converter and review the diff.
 - The app stores user imports under `pets/u-*` in the data directory. See `crates/backend/src/user_pets.rs`.
   The overlay validates each pack before accepting it.

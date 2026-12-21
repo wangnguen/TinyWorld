@@ -1,0 +1,743 @@
+/* Cửa sổ Nhập pet: cùng nền xanh đêm và màu của cửa sổ Cài đặt (settings.css), rộng hơn để chọn frame. */
+:root {
+  --bg: var(--color-bg);
+  --panel: var(--color-panel-alt);
+  --line: var(--color-line);
+  --line-strong: var(--color-line-strong);
+  --text: var(--color-text);
+  --text-2: var(--color-text-2);
+  --muted: var(--color-muted);
+  --accent: var(--color-accent);
+  --gold: var(--color-gold);
+  --ok: var(--color-ok);
+  --danger: var(--color-danger);
+  color-scheme: dark;
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  font-size: var(--font-size-14);
+  color: var(--text);
+  background: var(--bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  user-select: none;
+  background:
+    radial-gradient(80% 50% at 85% 0%, var(--color-navy-675) 0%, transparent 70%),
+    linear-gradient(180deg, var(--color-navy-875) 0%, var(--color-navy-950) 100%);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+}
+
+canvas {
+  display: block;
+}
+
+/* --- Điều khiển chung ---------------------------------------------------------------------------- */
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-13);
+  line-height: 1.45;
+}
+
+.hint--small {
+  font-size: var(--font-size-12);
+}
+
+.hint--error {
+  color: var(--danger);
+}
+
+.input {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 var(--space-10);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-9);
+  background: var(--color-navy-925);
+  color: var(--text);
+  font: inherit;
+  user-select: text;
+}
+
+.input::placeholder {
+  color: var(--color-slate-450);
+}
+
+.select {
+  padding-right: var(--space-6);
+  cursor: pointer;
+}
+
+.button {
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 var(--space-14);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-9);
+  background: var(--color-navy-775);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--font-size-13);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  border-color: var(--color-blue-300);
+}
+
+.button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.button--primary {
+  border-color: var(--color-blue-300);
+  background: linear-gradient(180deg, var(--color-blue-400) 0%, var(--color-blue-500) 100%);
+  color: var(--color-white);
+}
+
+.button--danger {
+  border-color: var(--color-rose-800);
+  background: transparent;
+  color: var(--danger);
+}
+
+.button--small {
+  height: 26px;
+  padding: 0 var(--space-10);
+  font-size: var(--font-size-12);
+}
+
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link-button:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.link-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+  text-decoration: none;
+}
+
+.link-button--danger {
+  color: var(--danger);
+}
+
+.button:focus-visible,
+.link-button:focus-visible,
+.input:focus-visible,
+.state:focus-visible,
+.sheet-frame:focus-visible,
+.chip__button:focus-visible {
+  outline: 2px solid var(--color-blue-200);
+  outline-offset: 1px;
+}
+
+input[type='range'] {
+  width: 120px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+output {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  color: var(--text-2);
+  font-size: var(--font-size-13);
+}
+
+/* --- Màn đầu ------------------------------------------------------------------------------------- */
+
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-18);
+  max-width: 860px;
+  height: 100vh;
+  margin: 0 auto;
+  padding: 26px var(--space-28) var(--space-20);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-slate-750) transparent;
+}
+
+.home > * {
+  flex-shrink: 0;
+}
+
+.home__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.home__head h1 {
+  font-size: var(--font-size-30);
+  font-weight: 700;
+}
+
+.sources {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-14);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  padding: var(--space-16);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-14);
+  background: var(--panel);
+}
+
+.card h2,
+.saved h2 {
+  color: var(--text-2);
+  font-size: var(--font-size-16);
+  font-weight: 600;
+}
+
+.card__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.saved {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+}
+
+.saved__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.saved-pet {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-12);
+  background: var(--panel);
+}
+
+.saved-pet__thumb canvas {
+  width: 44px;
+  height: 44px;
+}
+
+.saved-pet__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.saved-pet__text strong {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saved-pet__text small {
+  color: var(--muted);
+  font-size: var(--font-size-12);
+}
+
+.saved-pet__actions {
+  display: flex;
+  gap: var(--space-8);
+}
+
+/* --- Màn chọn frame ------------------------------------------------------------------------------ */
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.editor__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-10) var(--space-16);
+  padding: var(--space-14) var(--space-18) var(--space-10);
+  border-bottom: 1px solid var(--line);
+}
+
+.bar-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  color: var(--muted);
+  font-size: var(--font-size-12);
+}
+
+.bar-field input[type='range'] {
+  height: 34px;
+}
+
+.bar-field--name {
+  width: 220px;
+}
+
+.bar-field--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-10);
+}
+
+.bar-field--inline .select {
+  width: auto;
+}
+
+.editor__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  margin-left: auto;
+}
+
+.editor__building {
+  color: var(--muted);
+  font-size: var(--font-size-12);
+}
+
+.editor__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-18);
+  min-height: 34px;
+  padding: var(--space-6) var(--space-18);
+}
+
+.editor__status:empty {
+  display: none;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-10);
+  color: var(--text-2);
+  font-size: var(--font-size-13);
+}
+
+.status--ok {
+  color: var(--ok);
+}
+
+/* Trái: 12 trạng thái (4 cột ô 104 px). Phải: trạng thái đang sửa, dưới là ảnh gốc (cuộn riêng). */
+.editor__body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 470px minmax(0, 1fr);
+  gap: var(--space-14);
+  min-height: 0;
+  padding: var(--space-4) var(--space-18) var(--space-16);
+}
+
+.editor__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-14);
+  min-height: 0;
+}
+
+.panel--picked {
+  flex-shrink: 0;
+  gap: var(--space-8);
+  max-height: 55%;
+}
+
+.panel--sheet {
+  flex: 1;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  min-height: 0;
+  padding: var(--space-14);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-14);
+  background: var(--panel);
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-slate-750) transparent;
+}
+
+.panel > * {
+  flex-shrink: 0;
+}
+
+.panel__title {
+  color: var(--text-2);
+  font-size: var(--font-size-15);
+  font-weight: 600;
+}
+
+/* Pet đi qua lại (đúng cỡ trên màn hình) và chọn hướng nhân vật nhìn trong ảnh gốc. */
+.stroll {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+/* Cao 96 như ô trạng thái, vạch đất ở chân (y = 180/192 của khung). */
+.stroll__stage {
+  height: 96px;
+  border-radius: var(--radius-12);
+  background:
+    linear-gradient(
+      180deg,
+      transparent 90px,
+      var(--color-muted-a28) 90px,
+      var(--color-muted-a28) 91px,
+      transparent 91px
+    ),
+    var(--color-navy-925);
+}
+
+.stroll__facing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  color: var(--muted);
+  font-size: var(--font-size-12);
+}
+
+.segments {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.segment {
+  height: 30px;
+  padding: 0 var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-8);
+  background: var(--color-navy-925);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--font-size-13);
+  cursor: pointer;
+}
+
+.segment:hover {
+  border-color: var(--line-strong);
+}
+
+.segment--active,
+.segment--active:hover {
+  border-color: var(--color-blue-300);
+  background: var(--color-blue-700);
+  color: var(--color-white);
+}
+
+.segment:focus-visible {
+  outline: 2px solid var(--color-blue-200);
+  outline-offset: 1px;
+}
+
+/* 12 trạng thái chạy thử, 4 cột. */
+.states {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-8);
+}
+
+.state {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-4) var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-12);
+  background: var(--color-navy-925);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--font-size-12);
+  cursor: pointer;
+}
+
+.state:hover {
+  border-color: var(--line-strong);
+}
+
+.state--active,
+.state--active:hover {
+  border-color: var(--color-blue-300);
+  background: var(--color-navy-800);
+  box-shadow: 0 0 0 1px var(--color-blue-300) inset;
+}
+
+/* Khung 96×96 có vạch đất ở chân (y = 180/192 của khung). */
+.state__stage {
+  width: 96px;
+  height: 96px;
+  background: linear-gradient(
+    180deg,
+    transparent 90px,
+    var(--color-muted-a18) 90px,
+    var(--color-muted-a18) 91px,
+    transparent 91px
+  );
+}
+
+.state__badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: var(--space-1) var(--space-6);
+  border-radius: var(--radius-7);
+  background: rgba(244, 195, 107, 0.16);
+  color: var(--gold);
+  font-size: var(--font-size-10);
+  font-weight: 600;
+}
+
+/* Trạng thái đã lật cho nhìn cùng phía với Đi. */
+.state__flip {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-7);
+  background: rgba(126, 168, 255, 0.16);
+  color: var(--color-blue-200);
+  font-size: var(--font-size-11);
+  line-height: 16px;
+}
+
+.picked__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+
+.picked__head h3 {
+  font-size: var(--font-size-15);
+  font-weight: 600;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--color-navy-925);
+}
+
+.chip__missing {
+  width: 46px;
+  height: 50px;
+}
+
+/* Ô theo pha (nhảy): bấm cả ảnh lẫn tên pha để chọn ô, frame bấm trong ảnh gốc sẽ thay vào ô đang chọn. */
+.chip--active {
+  border-color: var(--color-blue-300);
+  background: var(--color-navy-750);
+}
+
+.chip__slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--font-size-11);
+  cursor: pointer;
+}
+
+.chip--active .chip__slot {
+  color: var(--color-white);
+}
+
+.chip__slot:focus-visible {
+  outline: 2px solid var(--color-blue-200);
+  outline-offset: 2px;
+  border-radius: var(--radius-6);
+}
+
+.chip__label {
+  max-width: 72px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chip__tools {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.chip__button {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--font-size-13);
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.chip__button:hover:not(:disabled) {
+  background: var(--color-navy-825);
+  color: var(--text);
+}
+
+.chip__button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.chip__button[aria-pressed='true'] {
+  background: var(--color-navy-750);
+  color: var(--color-blue-200);
+}
+
+/* Ảnh gốc theo hàng. */
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+
+.sheet-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.sheet-row__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+
+.sheet-row__name {
+  color: var(--text-2);
+  font-size: var(--font-size-13);
+  font-weight: 600;
+}
+
+.sheet-row__size {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  color: var(--muted);
+  font-size: var(--font-size-12);
+}
+
+.sheet-row__size input[type='range'] {
+  width: 110px;
+}
+
+.sheet-row__size output {
+  width: 40px;
+  text-align: right;
+}
+
+.sheet-row__hint {
+  margin: 0;
+  color: var(--gold);
+  font-size: var(--font-size-12);
+}
+
+.sheet-row__frames {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.sheet-frame {
+  padding: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-8);
+  background: var(--color-navy-925);
+  cursor: pointer;
+}
+
+.sheet-frame:hover:not(:disabled) {
+  border-color: var(--line-strong);
+}
+
+.sheet-frame:disabled {
+  cursor: default;
+}
+
+.sheet-frame--used {
+  border-color: var(--color-blue-300);
+  background: var(--color-navy-800);
+}

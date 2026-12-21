@@ -26,7 +26,7 @@ const BREAK_TAGS: [&str; 6] = ["br", "hr", "p", "div", "li", "tr"];
 /// Dài hơn chừng này byte thì không coi là thẻ.
 const TAG_MAX: usize = 4096;
 /// Câu hỏi tiếp dưới câu trả lời: tối đa chừng này nút; chữ trên nút và câu gửi đi tối đa chừng này ký tự
-/// (câu gửi đi khớp `MESSAGE_MAX` trong apps/desktop/src/chat/prompt.ts).
+/// (câu gửi đi khớp `MESSAGE_MAX` trong apps/desktop/src/features/assistant/utils/prompt.ts).
 const FOLLOW_UP_MAX: usize = 4;
 const LABEL_MAX_CHARS: usize = 80;
 const QUERY_MAX_CHARS: usize = 1000;

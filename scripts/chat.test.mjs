@@ -5,9 +5,12 @@ import ts from 'typescript';
 
 // Chạy đúng code của khung chat; hai file này không import gì.
 async function load(file) {
-  const code = ts.transpileModule(readFileSync(new URL(`../apps/desktop/src/chat/${file}`, import.meta.url), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
+  const code = ts.transpileModule(
+    readFileSync(new URL(`../apps/desktop/src/features/assistant/utils/${file}`, import.meta.url), 'utf8'),
+    {
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    },
+  ).outputText;
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
 const { parseInline, parseReply } = await load('markdown.ts');

@@ -317,7 +317,7 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (a
   logic, tested) adds up screen time from the gaps between inputs and decides on break, water and late-night
   reminders; input while the mouse stands still counts as typing. Ctrl+S spam is read in the overlay's
   cursor loop. The overlay only makes the pets talk.
-- **Chat** (`crates/backend/src/chat.rs`, `gemini.rs`, `apps/desktop/src/chat/`): a React window (`chat.html`)
+- **Chat** (`crates/backend/src/chat.rs`, `gemini.rs`, `apps/desktop/src/windows/chat/`): a React window (`chat.html`)
   in the Tauri process, built hidden ahead of time (see above) and only hidden again when it closes; the page
   reloads then, so the next chat starts fresh, and the chatting pet walks again. The chat window builds the
   message to send (the character's personality, the local time, the last 6 turns, `prompt.ts`); the overlay
@@ -333,9 +333,9 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (a
   missing entry fails typecheck and tests. By default the app follows the Windows display language
   (Vietnamese for Vietnamese, English otherwise). Built-in calendar events whose name and line haven't been
   edited (`preset`) show in the current language.
-- **Settings window** (`apps/desktop/src/settings/`): a React page (`settings.html`) in the Tauri process, only
+- **Settings window** (`apps/desktop/src/windows/settings/`): a React page (`settings.html`) in the Tauri process, only
   created when you click **Settings…** and destroyed when it closes.
-- **Import window** (`apps/desktop/src/importer/`): a React page (`import.html`) opened from the Pets section. The
+- **Import window** (`apps/desktop/src/windows/importer/`): a React page (`import.html`) opened from the Pets section. The
   conversion is shared with `scripts/import-pet.mjs` (`packages/core/src/petImport.ts`) and runs in a Web Worker,
   rebuilding only the states that changed. Petdex pets are fetched by the overlay (`petdex.rs`: only from
   petdex.dev and assets.petdex.dev, with size limits); zips are read in the page (`packages/core/src/zip.ts`). On

@@ -1,5 +1,5 @@
 //! Command của cửa sổ Cài đặt và khung chat, gửi qua cổng giao diện (`ipc.rs`): cùng tên, cùng tham số với các Tauri
-//! command cũ (`apps/desktop/src/api.ts`). Command chờ mạng (tìm thành phố, chat, cập nhật) chạy trên runtime tokio và trả
+//! command cũ (`apps/desktop/src/shared/tauri/index.ts`). Command chờ mạng (tìm thành phố, chat, cập nhật) chạy trên runtime tokio và trả
 //! lời khi xong; còn lại trả lời ngay trên vòng lặp chính.
 
 use crate::app::{App, Message, TaskRun};

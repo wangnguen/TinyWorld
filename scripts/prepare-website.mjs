@@ -42,7 +42,7 @@ const SHARED = {
   'weather.js': 'website/src/weather.ts',
   'lines.js': 'packages/sim/src/lines.ts',
   'lunar.js': 'packages/sim/src/lunar.ts',
-  'skyIcons.js': 'apps/desktop/src/skyIcons.ts',
+  'skyIcons.js': 'apps/desktop/src/shared/sky/skyIcons.ts',
 };
 
 /** core.js của trang: thay `@tinyworld/core` cho lines.js, chữ của app nằm sẵn trong trang (#tw-app-text). */
