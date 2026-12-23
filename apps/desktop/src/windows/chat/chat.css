@@ -670,6 +670,138 @@ body {
   margin-top: var(--space-6);
 }
 
+/* Reminder form (ReminderForm.tsx): an alarm clock with buttons above and below each field. */
+.reminder {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-8);
+  padding: 0 var(--space-10) var(--space-4);
+}
+
+.reminder__clock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+}
+
+.reminder__part {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.reminder__part input {
+  width: 72px;
+  height: 46px;
+  padding: 0;
+  border: 1px solid var(--color-slate-600);
+  border-radius: var(--radius-12);
+  background: rgba(10, 18, 36, 0.45);
+  color: #ffd98a;
+  font: inherit;
+  font-size: var(--font-size-30);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  caret-color: transparent;
+}
+
+.reminder__part input::selection {
+  background: transparent;
+}
+
+.reminder__part input:focus-visible,
+.reminder__note input:focus-visible,
+.reminder__set:focus-visible {
+  outline: 2px solid var(--color-blue-200);
+  outline-offset: 1px;
+}
+
+.reminder__colon {
+  color: var(--muted);
+  font-size: var(--font-size-30);
+  font-weight: 700;
+}
+
+.reminder__step {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-slate-400);
+  cursor: pointer;
+}
+
+.reminder__step:hover {
+  color: var(--text);
+}
+
+.reminder__step svg {
+  width: 14px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.reminder__note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  color: var(--muted);
+  font-size: var(--font-size-12);
+}
+
+.reminder__note input {
+  height: 36px;
+  padding: 0 var(--space-10);
+  border: 1px solid var(--color-slate-600);
+  border-radius: var(--radius-8);
+  background: rgba(10, 18, 36, 0.45);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--font-size-14);
+}
+
+.reminder__note input::placeholder {
+  color: var(--color-slate-400);
+}
+
+.reminder__when {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--font-size-13);
+  text-align: center;
+}
+
+.reminder__set {
+  height: 36px;
+  border: none;
+  border-radius: var(--radius-10);
+  background: var(--color-blue-500);
+  color: var(--color-white);
+  font: inherit;
+  font-size: var(--font-size-14);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reminder__set:hover:not(:disabled) {
+  background: var(--color-accent);
+}
+
+.reminder__set:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 /* Danh sách hẹn của `/hen` (OptionList trong TaskPanel.tsx): mỗi hẹn một hàng, giờ đậm, còn bao lâu, nút ✕. */
 .alarms {
   display: flex;

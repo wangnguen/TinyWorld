@@ -56,6 +56,15 @@ pub fn left_label(ms: i64, lang: Lang) -> String {
     }
 }
 
+/// A duration for the question about "17h30": "Sau 17 giờ 30 phút".
+pub fn after_label(hour: u8, minute: u8, lang: Lang) -> String {
+    match (hour, minute) {
+        (0, m) => lang.tf("assistant.replies.alarmAskMinutes", &[("m", &m)]),
+        (h, 0) => lang.tf("assistant.replies.alarmAskHours", &[("h", &h)]),
+        (h, m) => lang.tf("assistant.replies.alarmAskBoth", &[("h", &h), ("m", &m)]),
+    }
+}
+
 /// Câu pet nói lúc tới giờ hẹn `alarm` (đang là `now` ms Unix).
 pub fn due_line(alarm: &Alarm, now: &Zoned, lang: Lang) -> String {
     let late = now.timestamp().as_millisecond() - alarm.at > LATE_MS;

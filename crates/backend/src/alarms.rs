@@ -30,6 +30,8 @@ pub enum When {
 pub enum AlarmCommand {
     /// Hẹn mới; `text` rỗng là chỉ nhắc "tới giờ rồi".
     Add { when: When, text: String },
+    /// "17h30 họp" can mean 17:30 or 17 hours 30 minutes from now, so the pet asks which one.
+    Ask { hour: u8, minute: u8, text: String },
     /// Liệt kê các hẹn đang chờ (`/hen` không kèm chữ).
     List,
     /// Huỷ một hẹn theo mã, hay huỷ hết (`None`).
@@ -67,13 +69,75 @@ pub fn parse_command(arg: &str) -> AlarmCommand {
         let all = matches!(crate::text::fold_vi(target).as_str(), "" | "het" | "tat ca" | "all");
         return AlarmCommand::Cancel((!all).then(|| target.to_owned()));
     }
+    if let Some((hour, minute, text)) = clock_or_duration(arg) {
+        let text = clip(text.trim(), MAX_TEXT);
+        return if (hour, minute) == (0, 0) {
+            let when = When::At { hour, minute };
+            AlarmCommand::Add { when, text }
+        } else {
+            AlarmCommand::Ask { hour, minute, text }
+        };
+    }
     match parse_when(arg) {
         Some((when, text)) => AlarmCommand::Add {
             when,
-            text: clip(text.trim(), MAX_TEXT),
+            text: clip(from_now(text).unwrap_or(text).trim(), MAX_TEXT),
         },
         None => AlarmCommand::Help,
     }
+}
+
+/// Text after a leading "nữa" ("1h30 nữa họp"), which makes the time a duration. Not "nửa" (half), which folds the same.
+fn from_now(text: &str) -> Option<&str> {
+    let (word, rest) = text.split_once(char::is_whitespace).unwrap_or((text, ""));
+    matches!(word.to_lowercase().as_str(), "nữa" | "nua").then(|| rest.trim_start())
+}
+
+/// Hour, minute and the remaining text when `arg` starts with a time that reads both as a clock and as a duration:
+/// `17h30`, `17h`, `17g30`, `17 giờ`, `17 giờ 30`. Anything with a minute unit, "tiếng" or "nữa" is a duration.
+fn clock_or_duration(arg: &str) -> Option<(u8, u8, &str)> {
+    let next = |text: &str| -> (String, usize) {
+        let word = text.split_whitespace().next().unwrap_or("");
+        let start = text.len() - text.trim_start().len();
+        (crate::text::fold_vi(word), start + word.len())
+    };
+    let is_hour = |unit: &str| matches!(unit, "h" | "g" | "gio");
+    let (first, end) = next(arg);
+    let mut rest = &arg[end..];
+    let digits = first.find(|c: char| !c.is_ascii_digit()).unwrap_or(first.len());
+    let (hour, tail) = first.split_at(digits);
+    let split = tail.find(|c: char| c.is_ascii_digit()).unwrap_or(tail.len());
+    let (unit, mut minute) = (&tail[..split], tail[split..].to_owned());
+    if unit.is_empty() {
+        let (word, end) = next(rest);
+        if !is_hour(&word) {
+            return None;
+        }
+        rest = &rest[end..];
+    } else if !is_hour(unit) {
+        return None;
+    }
+    if minute.is_empty() {
+        let (word, end) = next(rest);
+        if word.len() == 2 && word.chars().all(|c| c.is_ascii_digit()) {
+            // "17 giờ 30 phút" is a duration.
+            if unit_seconds(&next(&rest[end..]).0).is_some() {
+                return None;
+            }
+            minute = word;
+            rest = &rest[end..];
+        }
+    } else if minute.len() != 2 {
+        return None;
+    }
+    let hour = hour.parse::<u8>().ok().filter(|&h| h < 24)?;
+    let minute = if minute.is_empty() {
+        0
+    } else {
+        minute.parse::<u8>().ok()?
+    };
+    let rest = rest.trim_start();
+    (minute < 60 && from_now(rest).is_none()).then_some((hour, minute, rest))
 }
 
 /// Tách giờ hẹn ở đầu `arg`, trả về phần chữ còn lại. Nhận `17:30` (24h), `15p`, `1h30`, `1h30p`, `2g`, `45s`, `15`
@@ -346,6 +410,43 @@ mod tests {
             AlarmCommand::Add {
                 when: When::In(900),
                 text: "uống nước".into()
+            }
+        );
+    }
+
+    #[test]
+    fn a_time_that_reads_two_ways_is_asked_back() {
+        let ask = |hour, minute, text: &str| AlarmCommand::Ask {
+            hour,
+            minute,
+            text: text.into(),
+        };
+        assert_eq!(parse_command("17h30 họp"), ask(17, 30, "họp"));
+        assert_eq!(parse_command("17H30"), ask(17, 30, ""));
+        assert_eq!(parse_command("17g họp nhóm"), ask(17, 0, "họp nhóm"));
+        assert_eq!(parse_command("9giờ15 họp"), ask(9, 15, "họp"));
+        assert_eq!(parse_command("17 giờ họp"), ask(17, 0, "họp"));
+        assert_eq!(parse_command("17 giờ 30 họp"), ask(17, 30, "họp"));
+        let after = |seconds, text: &str| AlarmCommand::Add {
+            when: When::In(seconds),
+            text: text.into(),
+        };
+        // These can only be durations, and the buttons of the question use the first form.
+        assert_eq!(parse_command("17h30p họp"), after(63_000, "họp"));
+        assert_eq!(parse_command("17h00p họp"), after(61_200, "họp"));
+        assert_eq!(parse_command("0h30p"), after(1800, ""));
+        assert_eq!(parse_command("1h30 nữa họp"), after(5400, "họp"));
+        assert_eq!(parse_command("15p nữa uống nước"), after(900, "uống nước"));
+        assert_eq!(parse_command("15p nửa quả táo"), after(900, "nửa quả táo"));
+        assert_eq!(parse_command("2 tiếng nghỉ"), after(7200, "nghỉ"));
+        assert_eq!(parse_command("30h họp"), after(108_000, "họp"));
+        assert_eq!(parse_command("1h75 họp"), after(8100, "họp"));
+        let midnight = When::At { hour: 0, minute: 0 };
+        assert_eq!(
+            parse_command("0h ngủ"),
+            AlarmCommand::Add {
+                when: midnight,
+                text: "ngủ".into()
             }
         );
     }

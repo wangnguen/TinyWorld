@@ -52,6 +52,12 @@ function rank(name: string, query: string): number | null {
   return query.length >= MIDDLE_QUERY && folded.includes(query) ? 3 : null;
 }
 
+/** "/remind " with nothing after it: the tab shows the reminder form. */
+export function asksReminder(input: string): boolean {
+  const [, name = ''] = /^\s*\/(\S+)\s+$/.exec(input) ?? [];
+  return commandNamed(name)?.id === 'remind';
+}
+
 function commandRow(command: TaskCommand, { lang, m }: RowContext): TaskRow {
   const { title, args } = textOf(command, m);
   const name = slash(command, lang);
@@ -59,7 +65,8 @@ function commandRow(command: TaskCommand, { lang, m }: RowContext): TaskRow {
     key: `command:${command.id}`,
     label: title,
     detail: args ? `${name} ${args}` : name,
-    ...(command.arg === 'required' ? { fill: `${name} ` } : { run: name }),
+    // The reminder command opens its form.
+    ...(command.arg === 'required' || command.id === 'remind' ? { fill: `${name} ` } : { run: name }),
   };
 }
 
@@ -107,6 +114,9 @@ function slashRows(input: string, context: RowContext): TaskRow[] {
   if (command.id === 'app' || command.id === 'web') {
     const found = matches(fold(text), context, [command.id === 'app' ? 'apps' : 'sites']);
     if (found.length > 0 || !text) return found;
+  }
+  if (!text && command.id === 'remind') {
+    return [{ key: 'pending', label: m.tasks.reminder.pending, detail: '', run: slash(command, lang) }];
   }
   if (!text) return [commandRow(command, context)];
   return [{ key: 'typed', label: text, detail: textOf(command, m).title, run: `${slash(command, lang)} ${text}` }];
