@@ -145,6 +145,21 @@ fn dang_cau_ca_thi_goc_nhac_ben_phai() {
 }
 
 #[test]
+fn a_listening_pet_goes_fishing_when_called() {
+    let mut world = music_world(13, &[500.0]);
+    world.set_fishing(true);
+    world.set_music(true);
+    assert!(run_until(&mut world, 30.0, listening));
+    world.request_fishing();
+    assert!(!world.pets[0].music);
+    assert!(run_until(&mut world, 30.0, |w| w.pets[0].fishing));
+    assert!(world.listener().is_none());
+    // Back to the music once the fishing is over.
+    world.end_fishing();
+    assert!(run_until(&mut world, 60.0, listening));
+}
+
+#[test]
 fn bam_nut_nghe_nhac_thi_dung_con_do_ra_nghe() {
     let mut world = music_world(7, &[300.0, 600.0]);
     world.set_music(true);

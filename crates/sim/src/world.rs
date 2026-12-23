@@ -484,7 +484,12 @@ impl World {
         if self.basket_full {
             return FishCall::Full(i);
         }
-        self.fish_call = Some(self.pets[i].uid());
+        let uid = self.pets[i].uid();
+        // A pet in the music corner stays seated until it is told to stop listening.
+        if self.listener() == Some(uid) {
+            self.end_music();
+        }
+        self.fish_call = Some(uid);
         self.pet(i).heed_call();
         FishCall::Going(i)
     }
