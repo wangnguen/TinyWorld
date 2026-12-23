@@ -2,7 +2,7 @@
 //! mục dữ liệu nên tắt app rồi mở lại vẫn còn; hẹn đã qua lúc app tắt thì nhắc ngay khi mở lại.
 //!
 //! Giờ gõ theo kiểu 24h (`17:30`, `7:05`) hoặc khoảng thời gian (`15p`, `1h30`, `2 tiếng`, `90 phút`). Giờ đã qua trong
-//! hôm nay là giờ đó ngày mai. Overlay đổi `When` ra mốc thời gian theo giờ máy (`crates/overlay/src/app.rs`).
+//! hôm nay là giờ đó ngày mai. Overlay đổi `When` ra mốc thời gian theo giờ máy (`crates/overlay/src/alarm.rs`).
 
 use crate::error::{AppError, AppResult};
 use crate::storage::write_atomic;

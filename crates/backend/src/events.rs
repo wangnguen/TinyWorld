@@ -114,7 +114,7 @@ pub const TACKLE_CHANGED: &str = "tackle-changed";
 /// `{ path, src }` (crates/overlay/src/snip.rs), chỉ gửi cho cửa sổ chat: ảnh chụp màn hình của việc giao `/chup` vừa lưu
 /// (`src` là ảnh PNG dạng `data:`).
 pub const TASK_IMAGE: &str = "task-image";
-/// `{ mode, text }` (crates/overlay/src/app.rs), chỉ gửi cho cửa sổ chat: chuyển sang tab `mode` và gõ sẵn `text` vào ô nhập
+/// `{ mode, text }` (crates/overlay/src/app/chat.rs), chỉ gửi cho cửa sổ chat: chuyển sang tab `mode` và gõ sẵn `text` vào ô nhập
 /// (nút hẹn giờ cạnh pet).
 pub const CHAT_PREFILL: &str = "chat-prefill";
 /// `NotesState` (notes.rs), chỉ gửi cho cửa sổ Ghi chú: vừa thêm ghi chú từ tab Giao việc.
