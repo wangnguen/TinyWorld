@@ -94,6 +94,17 @@ jobs:
       - run: cargo test --locked --workspace --exclude tinyworld
       - run: cargo test --locked -p tinyworld
 
+  sim:
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.result != 'success' || needs.changes.outputs.rust == 'true') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2.9.3
+      # Fails if the simulation starts to depend on Windows.
+      - run: cargo test --locked -p tinyworld-core -p tinyworld-sim
+
   deny:
     needs: changes
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.result != 'success' || needs.changes.outputs.rust == 'true') }}
