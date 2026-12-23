@@ -3650,8 +3650,18 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tinyworld-core",
  "tokio",
  "windows",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "tinyworld-core"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
  "windows-sys 0.61.2",
 ]
 
@@ -3682,7 +3692,7 @@ dependencies = [
  "jiff",
  "serde",
  "serde_json",
- "tinyworld-backend",
+ "tinyworld-core",
 ]
 
 [[package]]

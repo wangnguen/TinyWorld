@@ -1,7 +1,7 @@
 # Desktop shell, backend, overlay and simulation share one lockfile and target directory.
 [workspace]
 resolver = "3"
-members = ["apps/desktop/src-tauri", "crates/backend", "crates/overlay", "crates/sim"]
+members = ["apps/desktop/src-tauri", "crates/backend", "crates/core", "crates/overlay", "crates/sim"]
 
 [workspace.package]
 version = "0.0.0"
@@ -29,6 +29,7 @@ windows-sys = "0.61"
 tauri = "2"
 tauri-build = "2"
 tinyworld-backend = { path = "crates/backend" }
+tinyworld-core = { path = "crates/core" }
 tinyworld-overlay = { path = "crates/overlay" }
 tinyworld-sim = { path = "crates/sim" }
 

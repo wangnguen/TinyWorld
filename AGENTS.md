@@ -9,7 +9,7 @@ Read [Contributing](CONTRIBUTING.md) for branch names, Conventional Commits and 
 - Write public documentation and new comments in English. Translate comments when changing a file's logic. Mechanical moves and formatting can retain existing comments.
 - Run `pnpm check`, `pnpm rust:check` and `pnpm rust:test` for changes across both stacks. Verify actual Windows behavior separately.
 - Update `packages/core/src/i18n/vi.json` and `en.json` together for user-facing text.
-- Keep rendering and Windows calls out of `crates/sim`. After changing pond or rod art, run `pnpm render:ponds` and `pnpm prepare:website`. Prices live in `packages/core/src/tackle.json`.
+- Keep rendering and Windows calls out of `crates/sim`. Types shared by several crates go in `crates/core`. After changing pond or rod art, run `pnpm render:ponds` and `pnpm prepare:website`. Prices live in `packages/core/src/tackle.json`.
 
 ## Desktop UI boundaries
 

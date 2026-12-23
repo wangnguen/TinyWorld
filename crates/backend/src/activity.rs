@@ -711,8 +711,10 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("tinyworld-activity-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        let mut settings = Settings::default();
-        settings.screen_time = true;
+        let settings = Settings {
+            screen_time: true,
+            ..Settings::default()
+        };
         let activity = Activity::load(&dir, &settings);
         {
             let mut t = activity.lock();

@@ -24,12 +24,11 @@ The fish variant colors and pond weather illustrations have passed visual review
 
 ## Next
 
-1. Extract shared settings, geometry, window, media, preview and localization types into `tinyworld-core`. Remove the simulation's dependency on the backend and test it on Ubuntu.
-2. Split `crates/overlay/src/app.rs` into smaller modules.
-3. Evaluate separate assistant and Win32 crates where the boundaries are clear.
-4. Document the safety invariants of unsafe blocks, then enforce `clippy::undocumented_unsafe_blocks`.
-5. Upgrade Vite and Vitest to major versions 8 and 5 respectively.
-6. Revisit Dependabot, Tailwind and shadcn if needed.
+1. Split `crates/overlay/src/app.rs` into smaller modules.
+2. Evaluate separate assistant and Win32 crates where the boundaries are clear.
+3. Document the safety invariants of unsafe blocks, then enforce `clippy::undocumented_unsafe_blocks`.
+4. Upgrade Vite and Vitest to major versions 8 and 5 respectively.
+5. Revisit Dependabot, Tailwind and shadcn if needed.
 
 ## Out of scope
 

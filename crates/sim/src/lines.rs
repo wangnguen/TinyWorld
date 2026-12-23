@@ -6,8 +6,8 @@ use super::mutation::Mutation;
 use super::weather::Warmth;
 use super::{Lang, Sky, js_round};
 use jiff::civil::DateTime;
-use tinyworld_backend::i18n::fill;
-use tinyworld_backend::settings::Occasion;
+use tinyworld_core::i18n::fill;
+use tinyworld_core::settings::Occasion;
 
 /// Câu chào khi gặp nhau (chọn ngẫu nhiên một câu; hai ngôn ngữ cùng số câu nên cùng seed ra cùng lượt).
 pub fn greetings(lang: Lang) -> Vec<String> {

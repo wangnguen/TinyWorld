@@ -8,12 +8,12 @@
 
 use crate::events::{Event, Host};
 #[cfg(test)]
-use crate::geometry::Display;
-use crate::geometry::{Geometry, Overlay, PhysicalRect, Rect};
-use serde::Serialize;
+use crate::geometry::{Display, Rect};
+use crate::geometry::{Geometry, Overlay, PhysicalRect};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
+pub use tinyworld_core::window_list::*;
 
 /// Khoảng cách tối thiểu giữa hai lần đọc khi cửa sổ đang thay đổi liên tục (kéo cửa sổ).
 const MIN_INTERVAL: Duration = Duration::from_millis(33);
@@ -34,26 +34,6 @@ const DEPARTURE_POLL: Duration = Duration::from_millis(250);
 const TASKBAR_SLIVER: i64 = 4;
 /// Overlay đang ẩn thì cứ chừng này mới xem lại; hiện lại thì `refresh` đánh thức ngay.
 const HIDDEN_WAIT: Duration = Duration::from_secs(5);
-
-/// Khớp `WindowInfo` trong packages/core.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-pub struct WindowInfo {
-    /// HWND, không đổi trong suốt đời cửa sổ.
-    pub id: isize,
-    /// CSS pixel của overlay.
-    pub rect: Rect,
-}
-
-/// Khớp `WindowList` trong packages/core. `windows` xếp từ trên xuống dưới theo thứ tự chồng.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WindowList {
-    pub windows: Vec<WindowInfo>,
-    /// Cửa sổ vừa bị đóng hẳn (không phải thu nhỏ hay ẩn) kể từ lần gửi trước, kèm khung lúc còn hiện.
-    pub closed: Vec<WindowInfo>,
-    /// Taskbar tự ẩn đang trồi lên che mép dưới overlay: mép trên của nó (CSS pixel), pet đứng trên đó.
-    pub taskbar_top: Option<f64>,
-}
 
 /// Danh sách gửi lần gần nhất (không có `closed`), cho command `list_windows` lúc overlay vừa mở.
 #[derive(Default)]
