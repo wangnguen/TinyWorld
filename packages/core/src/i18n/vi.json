@@ -403,6 +403,11 @@
     "ghostHint": "Thỉnh thoảng có con ma bay qua",
     "fishing": "Góc câu cá",
     "musicCorner": "Góc nghe nhạc",
+    "musicShows": {
+      "auto": "Tự hiện khi có nhạc",
+      "call": "Chỉ khi gọi",
+      "off": "Tắt"
+    },
     "musicEffects": {
       "title": "Hiệu ứng theo nhạc",
       "side": "Vị trí",
@@ -426,7 +431,7 @@
       "left": "Bên trái",
       "right": "Bên phải"
     },
-    "musicCornerHint": "Phát nhạc khoảng 20 giây thì một pet ra góc nhạc. Dừng một phút thì góc tắt. Bấm vào phòng để đổi máy phát, loa và thảm. Giữ Ctrl để bấm xuyên.",
+    "musicCornerHint": "Bấm nút nốt nhạc cạnh pet để gọi góc nhạc ra, hoặc cho tự hiện khi nhạc phát khoảng 20 giây. Dừng nhạc một phút thì góc tắt. Bấm nút ♪ trên phòng để chỉnh nhạc, đổi đồ hay đóng góc.",
     "fishingHint": "Chọn Đi câu cá ở khay để pet ra góc trái câu; ao có đột biến thì pet nhắc. Hiện \"!\" thì bấm vào pet để giật (không bấm thì pet tự giật); \"!!\" là cá to, bấm liên tục để kéo co. Cá câu được vào Giỏ cá, bán lấy xu mua cần, hồ",
     "preview": "Xem thử",
     "previewHint": "Bấm để pet gặp ngay trong {seconds} giây, kể cả khi đang tắt ở trên; bấm lại để tắt. Bật được một kiểu thời tiết và một mức nhiệt cùng lúc.",

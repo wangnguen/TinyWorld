@@ -1,7 +1,8 @@
-//! Góc nghe nhạc: lúc nào hiện, lúc nào tắt theo nhạc đang phát trên máy (`tinyworld_backend::media`), mức hiện dần,
-//! mờ dần. Nhạc phát liền `SHOW_AFTER` giây thì góc hiện; dừng quá `HIDE_AFTER` giây thì tắt; giao việc mở link nhạc
-//! thì hiện ngay (`Corner::summon`). Góc nằm sát mép trái hay mép phải mặt đất (`layout`): sát mép là máy phát nhạc,
-//! rồi tới chỗ pet ngồi quay mặt vào máy, phía trong là loa to. Ở đây chỉ có luật, không vẽ.
+//! Music corner: when it opens and closes, and how it fades. By default it opens only when it is called with the music
+//! button beside a pet (`Corner::summon`). With `Show::Auto` it also opens by itself after `SHOW_AFTER` seconds of music
+//! (`tinyworld_backend::media`). It closes after `HIDE_AFTER` seconds of silence or from its panel (`Corner::dismiss`).
+//! The corner sits at the left or right end of the ground (`layout`): the player by the screen edge, then the pet facing
+//! it, then the big speaker. Rules only, no drawing.
 
 use super::pet::Facing;
 
@@ -237,6 +238,16 @@ impl Rhythm {
     }
 }
 
+/// When the corner may be open (Settings).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Show {
+    Off,
+    /// Only when it is called.
+    Called,
+    /// Also by itself once music has played for a while.
+    Auto,
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Corner {
     /// Nhạc đã phát liền bao lâu (giây).
@@ -244,29 +255,32 @@ pub struct Corner {
     /// Nhạc đã dừng bao lâu (giây).
     silent_for: f64,
     open: bool,
+    /// Closed by hand: it does not open by itself again until the music has stopped.
+    dismissed: bool,
     /// 0: ẩn hẳn, 1: hiện hẳn.
     pub fade: f64,
 }
 
 impl Corner {
-    /// Một bước `dt` giây: `playing` là có nhạc đang phát, `enabled` là góc nhạc đang bật trong Cài đặt.
-    pub fn step(&mut self, dt: f64, playing: bool, enabled: bool) {
+    /// One step of `dt` seconds; `playing` means music is playing right now.
+    pub fn step(&mut self, dt: f64, playing: bool, show: Show) {
         if playing {
             self.playing_for += dt;
             self.silent_for = 0.0;
-            if self.playing_for >= SHOW_AFTER {
+            if self.playing_for >= SHOW_AFTER && show == Show::Auto && !self.dismissed {
                 self.open = true;
             }
         } else {
             self.silent_for += dt;
             if self.silent_for > GAP {
                 self.playing_for = 0.0;
+                self.dismissed = false;
             }
             if self.silent_for >= HIDE_AFTER {
                 self.open = false;
             }
         }
-        if !enabled {
+        if show == Show::Off {
             self.open = false;
         }
         self.fade = if self.open {
@@ -276,11 +290,18 @@ impl Corner {
         };
     }
 
-    /// Hiện ngay, không chờ `SHOW_AFTER` (giao việc vừa mở link nhạc). Nhạc không phát thì vẫn tắt sau `HIDE_AFTER`.
+    /// Opens right away without waiting for `SHOW_AFTER`. Without music it still closes after `HIDE_AFTER`.
     pub fn summon(&mut self) {
         self.open = true;
+        self.dismissed = false;
         self.playing_for = self.playing_for.max(SHOW_AFTER);
         self.silent_for = 0.0;
+    }
+
+    /// Closes the corner while the music goes on.
+    pub fn dismiss(&mut self) {
+        self.open = false;
+        self.dismissed = true;
     }
 
     /// Góc đang mở (có thể đang hiện dần).
@@ -300,9 +321,9 @@ mod tests {
 
     const DT: f64 = 1.0 / 30.0;
 
-    fn run(corner: &mut Corner, seconds: f64, playing: bool, enabled: bool) {
+    fn run(corner: &mut Corner, seconds: f64, playing: bool, show: Show) {
         for _ in 0..(seconds / DT).round() as usize {
-            corner.step(DT, playing, enabled);
+            corner.step(DT, playing, show);
         }
     }
 
@@ -352,49 +373,80 @@ mod tests {
     #[test]
     fn nhac_phat_lien_du_lau_moi_hien() {
         let mut corner = Corner::default();
-        run(&mut corner, SHOW_AFTER - 1.0, true, true);
+        run(&mut corner, SHOW_AFTER - 1.0, true, Show::Auto);
         assert!(!corner.is_open() && !corner.visible());
-        run(&mut corner, 1.5, true, true);
+        run(&mut corner, 1.5, true, Show::Auto);
         assert!(corner.is_open());
-        run(&mut corner, FADE_TIME, true, true);
+        run(&mut corner, FADE_TIME, true, Show::Auto);
         assert_eq!(corner.fade, 1.0);
     }
 
     #[test]
     fn ngat_quang_ngan_van_tinh_la_phat_lien() {
         let mut corner = Corner::default();
-        run(&mut corner, 12.0, true, true);
-        run(&mut corner, GAP - 1.0, false, true);
-        run(&mut corner, 9.0, true, true);
+        run(&mut corner, 12.0, true, Show::Auto);
+        run(&mut corner, GAP - 1.0, false, Show::Auto);
+        run(&mut corner, 9.0, true, Show::Auto);
         assert!(corner.is_open());
 
         let mut corner = Corner::default();
-        run(&mut corner, 12.0, true, true);
-        run(&mut corner, GAP + 1.0, false, true);
-        run(&mut corner, 9.0, true, true);
+        run(&mut corner, 12.0, true, Show::Auto);
+        run(&mut corner, GAP + 1.0, false, Show::Auto);
+        run(&mut corner, 9.0, true, Show::Auto);
         assert!(!corner.is_open());
     }
 
     #[test]
     fn dung_lau_thi_tat_va_mo_dan() {
         let mut corner = Corner::default();
-        run(&mut corner, SHOW_AFTER + FADE_TIME, true, true);
-        run(&mut corner, HIDE_AFTER - 1.0, false, true);
+        run(&mut corner, SHOW_AFTER + FADE_TIME, true, Show::Auto);
+        run(&mut corner, HIDE_AFTER - 1.0, false, Show::Auto);
         assert!(corner.is_open());
-        run(&mut corner, 1.5, false, true);
+        run(&mut corner, 1.5, false, Show::Auto);
         assert!(!corner.is_open() && corner.visible());
-        run(&mut corner, FADE_TIME, false, true);
+        run(&mut corner, FADE_TIME, false, Show::Auto);
         assert!(!corner.visible());
     }
 
     #[test]
     fn tat_trong_cai_dat_thi_khong_hien() {
         let mut corner = Corner::default();
-        run(&mut corner, SHOW_AFTER + 2.0, true, false);
+        run(&mut corner, SHOW_AFTER + 2.0, true, Show::Off);
         assert!(!corner.is_open() && !corner.visible());
         corner.summon();
-        run(&mut corner, DT, true, false);
+        run(&mut corner, DT, true, Show::Off);
         assert!(!corner.is_open());
+    }
+
+    #[test]
+    fn opens_only_when_called_unless_set_to_auto() {
+        let mut corner = Corner::default();
+        run(&mut corner, SHOW_AFTER * 3.0, true, Show::Called);
+        assert!(!corner.is_open());
+        corner.summon();
+        run(&mut corner, SHOW_AFTER * 3.0, true, Show::Called);
+        assert!(corner.is_open() && corner.fade == 1.0);
+        run(&mut corner, HIDE_AFTER + 1.0, false, Show::Called);
+        assert!(!corner.is_open());
+    }
+
+    #[test]
+    fn stays_closed_by_hand_until_the_music_stops() {
+        let mut corner = Corner::default();
+        run(&mut corner, SHOW_AFTER + 1.0, true, Show::Auto);
+        corner.dismiss();
+        run(&mut corner, SHOW_AFTER * 3.0, true, Show::Auto);
+        assert!(!corner.is_open() && !corner.visible());
+        // A short gap between two songs is still the same music.
+        run(&mut corner, GAP - 1.0, false, Show::Auto);
+        run(&mut corner, SHOW_AFTER + 1.0, true, Show::Auto);
+        assert!(!corner.is_open());
+        run(&mut corner, GAP + 1.0, false, Show::Auto);
+        run(&mut corner, SHOW_AFTER + 1.0, true, Show::Auto);
+        assert!(corner.is_open());
+        corner.dismiss();
+        corner.summon();
+        assert!(corner.is_open());
     }
 
     #[test]
@@ -443,9 +495,9 @@ mod tests {
     fn giao_viec_mo_link_thi_hien_ngay() {
         let mut corner = Corner::default();
         corner.summon();
-        run(&mut corner, DT, false, true);
+        run(&mut corner, DT, false, Show::Auto);
         assert!(corner.is_open() && corner.visible());
-        run(&mut corner, HIDE_AFTER, false, true);
+        run(&mut corner, HIDE_AFTER, false, Show::Auto);
         assert!(!corner.is_open());
     }
 }

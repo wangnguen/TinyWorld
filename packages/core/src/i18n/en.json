@@ -410,6 +410,11 @@
     "ghostHint": "Sometimes a ghost flies by",
     "fishing": "Fishing corner",
     "musicCorner": "Music corner",
+    "musicShows": {
+      "auto": "When music plays",
+      "call": "Only when called",
+      "off": "Off"
+    },
     "musicEffects": {
       "title": "Music effects",
       "side": "Position",
@@ -433,7 +438,7 @@
       "left": "Left",
       "right": "Right"
     },
-    "musicCornerHint": "After about 20 seconds of music, a pet visits the music corner. It closes after a minute of silence. Click the room to shuffle the player, speakers and rug. Hold Ctrl to click through.",
+    "musicCornerHint": "Click the note button beside a pet to open the music corner, or let it open by itself after about 20 seconds of music. It closes after a minute of silence. Click ♪ on the room to control the music, change the furniture or close the corner.",
     "fishingHint": "Pick Go fishing in the tray and a pet heads to the bottom-left corner; it tells you when the pond has a mutation. Click it on \"!\" to reel in (or let it yank on its own); \"!!\" is a big fish, keep clicking to win the tug of war. Catches go to the Basket; sell them for coins to buy rods and ponds",
     "preview": "Preview",
     "previewHint": "Click to show it around your pets for {seconds} seconds, even if it's turned off above; click again to stop. One weather and one temperature can be on at the same time.",

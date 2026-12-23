@@ -22,6 +22,7 @@ mod ghost;
 mod interaction;
 mod ipc;
 mod member;
+mod music_button;
 mod music_corner;
 mod music_list;
 mod music_panel;

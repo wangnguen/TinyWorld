@@ -4,7 +4,7 @@ import { useMessages } from '@/shared/i18n';
 
 import { CityField } from './CityField';
 import { EffectPreviews } from './EffectPreviews';
-import { MusicEffects } from './MusicEffects';
+import { MusicCorner } from './MusicCorner';
 import { OccasionList } from './OccasionList';
 import { type Props } from './worldProps';
 
@@ -57,13 +57,7 @@ export function WorldSettings({ settings, onChange }: Props) {
             checked={settings.fishing}
             onChange={(fishing) => onChange({ fishing })}
           />
-          <Toggle
-            label={m.world.musicCorner}
-            hint={m.world.musicCornerHint}
-            checked={settings.musicCorner}
-            onChange={(musicCorner) => onChange({ musicCorner })}
-          />
-          {settings.musicCorner && <MusicEffects settings={settings} onChange={onChange} />}
+          <MusicCorner settings={settings} onChange={onChange} />
         </div>
       </section>
       <EffectPreviews />

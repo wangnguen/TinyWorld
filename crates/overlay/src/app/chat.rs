@@ -207,8 +207,8 @@ impl App {
         if !free || self.world.fisher() == Some(uid) || self.world.on_icon_task(uid) {
             return;
         }
-        // Con đang ngồi nghe nhạc: rê vào nó thì chỉ hiện bảng điều khiển nhạc (`update_music_panel`), không hiện hàng nút.
-        if pet.music && self.music.visible() && self.panel_playing().is_some() {
+        // The listener sits right under the open music panel: no buttons on top of it.
+        if pet.music && self.music_panel_on {
             return;
         }
         self.actions_pet = Some(uid);

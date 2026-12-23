@@ -173,6 +173,9 @@ export type Lang = 'vi' | 'en';
 /** Góc nghe nhạc nằm bên nào: `auto` mỗi lần mở bốc một bên (góc câu cá đang dùng thì bên phải). */
 export type MusicSide = 'auto' | 'left' | 'right';
 
+/** When the music corner opens: from the music button beside a pet, or also by itself while music plays. */
+export type MusicShow = 'call' | 'auto';
+
 export interface Settings {
   /** Cỡ nhân vật so với cỡ gốc của sprite pack, 0.5–2. */
   size: number;
@@ -201,8 +204,10 @@ export interface Settings {
   ghost: boolean;
   /** Góc câu cá: thỉnh thoảng pet ra góc trái mặt đất ngồi câu, cá câu được ghi vào sổ cá. */
   fishing: boolean;
-  /** Góc nghe nhạc: máy đang phát nhạc một lúc thì một góc nhỏ hiện ở mặt đất, một pet ra ngồi nghe. */
+  /** Music corner: a small room on the ground where a pet sits and listens to what is playing. */
   musicCorner: boolean;
+  /** When the corner opens while it is on. */
+  musicShow: MusicShow;
   /** Góc nghe nhạc ở mép trái, mép phải hay mỗi lần mở bốc một bên. */
   musicSide: MusicSide;
   musicEffects: {

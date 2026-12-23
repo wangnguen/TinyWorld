@@ -275,6 +275,27 @@ impl<'de> Deserialize<'de> for MusicSide {
     }
 }
 
+/// When the music corner opens, matching `MusicShow` in packages/core.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MusicShow {
+    /// Only from the music button beside a pet.
+    #[default]
+    Call,
+    /// Also by itself once music has played for a while.
+    Auto,
+}
+
+impl<'de> Deserialize<'de> for MusicShow {
+    /// An unknown value falls back to the default instead of failing the whole settings file.
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(match String::deserialize(deserializer)?.as_str() {
+            "auto" => Self::Auto,
+            _ => Self::Call,
+        })
+    }
+}
+
 /// Cách mở trang web hoặc ứng dụng khi giao việc, khớp `OpenMode` trong packages/core.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -331,8 +352,10 @@ pub struct Settings {
     pub ghost: bool,
     /// Góc câu cá: thỉnh thoảng pet ra góc trái mặt đất ngồi câu, cá câu được ghi vào sổ cá.
     pub fishing: bool,
-    /// Góc nghe nhạc: máy đang phát nhạc một lúc thì một góc nhỏ hiện ở mặt đất, một pet ra ngồi nghe.
+    /// Music corner: a small room on the ground where a pet sits and listens to what is playing.
     pub music_corner: bool,
+    /// When the corner opens while it is on.
+    pub music_show: MusicShow,
     /// Góc nghe nhạc ở mép trái, mép phải hay ngẫu nhiên.
     pub music_side: MusicSide,
     pub music_effects: MusicEffects,
@@ -382,6 +405,7 @@ impl Default for Settings {
             ghost: true,
             fishing: true,
             music_corner: true,
+            music_show: MusicShow::Call,
             music_side: MusicSide::Auto,
             music_effects: MusicEffects::default(),
             music_autoplay: false,
@@ -470,6 +494,18 @@ fn is_pet_id(id: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn music_corner_waits_for_a_call_by_default() {
+        // A file from an older version has only `musicCorner`.
+        let old: Settings = serde_json::from_str(r#"{"musicCorner":true}"#).unwrap();
+        assert!(old.music_corner && old.music_show == MusicShow::Call);
+        let auto: Settings = serde_json::from_str(r#"{"musicShow":"auto"}"#).unwrap();
+        assert_eq!(auto.music_show, MusicShow::Auto);
+        assert_eq!(serde_json::to_value(&auto).unwrap()["musicShow"], "auto");
+        let odd: Settings = serde_json::from_str(r#"{"musicShow":"later"}"#).unwrap();
+        assert_eq!(odd.music_show, MusicShow::Call);
+    }
 
     #[test]
     fn music_effects_default_and_round_trip() {

@@ -1,12 +1,13 @@
 //! Commands of the development connection. Debug builds only.
 
-use super::App;
+use super::{App, Cursor};
 use crate::interaction;
 use crate::ipc;
 use crate::pond;
 use crate::sim::Point;
 use crate::sim::fishing;
 use crate::sim::music::{Corner, Effect};
+use crate::window::Input;
 use serde_json::{Value, json};
 use std::time::Instant;
 use tinyworld_backend::media;
@@ -64,6 +65,7 @@ impl App {
                 "listener": self.world.listener(),
                 "level": self.music_level,
                 "panel": self.music_panel.origin().map(|o| [o.x, o.y]),
+                "button": self.music_button.center().map(|o| [o.x, o.y]),
                 "volume": self.music_volume.as_ref().and_then(|(_, v)| *v),
             },
             "pets": pets,
@@ -72,7 +74,7 @@ impl App {
 
     /// Bản dev: góc nhạc để soát hình (`{"open": true, "seed": n, "side": -1, "effect": "snow"}`): mở ngay không chờ
     /// nhạc, chọn đồ theo `seed`, mép, ép kiểu hiệu ứng (`"effect": null` thôi ép); `"open": false` tắt; `"panel": true`
-    /// giữ bảng điều khiển hiện như đang rê chuột.
+    /// giữ bảng điều khiển luôn mở.
     pub(crate) fn debug_music(&mut self, args: &Value) -> tinyworld_backend::error::AppResult<Value> {
         match args["open"].as_bool() {
             Some(true) => self.music.summon(),
@@ -92,12 +94,52 @@ impl App {
         if let Some(pin) = args["panel"].as_bool() {
             self.music_panel_pin = pin;
         }
+        // A made-up song, so that the corner can be checked without playing anything.
+        if let Some(title) = args["song"].as_str() {
+            self.now_playing = Some(media::NowPlaying {
+                app: "debug".into(),
+                title: title.into(),
+                artist: String::new(),
+                playing: true,
+                duration: 200.0,
+                position: 40.0,
+                updated_ms: media::unix_ms(),
+                rate: 1.0,
+                can_next: true,
+                can_prev: true,
+                can_seek: true,
+            });
+        }
+        let at = |key: &str| {
+            let a = args[key].as_array()?;
+            Some(Point {
+                x: a.first()?.as_f64()?,
+                y: a.get(1)?.as_f64()?,
+            })
+        };
+        // The cursor as if it were at this point, until the real one moves.
+        if let Some(Point { x, y }) = at("cursor") {
+            self.cursor = Some(Cursor {
+                x,
+                y,
+                pass_through: false,
+                pressed: false,
+            });
+            self.refresh_click_through();
+        }
+        // A click that goes through the same code as the real mouse.
+        if let Some(point) = at("click") {
+            let px = self.px();
+            let (x, y) = ((point.x * px) as i32, (point.y * px) as i32);
+            for input in [Input::Down { x, y, time: 0 }, Input::Up { x, y, time: 0 }] {
+                if let Err(e) = self.input(input) {
+                    log!("debug click: {e}");
+                }
+            }
+        }
         // Bấm (rồi thả) ở `press` [x, y] (CSS pixel overlay) trên bảng, lăn chuột `wheel` nấc: như dùng chuột thật.
-        if let Some([x, y]) = args["press"]
-            .as_array()
-            .and_then(|a| Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?]))
-        {
-            self.press_music_panel(Point { x, y });
+        if let Some(point) = at("press") {
+            self.press_music_panel(point);
             self.release_music_panel(true);
         }
         if let Some(delta) = args["wheel"].as_i64() {

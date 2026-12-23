@@ -10,6 +10,7 @@ use crate::sim::calendar::{active_occasions, wall_clock};
 use crate::sim::fishing::Env;
 use crate::sim::lines::{self, PlaceWeather};
 use crate::sim::lunar::to_lunar;
+use crate::sim::music::Show;
 use crate::sim::mutation::Mutation;
 use crate::sim::pet::PetState;
 use crate::sim::pond_weather;
@@ -185,6 +186,17 @@ impl Ambience {
 
     pub fn music_effects(&self) -> tinyworld_backend::settings::MusicEffects {
         self.settings.music_effects
+    }
+
+    /// When the music corner may be open.
+    pub fn music_show(&self) -> Show {
+        if !self.settings.music_corner {
+            return Show::Off;
+        }
+        match self.settings.music_show {
+            tinyworld_backend::settings::MusicShow::Call => Show::Called,
+            tinyworld_backend::settings::MusicShow::Auto => Show::Auto,
+        }
     }
 
     /// Tự phát tiếp danh sách nhạc khi bài trên trình duyệt sắp hết.
