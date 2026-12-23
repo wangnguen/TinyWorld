@@ -7,12 +7,12 @@ use crate::member::Member;
 use crate::random::{between, random};
 use crate::said::Said;
 use crate::sim::calendar::{active_occasions, wall_clock};
-use crate::sim::fishing::Env;
+use crate::sim::fishing::{Env, TABLE, weather_variant};
 use crate::sim::lines::{self, PlaceWeather};
 use crate::sim::lunar::to_lunar;
 use crate::sim::mutation::Mutation;
 use crate::sim::pet::PetState;
-use crate::sim::pond_weather;
+use crate::sim::pond_weather::{self, Weather};
 use crate::sim::weather::{REPORT_MAX_AGE, Warmth, day_sky, simulated_sky, sky_of, warmth_of};
 use crate::sim::world::World;
 use crate::sim::{Point, Sky};
@@ -135,10 +135,12 @@ pub struct Ambience {
     /// Đột biến của ao đang xem thử, thay lịch thật tới lúc `until` (ms từ 1970).
     mutation_preview: Option<(Mutation, f64)>,
     mutation_preview_ends: Option<Instant>,
-    /// Bản dev (lệnh debug `weather:<trời>`): ép trời của ao, thay lịch.
-    pub forced_pond_weather: Option<pond_weather::Weather>,
-    /// Đột biến lúc tính lại gần nhất (`None`: chưa tính lần nào), để biết lúc đột biến mới bắt đầu.
-    mutation: Option<Option<Mutation>>,
+    /// Development builds (debug command `weather:<kind>`): replaces the schedule; `Some(None)` is a calm pond.
+    pub forced_pond_weather: Option<Option<Weather>>,
+    /// Pond weather of the last refresh, to notice a change; `None`: never refreshed.
+    pond_weather: Option<Option<Weather>>,
+    /// Weather that just started and still has to be announced.
+    weather_news: Option<Weather>,
     /// Lần báo Cài đặt gần nhất con ma có đang bay không.
     ghost_reported: bool,
     /// Vừa chọn thành phố mới: lấy được thời tiết ở đó thì một con báo luôn, để biết là đã chạy.
@@ -173,7 +175,8 @@ impl Ambience {
             mutation_preview: None,
             mutation_preview_ends: None,
             forced_pond_weather: None,
-            mutation: None,
+            pond_weather: None,
+            weather_news: None,
             ghost_reported: false,
             announce: false,
             next_refresh: Instant::now(),
@@ -322,7 +325,7 @@ impl Ambience {
 
     /// Phút trong giờ (có phần lẻ theo giây) và trời của ao lúc này, tính mỗi khung hình để cá đổi theo trời mới ngay đúng
     /// mốc đổi quãng, khớp lịch trong Cài đặt (`refresh` chỉ chạy mỗi phút).
-    pub fn pond_now(&self) -> (f64, pond_weather::Weather) {
+    pub fn pond_now(&self) -> (f64, Option<Weather>) {
         let wall = self.wall();
         (
             f64::from(wall.minute()) + f64::from(wall.second()) / 60.0,
@@ -330,11 +333,12 @@ impl Ambience {
         )
     }
 
-    /// Thời tiết của ao lúc `wall`: lệnh debug ép, đột biến đang xem thử (thời tiết kỳ ảo của nó), không thì theo lịch.
-    fn pond_weather_at(&self, wall: &DateTime) -> pond_weather::Weather {
+    /// Weather of the pond at `wall` (`None`: calm): forced by the debug command, then the mutation being previewed, then
+    /// the schedule.
+    fn pond_weather_at(&self, wall: &DateTime) -> Option<Weather> {
         let (y, mo, d) = (i32::from(wall.year()), wall.month() as u32, wall.day() as u32);
         (self.forced_pond_weather)
-            .or(self.mutation_preview.map(|(m, _)| m.weather()))
+            .or(self.mutation_preview.map(|(m, _)| Some(m.weather())))
             .unwrap_or_else(|| pond_weather::at(y, mo, d, wall.hour() as u32, wall.minute() as u32))
     }
 
@@ -357,12 +361,12 @@ impl Ambience {
         let pond_sky = self.preview.is_none().then(|| {
             let weather = self.pond_now().1;
             let warmth = match weather {
-                pond_weather::Weather::Heat => Some(Warmth::Hot),
-                pond_weather::Weather::Snow => Some(Warmth::Cold),
+                Some(Weather::Heat) => Some(Warmth::Hot),
+                Some(Weather::Snow) => Some(Warmth::Cold),
                 _ => None,
             };
             if self.settings.weather {
-                (Some(weather.sky()), warmth)
+                (weather.map(Weather::sky), warmth)
             } else {
                 (None, None)
             }
@@ -405,6 +409,11 @@ impl Ambience {
 
     /// Mỗi lượt của vòng lặp: sấm, con ma làm giật mình, câu báo đang chờ.
     pub fn act(&mut self, ctx: &mut Ctx, now: f64) -> Result<()> {
+        if let Some(w) = self.weather_news
+            && self.announce_weather(ctx, w)
+        {
+            self.weather_news = None;
+        }
         let animating = ctx.members.iter().any(|m| m.effect.animating());
         if self.sky == Some(Some(Sky::Storm)) && animating {
             let previewing = self.preview.is_some_and(|(p, _)| p.sky == Some(Sky::Storm));
@@ -564,27 +573,38 @@ impl Ambience {
         self.mutation_preview_ends = next.map(|_| Instant::now() + Duration::from_secs(seconds.into()));
         self.refresh(ctx, true);
         if let Some(m) = next {
-            self.announce_mutation(ctx, m);
+            self.weather_news = Some(m.weather());
         }
         self.report_preview();
         self.wake = true;
     }
 
-    /// Đột biến `m` vừa bắt đầu: một con thức báo; không ai đang câu thì nhắc người chơi gọi đi câu (pet không tự đi).
-    fn announce_mutation(&mut self, ctx: &mut Ctx, m: Mutation) {
-        if let Some(i) = pick_awake(ctx) {
-            let lang = ctx.world.lang;
-            let mut line = lines::mutation_line(lang, m, (random() * 8.0) as usize);
-            // Pet không tự đi câu: chưa ai câu thì nhắc người chơi gọi đi.
-            if ctx.world.fishing_idle() {
-                let remind = lines::fishing_lines(lang, "remind");
-                if let Some(r) = remind.get((random() * remind.len() as f64) as usize % remind.len().max(1)) {
-                    line = lines::join(&line, r);
-                }
-            }
-            ctx.world.say_event(i, line, NOTICE_SECONDS);
+    /// The pond weather just became `w`: a pet says its name and one ring of sparkles in the color of its fish variant
+    /// spreads around that pet. The fishing pet comes first, then any other pet that is awake and not speaking. Returns
+    /// `false` when no pet is free yet.
+    fn announce_weather(&mut self, ctx: &mut Ctx, w: Weather) -> bool {
+        if ctx.world.quiet {
+            return true;
+        }
+        let free = |&i: &usize| {
+            let pet = &ctx.world.pets[i];
+            pet.state() != PetState::Sleep && pet.speech.is_none()
+        };
+        let fisher = ctx.world.fisher().and_then(|uid| ctx.world.index_of(uid));
+        let Some(i) = fisher.filter(free).or_else(|| (0..ctx.world.pets.len()).find(free)) else {
+            return false;
+        };
+        let name = lines::pond_weather_name(ctx.world.lang, w);
+        ctx.world.say_event(i, name, NOTICE_SECONDS);
+        let uid = ctx.world.pets[i].uid();
+        if self.settings.weather
+            && let Some(member) = ctx.members.iter_mut().find(|m| m.uid == uid)
+            && let Some(ramp) = TABLE.rates.ramps.get(weather_variant(w).key())
+        {
+            member.effect.burst(ramp);
         }
         self.wake = true;
+        true
     }
 
     /// Báo Cài đặt đang xem thử gì.
@@ -612,9 +632,9 @@ impl Ambience {
         let hour_start = ((now - into_hour - f64::from(wall.subsec_nanosecond()) / 1e6) / 60_000.0).round() * 60_000.0;
         // Các quãng theo lịch, quãng liền nhau cùng kiểu gộp làm một; đang xem thử thì quãng xem thử đứng đầu, lịch tính
         // từ lúc hết xem thử.
-        let preview = self.mutation_preview.map(|(m, until)| (m.weather(), now, until));
+        let preview = (self.mutation_preview).map(|(m, until)| (Some(m.weather()), now, until));
         let from = preview.map_or(now, |(_, _, until)| until);
-        let mut stretches: Vec<(pond_weather::Weather, f64, f64)> = Vec::new();
+        let mut stretches: Vec<(Option<Weather>, f64, f64)> = Vec::new();
         for k in 0..=hours {
             let at = wall.saturating_add(jiff::SignedDuration::from_hours(i64::from(k)));
             let base = hour_start + f64::from(k) * 3_600_000.0;
@@ -633,7 +653,10 @@ impl Ambience {
                 }
             }
         }
-        let item = |(w, start, end): (pond_weather::Weather, f64, f64), preview: bool| serde_json::json!({ "weather": w.key(), "start": start, "end": end, "preview": preview });
+        let item = |(w, start, end): (Option<Weather>, f64, f64), preview: bool| {
+            let key = w.map_or("calm", Weather::key);
+            serde_json::json!({ "weather": key, "start": start, "end": end, "preview": preview })
+        };
         let weather: Vec<serde_json::Value> = (preview.into_iter().map(|s| item(s, true)))
             .chain(
                 stretches
@@ -645,7 +668,7 @@ impl Ambience {
         let spells: Vec<serde_json::Value> = (preview.into_iter().map(|s| (s, true)))
             .chain(stretches.iter().map(|s| (*s, false)))
             .filter_map(|((w, start, end), preview)| {
-                let m = w.mutation()?;
+                let m = w?.mutation()?;
                 Some(serde_json::json!({ "mutation": m.key(), "start": start, "end": end, "preview": preview }))
             })
             .collect();
@@ -749,23 +772,26 @@ impl Ambience {
         // theo trời thật hay trời đang xem thử).
         let hour_of_day = crate::sim::fishing::pond_hour(f64::from(wall.minute()) + f64::from(wall.second()) / 60.0);
         let weather = self.pond_weather_at(&wall);
-        // Thời tiết kỳ ảo là đột biến của ao; vừa bắt đầu thì một con báo và rủ đi câu.
-        let mutation = weather.mutation();
+        // Magic weather is also a mutation of the pond.
+        let mutation = weather.and_then(Weather::mutation);
         // Kiểu hồ do app đặt (đồ đang dùng), giữ nguyên. Đột biến đang xem thử thì cá bốc lúc này là cá câu thử.
         let pond = ctx.world.fish_env.pond;
         let practice = self.mutation_preview.is_some();
         ctx.world.fish_env = Env {
             hour: hour_of_day,
-            weather: Some(weather),
+            weather,
             mutation,
             pond,
             practice,
         };
-        if self.mutation != Some(mutation) {
-            self.mutation = Some(mutation);
-            if let Some(m) = mutation.filter(|_| !suppress_change && ctx.world.fishing) {
-                self.announce_mutation(ctx, m);
-            }
+        if self.pond_weather != Some(weather) {
+            // Right after the app starts only magic weather is worth a word.
+            let first = self.pond_weather.is_none();
+            self.pond_weather = Some(weather);
+            self.weather_news = weather
+                .filter(|w| !first || w.mutation().is_some())
+                .filter(|_| !suppress_change && ctx.world.fishing);
+            self.wake |= self.weather_news.is_some();
         }
         let shown = if self.settings.weather || preview.is_some_and(|p| p.temperature.is_some()) {
             warmth

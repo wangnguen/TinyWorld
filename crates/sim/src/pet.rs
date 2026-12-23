@@ -199,6 +199,8 @@ pub struct Speech {
     pub text: String,
     /// Số giây còn hiện.
     pub left: f64,
+    /// Short label on the corner of the bubble, such as "NEW" for a fish caught for the first time.
+    pub badge: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -340,6 +342,7 @@ impl Pet {
         self.speech = Some(Speech {
             text: text.into(),
             left: seconds,
+            badge: None,
         });
     }
 
