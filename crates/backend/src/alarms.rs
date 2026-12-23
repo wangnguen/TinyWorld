@@ -60,14 +60,11 @@ pub fn parse_command(arg: &str) -> AlarmCommand {
         .split_once(char::is_whitespace)
         .map_or((arg, ""), |(h, r)| (h, r.trim()));
     if matches!(
-        crate::assistant::fold_vi(head).as_str(),
+        crate::text::fold_vi(head).as_str(),
         "huy" | "xoa" | "bo" | "cancel" | "delete"
     ) {
         let target = rest.trim_start_matches('#').trim();
-        let all = matches!(
-            crate::assistant::fold_vi(target).as_str(),
-            "" | "het" | "tat ca" | "all"
-        );
+        let all = matches!(crate::text::fold_vi(target).as_str(), "" | "het" | "tat ca" | "all");
         return AlarmCommand::Cancel((!all).then(|| target.to_owned()));
     }
     match parse_when(arg) {
@@ -100,7 +97,7 @@ pub fn parse_when(arg: &str) -> Option<(When, &str)> {
         let (unit, after) = rest
             .split_once(char::is_whitespace)
             .map_or((rest, ""), |(u, a)| (u, a.trim_start()));
-        if let Some(scale) = unit_seconds(&crate::assistant::fold_vi(unit).replace(' ', "")) {
+        if let Some(scale) = unit_seconds(&crate::text::fold_vi(unit).replace(' ', "")) {
             return in_seconds(number * scale, after);
         }
         return in_seconds(number * 60, rest);
@@ -117,7 +114,7 @@ fn in_seconds(seconds: u64, rest: &str) -> Option<(When, &str)> {
 /// Khoảng thời gian viết liền: `1h30`, `1h30p`, `2g15`, `15p`, `90m`, `45s`. Số cuối không có đơn vị là phút khi đứng
 /// sau giờ (`1h30`).
 fn duration_seconds(token: &str) -> Option<u64> {
-    let folded = crate::assistant::fold_vi(token);
+    let folded = crate::text::fold_vi(token);
     let mut total = 0u64;
     let mut number = String::new();
     let mut unit = String::new();

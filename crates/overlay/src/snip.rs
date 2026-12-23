@@ -5,7 +5,7 @@ use base64::Engine;
 use std::io::Cursor;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
-use tinyworld_backend::chat;
+use tinyworld_backend::shell;
 use windows::Win32::Foundation::{HANDLE, HGLOBAL};
 use windows::Win32::System::DataExchange::{
     CloseClipboard, GetClipboardData, GetClipboardSequenceNumber, OpenClipboard,
@@ -64,7 +64,7 @@ pub fn capture() -> Option<Shot> {
     // ShellExecute cần COM đơn luồng; luồng này mới tạo.
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
     let mut seen = unsafe { GetClipboardSequenceNumber() };
-    if !chat::shell_open("ms-screenclip:") {
+    if !shell::shell_open("ms-screenclip:") {
         return None;
     }
     let deadline = Instant::now() + WAIT;
