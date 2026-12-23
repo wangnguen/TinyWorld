@@ -21,6 +21,7 @@ use tinyworld_backend::events::{self, Event, Host};
 use tinyworld_backend::notes::{MAX_IMAGE_BYTES, MAX_IMAGE_SIDE, NotesState, NotesStore};
 use tinyworld_backend::petdex::Petdex;
 use tinyworld_backend::settings::SettingsStore;
+use tinyworld_backend::shell;
 use tinyworld_backend::system;
 use tinyworld_backend::update::Updater;
 use tinyworld_backend::user_pets;
@@ -169,7 +170,7 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
         },
         "open_screenshots" => {
             let opened = crate::snip::folder()
-                .is_some_and(|dir| std::fs::create_dir_all(&dir).is_ok() && chat::shell_open(&dir.to_string_lossy()));
+                .is_some_and(|dir| std::fs::create_dir_all(&dir).is_ok() && shell::shell_open(&dir.to_string_lossy()));
             if opened {
                 ok(())
             } else {
@@ -241,7 +242,7 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
                     .map(|dir| dir.join("notes.md"))
                     .ok_or_else(|| AppError::internal(i18n::t("errors.notesExport")))?;
                 notes.export(&path)?;
-                chat::shell_open(&path.to_string_lossy());
+                shell::shell_open(&path.to_string_lossy());
                 ok(path.to_string_lossy())
             });
         }
@@ -266,10 +267,10 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
             .and_then(ok),
         "import_target" => ok(app.import_target()),
         "open_link" => arg::<String>(&args, "url")
-            .and_then(|url| chat::open_link(&url))
+            .and_then(|url| shell::open_link(&url))
             .and_then(ok),
         "open_log_folder" => {
-            let opened = tinyworld_backend::log::dir().is_some_and(|dir| chat::shell_open(&dir.to_string_lossy()));
+            let opened = tinyworld_backend::log::dir().is_some_and(|dir| shell::shell_open(&dir.to_string_lossy()));
             if opened {
                 ok(())
             } else {

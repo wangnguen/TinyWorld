@@ -2,10 +2,10 @@
 
 use std::sync::{Arc, Mutex};
 use tinyworld_backend::assistant::{CommandOutcome, MusicCommand};
-use tinyworld_backend::chat::shell_open;
 use tinyworld_backend::i18n::Lang;
 use tinyworld_backend::media::{self, Control, NowPlaying};
 use tinyworld_backend::playlist::{self, Jump, Playlist};
+use tinyworld_backend::shell::shell_open;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx};
 
 /// Việc chạy ở luồng nền, xong thì trả câu trả lời.

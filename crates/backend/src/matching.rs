@@ -3,7 +3,7 @@
 //! (gõ tắt, sai chính tả) làm bậc yếu, cộng điểm nhẹ cho app hay mở. Pet chỉ tự mở khi khớp mạnh và bỏ xa app thứ hai;
 //! khớp yếu hay sát điểm thì đưa danh sách cho người dùng chọn, không có gì khớp thì báo không có.
 //!
-//! Thuần logic, không gọi Windows. Chữ vào đã bỏ dấu, chữ thường (`assistant::fold_vi`).
+//! Thuần logic, không gọi Windows. Chữ vào đã bỏ dấu, chữ thường (`text::fold_vi`).
 
 /// Từ bậc này trở lên là khớp mạnh, đủ để tự mở.
 pub const STRONG: i64 = 300;

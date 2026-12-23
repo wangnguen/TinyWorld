@@ -7,4 +7,5 @@ pub mod i18n;
 pub mod media;
 pub mod preview;
 pub mod settings;
+pub mod text;
 pub mod window_list;

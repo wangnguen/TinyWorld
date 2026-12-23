@@ -20,6 +20,7 @@ pub mod notes;
 pub mod petdex;
 pub mod playlist;
 pub mod settings;
+pub mod shell;
 pub mod storage;
 pub mod system;
 pub mod update;
@@ -27,4 +28,4 @@ pub mod user_pets;
 pub mod weather;
 pub mod window_list;
 
-pub use tinyworld_core::{error, geometry, i18n, preview};
+pub use tinyworld_core::{error, geometry, i18n, preview, text};

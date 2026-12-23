@@ -281,7 +281,7 @@ const LINK_WORDS: [&str; 30] = [
 /// không.
 pub fn only_link(text: &str) -> bool {
     let rest: Vec<&str> = text.split_whitespace().filter(|w| links(w).next().is_none()).collect();
-    let rest = crate::assistant::fold_vi(&rest.join(" "));
+    let rest = crate::text::fold_vi(&rest.join(" "));
     rest.split_whitespace().all(|word| LINK_WORDS.contains(&word))
 }
 

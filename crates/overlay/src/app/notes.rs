@@ -85,7 +85,7 @@ impl App {
                 }),
                 stickies::Part::Link(row, link) => {
                     if let Some(url) = self.stickies.link(&press.id, row, link) {
-                        tinyworld_backend::chat::open_link(url).map(|()| None)
+                        tinyworld_backend::shell::open_link(url).map(|()| None)
                     } else {
                         Ok(None)
                     }

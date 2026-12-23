@@ -131,7 +131,7 @@ fn new_id(prefix: &str, taken: impl Fn(&str) -> bool) -> String {
 
 /// Bỏ dấu, chữ thường để so tên nhóm ("Mua sắm" và "mua sam" là một).
 fn fold(text: &str) -> String {
-    crate::assistant::fold_vi(text).replace(' ', "")
+    crate::text::fold_vi(text).replace(' ', "")
 }
 
 /// Kho ghi chú: đọc lúc mở app, ghi file mỗi lần đổi.
