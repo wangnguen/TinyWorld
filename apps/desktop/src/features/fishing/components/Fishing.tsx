@@ -20,6 +20,7 @@ import { useLang, useMessages } from '@/shared/i18n';
 
 import { fishingApi } from '../api';
 import { nameOf, useRevealTop } from '../utils/fishList';
+import { lookImage } from '../utils/lookImages';
 import { FishBook, FishSprite, Pager } from './FishBook';
 
 /** Fish per basket page. */
@@ -343,14 +344,6 @@ const POND_COLORS: Record<string, [string, string]> = {
   spooky: ['#3a5a52', '#7af0c8'],
   jungle: ['#1e6a5a', '#3e9a3e'],
 };
-
-/** Animate item previews. */
-const LOOK_IMAGES = import.meta.glob('../../../website/img/fishing/*.webp', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-}) as Record<string, string>;
-const lookImage = (name: string) => LOOK_IMAGES[`../../../website/img/fishing/${name}.webp`];
 
 type TierFilter = 'all' | LookTier;
 
