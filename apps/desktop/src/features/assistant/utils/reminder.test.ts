@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 
 import { messages } from '@tinyworld/core';
 
-import { clockText, firstClock, nearest, nextRing, ringText, typedValue, wrap } from './reminder';
+import { clockText, firstClock, nearest, nextRing, ringText, typedValue, wheelRows, wrap } from './reminder';
 
 const at = (hour: number, minute: number, second = 0) => new Date(2026, 11, 23, hour, minute, second);
 
@@ -19,6 +19,14 @@ test('the wheel rolls endlessly and takes the short way', () => {
   expect(nearest(0, 23, 24)).toBe(-1);
   expect(nearest(50, 30, 60)).toBe(30);
   expect(nearest(17, 17, 24)).toBe(17);
+});
+
+test('one wheel notch is one row whatever the Windows scroll setting', () => {
+  expect(wheelRows({ deltaY: 100, wheelDeltaY: -120 })).toBe(1);
+  expect(wheelRows({ deltaY: 200, wheelDeltaY: -120 })).toBe(1);
+  expect(wheelRows({ deltaY: -200, wheelDeltaY: 120 })).toBe(-1);
+  expect(wheelRows({ deltaY: 25, wheelDeltaY: -30 })).toBe(0.25);
+  expect(wheelRows({ deltaY: -100 })).toBe(-1);
 });
 
 test('typing keeps the value in range', () => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type RefObject } from 'react';
 
-import { nearest, pad, typedValue, wrap } from '../utils/reminder';
+import { nearest, pad, typedValue, wheelRows, wrap } from '../utils/reminder';
 
 /** Height of one row at the front of the drum, in pixels. Matches `--row` in chat.css. */
 const ROW = 32;
@@ -8,8 +8,7 @@ const ROW = 32;
 const TURN = 22;
 const SIDE = 3;
 const RADIUS = ROW / Math.tan((TURN * Math.PI) / 180);
-/** Wheel distance for one row, and pointer travel that still counts as a click. */
-const NOTCH = 100;
+/** Pointer travel that still counts as a click. */
 const CLICK_PX = 4;
 /** A flick keeps rolling for about this long, in milliseconds. */
 const FLICK_MS = 140;
@@ -82,7 +81,7 @@ export function ClockWheel({
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
       typed.current = '';
-      rolled.current += event.deltaY / NOTCH;
+      rolled.current += wheelRows(event);
       const rows = Math.trunc(rolled.current);
       if (rows === 0) return;
       rolled.current -= rows;
