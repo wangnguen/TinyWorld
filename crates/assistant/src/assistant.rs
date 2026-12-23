@@ -1560,7 +1560,7 @@ fn youtube_search(query: &str) -> Intent {
     let q = query.trim();
     Intent::OpenUrl {
         label: format!("YouTube: {q}"),
-        url: format!("https://www.youtube.com/results?search_query={}", url_encode(q)),
+        url: tinyworld_backend::youtube::results_url(&url_encode(q)),
         hints: browser_hints("youtube"),
     }
 }

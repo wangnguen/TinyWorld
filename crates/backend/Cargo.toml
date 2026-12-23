@@ -13,7 +13,7 @@ tinyworld-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 # Weather, updates, Petdex and video titles over HTTPS through Windows TLS (SChannel), without OpenSSL.
-reqwest = { workspace = true, features = ["native-tls"] }
+reqwest = { workspace = true, features = ["gzip", "native-tls"] }
 # Pet images sent to the UI (petdex.rs, user_pets.rs).
 base64.workspace = true
 pulldown-cmark.workspace = true

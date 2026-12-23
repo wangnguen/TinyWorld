@@ -11,6 +11,7 @@ use tinyworld_assistant::assistant::{self, CommandOutcome, IconSpot, LaunchTarge
 use tinyworld_assistant::system;
 use tinyworld_backend::alarms::{Alarm, AlarmCommand};
 use tinyworld_backend::settings::OpenMode;
+use tinyworld_backend::youtube;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx};
 
 impl App {
@@ -305,15 +306,19 @@ impl App {
         reply
     }
 
-    /// Mở `target` bằng Windows Shell ở luồng riêng: ShellExecute chờ Windows chạy xong app (đọc shortcut, khởi động
-    /// app nặng, hỏi quyền...), có khi vài giây, làm trên vòng lặp chính thì pet đứng khựng. Không mở được thì pet báo
+    /// Opens `target` through the Windows Shell on its own thread. ShellExecute waits for the app to start (reading
+    /// shortcuts, permission prompts), which can take seconds and would freeze the pets. A YouTube search opens its
+    /// first video, or the results page when none is found. The pet speaks up when opening fails
     /// (`Message::TaskSaid`).
-    fn open_detached(&self, target: LaunchTarget) {
+    fn open_detached(&self, mut target: LaunchTarget) {
         let tx = self.tx.clone();
         let lang = self.world.lang;
         std::thread::spawn(move || {
-            // ShellExecute cần COM đơn luồng (phần mở rộng của Shell).
-            // SAFETY: khởi tạo COM cho luồng mới này, không truyền con trỏ nào.
+            if let Some(video) = youtube::first_result(&target.target) {
+                target.target = video;
+            }
+            // ShellExecute needs a single-threaded COM apartment for Shell extensions.
+            // SAFETY: initializes COM for this new thread and passes no pointers.
             let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
             if !assistant::execute_launch(&target) {
                 let _ = tx.send(Message::TaskSaid(
