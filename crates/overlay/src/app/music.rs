@@ -8,7 +8,7 @@ use crate::sim::music::{self, Props};
 use crate::sim::{Point, tuning as t};
 use crate::window;
 use std::time::{Duration, Instant};
-use tinyworld_backend::assistant::MusicCommand;
+use tinyworld_assistant::assistant::MusicCommand;
 use tinyworld_backend::media::{self, Control, NowPlaying};
 
 /// Góc nhạc bước theo thời gian thật mỗi lượt; lâu quá (máy ngủ dậy) thì chỉ tính chừng này.

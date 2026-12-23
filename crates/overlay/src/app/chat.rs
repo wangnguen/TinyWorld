@@ -8,7 +8,7 @@ use crate::sim::{Point, lines, tuning as t};
 use crate::sprites;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
-use tinyworld_backend::chat::{self, ChatTarget, PetBox};
+use tinyworld_assistant::chat::{self, ChatTarget, PetBox};
 use tinyworld_backend::i18n;
 
 /// Đã bật chat mà con trỏ dừng trên một con chừng này thì dựng sẵn khung chat; con trỏ rời pet chừng này mà không mở

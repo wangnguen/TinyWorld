@@ -42,7 +42,8 @@ TinyWorld/
 │   ├── core/             # types shared by Rust and TS, event names, the vi/en text files, reading pet.json
 │   └── sim/              # TS helpers for Settings and the landing page: weather, lunar calendar, pet lines
 ├── crates/
-│   ├── backend/          # Rust without UI: settings, saved state, weather, screen time, chat, updates, window list
+│   ├── assistant/        # commands given to a pet, chat with Gemini
+│   ├── backend/          # Rust without UI: settings, saved state, weather, screen time, updates, window list
 │   ├── core/             # types shared by the Rust crates: settings, geometry, windows, media, localized text
 │   ├── overlay/          # DirectComposition drawing, mouse and tray
 │   └── sim/              # Rust pet simulation
@@ -107,9 +108,9 @@ cargo test --locked -p tinyworld                                 # the Tauri she
 world snapshots, weather, lunar and event calendars, fishing and pet dialogue. `tinyworld-overlay` tests
 sprite packs, mouse handling (drag, throw, double-click) and the ghost's flight. `tinyworld-core` tests DPI coordinates, neighboring screens, coordinate mapping between
 screens, setting ranges and defaults, and language. `tinyworld-backend` tests the window list, saved state, Open-Meteo parsing, screen time and reminders,
-Ctrl+S spam, chat send limits, chat window position, Gemini reply parsing, suggested questions, chat
-images, update parsing and installer SHA-256, imported pets (ids, staging and swapping folders, Petdex links),
-the log file and the registry.
+Ctrl+S spam, update parsing and installer SHA-256, imported pets (ids, staging and swapping folders, Petdex links),
+the log file and the registry. `tinyworld-assistant` tests command parsing, app matching, chat send limits, chat window position,
+Gemini reply parsing, suggested questions and chat images.
 
 `pnpm test` includes `pnpm test:sprites` (the sprite scripts: `prepare-sprites.mjs --check` on Boggo,
 `import-pet.mjs --check` on the imported packs), `pnpm test:chat` (chat markdown and

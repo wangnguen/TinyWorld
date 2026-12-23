@@ -18,6 +18,7 @@ serde_json.workspace = true
 # Overlay vẽ bằng DirectComposition: tiến trình chính của app.
 tinyworld-overlay.workspace = true
 # Cài đặt, chữ, chat, kiểu dữ liệu dùng chung với overlay.
+tinyworld-assistant.workspace = true
 tinyworld-backend.workspace = true
 # Đã có sẵn qua Tauri; chờ overlay trả lời command (ui.rs).
 tokio = { workspace = true, features = ["sync"] }

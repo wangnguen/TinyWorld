@@ -15,7 +15,7 @@ use tauri::{
     AppHandle, Emitter, LogicalPosition, Manager, State, Theme, Webview, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder, WindowEvent,
 };
-use tinyworld_backend::chat::{self, ChatTarget, PetBox};
+use tinyworld_assistant::chat::{self, ChatTarget, PetBox};
 use tinyworld_backend::error::{AppError, AppResult};
 use tinyworld_backend::events;
 use tinyworld_backend::geometry::ScreenInfo;

@@ -7,14 +7,15 @@
 //! App tự chặn trước, khung chat ghi lý do và lúc gửi lại được. Câu gợi ý trong khung chat do Gemini viết,
 //! mỗi ngày một lần (giữ trong bộ nhớ), ngoài giới hạn của người dùng.
 
-use crate::error::{AppError, AppResult};
 use crate::gemini::{FollowUp, Gemini, GeminiError, Image};
-use crate::geometry::ScreenInfo;
-use crate::i18n::{self, Lang};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
+use tinyworld_backend::log;
+use tinyworld_core::error::{AppError, AppResult};
+use tinyworld_core::geometry::ScreenInfo;
+use tinyworld_core::i18n::{self, Lang};
 
 /// Cỡ phần trong cửa sổ chat (CSS pixel), cách pet chừng này.
 pub const WIDTH: f64 = 360.0;
@@ -501,7 +502,7 @@ mod tests {
 
     #[test]
     fn cua_so_chat_canh_pet_khong_de_len_pet_khong_lan_xuong_taskbar() {
-        use crate::geometry::Rect;
+        use tinyworld_core::geometry::Rect;
         let screen = ScreenInfo {
             scale_factor: 1.0,
             bounds: Rect {

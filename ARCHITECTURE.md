@@ -3,10 +3,11 @@
 ## Ownership and dependencies
 
 - `apps/desktop/src-tauri` builds one Windows executable. The default process hosts the overlay. The `--ui` process hosts the Settings, Chat, Import and Notes windows on demand.
-- `crates/overlay` calls `crates/sim` and `crates/backend`. It owns the message loop, monitor geometry, rendering, input, IPC and background work.
-- `crates/core` holds the types the other crates share: settings, geometry, windows, media, preview and localized text. It performs no file or network access.
+- `crates/overlay` calls `crates/sim`, `crates/assistant` and `crates/backend`. It owns the message loop, monitor geometry, rendering, input, IPC and background work.
+- `crates/core` holds the types the other crates share: settings, geometry, windows, media, preview, localized text and text folding. It performs no file or network access.
 - `crates/sim` implements deterministic behavior from inputs such as elapsed time and world state. It depends only on `crates/core`, and CI tests both on Ubuntu. Keep Win32, rendering and network calls out of simulation code.
-- `crates/backend` re-exports the core types and handles persistence, settings, weather, window enumeration, chat and update services. It has no dependency on the overlay.
+- `crates/backend` re-exports the core types and handles persistence, settings, weather, screen time, music, window enumeration and update services. It has no dependency on the overlay or the assistant. Win32 code stays here because window tracking, weather and updates share one event type.
+- `crates/assistant` turns commands given to a pet into actions and asks Gemini for chat replies. It depends on `crates/backend` for reminders, the playlist and media control.
 - `packages/core` defines TypeScript types, translations, events and pack validation. `packages/sim` shares weather, calendar and dialogue helpers between Settings and the website.
 
 ## Desktop UI
@@ -22,7 +23,8 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
   crates/core/: shared types and text
   crates/sim/: simulation
   crates/overlay/: DirectComposition, mouse, tray  <-- local connection (127.0.0.1) -->  Tauri + React windows
-  crates/backend/: settings, weather, screen time, chat, updates, window list
+  crates/backend/: settings, weather, screen time, updates, window list
+  crates/assistant/: commands and chat
 ```
 
 - **Two processes, one exe**: `tinyworld.exe` without arguments is the overlay. It owns the tray, the
@@ -94,7 +96,7 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
   logic, tested) adds up screen time from the gaps between inputs and decides on break, water and late-night
   reminders; input while the mouse stands still counts as typing. Ctrl+S spam is read in the overlay's
   cursor loop. The overlay only makes the pets talk.
-- **Chat** (`crates/backend/src/chat.rs`, `gemini.rs`, `apps/desktop/src/windows/chat/`): a React window (`chat.html`)
+- **Chat** (`crates/assistant/src/chat.rs`, `gemini.rs`, `apps/desktop/src/windows/chat/`): a React window (`chat.html`)
   in the Tauri process, built hidden ahead of time (see above) and only hidden again when it closes; the page
   reloads then, so the next chat starts fresh, and the chatting pet walks again. The chat window builds the
   message to send (the character's personality, the local time, the last 6 turns, `features/assistant/utils/prompt.ts`); the overlay

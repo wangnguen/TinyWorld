@@ -8,14 +8,7 @@
 //! - Tìm vị trí icon tương ứng trên màn hình (qua Windows UI Automation) để pet chạy hoặc bật nhảy tới gõ mở khi người
 //!   dùng chọn chế độ `OpenMode::Walk`.
 
-use crate::alarms::{self, AlarmCommand};
-use crate::geometry::{Geometry, Rect};
-use crate::i18n::Lang;
 use crate::matching::{self, Pick};
-use crate::playlist;
-use crate::shell::shell_open;
-use crate::text::fold_vi;
-use crate::window_list::WindowInfo;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
@@ -23,6 +16,14 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
+use tinyworld_backend::alarms::{self, AlarmCommand};
+use tinyworld_backend::log;
+use tinyworld_backend::playlist;
+use tinyworld_backend::shell::shell_open;
+use tinyworld_core::geometry::{Geometry, Rect};
+use tinyworld_core::i18n::Lang;
+use tinyworld_core::text::fold_vi;
+use tinyworld_core::window_list::WindowInfo;
 
 /// Danh sách shortcut ứng dụng quét trên máy dùng chừng này rồi quét lại ở luồng nền.
 const APP_CACHE_TTL: Duration = Duration::from_secs(120);
@@ -255,7 +256,7 @@ impl AppIndex {
         std::thread::spawn(move || {
             let saved = serde_json::to_vec(&snapshot)
                 .map_err(|e| e.to_string())
-                .and_then(|bytes| crate::storage::write_atomic(&path, &bytes).map_err(|e| e.message));
+                .and_then(|bytes| tinyworld_backend::storage::write_atomic(&path, &bytes).map_err(|e| e.message));
             if let Err(e) = saved {
                 log!("Không lưu được số lần mở app: {e}");
             }
