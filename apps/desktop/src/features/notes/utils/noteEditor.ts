@@ -1,6 +1,6 @@
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { renderTableToMarkdown, Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
-import { Placeholder } from '@tiptap/extensions';
+import { Placeholder, Selection } from '@tiptap/extensions';
 import { Markdown } from '@tiptap/markdown';
 import type { Node as ProseNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
@@ -189,6 +189,8 @@ export function noteExtensions(placeholder: string, onTableTooBig: () => void = 
     MarkdownTablePaste,
     JoinLists,
     Placeholder.configure({ placeholder }),
+    // Marks the selected text while another field has the focus, such as the link address.
+    Selection,
     Markdown,
     NoteImageExtension,
   ];
