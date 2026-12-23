@@ -8,6 +8,7 @@ use crate::sim::{Point, lines, tuning as t};
 use crate::sprites;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
+use tinyworld_assistant::assistant::SysAction;
 use tinyworld_assistant::chat::{self, ChatTarget, PetBox};
 use tinyworld_backend::i18n;
 
@@ -248,6 +249,11 @@ impl App {
             }
             Action::Notes => self.open_notes(),
             Action::Music => self.music_for(uid),
+            Action::Screenshot => {
+                // Hide the buttons first so they do not end up in the picture.
+                self.hide_actions();
+                self.run_system(SysAction::Screenshot);
+            }
             Action::Remind => {
                 if self.chat_with(uid) {
                     // Mở thẳng tab Giao việc, gõ sẵn lệnh hẹn giờ. Khung chat mới tạo chưa kịp nghe event nên chữ để ở

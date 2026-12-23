@@ -204,7 +204,7 @@ impl App {
         assistant::task_targets(&self.apps)
     }
 
-    fn run_system(&mut self, action: SysAction) -> String {
+    pub(super) fn run_system(&mut self, action: SysAction) -> String {
         let lang = self.world.lang;
         let reply = assistant::system_reply(action, lang);
         match action {
