@@ -4,7 +4,7 @@ import { TaskIcon } from '@/components/ui/icons';
 import { Toggle } from '@/components/ui/Toggle';
 import { useMessages } from '@/shared/i18n';
 
-const OPEN_MODES: OpenMode[] = ['walk', 'fast'];
+const OPEN_MODES: OpenMode[] = ['fast', 'walk'];
 
 /** Mục Giao việc trong tab Pet: bật tab Giao việc của khung chat, chọn cách mở trang web, ứng dụng. */
 export function AssistantSettings({

@@ -561,25 +561,22 @@
     }
   },
   "tasks": {
-    "can": "Suggestions",
-    "all": "All commands",
-    "less": "Show less",
-    "placeholder": "Type a task or / for commands",
-    "send": "Send",
-    "sendTitle": "Send (Enter)",
+    "placeholder": "Type an app, a website or a task",
+    "hint": "Type \"/\" for commands",
+    "results": "Results",
     "recent": "Recent",
-    "forget": "Remove this command",
-    "clearRecent": "Clear recent commands",
+    "forget": "Remove this task",
     "copyImage": "Copy image",
     "copied": "Copied",
     "copyFailed": "Couldn't copy",
     "openFolder": "Open folder",
-    "notUnderstood": "Didn't get that, try:",
     "cancel": "Cancel",
-    "menuHint": "↑↓ · Enter · Esc",
+    "notUnderstood": "Didn't get that",
     "apps": "Apps",
     "sites": "Websites",
-    "typeMore": "Type to filter · Enter",
+    "ask": "Ask {name}",
+    "youtube": "Play on YouTube",
+    "google": "Search Google",
     "commands": {
       "yt": {
         "title": "YouTube",
@@ -650,13 +647,13 @@
   "assistant": {
     "title": "Tasks for pets",
     "toggle": "Tasks tab in the chat window",
-    "hint": "Right-click a pet, pick Tasks, type / for commands",
+    "hint": "Right-click a pet, pick Tasks, then type an app, a website or a task",
     "openMode": "How pets open sites and apps",
     "openModes": {
       "walk": "Run over to open",
       "fast": "Open right away"
     },
-    "openModeHint": "A pet runs to the icon on your Desktop or Taskbar and opens it",
+    "openModeHint": "Open right away, or let a pet run to the icon on your Desktop or Taskbar first",
     "replies": {
       "openedFast": "Opened {name} for you",
       "walkingToOpen": "Hang on, running over to open {name}",

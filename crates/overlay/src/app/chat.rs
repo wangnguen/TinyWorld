@@ -110,6 +110,11 @@ impl App {
         Ok(side)
     }
 
+    /// Hides the chat window once a task is done.
+    pub(crate) fn close_chat(&self) {
+        self.ipc.send(json!({ "close": ipc::CHAT }));
+    }
+
     pub(super) fn open_settings(&mut self) {
         self.ipc.open(json!({ "open": ipc::SETTINGS }));
     }

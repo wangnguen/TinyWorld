@@ -148,6 +148,8 @@ pub struct CommandOutcome {
     pub choices: Vec<String>,
     /// Nút bấm kèm câu trả lời (huỷ từng hẹn của `/hen`): bấm là giao luôn `command`.
     pub options: Vec<TaskOption>,
+    /// More is coming for this task (the picture of a screenshot), so the window stays open.
+    pub stay: bool,
 }
 
 /// Một nút bấm kèm câu trả lời của pet, khớp `TaskOption` trong packages/core.
@@ -171,6 +173,7 @@ impl CommandOutcome {
             failed: false,
             choices: Vec::new(),
             options: Vec::new(),
+            stay: false,
         }
     }
 
@@ -182,6 +185,7 @@ impl CommandOutcome {
             failed: false,
             choices: Vec::new(),
             options: Vec::new(),
+            stay: false,
         }
     }
 }
@@ -2061,6 +2065,12 @@ pub fn resolve(raw: &str, index: &Arc<AppIndex>) -> Resolved {
     }
 }
 
+/// Whether `raw` is a task that can run as typed. An app that is not on this PC does not count: the Tasks tab offers
+/// a web search for that text instead.
+pub fn understands(raw: &str, index: &Arc<AppIndex>) -> bool {
+    !matches!(resolve(raw, index), Resolved::NotCommand | Resolved::AppNotFound(_))
+}
+
 /// Mở ngay một `LaunchTarget` bằng Windows Shell.
 pub fn execute_launch(target: &LaunchTarget) -> bool {
     shell_open(&target.target)
@@ -2602,6 +2612,17 @@ mod tests {
                 close,
             },
             Pick::None => Pick::None,
+        }
+    }
+
+    #[test]
+    fn only_tasks_that_can_run_are_understood() {
+        let index = index_of(&["Zalo", "Telegram"]);
+        for text in ["mở zalo", "/app telegram", "tăng âm lượng", "bật nhạc lofi", "/yt lofi"] {
+            assert!(understands(text, &index), "{text}");
+        }
+        for text in ["giá vàng hôm nay", "zalo web là gì", "mở photoshop"] {
+            assert!(!understands(text, &index), "{text}");
         }
     }
 

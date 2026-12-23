@@ -25,7 +25,7 @@ Use Windows display scaling at **100%**. Windows SmartScreen may warn about an u
 
 <p>
   <img src="docs/media/pets.png" alt="Choose up to three pets in Settings" width="286">
-  <img src="docs/media/tasks.png" alt="Task shortcuts in the pet chat window" width="234">
+  <img src="docs/media/tasks.png" alt="Search box for tasks in the pet window" width="234">
 </p>
 
 See the [interaction guide](docs/controls.md) for tray controls, gestures and reminders.

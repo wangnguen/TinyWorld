@@ -75,7 +75,10 @@ impl App {
                 self.say_and_hop(&reply);
                 reply
             }
-            Resolved::System(action) => self.run_system(action),
+            Resolved::System(action) => {
+                outcome.stay = action == SysAction::Screenshot;
+                self.run_system(action)
+            }
             Resolved::Launch(target) => self.launch(target, settings.open_mode),
             Resolved::Note { text, group } => match self.notes.add(&text, group.as_deref()) {
                 Ok(_) => {
@@ -197,6 +200,11 @@ impl App {
             .event(tinyworld_backend::events::TASK_IMAGE, payload, Some("chat"));
         let reply = self.world.lang.t("assistant.replies.screenshotSaved");
         self.say_and_hop(&reply);
+    }
+
+    /// Whether the text typed in the Tasks tab is a task a pet can do as is.
+    pub(crate) fn understands_task(&self, text: &str) -> bool {
+        assistant::understands(text, &self.apps)
     }
 
     /// Ứng dụng, trang web giao việc mở được (bảng gợi ý `/app`, `/web` của khung chat).

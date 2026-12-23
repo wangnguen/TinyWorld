@@ -275,23 +275,23 @@ impl<'de> Deserialize<'de> for MusicSide {
     }
 }
 
-/// Cách mở trang web hoặc ứng dụng khi giao việc, khớp `OpenMode` trong packages/core.
+/// How a task opens a website or app; matches `OpenMode` in packages/core.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum OpenMode {
-    /// Mở ngay, pet nhún tại chỗ.
-    Fast,
-    /// Pet chạy hoặc nhảy tới icon trên Desktop, Taskbar rồi mới mở.
+    /// Opens right away and the pet hops in place.
     #[default]
+    Fast,
+    /// The pet first runs or jumps to the icon on the desktop or taskbar.
     Walk,
 }
 
 impl<'de> Deserialize<'de> for OpenMode {
-    /// Giá trị lạ thì về mặc định, không làm hỏng cả file cài đặt.
+    /// Unknown values fall back to the default instead of rejecting the whole settings file.
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         Ok(match String::deserialize(deserializer)?.as_str() {
-            "fast" => Self::Fast,
-            _ => Self::Walk,
+            "walk" => Self::Walk,
+            _ => Self::Fast,
         })
     }
 }
@@ -355,7 +355,7 @@ pub struct Settings {
     pub chat: bool,
     /// Mặc định bật: tab Giao việc trong khung chat, gõ lệnh mở trang web, ứng dụng, chỉnh âm lượng, nhạc... (assistant.rs).
     pub assistant: bool,
-    /// Cách mở trang web, ứng dụng khi giao việc: pet chạy tới icon rồi mở, hay mở ngay.
+    /// How tasks open websites and apps: right away, or after the pet runs to the icon.
     pub open_mode: OpenMode,
     /// Ngôn ngữ chọn trong Cài đặt; mặc định theo Windows (i18n.rs).
     pub language: Language,
@@ -395,7 +395,7 @@ impl Default for Settings {
             save_spam: false,
             chat: false,
             assistant: true,
-            open_mode: OpenMode::Walk,
+            open_mode: OpenMode::Fast,
             language: Language::Auto,
             lang: Language::Auto.resolve(),
         }
@@ -725,6 +725,9 @@ mod tests {
 
         let odd: Settings = serde_json::from_str(r#"{ "openMode": "teleport" }"#).unwrap();
         assert!(odd.assistant, "file cũ chưa có thì mặc định bật");
-        assert_eq!(odd.open_mode, OpenMode::Walk);
+        assert_eq!(odd.open_mode, OpenMode::Fast);
+
+        let walk: Settings = serde_json::from_str(r#"{ "openMode": "walk" }"#).unwrap();
+        assert_eq!(walk.open_mode, OpenMode::Walk);
     }
 }
