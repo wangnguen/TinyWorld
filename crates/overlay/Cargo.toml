@@ -28,6 +28,7 @@ tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 # Icon khay, cùng phiên bản Tauri đang dùng.
 tray-icon.workspace = true
 windows-numerics.workspace = true
+tinyworld-assistant.workspace = true
 tinyworld-backend.workspace = true
 tinyworld-sim.workspace = true
 

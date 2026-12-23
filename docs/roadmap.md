@@ -24,10 +24,9 @@ The fish variant colors and pond weather illustrations have passed visual review
 
 ## Next
 
-1. Evaluate separate assistant and Win32 crates where the boundaries are clear.
-2. Document the safety invariants of unsafe blocks, then enforce `clippy::undocumented_unsafe_blocks`.
-3. Upgrade Vite and Vitest to major versions 8 and 5 respectively.
-4. Revisit Dependabot, Tailwind and shadcn if needed.
+1. Document the safety invariants of unsafe blocks, then enforce `clippy::undocumented_unsafe_blocks`.
+2. Upgrade Vite and Vitest to major versions 8 and 5 respectively.
+3. Revisit Dependabot, Tailwind and shadcn if needed.
 
 ## Out of scope
 

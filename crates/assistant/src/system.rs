@@ -3,8 +3,9 @@
 //! trên trình duyệt...).
 
 use crate::assistant::{self, SysAction};
-use crate::i18n::Lang;
-use crate::media::{self, Control, ControlError};
+use tinyworld_backend::log;
+use tinyworld_backend::media::{self, Control, ControlError};
+use tinyworld_core::i18n::Lang;
 
 /// Mỗi lần tăng, giảm âm lượng chừng này phần trăm (làm tròn về bội số của nó).
 const VOLUME_STEP: f32 = 10.0;

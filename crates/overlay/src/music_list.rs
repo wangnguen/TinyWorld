@@ -1,7 +1,7 @@
 //! Mở link từ Giao việc và phát bài từ thẻ danh sách. Việc chờ mạng hoặc app phát nhạc chạy ở luồng nền.
 
 use std::sync::{Arc, Mutex};
-use tinyworld_backend::assistant::{CommandOutcome, MusicCommand};
+use tinyworld_assistant::assistant::{CommandOutcome, MusicCommand};
 use tinyworld_backend::i18n::Lang;
 use tinyworld_backend::media::{self, Control, NowPlaying};
 use tinyworld_backend::playlist::{self, Jump, Playlist};

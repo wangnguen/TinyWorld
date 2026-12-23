@@ -1,7 +1,7 @@
 [package]
 name = "tinyworld-backend"
 version.workspace = true
-description = "TinyWorld: cài đặt, log, chữ, thời tiết, giờ ngồi máy, chat, cập nhật, theo dõi cửa sổ và màn hình"
+description = "TinyWorld: cài đặt, log, chữ, thời tiết, giờ ngồi máy, cập nhật, theo dõi cửa sổ và màn hình"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -12,18 +12,18 @@ publish.workspace = true
 tinyworld-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-# Thời tiết thật (weather.rs) và chat với pet (gemini.rs): HTTPS bằng TLS của Windows (SChannel), không kéo OpenSSL.
+# Weather, updates, Petdex and video titles over HTTPS through Windows TLS (SChannel), without OpenSSL.
 reqwest = { workspace = true, features = ["native-tls"] }
-# Ảnh kèm câu trả lời gửi khung chat dạng `data:` (chat.rs).
+# Pet images sent to the UI (petdex.rs, user_pets.rs).
 base64.workspace = true
 pulldown-cmark.workspace = true
 # Kiểm tra SHA-256 của bộ cài bản mới (update.rs).
 sha2.workspace = true
-# Hẹn giờ và `select!` cho vòng hỏi thời tiết, bản mới; Mutex async cho gemini.rs. `rt` cho test.
+# Hẹn giờ và `select!` cho vòng hỏi thời tiết, bản mới; Mutex async cho petdex.rs. `rt` cho test.
 tokio = { workspace = true, features = ["time", "sync", "macros", "rt"] }
 
 [target.'cfg(windows)'.dependencies]
-# Giao việc: tìm icon trên Desktop, Taskbar (assistant.rs, UI Automation), âm lượng và nhạc đang phát (system.rs).
+# Music that is playing, its volume and browser tabs (media.rs).
 windows = { workspace = true, features = [
     "Foundation",
     "Media_Control",
@@ -34,12 +34,9 @@ windows = { workspace = true, features = [
     "Win32_System_Com_StructuredStorage",
     "Win32_System_Variant",
     "Win32_UI_Accessibility",
-    "Win32_UI_Shell",
-    "Win32_UI_WindowsAndMessaging",
 ] }
 windows-sys = { workspace = true, features = [
     "Win32_Foundation",
-    "Win32_Globalization",
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
     "Win32_System_Registry",

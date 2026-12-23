@@ -16,6 +16,7 @@
 - **Shared types (`crates/core`)**:
 - **Simulation (`crates/sim`)**:
 - **Backend (`crates/backend`)**:
+- **Assistant (`crates/assistant`)**:
 - **Desktop UI (`apps/desktop/src`)**:
 - **Text (`vi.json`, `en.json`)**:
 - **Sprites / assets**:

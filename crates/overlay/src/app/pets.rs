@@ -8,7 +8,7 @@ use crate::window;
 use crate::{sprites, view};
 use anyhow::Result;
 use serde_json::{Value, json};
-use tinyworld_backend::chat;
+use tinyworld_assistant::chat;
 use tinyworld_backend::settings::Settings;
 use tinyworld_backend::{i18n, user_pets};
 
