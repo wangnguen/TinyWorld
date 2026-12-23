@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 
 import { messages } from '@tinyworld/core';
 
-import { clockText, firstClock, nextRing, ringText, stepped, typedValue } from './reminder';
+import { clockText, firstClock, nearest, nextRing, ringText, typedValue, wrap } from './reminder';
 
 const at = (hour: number, minute: number, second = 0) => new Date(2026, 11, 23, hour, minute, second);
 
@@ -13,13 +13,12 @@ test('the form starts a few minutes ahead on a round time', () => {
   expect(clockText(firstClock(at(9, 53)))).toBe('10:00');
 });
 
-test('stepping lands on round values and wraps', () => {
-  expect(stepped(12, 1, 5, 59)).toBe(15);
-  expect(stepped(12, -1, 5, 59)).toBe(10);
-  expect(stepped(55, 1, 5, 59)).toBe(0);
-  expect(stepped(0, -1, 5, 59)).toBe(55);
-  expect(stepped(23, 1, 1, 23)).toBe(0);
-  expect(stepped(0, -1, 1, 23)).toBe(23);
+test('the wheel rolls endlessly and takes the short way', () => {
+  expect([wrap(24, 24), wrap(-1, 24), wrap(61, 60)]).toEqual([0, 23, 1]);
+  expect(nearest(23, 1, 24)).toBe(25);
+  expect(nearest(0, 23, 24)).toBe(-1);
+  expect(nearest(50, 30, 60)).toBe(30);
+  expect(nearest(17, 17, 24)).toBe(17);
 });
 
 test('typing keeps the value in range', () => {

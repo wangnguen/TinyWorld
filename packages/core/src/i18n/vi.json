@@ -573,8 +573,6 @@
     "reminder": {
       "hour": "Giờ",
       "minute": "Phút",
-      "more": "Tăng",
-      "less": "Giảm",
       "text": "Nhắc gì",
       "textExample": "ví dụ: uống nước",
       "today": "Sẽ nhắc lúc {clock} hôm nay, {left}",

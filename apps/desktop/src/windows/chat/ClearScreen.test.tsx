@@ -173,14 +173,15 @@ test('the reminder form sends a clock time and the text', async () => {
     await openTasks();
     await type('/remind ');
     const form = () => document.querySelector('.reminder');
-    const [hour, minute, note] = [...form()!.querySelectorAll('input')];
+    const [hour, minute] = [...form()!.querySelectorAll('.wheel')];
+    const note = form()!.querySelector('input');
     const digit = (input: Element, key: string) =>
       act(async () => void input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })));
     expect(document.querySelector('.reminder__when')!.textContent).toBe('Rings at 15:30 today, in 5 min');
     await digit(hour!, '0');
     await digit(hour!, '7');
     expect(document.activeElement).toBe(minute);
-    await digit(minute!, 'ArrowUp');
+    await digit(minute!, 'ArrowDown');
     expect(document.querySelector('.reminder__when')!.textContent).toBe('Rings at 07:31 tomorrow, in 16 h 6 min');
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(note, 'meeting');

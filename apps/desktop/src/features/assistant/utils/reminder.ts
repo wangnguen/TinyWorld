@@ -21,11 +21,13 @@ export function firstClock(now: Date): Clock {
   return { hour: at.getHours(), minute: at.getMinutes() };
 }
 
-/** `value` moved up or down to the next multiple of `step`, wrapping around after `max`. */
-export function stepped(value: number, direction: 1 | -1, step: number, max: number): number {
-  const size = max + 1;
-  const next = direction > 0 ? Math.floor(value / step) * step + step : Math.ceil(value / step) * step - step;
-  return (next + size) % size;
+/** Value shown on row `row` of an endless wheel with `size` values. */
+export const wrap = (row: number, size: number) => ((row % size) + size) % size;
+
+/** Row closest to `from` that shows `value`. */
+export function nearest(from: number, value: number, size: number): number {
+  const ahead = wrap(value - from, size);
+  return from + (ahead > size / 2 ? ahead - size : ahead);
 }
 
 /** Digits typed into a field: the last two, or only the last one when both together are out of range. */

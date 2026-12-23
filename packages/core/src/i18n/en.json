@@ -580,8 +580,6 @@
     "reminder": {
       "hour": "Hour",
       "minute": "Minute",
-      "more": "Increase",
-      "less": "Decrease",
       "text": "Remind me to",
       "textExample": "e.g. drink water",
       "today": "Rings at {clock} today, {left}",

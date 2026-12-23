@@ -670,104 +670,96 @@ body {
   margin-top: var(--space-6);
 }
 
-/* Reminder form (ReminderForm.tsx): an alarm clock with buttons above and below each field. */
+/* Reminder form (ReminderForm.tsx): two rolling wheels like the iPhone clock, with one band across the middle row. */
 .reminder {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
   gap: var(--space-8);
-  padding: 0 var(--space-10) var(--space-4);
+  padding: 0 var(--space-10);
 }
 
-.reminder__clock {
+.reminder__wheels {
+  --row: 32px;
+
+  position: relative;
   display: flex;
-  align-items: center;
   justify-content: center;
-  gap: var(--space-8);
+  height: 132px;
+  overflow: hidden;
 }
 
-.reminder__part {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+.reminder__wheels::before {
+  content: '';
+  position: absolute;
+  inset: calc(50% - var(--row) / 2) 0 auto;
+  height: var(--row);
+  border-radius: var(--radius-8);
+  background: var(--color-white-a08);
 }
 
-.reminder__part input {
-  width: 72px;
-  height: 46px;
-  padding: 0;
-  border: 1px solid var(--color-slate-600);
-  border-radius: var(--radius-12);
-  background: rgba(10, 18, 36, 0.45);
-  color: #ffd98a;
-  font: inherit;
-  font-size: var(--font-size-30);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  caret-color: transparent;
+.wheel {
+  position: relative;
+  width: 76px;
+  outline: none;
+  cursor: grab;
+  perspective: 600px;
+  touch-action: none;
+  user-select: none;
 }
 
-.reminder__part input::selection {
-  background: transparent;
+.wheel:active {
+  cursor: grabbing;
 }
 
-.reminder__part input:focus-visible,
-.reminder__note input:focus-visible,
-.reminder__set:focus-visible {
-  outline: 2px solid var(--color-blue-200);
-  outline-offset: 1px;
-}
-
-.reminder__colon {
-  color: var(--muted);
-  font-size: var(--font-size-30);
-  font-weight: 700;
-}
-
-.reminder__step {
-  display: grid;
-  place-items: center;
-  width: 72px;
-  height: 20px;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--color-slate-400);
-  cursor: pointer;
-}
-
-.reminder__step:hover {
+.wheel__row {
+  position: absolute;
+  inset: calc(50% - var(--row) / 2) 0 auto;
+  height: var(--row);
   color: var(--text);
+  font-size: 23px;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--row);
+  text-align: center;
+  backface-visibility: hidden;
+  pointer-events: none;
 }
 
-.reminder__step svg {
-  width: 14px;
-  height: 10px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
+/* The column that takes the typed digits. */
+.wheel:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: calc(50% + var(--row) / 2 - 4px) 26px auto;
+  height: 2px;
+  border-radius: var(--radius-3);
+  background: var(--color-blue-300);
 }
 
 .reminder__note {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  color: var(--muted);
-  font-size: var(--font-size-12);
+  align-items: center;
+  gap: var(--space-12);
+  height: 40px;
+  padding: 0 var(--space-12);
+  border-radius: var(--radius-10);
+  background: var(--color-white-a08);
+  color: var(--text);
+  font-size: var(--font-size-14);
+}
+
+.reminder__note span {
+  flex-shrink: 0;
 }
 
 .reminder__note input {
-  height: 36px;
-  padding: 0 var(--space-10);
-  border: 1px solid var(--color-slate-600);
-  border-radius: var(--radius-8);
-  background: rgba(10, 18, 36, 0.45);
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: none;
   color: var(--text);
   font: inherit;
-  font-size: var(--font-size-14);
+  text-align: right;
 }
 
 .reminder__note input::placeholder {
@@ -776,8 +768,8 @@ body {
 
 .reminder__when {
   margin: 0;
-  color: var(--text);
-  font-size: var(--font-size-13);
+  color: var(--muted);
+  font-size: var(--font-size-12);
   text-align: center;
 }
 
@@ -795,6 +787,11 @@ body {
 
 .reminder__set:hover:not(:disabled) {
   background: var(--color-accent);
+}
+
+.reminder__set:focus-visible {
+  outline: 2px solid var(--color-blue-200);
+  outline-offset: 1px;
 }
 
 .reminder__set:disabled {

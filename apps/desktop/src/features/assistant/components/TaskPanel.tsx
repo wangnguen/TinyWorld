@@ -61,7 +61,7 @@ export function TaskPanel({
   const session = useRef(0);
   const targetsAt = useRef(0);
   const box = useRef<HTMLInputElement>(null);
-  const hourField = useRef<HTMLInputElement>(null);
+  const hourField = useRef<HTMLDivElement>(null);
   const rowNodes = useRef<(HTMLElement | null)[]>([]);
   const listId = useId();
 
