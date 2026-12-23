@@ -4,7 +4,7 @@ use super::lunar::to_lunar;
 use jiff::civil::{Date, DateTime};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
-use tinyworld_backend::settings::Occasion;
+use tinyworld_core::settings::Occasion;
 
 /// Giờ đồng hồ lúc `now` ở múi giờ `time_zone` (IANA, của thành phố đã chọn). Không có hoặc sai múi giờ thì dùng
 /// giờ máy.

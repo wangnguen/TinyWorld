@@ -43,6 +43,7 @@ TinyWorld/
 │   └── sim/              # TS helpers for Settings and the landing page: weather, lunar calendar, pet lines
 ├── crates/
 │   ├── backend/          # Rust without UI: settings, saved state, weather, screen time, chat, updates, window list
+│   ├── core/             # types shared by the Rust crates: settings, geometry, windows, media, localized text
 │   ├── overlay/          # DirectComposition drawing, mouse and tray
 │   └── sim/              # Rust pet simulation
 ├── apps/desktop/
@@ -104,8 +105,8 @@ cargo test --locked -p tinyworld                                 # the Tauri she
 
 `tinyworld-sim` tests the state machine, pet groups, Quiet mode, terrain, cursor interaction, screen changes,
 world snapshots, weather, lunar and event calendars, fishing and pet dialogue. `tinyworld-overlay` tests
-sprite packs, mouse handling (drag, throw, double-click) and the ghost's flight. `tinyworld-backend` tests DPI coordinates, neighboring screens, coordinate mapping between
-screens, the window list, saved state, settings, language, Open-Meteo parsing, screen time and reminders,
+sprite packs, mouse handling (drag, throw, double-click) and the ghost's flight. `tinyworld-core` tests DPI coordinates, neighboring screens, coordinate mapping between
+screens, setting ranges and defaults, and language. `tinyworld-backend` tests the window list, saved state, Open-Meteo parsing, screen time and reminders,
 Ctrl+S spam, chat send limits, chat window position, Gemini reply parsing, suggested questions, chat
 images, update parsing and installer SHA-256, imported pets (ids, staging and swapping folders, Petdex links),
 the log file and the registry.

@@ -23,10 +23,10 @@ pub mod world;
 #[cfg(test)]
 mod tests;
 
-pub use tinyworld_backend::geometry::{Rect, Remap};
-pub use tinyworld_backend::i18n::Lang;
-pub use tinyworld_backend::preview::Sky;
-pub use tinyworld_backend::window_list::WindowInfo;
+pub use tinyworld_core::geometry::{Rect, Remap};
+pub use tinyworld_core::i18n::Lang;
+pub use tinyworld_core::preview::Sky;
+pub use tinyworld_core::window_list::WindowInfo;
 
 /// Điểm theo CSS pixel của overlay.
 #[derive(Debug, Clone, Copy, PartialEq)]

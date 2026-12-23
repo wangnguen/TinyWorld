@@ -13,6 +13,7 @@
 <!-- One bullet per area. Delete the areas you didn't touch. -->
 
 - **Overlay (`crates/overlay`)**:
+- **Shared types (`crates/core`)**:
 - **Simulation (`crates/sim`)**:
 - **Backend (`crates/backend`)**:
 - **Desktop UI (`apps/desktop/src`)**:

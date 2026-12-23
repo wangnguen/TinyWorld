@@ -9,6 +9,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+tinyworld-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 # Thời tiết thật (weather.rs) và chat với pet (gemini.rs): HTTPS bằng TLS của Windows (SChannel), không kéo OpenSSL.

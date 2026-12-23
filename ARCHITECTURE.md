@@ -4,8 +4,9 @@
 
 - `apps/desktop/src-tauri` builds one Windows executable. The default process hosts the overlay. The `--ui` process hosts the Settings, Chat, Import and Notes windows on demand.
 - `crates/overlay` calls `crates/sim` and `crates/backend`. It owns the message loop, monitor geometry, rendering, input, IPC and background work.
-- `crates/sim` implements deterministic behavior from inputs such as elapsed time and world state. It still depends on backend types. Keep Win32, rendering and network calls out of simulation code.
-- `crates/backend` handles persistence, settings, weather, window enumeration, chat and update services. It has no dependency on the overlay.
+- `crates/core` holds the types the other crates share: settings, geometry, windows, media, preview and localized text. It performs no file or network access.
+- `crates/sim` implements deterministic behavior from inputs such as elapsed time and world state. It depends only on `crates/core`, and CI tests both on Ubuntu. Keep Win32, rendering and network calls out of simulation code.
+- `crates/backend` re-exports the core types and handles persistence, settings, weather, window enumeration, chat and update services. It has no dependency on the overlay.
 - `packages/core` defines TypeScript types, translations, events and pack validation. `packages/sim` shares weather, calendar and dialogue helpers between Settings and the website.
 
 ## Desktop UI
@@ -18,6 +19,7 @@ The command wrappers live in `shared/tauri`. Common settings commands live in `s
 
 ```
 tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (while a UI window is active)
+  crates/core/: shared types and text
   crates/sim/: simulation
   crates/overlay/: DirectComposition, mouse, tray  <-- local connection (127.0.0.1) -->  Tauri + React windows
   crates/backend/: settings, weather, screen time, chat, updates, window list
