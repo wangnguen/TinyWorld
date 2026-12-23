@@ -89,12 +89,13 @@ Things that happen without you doing anything (each can be turned off in the **W
 
 **Health** tab (all off by default, the data stays on this computer):
 
-- Screen time: counted while you touch the mouse or keyboard; more than 5 minutes away counts as a break.
+- Screen time: counted while you touch the mouse or keyboard, and for up to an hour without touching them while
+  a video or a call keeps the screen on. Locking the computer for 2 minutes or 5 minutes away is a break.
   Shows today, the current stretch, the longest stretch, how many breaks you took and the last 7 days. Can
   be cleared
 - After 50 minutes in a row (adjustable) a pet hops up to remind you to rest your eyes; every 60 minutes
-  at the computer (adjustable) it reminds you to drink water; past bedtime (23:00 by default) while you're
-  still at the computer it reminds you to go to bed every 30 minutes. Click the pet that's reminding you to
-  dismiss it
+  at the computer (adjustable) it reminds you to drink water. Click the pet that's reminding you to dismiss it
+- At bedtime (23:00 by default) a pet says so once and they all go to sleep, after finishing their fishing or
+  music. For 2 hours, or until you come back from a break, clicks elsewhere don't wake them; clicking a pet does
 - Press Ctrl+S 5 times in 10 seconds and a pet complains "It's already saved"
 - While you're typing (input while the mouse stands still), pets don't chit-chat

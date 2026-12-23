@@ -268,6 +268,8 @@ pub struct Pet {
     pub fishing: bool,
     /// Đang ngồi nghe nhạc ở góc nhạc (`World::music_listener`): ngồi yên, không nói chuyện.
     pub music: bool,
+    /// In bed (`World::go_to_bed`): sleeps when it has nothing else to do, and a click elsewhere does not wake it.
+    pub in_bed: bool,
     brain: Brain,
 }
 
@@ -303,6 +305,7 @@ impl Pet {
             listening: None,
             fishing: false,
             music: false,
+            in_bed: false,
             brain: Brain {
                 state: PetState::Idle,
                 time: 0.0,
@@ -500,8 +503,9 @@ impl PetMut<'_> {
     /// Người dùng click vào pet:    /// Người dùng click vào pet: phản ứng, đang ngủ thì thức dậy, đang leo thì tuột tay. Đang nhảy hoặc click dồn
     /// dập thì chỉ nhảy một lần: cú nhảy không bị bắt đầu lại, phải ngừng click một lúc mới nhảy tiếp.
     pub fn poke(&mut self) {
-        // Bấm vào con đang nói thì tắt bubble (cả lời nhắc nghỉ, nhắc khuya).
+        // A click on a pet that is talking closes its bubble, reminders too.
         self.p().speech = None;
+        self.p().in_bed = false;
         if self.me().state() == PetState::Climb {
             self.p().since_poke = 0.0;
             self.p().since_interaction = 0.0;
@@ -577,6 +581,7 @@ impl PetMut<'_> {
     /// đứng yên quay về phía đó tới khi `stop_listening`. Đang leo, nhảy, rơi thì xong rồi mới đứng yên.
     pub fn listen(&mut self, side: Facing) {
         self.p().listening = Some(side);
+        self.p().in_bed = false;
         self.p().since_interaction = 0.0;
         self.wake();
         // Mở chat giữa đường không được xoá đích đến hoặc đổi hướng con đang nghe nhạc.
@@ -598,6 +603,7 @@ impl PetMut<'_> {
     pub fn grab(&mut self) {
         let pet = self.p();
         pet.since_interaction = 0.0;
+        pet.in_bed = false;
         pet.fishing = false;
         pet.music = false;
         pet.vx = 0.0;
@@ -1061,7 +1067,7 @@ impl PetMut<'_> {
         } else {
             t::SLEEP_AFTER
         };
-        if self.me().since_interaction >= sleep_after {
+        if self.me().in_bed || self.me().since_interaction >= sleep_after {
             return Some(if ground.ledge.is_some() {
                 self.go_down(&ground)
             } else {
@@ -1461,6 +1467,7 @@ impl PetMut<'_> {
 
     /// Được gọi đi câu: thôi việc đang làm (đang ngủ thì dậy) để đi ngay; đang leo, nhảy, rơi thì xong việc đó đã.
     pub fn heed_call(&mut self) {
+        self.p().in_bed = false;
         self.p().since_interaction = 0.0;
         if matches!(
             self.me().state(),
@@ -1472,6 +1479,7 @@ impl PetMut<'_> {
 
     /// Được giao việc chạy tới bấm mở icon: đang ngủ, đang câu hay đang đi dạo thì dừng lại để đi ngay.
     pub fn heed_icon_task(&mut self) {
+        self.p().in_bed = false;
         self.p().since_interaction = 0.0;
         if self.me().fishing {
             self.w.end_fishing();
@@ -1948,7 +1956,7 @@ impl PetMut<'_> {
         if pet.fishing {
             return Some(PetState::Perch);
         }
-        if pet.music || self.called() || self.called_music() {
+        if pet.music || pet.in_bed || self.called() || self.called_music() {
             return Some(PetState::Idle);
         }
         // Nhảy xong thì đi hoặc chạy tiếp luôn: đứng lại ngay sau khi bị click trông như bị đơ.

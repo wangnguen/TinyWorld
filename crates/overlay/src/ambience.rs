@@ -71,6 +71,9 @@ fn effort(state: PetState) -> f64 {
     }
 }
 
+/// How long bedtime lasts (`activity::BEDTIME_MINUTES`).
+pub const BEDTIME: Duration = Duration::from_secs(tinyworld_backend::activity::BEDTIME_MINUTES as u64 * 60);
+
 /// Câu bắt buộc phải nói (không qua giới hạn câu nói cho vui); `key`: đánh dấu đã nói hôm nay.
 struct Notice {
     text: String,
@@ -80,8 +83,10 @@ struct Notice {
     urgent: bool,
     /// Bản mới vừa báo (lưu lại lúc đã nói thật, không phải lúc xếp hàng).
     update: Option<String>,
-    /// Hẹn giờ của người dùng (`/hen`): nói cả lúc đang Im lặng.
+    /// A reminder set by the user (`/remind`): said even in Quiet mode.
     alarm: bool,
+    /// Bedtime: whoever says it goes to bed with the others. Dropped after this moment.
+    bed_until: Option<Instant>,
 }
 
 impl Notice {
@@ -93,6 +98,7 @@ impl Notice {
             urgent: false,
             update: None,
             alarm: false,
+            bed_until: None,
         }
     }
 }
@@ -486,6 +492,9 @@ impl Ambience {
             self.sky_line = None;
         }
 
+        // The overlay was hidden the whole time (a fullscreen game): too late for bed.
+        self.notices
+            .retain(|n| n.bed_until.is_none_or(|until| Instant::now() < until));
         let speaking = ctx.world.pets.iter().any(|p| p.speech.is_some());
         // Đang Im lặng thì chỉ hẹn giờ của người dùng được nói (hẹn xếp trước mọi câu khác, `alarm`).
         if self.notices.front().is_some_and(|n| !ctx.world.quiet || n.alarm) && !speaking {
@@ -505,7 +514,13 @@ impl Ambience {
                         ctx.world.pet(i).startle();
                     }
                 }
-                ctx.world.pets[i].say(notice.text, notice.seconds);
+                let text = if notice.bed_until.is_some() {
+                    ctx.world.go_to_bed();
+                    lines::bedtime_line(ctx.world.lang, &clock_text())
+                } else {
+                    notice.text
+                };
+                ctx.world.pets[i].say(text, notice.seconds);
                 if let Some((day, key)) = &notice.day {
                     self.said.add(day, key);
                 }
@@ -661,33 +676,48 @@ impl Ambience {
         }
     }
 
-    /// Nhắc nghỉ, uống nước, nhắc khuya, spam Ctrl+S (activity.rs). Không qua giới hạn câu nói cho vui.
-    pub fn remind(&mut self, world: &World, reminder: Reminder) {
-        if world.quiet {
+    /// Break, water, bedtime and Ctrl+S reminders (activity.rs), said at once instead of waiting for a turn to chat. Not in
+    /// Quiet mode, and not while the pets are in bed.
+    pub fn remind(&mut self, world: &mut World, reminder: Reminder) {
+        if reminder == Reminder::Bedtime {
+            self.bedtime(world);
+            return;
+        }
+        if world.quiet || world.all_in_bed() {
             return;
         }
         let lang = world.lang;
-        let notice = match reminder {
-            Reminder::SaveSpam => Notice {
-                urgent: true,
-                ..Notice::new(lines::save_spam_line(lang))
-            },
-            other => {
-                let now = jiff::Zoned::now();
-                let time = format!("{:02}:{:02}", now.hour(), now.minute());
-                let text = match other {
-                    Reminder::Break { minutes } => lines::break_line(lang, minutes as u32),
-                    Reminder::Water => lines::water_line(lang),
-                    _ => lines::bedtime_line(lang, &time),
-                };
-                Notice {
-                    seconds: REMINDER_SECONDS,
-                    urgent: true,
-                    ..Notice::new(text)
-                }
-            }
+        let (text, seconds) = match reminder {
+            Reminder::Break { minutes } => (lines::break_line(lang, minutes as u32), REMINDER_SECONDS),
+            Reminder::Water => (lines::water_line(lang), REMINDER_SECONDS),
+            Reminder::Bedtime | Reminder::SaveSpam => (lines::save_spam_line(lang), NOTICE_SECONDS),
         };
-        self.notices.push_back(notice);
+        self.notices.push_back(Notice {
+            seconds,
+            urgent: true,
+            ..Notice::new(text)
+        });
+        self.wake = true;
+    }
+
+    /// One pet says that it is bedtime and they all go to sleep; in Quiet mode they go without a word. Once per bedtime,
+    /// also when the app was restarted.
+    fn bedtime(&mut self, world: &mut World) {
+        let now = Timestamp::now().as_millisecond();
+        if self.said.bedtime_said(self.settings.bedtime, now) {
+            return;
+        }
+        self.said.set_bedtime_said(self.settings.bedtime, now);
+        if world.quiet {
+            world.go_to_bed();
+        } else {
+            self.notices.push_back(Notice {
+                seconds: REMINDER_SECONDS,
+                urgent: true,
+                bed_until: Some(Instant::now() + BEDTIME),
+                ..Notice::new(String::new())
+            });
+        }
         self.wake = true;
     }
 
@@ -932,6 +962,12 @@ fn pick_awake(ctx: &Ctx) -> Option<usize> {
         .filter(|&i| ctx.world.pets[i].state() != PetState::Sleep)
         .collect();
     (!awake.is_empty()).then(|| awake[(random() * awake.len() as f64).floor() as usize % awake.len()])
+}
+
+/// Local time, such as "23:40".
+fn clock_text() -> String {
+    let now = jiff::Zoned::now();
+    format!("{:02}:{:02}", now.hour(), now.minute())
 }
 
 /// Ngày `wall` dạng "2026-10-01".

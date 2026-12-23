@@ -346,7 +346,7 @@ pub struct Settings {
     /// Cứ ngồi máy đủ `water_minutes` phút thì pet nhắc uống nước.
     pub water_reminder: bool,
     pub water_minutes: u16,
-    /// Còn ngồi máy sau `bedtime` (phút trong ngày, giờ máy) thì pet nhắc đi ngủ, tối đa 30 phút một lần.
+    /// At `bedtime` (minute of the day, local time) a pet says so once and they all go to sleep.
     pub bedtime_reminder: bool,
     pub bedtime: u16,
     /// Bấm Ctrl+S dồn dập thì pet kêu. Chỉ đọc thêm phím S lúc đang giữ Ctrl.

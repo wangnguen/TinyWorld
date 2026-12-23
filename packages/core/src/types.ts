@@ -225,7 +225,7 @@ export interface Settings {
   /** Cứ ngồi máy đủ `waterMinutes` phút (`WATER_MINUTES`) thì pet nhắc uống nước. */
   waterReminder: boolean;
   waterMinutes: number;
-  /** Còn ngồi máy sau `bedtime` (phút trong ngày, giờ máy) thì pet nhắc đi ngủ, tối đa 30 phút một lần. */
+  /** At `bedtime` (minute of the day, local time) a pet says so once and they all go to sleep. */
   bedtimeReminder: boolean;
   bedtime: number;
   /** Bấm Ctrl+S dồn dập (5 lần trong 10 giây) thì pet kêu. */
