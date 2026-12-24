@@ -376,7 +376,8 @@
     "count": "Music list · {count} songs",
     "empty": "Click + to add a YouTube song",
     "paste": "Paste YouTube link, press Enter",
-    "invalid": "Invalid YouTube link"
+    "invalid": "Invalid YouTube link",
+    "otherTab": "The music plays in another tab. Pause and play it there once, then I can control it"
   },
   "world": {
     "tip": "Double-click a pet to see the time, the lunar date and the weather.",

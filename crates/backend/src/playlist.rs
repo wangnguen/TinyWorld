@@ -639,6 +639,7 @@ mod tests {
             can_next: true,
             can_prev: false,
             can_seek: true,
+            elsewhere: false,
         }
     }
 

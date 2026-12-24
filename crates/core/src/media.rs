@@ -24,6 +24,65 @@ pub struct NowPlaying {
     pub can_next: bool,
     pub can_prev: bool,
     pub can_seek: bool,
+    /// The sound comes from another tab of the same browser than the one Windows controls: only the title and the volume
+    /// of the browser are known, and no command reaches that tab.
+    pub elsewhere: bool,
+}
+
+/// A media session Windows lists, as `best` compares them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Candidate {
+    pub playing: bool,
+    /// Sound came out of the app a moment ago.
+    pub heard: bool,
+    /// It has a length and can be seeked: a song or a video rather than a call or a live page.
+    pub track: bool,
+    /// The app followed until now.
+    pub followed: bool,
+    /// The session Windows picks for the media keys.
+    pub current: bool,
+}
+
+/// The session to follow. What can be heard wins over a page that only says it is playing. The app followed until now
+/// stays when it is paused or when a clip starts beside it, so the panel does not jump to something else.
+pub fn best(candidates: &[Candidate]) -> Option<usize> {
+    let rank = |c: &Candidate| (c.playing && c.heard, c.track, c.followed, c.playing, c.current);
+    // The first of equals.
+    (0..candidates.len()).rev().max_by_key(|&i| rank(&candidates[i]))
+}
+
+/// What Chromium browsers add to the name of a tab that makes sound (English, Vietnamese).
+const TAB_SOUND: [&str; 4] = [
+    " - Audio playing",
+    " - Phát âm thanh",
+    " - Video playing in picture-in-picture mode",
+    " - Đang phát video ở chế độ hình trong hình",
+];
+
+/// Title of the tab that makes sound when it is not the one Windows reports (`reported`). Chromium reports the tab that
+/// took the sound last, even once it is paused and an older tab goes on playing.
+pub fn other_sounding_tab(tabs: &[String], reported: &str) -> Option<String> {
+    let reported = reported.trim().to_lowercase();
+    let sounding: Vec<&str> = tabs
+        .iter()
+        .filter_map(|tab| TAB_SOUND.iter().find_map(|mark| tab.find(mark)).map(|end| &tab[..end]))
+        .collect();
+    // The reported tab keeps its mark for a second or two after a pause.
+    if !reported.is_empty() && sounding.iter().any(|tab| tab.to_lowercase().contains(&reported)) {
+        return None;
+    }
+    sounding.into_iter().map(tab_song).find(|title| !title.is_empty())
+}
+
+/// "(3) Song - YouTube" is "Song".
+fn tab_song(tab: &str) -> String {
+    let tab = tab.trim();
+    let tab = tab
+        .strip_prefix('(')
+        .and_then(|rest| rest.split_once(") "))
+        .filter(|(count, _)| count.chars().all(|c| c.is_ascii_digit() || c == '+'))
+        .map_or(tab, |(_, rest)| rest);
+    tab.strip_suffix(" - YouTube").unwrap_or(tab).trim().to_owned()
 }
 
 impl NowPlaying {
@@ -112,7 +171,61 @@ mod tests {
             can_next: false,
             can_prev: false,
             can_seek: true,
+            elsewhere: false,
         }
+    }
+
+    #[test]
+    fn follows_the_app_that_is_heard() {
+        let music = Candidate {
+            playing: true,
+            heard: true,
+            track: true,
+            ..Candidate::default()
+        };
+        let silent = Candidate {
+            heard: false,
+            current: true,
+            ..music
+        };
+        assert_eq!(best(&[silent, music]), Some(1), "a silent page loses to the music");
+        let followed = Candidate {
+            followed: true,
+            ..music
+        };
+        let clip = Candidate { current: true, ..music };
+        assert_eq!(
+            best(&[clip, followed]),
+            Some(1),
+            "a clip in another app does not take over"
+        );
+        let paused = Candidate {
+            playing: false,
+            heard: false,
+            ..followed
+        };
+        assert_eq!(best(&[silent, paused]), Some(1), "a paused song stays, so it can go on");
+        assert_eq!(best(&[clip, paused]), Some(0), "unless something else is heard");
+        let call = Candidate {
+            track: false,
+            ..followed
+        };
+        assert_eq!(best(&[call, music]), Some(1), "a song wins over a call");
+        assert_eq!(best(&[music, music]), Some(0));
+        assert_eq!(best(&[]), None);
+    }
+
+    #[test]
+    fn finds_the_tab_that_sounds_instead_of_the_reported_one() {
+        let tabs = |names: &[&str]| names.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>();
+        let two = tabs(&["(3) Older - YouTube - Audio playing", "Clip - YouTube"]);
+        assert_eq!(other_sounding_tab(&two, "Clip").as_deref(), Some("Older"));
+        assert_eq!(other_sounding_tab(&two, "Older"), None);
+        let vi = tabs(&["Bài (Live) - Phát âm thanh - Mức sử dụng bộ nhớ - 200 MB"]);
+        assert_eq!(other_sounding_tab(&vi, "Clip").as_deref(), Some("Bài (Live)"));
+        let lingering = tabs(&["Clip - YouTube - Audio playing", "Older - Audio playing"]);
+        assert_eq!(other_sounding_tab(&lingering, "Clip"), None);
+        assert_eq!(other_sounding_tab(&tabs(&["Clip", "News"]), "Clip"), None);
     }
 
     #[test]

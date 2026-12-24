@@ -66,6 +66,7 @@ impl App {
                 "level": self.music_level,
                 "panel": self.music_panel.origin().map(|o| [o.x, o.y]),
                 "button": self.music_button.center().map(|o| [o.x, o.y]),
+                "exit": self.music_exit.center().map(|o| [o.x, o.y]),
                 "volume": self.music_volume.as_ref().and_then(|(_, v)| *v),
             },
             "pets": pets,
@@ -108,6 +109,7 @@ impl App {
                 can_next: true,
                 can_prev: true,
                 can_seek: true,
+                elsewhere: false,
             });
         }
         let at = |key: &str| {

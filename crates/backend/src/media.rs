@@ -21,6 +21,8 @@ pub fn unix_ms() -> i64 {
 /// thành "ZuneMusic", "Chrome" giữ nguyên.
 pub fn app_name(id: &str) -> String {
     let last = id.rsplit(['\\', '!']).next().unwrap_or(id);
+    // Web apps installed from a browser: "Chrome._crx_abc" plays through Chrome.
+    let last = last.split("._crx_").next().unwrap_or(last);
     let base = last
         .strip_suffix(".exe")
         .or_else(|| last.strip_suffix(".EXE"))
@@ -106,9 +108,13 @@ pub fn set_app_volume(_app: &str, _level: f32) -> bool {
 
 #[cfg(windows)]
 mod imp {
-    use super::{Control, ControlError, NowPlaying, Plan, next_plan, prev_plan, same_app};
+    use super::{
+        Candidate, Control, ControlError, NowPlaying, Plan, best, next_plan, other_sounding_tab, prev_plan, same_app,
+    };
+    use std::collections::HashMap;
     use std::sync::mpsc::{self, RecvTimeoutError};
-    use std::time::Duration;
+    use std::sync::{Mutex, PoisonError};
+    use std::time::{Duration, Instant};
     use windows::Foundation::TypedEventHandler;
     use windows::Media::Control::{
         GlobalSystemMediaTransportControlsSession as Session,
@@ -117,14 +123,27 @@ mod imp {
     };
     use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
     use windows::Win32::Media::Audio::{
-        IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator, ISimpleAudioVolume, MMDeviceEnumerator,
-        eConsole, eRender,
+        AudioSessionStateActive, AudioSessionStateExpired, DEVICE_STATE_ACTIVE, IAudioSessionControl2,
+        IAudioSessionManager2, IMMDeviceEnumerator, ISimpleAudioVolume, MMDeviceEnumerator, eRender,
     };
     use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx};
     use windows::core::Interface;
 
     /// Không có sự kiện nào thì cứ chừng này đọc lại một lần, phòng khi sót sự kiện.
     const SAFETY: Duration = Duration::from_secs(5);
+    /// Several apps could be the one playing: sound has no event, so listen again this often.
+    const UNSURE: Duration = Duration::from_secs(2);
+    /// Sound comes from a browser that reports a paused page: look for the other tab this often. Browsers keep marking a
+    /// tab as sounding for about two seconds after it stops.
+    const SUSPICIOUS: Duration = Duration::from_millis(700);
+    /// An app counts as heard for this long, across quiet passages.
+    const HEARD: Duration = Duration::from_secs(8);
+    /// Peaks below this are silence.
+    const SILENCE: f32 = 0.0001;
+    /// Reading the tabs of a browser takes up to a few hundred ms.
+    const TABS: Duration = Duration::from_secs(4);
+    /// An app that does not answer within this time is skipped: a hung browser must not freeze the panel on an old song.
+    const ANSWER: Duration = Duration::from_secs(3);
     /// Nhận sự kiện xong chờ chừng này cho hết loạt rồi mới đọc (đổi bài báo liền mấy sự kiện).
     const SETTLE: Duration = Duration::from_millis(150);
     /// Không lấy được bộ điều khiển media thì chừng này sau thử lại.
@@ -148,14 +167,46 @@ mod imp {
             loop {
                 if let Err(e) = watch(&on_change) {
                     log!("Không theo dõi được nhạc đang phát: {e}");
+                    // Nothing is known any more: do not keep showing the last song.
+                    set_followed(None);
+                    on_change(None);
                 }
                 std::thread::sleep(RETRY);
             }
         });
     }
 
+    /// The result of `$op`, or an error when it takes longer than `ANSWER`.
+    macro_rules! answer {
+        ($op:expr) => {
+            $op.and_then(|op| {
+                let start = Instant::now();
+                // 0 is `AsyncStatus::Started`.
+                while op.Status()?.0 == 0 {
+                    if start.elapsed() > ANSWER {
+                        let _ = op.Cancel();
+                        return Err(windows::Win32::Foundation::E_ABORT.into());
+                    }
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                op.GetResults()
+            })
+        };
+    }
+
+    /// App and title of the session being followed, so that commands go to that one.
+    static FOLLOWED: Mutex<Option<(String, String)>> = Mutex::new(None);
+
+    fn followed() -> Option<(String, String)> {
+        FOLLOWED.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    fn set_followed(session: Option<(String, String)>) {
+        *FOLLOWED.lock().unwrap_or_else(PoisonError::into_inner) = session;
+    }
+
     fn watch(on_change: &impl Fn(Option<NowPlaying>)) -> windows::core::Result<()> {
-        let manager = Sessions::RequestAsync()?.join()?;
+        let manager = answer!(Sessions::RequestAsync())?;
         let (tx, rx) = mpsc::channel();
         let sessions_tx = tx.clone();
         manager.SessionsChanged(&TypedEventHandler::new(move |_, _| {
@@ -169,14 +220,15 @@ mod imp {
         }))?;
         let mut subscribed = subscribe(&manager, &tx, Vec::new());
         let mut last: Option<Option<NowPlaying>> = None;
+        let mut ears = Ears::default();
         loop {
-            let now = pick(&manager);
+            let now = ears.pick(&manager);
             if last.as_ref() != Some(&now) {
                 on_change(now.clone());
                 last = Some(now);
             }
             let mut resubscribe = false;
-            match rx.recv_timeout(SAFETY) {
+            match rx.recv_timeout(ears.again.unwrap_or(SAFETY)) {
                 Ok(wake) => {
                     resubscribe |= matches!(wake, Wake::Sessions);
                     std::thread::sleep(SETTLE);
@@ -234,27 +286,130 @@ mod imp {
             .collect()
     }
 
-    /// App nên theo: app đang phát (ưu tiên app Windows đang chọn), không có thì app Windows đang chọn.
-    fn pick(manager: &Sessions) -> Option<NowPlaying> {
-        let current = manager.GetCurrentSession().ok();
-        let current_id = current.as_ref().and_then(|s| s.SourceAppUserModelId().ok());
-        let mut playing = Vec::new();
-        if let Ok(sessions) = manager.GetSessions() {
-            for session in sessions {
-                if let Some(now) = read(&session)
-                    && now.playing
-                {
-                    playing.push((session.SourceAppUserModelId().ok() == current_id, now));
+    /// Chooses the session to follow (`best`) by listening to the apps.
+    #[derive(Default)]
+    struct Ears {
+        /// When each app was last heard.
+        heard: HashMap<String, Instant>,
+        /// Last reading of the tabs: when, for which app and reported title, and the tab that sounds instead.
+        tabs: Option<(Instant, String, String, Option<String>)>,
+        /// The choice can change without an event from Windows: when to look again.
+        again: Option<Duration>,
+    }
+
+    impl Ears {
+        fn pick(&mut self, manager: &Sessions) -> Option<NowPlaying> {
+            let current = manager
+                .GetCurrentSession()
+                .and_then(|s| s.SourceAppUserModelId())
+                .map(|id| id.to_string())
+                .ok();
+            let mut found: Vec<NowPlaying> = manager
+                .GetSessions()
+                .map(|list| list.into_iter().filter_map(|s| read(&s)).collect())
+                .unwrap_or_default();
+            // Tests: follow one app only, whatever else plays on the computer.
+            #[cfg(debug_assertions)]
+            if let Ok(only) = std::env::var("TINYWORLD_MEDIA_APP") {
+                found.retain(|now| now.app.eq_ignore_ascii_case(&only));
+            }
+            let before = followed().map(|(app, _)| app);
+            let in_browser = |now: &NowPlaying| crate::playlist::is_browser(&now.app);
+            let unsure = found.len() > 1 || found.iter().any(|now| !now.playing && in_browser(now));
+            self.again = unsure.then_some(UNSURE);
+            let mut sounding = Vec::new();
+            if unsure {
+                for now in &found {
+                    if sounding.contains(&now.app) {
+                        continue;
+                    }
+                    let (sound, muted) = listen(&now.app);
+                    if sound {
+                        sounding.push(now.app.clone());
+                    }
+                    // The user turned the followed app down to nothing: it is still the one to control.
+                    if sound || (muted && before.as_ref() == Some(&now.app)) {
+                        self.heard.insert(now.app.clone(), Instant::now());
+                    }
                 }
             }
+            self.heard.retain(|_, at| at.elapsed() < HEARD);
+            let candidates: Vec<Candidate> = found
+                .iter()
+                .map(|now| Candidate {
+                    playing: now.playing,
+                    heard: self.heard.contains_key(&now.app),
+                    track: now.can_seek && now.duration > 0.0,
+                    followed: before.as_ref() == Some(&now.app),
+                    current: current.as_ref() == Some(&now.app),
+                })
+                .collect();
+            let chosen = best(&candidates).map(|i| found.swap_remove(i));
+            set_followed(chosen.as_ref().map(|now| (now.app.clone(), now.title.clone())));
+            let now = chosen?;
+            if !now.playing && in_browser(&now) && sounding.contains(&now.app) {
+                let Some(title) = self.other_tab(&now) else {
+                    self.again = Some(SUSPICIOUS);
+                    return Some(now);
+                };
+                return Some(NowPlaying {
+                    title,
+                    artist: String::new(),
+                    playing: true,
+                    duration: 0.0,
+                    position: 0.0,
+                    // A fixed time: this value is compared to notice changes.
+                    updated_ms: 0,
+                    rate: 0.0,
+                    can_next: false,
+                    can_prev: false,
+                    can_seek: false,
+                    elsewhere: true,
+                    app: now.app,
+                });
+            }
+            Some(now)
         }
-        if let Some(index) = playing.iter().position(|(is_current, _)| *is_current) {
-            return Some(playing.swap_remove(index).1);
+
+        /// The tab of the browser that sounds while Windows reports the paused `now`.
+        fn other_tab(&mut self, now: &NowPlaying) -> Option<String> {
+            if let Some((at, app, title, tab)) = &self.tabs
+                && at.elapsed() < if tab.is_some() { TABS } else { SUSPICIOUS }
+                && *app == now.app
+                && *title == now.title
+            {
+                return tab.clone();
+            }
+            let tab = other_sounding_tab(&tab_titles(&now.app), &now.title);
+            self.tabs = Some((Instant::now(), now.app.clone(), now.title.clone(), tab.clone()));
+            tab
         }
-        if let Some((_, now)) = playing.into_iter().next() {
-            return Some(now);
+    }
+
+    /// Whether sound comes out of `app` right now, and whether its volume is at zero.
+    fn listen(app: &str) -> (bool, bool) {
+        const SAMPLES: u32 = 5;
+        let Ok(sessions) = sessions_of(app) else {
+            return (false, false);
+        };
+        let meters: Vec<IAudioMeterInformation> = sessions.iter().filter_map(|s| s.cast().ok()).collect();
+        for i in 0..SAMPLES {
+            if i > 0 {
+                std::thread::sleep(Duration::from_millis(40));
+            }
+            if meters
+                .iter()
+                .any(|m| unsafe { m.GetPeakValue() }.is_ok_and(|peak| peak > SILENCE))
+            {
+                return (true, false);
+            }
         }
-        current.as_ref().and_then(read)
+        let muted = sessions
+            .first()
+            .and_then(|s| s.cast::<ISimpleAudioVolume>().ok())
+            .and_then(|v| unsafe { v.GetMasterVolume() }.ok())
+            .is_some_and(|level| level <= 0.01);
+        (false, muted)
     }
 
     fn read(session: &Session) -> Option<NowPlaying> {
@@ -264,7 +419,7 @@ mod imp {
         if status == Status::Closed {
             return None;
         }
-        let properties = session.TryGetMediaPropertiesAsync().ok()?.join().ok()?;
+        let properties = answer!(session.TryGetMediaPropertiesAsync()).ok()?;
         let title = properties.Title().map(|t| t.to_string()).unwrap_or_default();
         if title.trim().is_empty() {
             return None;
@@ -297,24 +452,37 @@ mod imp {
             can_next: controls.IsNextEnabled().unwrap_or(false),
             can_prev: controls.IsPreviousEnabled().unwrap_or(false),
             can_seek: controls.IsPlaybackPositionEnabled().unwrap_or(false),
+            elsewhere: false,
         })
     }
 
-    /// Làm `control` cho app `app` (`None`: app Windows đang chọn). Trả về bài đang phát sau lệnh. Chờ COM, WinRT: gọi
-    /// ở luồng nền.
+    /// Does `control` on `app` (`None`: the followed app, else the one Windows picks) and returns what plays afterwards.
+    /// Waits for COM and WinRT: call it on a background thread.
     pub fn control(app: Option<&str>, control: Control) -> Result<NowPlaying, ControlError> {
         let none = || ControlError::NoPlayer;
         unsafe {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         }
-        let manager = Sessions::RequestAsync().and_then(|r| r.join()).map_err(|_| none())?;
+        let manager = answer!(Sessions::RequestAsync()).map_err(|_| none())?;
+        let followed = followed();
+        let wanted = app.or(followed.as_ref().map(|(app, _)| app.as_str()));
+        let mut same: Vec<Session> = manager
+            .GetSessions()
+            .map_err(|_| none())?
+            .into_iter()
+            .filter(|s| wanted.is_some_and(|app| s.SourceAppUserModelId().is_ok_and(|id| id == app)))
+            .collect();
+        // Two windows of one browser with separate profiles share an app id: take the one on the panel.
+        let shown = if same.len() > 1 {
+            same.iter().position(|s| {
+                read(s).is_some_and(|now| followed.as_ref().is_some_and(|(a, t)| *a == now.app && *t == now.title))
+            })
+        } else {
+            None
+        };
         let session = match app {
-            Some(app) => manager
-                .GetSessions()
-                .map_err(|_| none())?
-                .into_iter()
-                .find(|s| s.SourceAppUserModelId().is_ok_and(|id| id == app))
-                .ok_or_else(none)?,
+            _ if !same.is_empty() => same.swap_remove(shown.unwrap_or(0)),
+            Some(_) => return Err(none()),
             None => manager.GetCurrentSession().map_err(|_| none())?,
         };
         let now = read(&session).ok_or_else(none)?;
@@ -333,7 +501,7 @@ mod imp {
             (Control::Prev, Plan::Command) => session.TrySkipPreviousAsync(),
             _ => session.TryTogglePlayPauseAsync(),
         };
-        if !request.and_then(|r| r.join()).unwrap_or(false) {
+        if !answer!(request).unwrap_or(false) {
             return Err(refused());
         }
         if !matches!(control, Control::Next | Control::Prev) {
@@ -351,7 +519,7 @@ mod imp {
         Ok(read(&session).unwrap_or(now))
     }
 
-    /// Âm lượng (0–1) của app `app` (mọi luồng âm thanh của nó trên loa mặc định), `None` nếu nó không phát tiếng.
+    /// Âm lượng (0–1) của app `app` (mọi luồng âm thanh của nó), `None` nếu nó không phát tiếng.
     pub fn app_volume(app: &str) -> Option<f32> {
         volumes(app)
             .ok()?
@@ -377,24 +545,37 @@ mod imp {
             .collect()
     }
 
-    /// Các luồng âm thanh của app `app` trên loa mặc định (trình duyệt có thể có vài luồng).
+    /// Audio sessions of `app` on every output in use (Windows can send one app to the headphones and the rest to the
+    /// speakers), the ones making sound first. A browser can have several.
     fn sessions_of(app: &str) -> windows::core::Result<Vec<IAudioSessionControl2>> {
         unsafe {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
             let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
-            let manager: IAudioSessionManager2 = devices
-                .GetDefaultAudioEndpoint(eRender, eConsole)?
-                .Activate(CLSCTX_ALL, None)?;
-            let list = manager.GetSessionEnumerator()?;
+            let outputs = devices.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
             let mut found = Vec::new();
-            for i in 0..list.GetCount()? {
-                let control: IAudioSessionControl2 = list.GetSession(i)?.cast()?;
-                let Ok(pid) = control.GetProcessId() else { continue };
-                if pid != 0 && exe_path(pid).is_some_and(|path| same_app(app, &path)) {
-                    found.push(control);
+            for output in 0..outputs.GetCount()? {
+                // One broken output does not hide the others.
+                let Ok(list) = outputs
+                    .Item(output)
+                    .and_then(|device| device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None))
+                    .and_then(|manager| manager.GetSessionEnumerator())
+                else {
+                    continue;
+                };
+                for i in 0..list.GetCount()? {
+                    let control: IAudioSessionControl2 = list.GetSession(i)?.cast()?;
+                    let Ok(pid) = control.GetProcessId() else { continue };
+                    let state = control.GetState().unwrap_or(AudioSessionStateExpired);
+                    if pid != 0
+                        && state != AudioSessionStateExpired
+                        && exe_path(pid).is_some_and(|path| same_app(app, &path))
+                    {
+                        found.push((state != AudioSessionStateActive, control));
+                    }
                 }
             }
-            Ok(found)
+            found.sort_by_key(|(idle, _)| *idle);
+            Ok(found.into_iter().map(|(_, control)| control).collect())
         }
     }
 
@@ -547,6 +728,7 @@ mod tests {
             "ZuneMusic"
         );
         assert_eq!(app_name(r"C:\Program Files\VLC\vlc.exe"), "vlc");
+        assert_eq!(app_name("Chrome._crx_cinhimbnkkaeohfgghhklpk"), "Chrome");
     }
 
     #[test]

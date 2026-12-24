@@ -392,6 +392,8 @@ pub struct App {
     music_effect: Option<Effect>,
     /// The button on the room that opens the music panel.
     music_button: MusicButton,
+    /// Leaves the corner while the music goes on.
+    music_exit: MusicButton,
     /// Music panel above the corner: its layer, the command thread, whether it is open, when the cursor left it.
     music_panel: MusicPanel,
     music_input: music_panel::LinkInput,
@@ -400,6 +402,10 @@ pub struct App {
     music_panel_left: Option<Instant>,
     /// Âm lượng app đang phát (theo tên app) như đọc được hay vừa đặt.
     music_volume: Option<(String, Option<f32>)>,
+    /// When the volume was last asked for because it was unknown.
+    music_volume_asked: Option<Instant>,
+    /// Title of the song when the drag on the seek bar began.
+    music_drag_song: Option<String>,
     /// Đang kéo thanh tua hay thanh âm lượng; chỗ sẽ tua tới (giây) lúc kéo thanh tua.
     music_drag: Option<MusicPart>,
     music_seek: Option<f64>,
@@ -518,7 +524,8 @@ impl App {
         let ghost = Ghost::new(gfx.layer(None)?)?;
         let tag = TemperatureTag::new(gfx.layer(None)?)?;
         let actions = PetActions::new(&gfx)?;
-        let music_button = MusicButton::new(&gfx)?;
+        let music_button = MusicButton::note(&gfx)?;
+        let music_exit = MusicButton::exit(&gfx)?;
         let music_panel = MusicPanel::new(&gfx)?;
         let said = Said::load(data_dir.join("said.json"));
         let notes = Arc::new(NotesStore::load(&data_dir));
@@ -646,12 +653,15 @@ impl App {
             music_hover: 0.0,
             music_effect: None,
             music_button,
+            music_exit,
             music_panel,
             music_input: Default::default(),
             music_remote,
             music_panel_on: false,
             music_panel_left: None,
             music_volume: None,
+            music_volume_asked: None,
+            music_drag_song: None,
             music_drag: None,
             music_seek: None,
             music_panel_pin: false,
@@ -1081,6 +1091,8 @@ impl App {
         let button_at = music_view.as_ref().and_then(|_| self.music_button_at());
         self.music_button
             .place(&self.gfx, button_at, self.music_panel_on, self.px())?;
+        let exit_at = music_view.as_ref().and_then(|_| self.music_exit_at());
+        self.music_exit.place(&self.gfx, exit_at, false, self.px())?;
         let panel = match (&music_view, self.music_panel_on) {
             (Some(view), true) => self.music_state().map(|state| {
                 let at = music_panel::spot(view.area.left, view.area.right, music_corner::roof(&view.area), &bounds);

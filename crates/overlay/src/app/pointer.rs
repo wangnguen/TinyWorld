@@ -60,7 +60,7 @@ impl App {
         let sticky = !self.paused && (self.sticky_press.is_some() || sticky_hit.is_some());
         // Bảng điều khiển nhạc nhận chuột cả bảng (bấm vào chỗ trống không lọt xuống cửa sổ phía sau), cả lúc đang kéo.
         let panel = !self.paused && (self.music_drag.is_some() || self.over_music_panel());
-        // The room itself always lets the mouse through; only its button takes it.
+        // The room itself always lets the mouse through; only its buttons take it.
         let music = !self.paused && self.over_music_button();
         let enabled = !over && !button && !pond && !sticky && !panel && !music && !self.held;
         if enabled != self.click_through {
@@ -154,6 +154,8 @@ impl App {
                 if self.paused || self.hidden {
                 } else if self.music_panel.shown() && self.music_panel.contains(point) {
                     self.press_music_panel(point);
+                } else if self.music_exit.hit(point) {
+                    self.exit_music();
                 } else if self.music_button.hit(point) {
                     self.toggle_music_panel();
                 } else if let Some(action) = self.actions.shown().then(|| self.actions.hit(point)).flatten() {

@@ -65,7 +65,8 @@ fn open(url: &str) -> bool {
 
 /// Dừng bài đang phát (sắp mở tab mới phát bài khác).
 fn pause(playing: Option<&NowPlaying>) {
-    if let Some(now) = playing.filter(|n| n.playing) {
+    // A song in a tab Windows does not control cannot be paused; the command would start the other tab.
+    if let Some(now) = playing.filter(|n| n.playing && !n.elsewhere) {
         let _ = media::control(Some(&now.app), Control::PlayPause);
     }
 }
@@ -139,6 +140,7 @@ pub fn play(index: usize, list: &Arc<Playlist>, playing: Option<&NowPlaying>, la
     };
     let current = playing
         .as_ref()
+        .filter(|n| !n.elsewhere)
         .and_then(|n| playlist::find(&tracks, &n.title))
         .map(|i| tracks[i].id.clone());
     let jump = playlist::plan_jump(&list.session(), current.as_deref(), &target.id);
