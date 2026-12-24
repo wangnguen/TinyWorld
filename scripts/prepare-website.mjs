@@ -13,8 +13,8 @@
 // trỏ sang link mới của đúng file đã đổi, khách cũ không bị HTML mới chạy với CSS, JS hay ảnh cũ trong cache trình
 // duyệt (file không đổi vẫn dùng cache). Module JS import nhau bằng đường dẫn tương đối, nên trang có import map
 // đổi từng /js/... sang link có hash.
-// Link đầy đủ cho máy tìm kiếm, mạng xã hội ghi theo SITE_URL, mặc định là trang thật https://tinyworld-1bw.pages.dev;
-// đổi tên miền thì đặt SITE_URL, đặt rỗng thì chỉ dùng link tương đối.
+// Full links for search engines and social previews use SITE_URL, by default the live site https://wangnguen.shop.
+// Set SITE_URL for another domain, or leave it empty to use relative links only.
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -25,7 +25,7 @@ import ts from 'typescript';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKS = join(ROOT, 'assets/sprites');
 const SITE = join(ROOT, 'website');
-const SITE_URL = (process.env.SITE_URL ?? 'https://tinyworld-1bw.pages.dev').replace(/\/+$/, '');
+const SITE_URL = (process.env.SITE_URL ?? 'https://wangnguen.shop').replace(/\/+$/, '');
 const REPO = 'https://github.com/wangnguen/TinyWorld';
 
 /** Các trang: tiếng Việt ở gốc, tiếng Anh ở /en/. */
