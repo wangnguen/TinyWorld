@@ -716,6 +716,12 @@ span.group--active {
 }
 
 /* Ô nhập link (nút link, Ctrl+K): địa chỉ, chữ hiện khi chèn link mới, nút gắn và bỏ link. */
+/* The text that is about to become a link stays marked while the address is typed. */
+.rich:has(.rich__link) .selection {
+  border-radius: var(--radius-3);
+  background: var(--color-accent-a45);
+}
+
 .rich__link {
   position: absolute;
   top: calc(100% + 6px);

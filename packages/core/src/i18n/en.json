@@ -107,10 +107,13 @@
         "{name}, ready. Off to the pond"
       ],
       "newPond": ["{name}! So pretty", "{name} looks lovely", "{name} it is. Time to fish"],
-      "caught": "Got a {fish}, {size} cm",
-      "caughtNew": "Oh, a {fish}, {size} cm! First one ever",
-      "record": "A {fish}, {size} cm. A whopper",
-      "variant": "A {variant} {fish}, {size} cm! So rare",
+      "card": {
+        "name": "Fish: {fish}",
+        "size": "Size: {size} cm",
+        "record": "Size: {size} cm (a whopper)",
+        "variant": "Variant: {variant}",
+        "new": "NEW"
+      },
       "junk": ["Another {fish}", "Hooked a {fish}", "A {fish}... well, the pond is cleaner"],
       "missed": ["It got away", "Missed it, so close", "Such a big one, gone"],
       "shoo": ["Shh, you'll scare the fish", "Don't scare them off"],
@@ -124,27 +127,7 @@
         "No room for more fish, sell some and I'll keep going"
       ],
       "practice": ["Just a test cast, back in the pond you go", "Only a preview, so I let it go"],
-      "remind": ["Pick Go fishing in the tray and I'll head out", "Send me fishing (tray > Go fishing)"],
-      "snapped": ["The line snapped", "Snap! Lost it"],
-      "variants": {
-        "albino": "albino",
-        "gold": "golden",
-        "moon": "moonlit",
-        "snow": "snowy",
-        "aurora": "aurora",
-        "thunder": "thunderstruck",
-        "heat": "sun-scorched",
-        "fog": "misty",
-        "wind": "windswept"
-      },
-      "mutations": {
-        "mist": ["Whoa, purple mist over the pond", "Purple mist is out, let's go fishing"],
-        "rainbow": ["A rainbow over the pond, so pretty", "Rainbow! Strange fish will show up"],
-        "meteor": ["Meteors falling into the pond, make a wish", "Shooting stars over the pond"],
-        "aurora": ["Whoa, an aurora over the pond", "The pond sky turned green and purple, come look"],
-        "bubbles": ["The pond is all bubbly", "Bubbles everywhere, must be strange fish"],
-        "gold": ["Golden rain! Golden fish are way more likely", "The pond is sparkling gold, cast quick"]
-      }
+      "snapped": ["The line snapped", "Snap! Lost it"]
     },
     "break": "You've been sitting for {minutes} minutes, get up and rest your eyes",
     "water": "Time for a sip of water",
@@ -871,7 +854,7 @@
       "best": "Biggest {size} cm",
       "record": "Giant",
       "onlyDuring": "Only bites during:",
-      "weatherVariants": "The pond has its own weather, not the real one. Each kind of weather brings one color variant, see the weather above. Albino and golden fish can bite any time.",
+      "weatherVariants": "The pond has its own weather, not the real one, and is sometimes simply calm. Each kind of weather brings one color variant, see the weather above. Albino and golden fish can bite any time.",
       "onlyPond": "Only caught at:",
       "first": "First caught {date}",
       "found": "First found {date}",
@@ -1184,6 +1167,7 @@
       "gold": "Golden rain"
     },
     "pondWeather": {
+      "calm": "Calm",
       "sunny": "Sunny",
       "cloudy": "Cloudy",
       "rain": "Rain",

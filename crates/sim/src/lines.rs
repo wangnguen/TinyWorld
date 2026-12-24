@@ -2,7 +2,7 @@
 //! `occasions`) trong `packages/core/src/i18n/vi.json`, `en.json`: giọng thân mật, không dùng emoji hay biểu tượng cảm xúc.
 
 use super::lunar::LunarDate;
-use super::mutation::Mutation;
+use super::pond_weather::Weather;
 use super::weather::Warmth;
 use super::{Lang, Sky, js_round};
 use jiff::civil::DateTime;
@@ -63,10 +63,9 @@ pub fn fish_name(lang: Lang, id: &str) -> String {
     lang.t(&format!("fish.names.{id}"))
 }
 
-/// Câu báo ao vừa có đột biến `m` (chọn câu thứ `pick` trong các câu của kiểu đó).
-pub fn mutation_line(lang: Lang, m: Mutation, pick: usize) -> String {
-    let lines = lang.list(&format!("pet.fishing.mutations.{}", m.key()));
-    lines.get(pick % lines.len().max(1)).cloned().unwrap_or_default()
+/// Name of the pond weather `w`, such as "Mưa sao băng".
+pub fn pond_weather_name(lang: Lang, w: Weather) -> String {
+    lang.t(&format!("fish.pondWeather.{}", w.key()))
 }
 
 /// Các câu lúc ra ao ngồi câu, lúc cá xổng, lúc bị bấm làm cá sợ (`kind`: "start", "missed", "shoo").
@@ -74,18 +73,18 @@ pub fn fishing_lines(lang: Lang, kind: &str) -> Vec<String> {
     lang.list(&format!("pet.fishing.{kind}"))
 }
 
-/// Nối hai câu nói liền nhau thành một bóng nói: câu trước chưa có dấu kết câu thì thêm dấu chấm, để không đọc thành
-/// một câu dài ("... 12 cm nè. Câu thử thôi, ..."). Câu nào rỗng thì lấy câu kia.
+/// Puts `second` on the line below `first`. An empty one is left out.
 pub fn join(first: &str, second: &str) -> String {
-    let (first, second) = (first.trim_end(), second.trim());
-    if first.is_empty() || second.is_empty() {
-        return format!("{first}{second}");
-    }
-    let ended = first.ends_with(['.', '!', '?', '…', ':', ')']);
-    format!("{first}{} {second}", if ended { "" } else { "." })
+    let (first, second) = (first.trim(), second.trim());
+    let gap = if first.is_empty() || second.is_empty() {
+        ""
+    } else {
+        "\n"
+    };
+    format!("{first}{gap}{second}")
 }
 
-/// Câu khoe cá vừa câu được: loài lần đầu câu được, cỡ khủng, biến thể màu, rác, hay con bình thường.
+/// Card of the fish just caught: its name, size and color variant on a line each. Junk gets a joke instead.
 pub fn catch_line(lang: Lang, catch: &CatchText, pick: usize) -> String {
     let fish = fish_name(lang, catch.id);
     let Some(size) = catch.size else {
@@ -93,30 +92,23 @@ pub fn catch_line(lang: Lang, catch: &CatchText, pick: usize) -> String {
         let line = lines.get(pick % lines.len().max(1)).cloned().unwrap_or_default();
         return fill(line, &[("fish", &fish)]);
     };
-    let size = size as i64;
+    let size_key = if catch.record { "record" } else { "size" };
+    let mut card = vec![
+        lang.tf("pet.fishing.card.name", &[("fish", &fish)]),
+        lang.tf(&format!("pet.fishing.card.{size_key}"), &[("size", &(size as i64))]),
+    ];
     if let Some(variant) = catch.variant {
-        let name = lang.t(&format!("pet.fishing.variants.{variant}"));
-        return lang.tf(
-            "pet.fishing.variant",
-            &[("fish", &fish), ("variant", &name), ("size", &size)],
-        );
+        let name = lang.t(&format!("fish.variants.{variant}"));
+        card.push(lang.tf("pet.fishing.card.variant", &[("variant", &name)]));
     }
-    let key = if catch.first {
-        "pet.fishing.caughtNew"
-    } else if catch.record {
-        "pet.fishing.record"
-    } else {
-        "pet.fishing.caught"
-    };
-    lang.tf(key, &[("fish", &fish), ("size", &size)])
+    card.join("\n")
 }
 
-/// Con vừa câu được, đủ để nói: loài, cỡ (rác không có), biến thể, lần đầu câu được loài này, cỡ khủng.
+/// The catch as the card shows it: species, size (none for junk), color variant and whether it is a big one.
 pub struct CatchText<'a> {
     pub id: &'a str,
     pub size: Option<f64>,
     pub variant: Option<&'a str>,
-    pub first: bool,
     pub record: bool,
 }
 
@@ -234,6 +226,39 @@ mod tests {
     use jiff::civil::date;
 
     #[test]
+    fn catch_card_has_a_line_for_each_fact() {
+        let mut fish = CatchText {
+            id: &crate::fishing::TABLE.fish.iter().find(|f| f.size.is_some()).unwrap().id,
+            size: Some(12.0),
+            variant: None,
+            record: false,
+        };
+        let name = fish_name(Lang::Vi, fish.id);
+        assert_eq!(
+            catch_line(Lang::Vi, &fish, 0),
+            format!("Tên cá: {name}\nKích thước: 12 cm")
+        );
+        fish.record = true;
+        // Every variant has a name in both languages.
+        for lang in [Lang::Vi, Lang::En] {
+            for weather in Weather::ALL {
+                fish.variant = Some(crate::fishing::weather_variant(weather).key());
+                let card = catch_line(lang, &fish, 0);
+                assert_eq!(card.lines().count(), 3, "{card}");
+                assert!(!card.contains("fish.") && !card.contains('{'), "{card}");
+                assert!(!pond_weather_name(lang, weather).contains("fish."));
+            }
+        }
+    }
+
+    #[test]
+    fn join_uses_a_line_each() {
+        assert_eq!(join("a", "b"), "a\nb");
+        assert_eq!(join("", "b"), "b");
+        assert_eq!(join("a", ""), "a");
+    }
+
+    #[test]
     fn cau_khi_troi_doi_kem_nhiet_do_neu_biet_nang_ma_nong_thi_keu_nong() {
         let vi = Lang::Vi;
         assert_eq!(sky_line(vi, Sky::Rain, Some(24.4), None), "Mưa rồi, 24°C");
@@ -245,21 +270,6 @@ mod tests {
         assert_eq!(sky_line(vi, Sky::Sunny, Some(28.0), None), "Nắng đẹp ghê, 28°C");
         assert_eq!(warmth_line(vi, Warmth::Cold, 9.6), "Lạnh ghê, 10°C");
         assert_eq!(warmth_line(vi, Warmth::Hot, 35.0), "Nóng quá, 35°C");
-    }
-
-    #[test]
-    fn noi_hai_cau_them_dau_cham_khi_cau_truoc_chua_ket() {
-        assert_eq!(
-            join("Được con cá rô 12 cm nè", "Câu thử thôi, thả về ao nhé"),
-            "Được con cá rô 12 cm nè. Câu thử thôi, thả về ao nhé"
-        );
-        assert_eq!(
-            join("Cá rô 12 cm! Hiếm lắm đó!", "Câu thử thôi"),
-            "Cá rô 12 cm! Hiếm lắm đó! Câu thử thôi"
-        );
-        assert_eq!(join("Vui ghê :)))", "Đi câu nào"), "Vui ghê :))) Đi câu nào");
-        assert_eq!(join("", "Giỏ đầy rồi"), "Giỏ đầy rồi");
-        assert_eq!(join("Được con cá rô nè ", ""), "Được con cá rô nè");
     }
 
     #[test]

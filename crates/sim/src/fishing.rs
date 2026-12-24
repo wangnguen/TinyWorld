@@ -154,7 +154,7 @@ pub fn pond_hour(minute: f64) -> f64 {
 pub struct Env {
     /// Giờ trong ngày (0–24).
     pub hour: f64,
-    /// Trời riêng của ao (tinyworld_overlay::pond_weather), không theo trời thật; `None`: chưa biết.
+    /// Weather of the pond itself (`pond_weather`), not the real one; `None`: calm or not known yet.
     pub weather: Option<Weather>,
     /// Đột biến đang diễn ra: thời tiết kỳ ảo của ao (crate::mutation).
     pub mutation: Option<Mutation>,

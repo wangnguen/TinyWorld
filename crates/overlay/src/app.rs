@@ -34,6 +34,7 @@ use crate::said::Said;
 use crate::sim::fishing::{Phase, Session, pond_hour, pond_light};
 use crate::sim::music::{Corner, Effect, Rhythm};
 use crate::sim::pet::PetState;
+use crate::sim::pond_weather::Weather as PondWeather;
 use crate::sim::snapshot::{PetSnapshot, parse_world_snapshot};
 use crate::sim::step::{FixedStep, StepBlend};
 use crate::sim::terrain::Bounds;
@@ -964,7 +965,7 @@ impl App {
         self.last_frame = now;
         let (minute, weather) = self.ambience.pond_now();
         self.world.fish_env.hour = pond_hour(minute);
-        self.world.fish_env.weather = Some(weather);
+        self.world.fish_env.weather = weather;
         for _ in 0..self.step.advance(elapsed) {
             let from = self.positions();
             self.world.step(self.step.dt);
@@ -1088,12 +1089,12 @@ impl App {
             .or(self.world.session.as_ref());
         // Thời tiết kỳ ảo là đột biến của ao: nước đổi màu, hiệu ứng riêng.
         let (minute, weather) = self.ambience.pond_now();
-        let mutation = weather.mutation();
+        let mutation = weather.and_then(PondWeather::mutation);
         let light = pond_light(minute);
         let sky = pond::PondSky {
             light,
             mutation,
-            weather: Some(weather),
+            weather,
         };
         self.pond.update(&self.gfx, session, ms / 1000.0, sky, self.px())?;
         self.with_ambience(|ambience, ctx| ambience.place(ctx, ms))?;

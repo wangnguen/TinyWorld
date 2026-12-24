@@ -17,7 +17,7 @@ asleep if it was sleeping). Control it with the **TinyWorld** icon in the system
 - **Pets** lets you select one to three characters, import artwork, change pet size (50–200%), walking speed, motion smoothness, language and startup behavior.
 - **World** sets the city, weather, temperature label, pet dialogue, events and ghost. Preview a weather effect, temperature or ghost here. Click an active preview again to stop it.
 - **Health** shows screen time and controls reminders.
-- **Fish book** includes the catch collection, basket and shop. Pond weather follows its own schedule, independent of your city.
+- **Fish book** includes the catch collection, basket and shop. Pond weather follows its own schedule, independent of your city. The pond is calm about a third of the time. When new weather starts, a pet names it and sparkles spread around that pet once.
 
 The running version appears under the Settings title. **Open log folder** opens the directory containing `tinyworld.log`.
 
