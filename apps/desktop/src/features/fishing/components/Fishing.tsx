@@ -347,7 +347,7 @@ const POND_COLORS: Record<string, [string, string]> = {
 
 type TierFilter = 'all' | LookTier;
 
-function Shop({ state, run }: { state: TackleState; run: Run }) {
+export function Shop({ state, run }: { state: TackleState; run: Run }) {
   const m = useMessages();
   return (
     <>
@@ -450,6 +450,31 @@ function ShopSection({
   useEffect(() => {
     alignTier();
   }, [tier]);
+
+  /** Start from the equipped item, showing every tier when the chosen one does not have it. */
+  const enter = useEffectEvent(() => {
+    const at = shown.findIndex((item) => item.id === equipped);
+    if (at < 0) {
+      setTier('all');
+      return;
+    }
+    setIndex(at);
+    scrollCard(at, false);
+  });
+  // The shop is built while its tab is still hidden and stays mounted afterwards, and a hidden track cannot scroll. Its
+  // width goes from zero to something each time the shop is opened.
+  useEffect(() => {
+    const list = track.current;
+    if (!list) return;
+    let width = 0;
+    const observer = new ResizeObserver(() => {
+      const opened = width === 0 && list.clientWidth > 0;
+      width = list.clientWidth;
+      if (opened) enter();
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, []);
 
   // A non-passive listener prevents the page from scrolling while the wheel changes cards.
   useEffect(() => {
