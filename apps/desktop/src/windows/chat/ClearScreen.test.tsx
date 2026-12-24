@@ -135,6 +135,20 @@ test('a finished task closes the window and joins the recent tasks', async () =>
   expect(api.runCommand).toHaveBeenCalledTimes(1);
 });
 
+test('all recent tasks can be cleared at once', async () => {
+  api.runCommand.mockResolvedValue(done);
+  await openTasks();
+  expect(document.querySelector('.tasks__clear')).toBeNull();
+  await enter('/app Zalo');
+  await enter('/app Chrome');
+  expect(labels()).toEqual(['Chrome', 'Zalo']);
+  await act(async () => button('.tasks__clear').click());
+  expect(labels()).toEqual([]);
+  expect(document.querySelector('.tasks__clear')).toBeNull();
+  expect(document.activeElement).toBe(field());
+  expect(localStorage.getItem('tinyworld.tasks.recent')).toBe('[]');
+});
+
 test('enter waits for the check of a sentence', async () => {
   let answer!: (understood: boolean) => void;
   api.understandsTask.mockImplementation(() => new Promise((resolve) => (answer = resolve)));

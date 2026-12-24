@@ -380,7 +380,22 @@ export function TaskPanel({
             onEscape={clear}
           />
         )}
-        {rows.length > 0 && !typed && <strong className="tasks__title">{m.tasks.recent}</strong>}
+        {rows.length > 0 && !typed && (
+          <div className="tasks__head">
+            <strong className="tasks__title">{m.tasks.recent}</strong>
+            <button
+              type="button"
+              className="tasks__clear"
+              onClick={() => {
+                setPicked(null);
+                keepRecent([]);
+                box.current?.focus();
+              }}
+            >
+              {m.tasks.forgetAll}
+            </button>
+          </div>
+        )}
         <ul
           id={listId}
           className="tasks__rows"

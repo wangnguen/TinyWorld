@@ -603,6 +603,7 @@
     "results": "Results",
     "recent": "Recent",
     "forget": "Remove this task",
+    "forgetAll": "Clear all",
     "copyImage": "Copy image",
     "copied": "Copied",
     "copyFailed": "Couldn't copy",
