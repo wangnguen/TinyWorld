@@ -39,7 +39,7 @@ The site reads character names, personalities and dialogue from the app's transl
    npx wrangler pages dev website
    ```
 
-The generator uses `https://tinyworld-1bw.pages.dev` for canonical links, `og:url` and social preview
+The generator uses `https://wangnguen.shop` for canonical links, `og:url` and social preview
 images. To change the domain, set `SITE_URL` when generating the pages.
 
 ```bash
