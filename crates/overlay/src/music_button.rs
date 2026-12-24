@@ -1,6 +1,6 @@
-//! The music button on the wall of the music corner. The room lets the mouse through, so this small button is the only part
-//! that takes it: it opens and closes the music panel (`music_panel.rs`). Fixed size, drawn like the buttons beside a pet
-//! (`actions.rs`).
+//! The buttons on the wall of the music corner. The room lets the mouse through, so these are the only parts that take it:
+//! the note opens and closes the music panel (`music_panel.rs`), the smaller cross leaves the corner while the music goes
+//! on and shows only while the cursor is over the room. Fixed size, drawn like the buttons beside a pet (`actions.rs`).
 
 use crate::gfx::{Color, Gfx, Group, Layer, point, scale};
 use crate::sim::music::Area;
@@ -13,9 +13,11 @@ const R: f64 = 11.0;
 /// Distance from the inner end of the room, and how far the button reaches above the roof.
 const INSET: f64 = 5.0;
 const RISE: f64 = 3.0;
+/// Radius of the cross and its distance from the note.
+const EXIT_R: f64 = 8.0;
+const EXIT_GAP: f64 = 4.0;
 const BORDER: f32 = 2.0;
 const SHADOW: f32 = 2.0;
-const ICON: f32 = 13.0;
 const INK: Color = Color::hex(0x2a2340, 1.0);
 const PAPER: Color = Color::hex(0xfffaf0, 1.0);
 const HOT: Color = Color::hex(0xffe08a, 1.0);
@@ -24,7 +26,9 @@ const ON: Color = Color::hex(0xd9c8ff, 1.0);
 const FADE_SECONDS: f32 = 0.3;
 const NOTE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M6.2 11.8V3.4l7-1.6v8.4M6.2 5.8l7-1.6" fill="none" stroke="#2a2340" stroke-width="1.7" stroke-linejoin="round"/><ellipse cx="4.3" cy="12" rx="2.3" ry="1.9" fill="#2a2340"/><ellipse cx="11.3" cy="10.4" rx="2.3" ry="1.9" fill="#2a2340"/></svg>"##;
 
-/// Center of the button in the corner at `area` whose roof is at `roof`: at the inner top, away from the screen edge.
+const CROSS: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" stroke="#2a2340" stroke-width="2.4" stroke-linecap="round"/></svg>"##;
+
+/// Center of the note in the corner at `area` whose roof is at `roof`: at the inner top, away from the screen edge.
 pub fn spot(area: &Area, roof: f64) -> Point {
     let x = if area.side > 0 {
         area.left + INSET + R
@@ -34,10 +38,23 @@ pub fn spot(area: &Area, roof: f64) -> Point {
     Point { x, y: roof - RISE + R }
 }
 
+/// Center of the cross: right beside the note, inside the room so that it never lies over the desktop.
+pub fn exit_spot(area: &Area, roof: f64) -> Point {
+    let note = spot(area, roof);
+    let step = R + EXIT_GAP + EXIT_R;
+    Point {
+        x: if area.side > 0 { note.x + step } else { note.x - step },
+        y: roof - RISE + EXIT_R,
+    }
+}
+
 pub struct MusicButton {
     /// Own group so that the button lies above the pets.
     group: Group,
     layer: Layer,
+    radius: f64,
+    icon: &'static str,
+    icon_size: f32,
     center: Option<Point>,
     hot: bool,
     /// Last drawing: hot, panel open, screen pixels per CSS pixel.
@@ -45,13 +62,26 @@ pub struct MusicButton {
 }
 
 impl MusicButton {
-    pub fn new(gfx: &Gfx) -> Result<Self> {
+    /// The note that opens the panel.
+    pub fn note(gfx: &Gfx) -> Result<Self> {
+        Self::new(gfx, R, NOTE, 13.0)
+    }
+
+    /// The cross that leaves the corner.
+    pub fn exit(gfx: &Gfx) -> Result<Self> {
+        Self::new(gfx, EXIT_R, CROSS, 9.0)
+    }
+
+    fn new(gfx: &Gfx, radius: f64, icon: &'static str, icon_size: f32) -> Result<Self> {
         let group = gfx.group()?;
         let mut layer = gfx.layer(Some(&group))?;
         layer.set_visible(false)?;
         Ok(Self {
             group,
             layer,
+            radius,
+            icon,
+            icon_size,
             center: None,
             hot: false,
             drawn: None,
@@ -66,7 +96,7 @@ impl MusicButton {
     /// `point` (CSS pixels of the overlay) is on the button.
     pub fn hit(&self, point: Point) -> bool {
         self.center
-            .is_some_and(|c| (point.x - c.x).hypot(point.y - c.y) <= R + 1.0)
+            .is_some_and(|c| (point.x - c.x).hypot(point.y - c.y) <= self.radius + 1.0)
     }
 
     /// The cursor is on the button. Returns whether that changed.
@@ -74,7 +104,7 @@ impl MusicButton {
         std::mem::replace(&mut self.hot, hot) != hot
     }
 
-    /// Puts the button at `center` (`spot`), `None` hides it. `on`: the panel is open.
+    /// Puts the button at `center` (`spot`, `exit_spot`), `None` hides it. `on`: the panel is open.
     pub fn place(&mut self, gfx: &Gfx, center: Option<Point>, on: bool, px: f64) -> Result<()> {
         let Some(at) = center else {
             if self.center.take().is_some() {
@@ -89,7 +119,7 @@ impl MusicButton {
             gfx.fade_in(&self.layer, FADE_SECONDS)?;
         }
         self.center = Some(at);
-        let size = 2.0 * R;
+        let size = 2.0 * self.radius;
         let resized = self.layer.resize(
             gfx,
             (size * px).ceil() as u32,
@@ -101,13 +131,13 @@ impl MusicButton {
             self.draw(next)?;
         }
         self.layer.move_to(
-            (js_round(at.x - R) * px).round() as f32,
-            (js_round(at.y - R) * px).round() as f32,
+            (js_round(at.x - self.radius) * px).round() as f32,
+            (js_round(at.y - self.radius) * px).round() as f32,
         )
     }
 
     fn draw(&self, (hot, on, px): (bool, bool, f64)) -> Result<()> {
-        let (k, r) = (px as f32, R as f32);
+        let (k, r, icon) = (px as f32, self.radius as f32, self.icon_size);
         self.layer.draw(|canvas| {
             canvas.transform(&scale(k, k));
             let circle = |cy: f32, radius: f32| D2D1_ELLIPSE {
@@ -131,7 +161,7 @@ impl MusicButton {
             }
             // The icon is placed in screen pixels to stay sharp.
             canvas.reset();
-            canvas.svg(NOTE, (r - ICON / 2.0) * k, (r - ICON / 2.0) * k, ICON * k)
+            canvas.svg(self.icon, (r - icon / 2.0) * k, (r - icon / 2.0) * k, icon * k)
         })
     }
 }
@@ -165,6 +195,13 @@ mod tests {
                     panel.y + crate::music_panel::HEIGHT < at.y - R,
                     "the panel does not cover it"
                 );
+                let exit = exit_spot(&area, roof);
+                assert!(
+                    exit.x - EXIT_R >= area.left && exit.x + EXIT_R <= area.right,
+                    "inside the room"
+                );
+                assert!(exit.y + EXIT_R <= area.floor && panel.y + crate::music_panel::HEIGHT < exit.y - EXIT_R);
+                assert!((exit.x - at.x).abs() > R + EXIT_R + 2.0, "the two buttons do not touch");
             }
         }
     }

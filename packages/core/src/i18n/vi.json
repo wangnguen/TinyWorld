@@ -369,7 +369,8 @@
     "count": "Danh sách nhạc · {count} bài",
     "empty": "Bấm + để thêm bài từ YouTube",
     "paste": "Dán link YouTube, nhấn Enter",
-    "invalid": "Link YouTube không hợp lệ"
+    "invalid": "Link YouTube không hợp lệ",
+    "otherTab": "Nhạc đang phát ở tab khác, bấm dừng rồi phát lại ở tab đó là tui chỉnh được"
   },
   "world": {
     "tip": "Bấm đúp vào pet để xem giờ, ngày âm lịch và thời tiết.",

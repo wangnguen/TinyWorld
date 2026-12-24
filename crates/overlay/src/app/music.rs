@@ -21,6 +21,8 @@ const MUSIC_BOB_MAX: f64 = 2.0;
 const MUSIC_HOVER_ALPHA: f64 = 0.2;
 /// The panel closes by itself once the cursor has been away from it and its button for this long.
 const MUSIC_PANEL_LINGER: Duration = Duration::from_secs(3);
+/// While the panel is open and the volume of the app is unknown, ask for it again this often.
+const MUSIC_VOLUME_RETRY: Duration = Duration::from_secs(1);
 /// Lúc chuyển bài Windows báo "không phát gì" một hai giây: bảng điều khiển giữ bài vừa rồi chừng này, không nháy tắt.
 const MUSIC_GAP: Duration = Duration::from_secs(3);
 /// Mở bài của danh sách nhạc xong, tên bài mới Windows báo trong chừng này là tên của bài đó.
@@ -68,7 +70,10 @@ impl App {
         // The mouse goes through the room, so it fades to `MUSIC_HOVER_ALPHA` under the cursor to show the window behind.
         // On the button or the panel the room stays as it is.
         let inside = self.cursor.map(|c| Point { x: c.x, y: c.y }).is_some_and(|point| {
-            self.over_music_corner(point) && !self.music_button.hit(point) && !self.music_panel.contains(point)
+            self.over_music_corner(point)
+                && !self.music_button.hit(point)
+                && !self.music_exit.hit(point)
+                && !self.music_panel.contains(point)
         });
         self.music_hover += ((if inside { 1.0 } else { 0.0 }) - self.music_hover) * 0.3;
         Some(music_corner::View {
@@ -99,10 +104,12 @@ impl App {
         point.x >= area.left && point.x <= area.right && point.y >= top && point.y <= area.floor
     }
 
-    /// The cursor is on the music button (the overlay takes the mouse there).
+    /// The cursor is on a button of the room (the overlay takes the mouse there).
     pub(super) fn over_music_button(&self) -> bool {
-        self.cursor
-            .is_some_and(|c| !c.pass_through && self.music_button.hit(Point { x: c.x, y: c.y }))
+        self.cursor.filter(|c| !c.pass_through).is_some_and(|c| {
+            let point = Point { x: c.x, y: c.y };
+            self.music_button.hit(point) || self.music_exit.hit(point)
+        })
     }
 
     /// Center of the music button on the room, `None` while there is nothing to control.
@@ -112,6 +119,30 @@ impl App {
             let (area, _) = self.music_area();
             music_button::spot(&area, music_corner::roof(&area))
         })
+    }
+
+    /// Center of the cross that leaves the corner. It shows while the cursor is over the room, even with nothing to
+    /// control, and stays out of the way otherwise. The open panel has its own.
+    pub(super) fn music_exit_at(&self) -> Option<Point> {
+        let over_room = self
+            .cursor
+            .filter(|c| !c.pass_through)
+            .map(|c| Point { x: c.x, y: c.y })
+            .is_some_and(|point| {
+                self.over_music_corner(point) || self.music_button.hit(point) || self.music_exit.hit(point)
+            });
+        let shown = over_room && !self.hidden && !self.paused && !self.music_panel_on && self.music.is_open();
+        shown.then(|| {
+            let (area, _) = self.music_area();
+            music_button::exit_spot(&area, music_corner::roof(&area))
+        })
+    }
+
+    /// Leaves the corner. The music goes on.
+    pub(super) fn exit_music(&mut self) {
+        self.music.dismiss();
+        self.close_music_panel();
+        self.step_music(Instant::now());
     }
 
     /// Opens or closes the panel (the music button). Opening reads the volume of the app again.
@@ -152,6 +183,7 @@ impl App {
             duration: now.duration,
             position: self.music_seek.unwrap_or_else(|| now.position_at(media::unix_ms())),
             can_seek: now.can_seek,
+            can_play: !now.elsewhere,
             // App không cho chuyển bài thì `media::control` tua thay (`media::next_plan`).
             can_prev: now.can_prev || seekable,
             can_next: now.can_next || seekable,
@@ -311,7 +343,22 @@ impl App {
         if self.music_button.set_hot(on_button) {
             self.redraw_soon();
         }
+        if self
+            .music_exit
+            .set_hot(cursor.is_some_and(|point| self.music_exit.hit(point)))
+        {
+            self.redraw_soon();
+        }
         let state = self.music_state();
+        // The app changed, or it made no sound yet when the panel opened.
+        if self.music_panel_on
+            && state.as_ref().is_some_and(|s| s.volume.is_none())
+            && self.music_volume_asked.is_none_or(|at| now - at >= MUSIC_VOLUME_RETRY)
+            && let Some(playing) = &self.now_playing
+        {
+            self.music_volume_asked = Some(now);
+            self.music_remote.read_volume(&playing.app);
+        }
         let hot = match self.music_drag {
             Some(part) => Some(part),
             None if self.music_panel.shown() => cursor.and_then(|point| self.music_panel.hit(point, state.as_ref())),
@@ -361,9 +408,7 @@ impl App {
                 return;
             }
             Some(MusicPart::Close) => {
-                self.music.dismiss();
-                self.close_music_panel();
-                self.step_music(Instant::now());
+                self.exit_music();
                 return;
             }
             Some(MusicPart::Auto) => {
@@ -383,6 +428,10 @@ impl App {
         let Some(app) = self.now_playing.as_ref().map(|n| n.app.clone()) else {
             return;
         };
+        if self.now_playing.as_ref().is_some_and(|n| n.elsewhere) && self.music_panel.over_transport(point) {
+            self.say_and_hop(&self.world.lang.t("musicPanel.otherTab"));
+            return;
+        }
         match hit {
             Some(MusicPart::Play) => {
                 self.music_remote.control(&app, Control::PlayPause);
@@ -398,6 +447,7 @@ impl App {
             Some(MusicPart::Next) => self.music_remote.control(&app, Control::Next),
             Some(MusicPart::Seek) => {
                 self.music_drag = Some(MusicPart::Seek);
+                self.music_drag_song = self.now_playing.as_ref().map(|n| n.title.clone());
                 self.drag_music_panel(point);
             }
             Some(MusicPart::Volume) => {
@@ -437,6 +487,8 @@ impl App {
     pub(super) fn release_music_panel(&mut self, commit: bool) {
         if let (Some(MusicPart::Seek), Some(seconds), true) = (self.music_drag, self.music_seek, commit)
             && let Some(now) = self.now_playing.as_mut()
+            // Another song started during the drag: the chosen time was not meant for it.
+            && self.music_drag_song.as_ref() == Some(&now.title)
         {
             self.music_remote.control(&now.app, Control::Seek(seconds));
             now.position = seconds;
@@ -501,12 +553,17 @@ impl App {
         (((beat * amp).round() + music_corner::RUG_LIFT) * self.size * px).round() / px
     }
 
-    /// Nút nghe nhạc cạnh con `uid`: có bài đang phát thì mở góc nhạc (nếu chưa mở) và gọi con này ra nghe; không có gì
-    /// phát, hay góc nhạc tắt trong Cài đặt, thì nó nói ra.
+    /// The music button beside pet `uid`: opens the corner and calls this pet over, or leaves the corner when it is open.
+    /// With nothing playing, or the corner turned off in Settings, the pet says so.
     pub(super) fn music_for(&mut self, uid: u32) {
         let Some(i) = self.world.index_of(uid) else {
             return;
         };
+        if self.music.is_open() {
+            self.exit_music();
+            self.wake();
+            return;
+        }
         let lang = self.world.lang;
         let blocked = if !self.world.music_on {
             Some(lang.t("assistant.replies.musicCornerOff"))
@@ -518,14 +575,9 @@ impl App {
         if let Some(text) = blocked {
             self.world.pets[i].say(text, t::SPEECH_TIME);
         } else {
-            let was_open = self.music.is_open();
-            if !was_open {
-                self.music.summon();
-                self.step_music(Instant::now());
-            }
-            if self.world.call_music(uid) && was_open {
-                self.world.shuffle_music();
-            }
+            self.music.summon();
+            self.step_music(Instant::now());
+            self.world.call_music(uid);
         }
         self.wake();
     }
@@ -539,7 +591,11 @@ impl App {
             self.music_expect = None;
             return;
         }
-        let Some(title) = now.map(|n| n.title.trim()).filter(|t| !t.is_empty() && t != before) else {
+        let Some(title) = now
+            .filter(|n| !n.elsewhere)
+            .map(|n| n.title.trim())
+            .filter(|t| !t.is_empty() && t != before)
+        else {
             return;
         };
         if self.playlist.untitled().contains(id)

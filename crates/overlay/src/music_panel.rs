@@ -121,6 +121,7 @@ pub struct State {
     /// Vị trí (giây); đang kéo thanh tua thì là chỗ sẽ tua tới.
     pub position: f64,
     pub can_seek: bool,
+    pub can_play: bool,
     /// Bài trước, bài sau bấm được (app cho chuyển bài, hoặc tua được để chuyển thay).
     pub can_prev: bool,
     pub can_next: bool,
@@ -136,7 +137,7 @@ struct Drawn {
     position: i64,
     /// Chỗ núm tua (phần nghìn).
     seek: i64,
-    can: (bool, bool, bool),
+    can: (bool, bool, bool, bool),
     volume: Option<i32>,
     hot: Option<Part>,
     list_open: bool,
@@ -300,16 +301,19 @@ impl MusicPanel {
             Part::Next => state.can_next,
             Part::Seek => state.can_seek && state.duration > 0.0,
             Part::Volume => state.volume.is_some(),
-            Part::Play
-            | Part::List
-            | Part::Row(_)
-            | Part::Add
-            | Part::Remove(_)
-            | Part::Auto
-            | Part::Shuffle
-            | Part::Close => true,
+            Part::Play => state.can_play,
+            Part::List | Part::Row(_) | Part::Add | Part::Remove(_) | Part::Auto | Part::Shuffle | Part::Close => true,
         };
         enabled.then_some(part)
+    }
+
+    /// `point` is on the seek bar or on previous, play and next, whether they can be used or not.
+    pub fn over_transport(&self, point: Point) -> bool {
+        !self.over_list(point)
+            && self.origin.is_some_and(|o| {
+                let part = part_at((point.x - o.x) as f32, (point.y - o.y) as f32);
+                matches!(part, Some(Part::Prev | Part::Play | Part::Next | Part::Seek))
+            })
     }
 
     /// Góc trên trái lúc đang hiện.
@@ -414,7 +418,7 @@ impl MusicPanel {
             duration: state.duration.floor() as i64,
             position: state.position.floor() as i64,
             seek,
-            can: (state.can_prev, state.can_next, state.can_seek),
+            can: (state.can_prev, state.can_play, state.can_next, state.can_seek),
             volume: state.volume.map(|v| (v * 100.0).round() as i32),
             hot: self.hot,
             list_open: self.list_open,
@@ -568,7 +572,7 @@ impl MusicPanel {
                 let enabled = match part {
                     Part::Prev => state.can_prev,
                     Part::Next => state.can_next,
-                    _ => true,
+                    _ => state.can_play,
                 };
                 let svg = button_svg(part, state.playing, if enabled { INK_HEX } else { MUTED_HEX });
                 canvas.svg(&svg, (cx - ICON / 2.0) * k, (CONTROLS_Y - ICON / 2.0) * k, ICON * k)?;

@@ -86,8 +86,11 @@ Things that happen without you doing anything (each can be turned off in the **W
   the weather changes, the pet's line includes the temperature, e.g. "It's raining, 24°C"
 - Chit-chat (greeting each other, grumbling about the rain): one line every 15 minutes for the whole group
 - Music corner: click the note button beside a pet while music is playing and it goes to sit in a small room at the
-  end of the ground. The room lets the mouse through; only its ♪ button takes clicks. It opens the panel with the
-  song, volume and playlist, plus buttons to change the furniture and to close the corner. The World tab can also let
+  end of the ground. The room lets the mouse through; only its ♪ and ✕ buttons take clicks (✕ appears when you
+  point at the room). ♪ opens the panel with the
+  song, volume and playlist, plus buttons to change the furniture and to close the corner. ✕, or the note button beside
+  a pet again, leaves the corner while the music goes on. The panel follows the app you can hear. When the music comes
+  from another tab than the one Windows controls, only its volume can be changed. The World tab can also let
   the corner open by itself after about 20 seconds of music, or turn it off. It closes after a minute of silence
 - Event calendar: on the day (Tết, Mid-Autumn, Christmas... or events you add, on the solar or lunar
   calendar) one pet says that occasion's line once a day. The World tab shows today's events
