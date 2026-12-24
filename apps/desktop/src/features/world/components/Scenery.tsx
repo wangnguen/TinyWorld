@@ -3,16 +3,17 @@
 
 import { starPath } from '@/shared/sky/sceneGeometry';
 
+/** The top-right corner, from x = 384 and down to y = 44, stays empty for the backup button. */
 const DOTS = [
   [196, 34, 1],
   [232, 64, 0.8],
   [262, 20, 1.2],
-  [334, 34, 0.9],
+  [312, 74, 0.9],
   [352, 70, 0.8],
   [396, 52, 1.1],
   [432, 80, 0.8],
   [248, 88, 0.9],
-  [410, 16, 1],
+  [370, 12, 1],
   [178, 74, 0.8],
 ];
 
@@ -46,13 +47,14 @@ export function NightScene() {
           <rect width="440" height="150" fill="url(#fade)" />
         </mask>
       </defs>
-      <circle cx="360" cy="40" r="130" fill="url(#sky-glow)" />
+      {/* Fades out at the top edge, where the title bar begins. */}
+      <ellipse cx="360" cy="78" rx="130" ry="78" fill="url(#sky-glow)" />
       <g mask="url(#scene-fade)">
         {DOTS.map(([x, y, r]) => (
           <circle key={`${x}-${y}`} cx={x} cy={y} r={r * 1.3} fill="#eef2ff" opacity="0.9" />
         ))}
         <path d={starPath(300, 50, 10)} fill="#ffcc62" />
-        <path d={starPath(424, 30, 6.5)} fill="#ffcc62" />
+        <path d={starPath(330, 18, 6.5)} fill="#ffcc62" />
 
         {/* Làng phía sau đồi. */}
         <g fill="#25375f">

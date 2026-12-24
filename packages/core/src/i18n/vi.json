@@ -68,6 +68,9 @@
     "shopUnknown": "Không có món này trong cửa hàng.",
     "shopNotEnough": "Chưa đủ xu. Bán bớt cá trong giỏ đi",
     "shopNotOwned": "Chưa mua món này.",
+    "backupBad": "File này không phải bản sao lưu của TinyWorld, hoặc đã hỏng.",
+    "backupNewer": "Bản sao lưu này tạo từ TinyWorld mới hơn. Cập nhật app rồi thử lại nhé.",
+    "backupFolder": "Không tìm thấy thư mục Tài liệu để lưu.",
     "registryRead": "Không đọc được registry (mã lỗi {status}).",
     "registryWrite": "Không ghi được registry (mã lỗi {status}).",
     "registryDelete": "Không xoá được registry (mã lỗi {status}).",
@@ -244,6 +247,18 @@
     },
     "startup": "Chạy cùng Windows",
     "startupHint": "Tự mở TinyWorld khi đăng nhập Windows"
+  },
+  "backup": {
+    "title": "Sao lưu, khôi phục dữ liệu",
+    "create": "Sao lưu",
+    "creating": "Đang lưu...",
+    "created": "Đã lưu {file}",
+    "restore": "Khôi phục",
+    "pick": "Chọn bản sao lưu",
+    "question": "Khôi phục bản ngày {date}, có {notes} ghi chú và {pets} pet đã nhập?",
+    "warning": "Dữ liệu hiện tại sẽ được thay, app tự mở lại. Bản cũ vẫn được giữ.",
+    "cancel": "Thôi",
+    "restarting": "Đang mở lại app..."
   },
   "picker": {
     "title": "Nhân vật",

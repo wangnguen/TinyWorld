@@ -258,6 +258,10 @@ h2 {
   stroke: #5aa7ff;
 }
 
+.icon--box {
+  stroke: var(--color-amber-300);
+}
+
 .icon--runner {
   stroke: var(--color-mint-500);
 }
@@ -644,6 +648,105 @@ h2 {
 
 .shortcut__links button:hover {
   color: var(--text);
+}
+
+/* Backup icon in the corner of the header (BackupMenu.tsx) and the small menu under it. */
+.backup {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 10;
+}
+
+.backup__icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-9);
+  /* Solid, so the stars of the scene do not shine through. */
+  background: var(--color-navy-775);
+  cursor: pointer;
+}
+
+.backup__icon .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.backup__icon:hover,
+.backup__icon[aria-expanded='true'] {
+  background: var(--color-navy-700);
+}
+
+.backup__icon:focus-visible,
+.backup__item:focus-visible {
+  outline: 2px solid var(--color-blue-200);
+}
+
+.backup__menu {
+  position: absolute;
+  top: 34px;
+  right: 0;
+  width: max-content;
+  min-width: 128px;
+  max-width: 260px;
+  padding: var(--space-5);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-12);
+  background: var(--color-navy-875);
+  box-shadow: 0 10px 28px var(--color-black-a45);
+}
+
+.backup__item {
+  display: block;
+  width: 100%;
+  padding: var(--space-8) var(--space-10);
+  border: none;
+  border-radius: var(--radius-8);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--font-size-13);
+  text-align: left;
+  cursor: pointer;
+}
+
+.backup__item:hover:not(:disabled) {
+  background: var(--color-navy-700);
+}
+
+.backup__item:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.backup__menu p,
+.backup__menu small {
+  display: block;
+  margin: 0;
+  padding: var(--space-6) var(--space-10);
+  font-size: var(--font-size-13);
+  overflow-wrap: anywhere;
+}
+
+.backup__menu small {
+  padding-top: var(--space-2);
+  color: var(--muted);
+  font-size: var(--font-size-12);
+}
+
+.backup__menu .backup__failed {
+  color: var(--danger);
+}
+
+.backup__answer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-8);
+  padding: var(--space-6) var(--space-5) var(--space-5);
 }
 
 .startup {

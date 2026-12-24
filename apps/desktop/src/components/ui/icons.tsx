@@ -21,6 +21,14 @@ export function CubeIcon() {
   );
 }
 
+export function BoxIcon() {
+  return (
+    <svg className="icon icon--box" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 8h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM3 4h18v4H3zM10 12h4" />
+    </svg>
+  );
+}
+
 export function RunnerIcon() {
   return (
     <svg className="icon icon--runner" viewBox="0 0 24 24" aria-hidden="true">

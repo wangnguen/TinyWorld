@@ -72,8 +72,8 @@ use tinyworld_backend::storage::Storage;
 use tinyworld_backend::update::Updater;
 use tinyworld_backend::weather::Weather;
 use tinyworld_backend::window_list::{self, Windows};
-use tinyworld_backend::{fullscreen, i18n, update, user_pets, weather};
-use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND};
+use tinyworld_backend::{backup, fullscreen, i18n, update, user_pets, weather};
+use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND};
 use windows::Win32::Graphics::Dwm::DwmFlush;
 use windows::Win32::System::Threading::{
     CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, CreateMutexW, CreateWaitableTimerExW, INFINITE, SetWaitableTimer,
@@ -187,6 +187,8 @@ pub enum Message {
     MusicVolume(String, Option<f32>),
     /// Tải xong bộ cài bản mới: thoát để chạy nó.
     Quit,
+    /// A backup is ready to be restored: quit and start again.
+    Restart,
 }
 
 /// Đang giữ chuột trên một tờ ghi chú dán (`App::press_sticky`).
@@ -245,14 +247,27 @@ pub fn run(config: Config) -> Result<()> {
     )
     .encode_utf16()
     .collect();
-    let _mutex = unsafe { CreateMutexW(None, true, PCWSTR(mutex_name.as_ptr()))? };
+    let mutex = unsafe { CreateMutexW(None, true, PCWSTR(mutex_name.as_ptr()))? };
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
         window::signal_running();
         return Ok(());
     }
     std::fs::create_dir_all(&config.data_dir).context("tạo thư mục dữ liệu")?;
     tinyworld_backend::log::init(&config.data_dir, &config.version);
-    App::new(config)?.run()
+    if let Err(e) = backup::apply_pending(&config.data_dir) {
+        log!("Could not restore the backup: {e}");
+    }
+    if App::new(config)?.run()? {
+        // The new copy must not find this one still holding the mutex.
+        // SAFETY: `mutex` came from `CreateMutexW` above and is not used again.
+        unsafe {
+            let _ = CloseHandle(mutex);
+        }
+        std::process::Command::new(std::env::current_exe()?)
+            .spawn()
+            .context("start again after restoring a backup")?;
+    }
+    Ok(())
 }
 
 pub struct App {
@@ -331,6 +346,8 @@ pub struct App {
     /// Chat với pet đang bật trong Cài đặt (Phase 6).
     chat_on: bool,
     shortcut: Shortcut,
+    /// Start the app again once this copy has quit.
+    restart: bool,
     /// Con trỏ nằm trên pet từ lúc nào, và đang dựng sẵn khung chat tới lúc nào (`prepare_chat`).
     hover_since: Option<Instant>,
     chat_warm_until: Option<Instant>,
@@ -611,6 +628,7 @@ impl App {
             smooth_due: now,
             chat_on: current_settings.chat || current_settings.assistant,
             shortcut: Shortcut::new(hwnd),
+            restart: false,
             hover_since: None,
             chat_warm_until: None,
             listening: None,
@@ -704,7 +722,8 @@ impl App {
         f(&mut self.ambience, &mut ctx)
     }
 
-    fn run(mut self) -> Result<()> {
+    /// Runs until the app quits. `true`: start it again.
+    fn run(mut self) -> Result<bool> {
         loop {
             if !pump(&mut self) {
                 break;
@@ -733,7 +752,7 @@ impl App {
         }
         self.ipc.quit();
         self.updater.launch_pending();
-        Ok(())
+        Ok(self.restart)
     }
 
     /// Một lượt của vòng lặp: tin từ luồng khác, chuột, khay, con trỏ, màn hình, vẽ, lưu.
@@ -895,6 +914,10 @@ impl App {
                 }
             }
             Message::Quit => self.request_quit(),
+            Message::Restart => {
+                self.restart = true;
+                self.request_quit();
+            }
         }
         Ok(())
     }
@@ -1211,9 +1234,14 @@ impl App {
 
     /// Tray bấm Thoát: lưu trạng thái rồi thoát.
     fn request_quit(&mut self) {
+        self.save_now();
+        self.quitting = true;
+    }
+
+    /// Writes what is only saved now and then: the pets' positions and the screen time.
+    pub(crate) fn save_now(&mut self) {
         self.autosave();
         self.activity.flush();
-        self.quitting = true;
     }
 
     /// Lưu world.json nếu có gì đổi từ lần lưu trước.
