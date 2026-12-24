@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { type Lang } from '@tinyworld/core';
 
+import { WindowBar } from '@/components/ui/WindowBar';
 import { Notes } from '@/features/notes';
 import { guessLang, LangContext } from '@/shared/i18n';
 import { settingsApi } from '@/shared/settings/api';
@@ -21,6 +22,7 @@ export function NotesWindow() {
   }, []);
   return (
     <LangContext.Provider value={lang}>
+      <WindowBar maximize />
       <Notes lang={lang} />
     </LangContext.Provider>
   );

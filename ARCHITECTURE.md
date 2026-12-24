@@ -38,6 +38,8 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
   connection (random port, a secret key passed to the child at start); events (settings changed, weather,
   updates, preview state) come back the same way. The overlay is single instance; opening the app again
   shows hidden pets.
+- **Title bar**: the React windows have no frame from Windows. `WindowBar.tsx` draws the bar, `src-tauri/src/ui.rs` creates the
+  windows and fits them into the work area at high display scales, and `frame.rs` asks Windows 11 for round corners.
 - **Drawing** (`crates/overlay/src/gfx.rs`, `view.rs`): one transparent window without its own bitmap
   (`WS_EX_NOREDIRECTIONBITMAP`); DWM composes a tree of DirectComposition visuals straight onto the screen.
   Each pet has a few small visuals (sprite, dizzy stars, weather around it, speech bubble)

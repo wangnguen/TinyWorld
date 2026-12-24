@@ -242,7 +242,8 @@ if (previewAt > 0) {
   writeFileSync(process.argv[previewAt + 1], png(width, height, pixels));
 } else {
   const drawn = small.map(({ size, grid }) => ({ size, data: png(size, size, rgba(grid)) }));
-  writeFileSync(join(ICONS, '32x32.png'), drawn[2].data);
+  // 16 and 24 px are also the icon in the title bar the app draws (WindowBar.tsx).
+  for (const { size, data } of drawn) writeFileSync(join(ICONS, `${size}x${size}.png`), data);
   const large = [
     { size: 64, file: '64x64.png' },
     { size: 128, file: '128x128.png' },

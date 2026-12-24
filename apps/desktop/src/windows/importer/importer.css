@@ -183,13 +183,11 @@ output {
   display: flex;
   flex-direction: column;
   gap: var(--space-18);
+  width: 100%;
   max-width: 860px;
-  height: 100vh;
   margin: 0 auto;
-  padding: 26px var(--space-28) var(--space-20);
+  padding: 16px var(--space-28) var(--space-20);
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-slate-750) transparent;
 }
 
 .home > * {
@@ -296,7 +294,6 @@ output {
 .editor {
   display: flex;
   flex-direction: column;
-  height: 100vh;
 }
 
 .editor__bar {
@@ -408,8 +405,6 @@ output {
   border: 1px solid var(--line);
   border-radius: var(--radius-14);
   background: var(--panel);
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-slate-750) transparent;
 }
 
 .panel > * {

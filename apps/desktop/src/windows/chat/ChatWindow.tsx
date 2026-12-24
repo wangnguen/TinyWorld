@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 import { errorMessage, fill, isAppError, messages, type ChatTarget, type Lang, type Settings } from '@tinyworld/core';
 
+import { WindowBar } from '@/components/ui/WindowBar';
 import {
   assistantApi,
   Avatar,
@@ -237,6 +238,7 @@ export function ChatWindow() {
   const lastTurn = entries.filter((entry) => entry.kind !== 'note').at(-1);
   return (
     <LangContext.Provider value={lang}>
+      <WindowBar />
       <main className="chat">
         <header className="chat__head">
           <ChatScene />
