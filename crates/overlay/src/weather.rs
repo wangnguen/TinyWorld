@@ -168,6 +168,18 @@ struct Vapor {
     seed: f64,
 }
 
+/// Ring of sparkles that spreads around the pet once when the pond weather changes: how long it takes, how often it is
+/// drawn and how many sparkles it has.
+const BURST_MS: f64 = 1_300.0;
+const BURST_FPS: f64 = 24.0;
+const BURST_SPARKLES: usize = 22;
+
+struct Burst {
+    /// Time of the first frame (ms); `None` until then.
+    from: Option<f64>,
+    colors: [u32; 3],
+}
+
 /// Miệng pet (chỗ thở ra khói), CSS pixel của overlay, và hướng mặt (1: sang phải màn hình).
 pub type Mouth = (Point, i8);
 
@@ -205,6 +217,7 @@ pub struct WeatherEffect {
     exhale_from: f64,
     exhale_until: f64,
     vapor_due: f64,
+    burst: Option<Burst>,
     shown: bool,
 }
 
@@ -239,6 +252,7 @@ impl WeatherEffect {
             exhale_from: 0.0,
             exhale_until: 0.0,
             vapor_due: 0.0,
+            burst: None,
             shown: false,
         })
     }
@@ -252,6 +266,9 @@ impl WeatherEffect {
     pub fn frame_ms(&self) -> f64 {
         if !self.shown {
             return f64::INFINITY;
+        }
+        if self.burst.is_some() {
+            return 1000.0 / BURST_FPS;
         }
         let fast = self.sky.is_some_and(fast) || self.warmth == Some(Warmth::Cold);
         1000.0 / if fast { FAST_FPS } else { SLOW_FPS }
@@ -285,6 +302,15 @@ impl WeatherEffect {
         self.flash_until = now + FLASH_MS;
     }
 
+    /// Spreads one ring of sparkles in the colors `ramp` ("#rrggbb") around the pet.
+    pub fn burst(&mut self, ramp: &[String; 3]) {
+        let color = |hex: &String| u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap_or(0xffffff);
+        self.burst = Some(Burst {
+            from: None,
+            colors: ramp.each_ref().map(color),
+        });
+    }
+
     /// Đặt vùng thời tiết quanh thân pet `body` (`PetView::body`), vẽ lại nếu tới lượt. `visible`: pet đang thức (ngủ
     /// thì không vẽ, vòng lặp được dừng). `mouth`: miệng ở frame đang vẽ. `effort`: 0 đứng yên, 1 chạy (thở dồn hơn).
     #[allow(
@@ -301,7 +327,12 @@ impl WeatherEffect {
         effort: f64,
         px: f64,
     ) -> Result<()> {
-        let show = visible && (self.sky.is_some() || self.warmth.is_some());
+        if let Some(burst) = &mut self.burst
+            && now - *burst.from.get_or_insert(now) > BURST_MS
+        {
+            self.burst = None;
+        }
+        let show = visible && (self.sky.is_some() || self.warmth.is_some() || self.burst.is_some());
         if show != self.shown {
             self.shown = show;
             self.layer.set_visible(show)?;
@@ -590,6 +621,43 @@ impl WeatherEffect {
         across * down
     }
 
+    /// The ring of `burst`: pixel sparkles on two arcs that fly out from the body and shrink as they fade.
+    fn draw_burst(&self, canvas: &Canvas, now: f64) -> Result<()> {
+        let Some(Burst {
+            from: Some(from),
+            colors,
+        }) = &self.burst
+        else {
+            return Ok(());
+        };
+        let t = ((now - from) / BURST_MS).clamp(0.0, 1.0);
+        let (cx, cy) = (
+            (self.body_left + self.body_right) / 2.0,
+            self.height - self.body_height * 0.45,
+        );
+        let spread = 1.0 - (1.0 - t).powi(3);
+        for i in 0..BURST_SPARKLES {
+            let inner = i % 2 == 1;
+            // From just under the horizon on one side to the other: the ground hides the rest.
+            let angle = PI * (1.08 - 1.16 * i as f64 / (BURST_SPARKLES - 1) as f64);
+            let reach = self.unit * (0.35 + spread * if inner { 0.55 } else { 0.85 });
+            let (x, y) = (cx + angle.cos() * reach, cy - angle.sin() * reach);
+            let size = (self.unit / 20.0 * (1.0 - 0.5 * t)).round().max(1.0);
+            let brush = canvas.brush(Color::hex(colors[i % colors.len()], (1.0 - t.powi(4)) as f32))?;
+            let cell = |dx: f64, dy: f64| {
+                let (x, y) = ((x + dx * size).round(), (y + dy * size).round());
+                canvas.fill_rect(x as f32, y as f32, size as f32, size as f32, &brush);
+            };
+            cell(0.0, 0.0);
+            if !inner {
+                for (dx, dy) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+                    cell(dx, dy);
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn draw(&self, gfx: &Gfx, now: f64, px: f64) -> Result<()> {
         self.layer.draw(|canvas| {
             let base = scale(px as f32, px as f32);
@@ -629,6 +697,7 @@ impl WeatherEffect {
                 )?;
                 canvas.fill_rect(0.0, 0.0, w, h, &glow);
             }
+            self.draw_burst(canvas, now)?;
             if self.warmth == Some(Warmth::Hot) {
                 self.draw_heat(gfx, canvas, now)?;
             }

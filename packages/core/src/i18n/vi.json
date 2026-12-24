@@ -103,10 +103,13 @@
       "start": ["Đi câu cá đây", "Ra ao ngồi câu tí", "Hôm nay cá có cắn không ta?"],
       "newRod": ["{name} mới đây, xịn ghê", "{name} đây, xem cá có mê không", "{name} về tay rồi, ra ao thôi"],
       "newPond": ["{name} đẹp quá đi", "{name} nhìn mát mắt ghê", "{name} đây rồi, ngồi câu thôi"],
-      "caught": "Được con {fish} {size} cm nè",
-      "caughtNew": "Ơ, {fish} {size} cm! Lần đầu câu được luôn",
-      "record": "{fish} {size} cm, cỡ khủng luôn",
-      "variant": "{fish} {variant} {size} cm! Hiếm lắm đó",
+      "card": {
+        "name": "Tên cá: {fish}",
+        "size": "Kích thước: {size} cm",
+        "record": "Kích thước: {size} cm (cỡ khủng)",
+        "variant": "Biến thể: {variant}",
+        "new": "NEW"
+      },
       "junk": ["Lại {fish} à", "Câu trúng {fish}", "{fish}... thôi coi như dọn ao"],
       "missed": ["Xổng mất rồi", "Hụt rồi, tiếc ghê", "Cá to thế mà xổng"],
       "shoo": ["Suỵt, cá chạy mất bây giờ", "Đừng làm cá sợ chứ"],
@@ -117,27 +120,7 @@
       "fightAuto": ["Cá to! Để tui tự kéo, bấm phụ một tay đi", "Con này to, tui kéo đây"],
       "full": ["Giỏ đầy rồi, vào Cài đặt > Giỏ cá bán bớt đi", "Hết chỗ đựng cá rồi, bán bớt rồi tui câu tiếp"],
       "practice": ["Câu thử thôi, thả về ao nhé", "Đang xem thử nên thả lại cho cá đi"],
-      "remind": ["Bấm Đi câu cá ở khay để tui ra câu nha", "Gọi tui đi câu đi (khay > Đi câu cá)"],
-      "snapped": ["Đứt dây rồi", "Phựt! Đứt dây mất rồi"],
-      "variants": {
-        "albino": "bạch tạng",
-        "gold": "vàng kim",
-        "moon": "ánh trăng",
-        "snow": "tuyết",
-        "aurora": "cực quang",
-        "thunder": "sấm sét",
-        "heat": "nắng nóng",
-        "fog": "sương mù",
-        "wind": "gió"
-      },
-      "mutations": {
-        "mist": ["Ơ, ao nổi sương tím kìa", "Sương tím phủ ao rồi, ra câu thôi"],
-        "rainbow": ["Cầu vồng bắc qua ao kìa, đẹp ghê", "Có cầu vồng! Cá lạ sắp ra đó"],
-        "meteor": ["Mưa sao băng trên ao kìa, ước cái nào", "Sao băng rơi xuống ao rồi"],
-        "aurora": ["Ơ, cực quang trên ao! Lạ ghê", "Trời ao đổi màu xanh tím kìa, ra xem"],
-        "bubbles": ["Ao sủi bong bóng kìa", "Bong bóng nổi đầy ao, chắc có cá lạ"],
-        "gold": ["Mưa vàng! Cá vàng kim dễ ra lắm nè", "Ao lấp lánh vàng kìa, câu nhanh lên"]
-      }
+      "snapped": ["Đứt dây rồi", "Phựt! Đứt dây mất rồi"]
     },
     "break": "Ngồi liền {minutes} phút rồi, đứng dậy nghỉ mắt chút đi",
     "water": "Uống ngụm nước đi nè",
@@ -851,7 +834,7 @@
       "best": "To nhất {size} cm",
       "record": "Cỡ khủng",
       "onlyDuring": "Chỉ ra khi ao có:",
-      "weatherVariants": "Ao có thời tiết riêng, không theo trời thật. Mỗi kiểu thời tiết gây ra một loại đột biến màu cá, xem thời tiết ở trên. Cá bạch tạng, vàng kim lúc nào cũng có thể ra.",
+      "weatherVariants": "Ao có thời tiết riêng, không theo trời thật, cũng có lúc yên bình không có gì. Mỗi kiểu thời tiết gây ra một loại đột biến màu cá, xem thời tiết ở trên. Cá bạch tạng, vàng kim lúc nào cũng có thể ra.",
       "onlyPond": "Chỉ câu được ở:",
       "first": "Câu lần đầu {date}",
       "found": "Vớt lần đầu {date}",
@@ -1164,6 +1147,7 @@
       "gold": "Mưa vàng"
     },
     "pondWeather": {
+      "calm": "Yên bình",
       "sunny": "Nắng",
       "cloudy": "Nhiều mây",
       "rain": "Mưa",

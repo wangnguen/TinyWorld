@@ -411,7 +411,7 @@ const DetailMeasure = memo(function DetailMeasure({
 });
 
 /** Lớp màu của thời tiết `w`: kiểu kỳ ảo theo đột biến (`pond-chip--rainbow`), kiểu thường theo trời (`--sky-rain`). */
-const tone = (base: string, w: PondWeather) =>
+const tone = (base: string, w: PondWeather | 'calm') =>
   (MUTATIONS as string[]).includes(w) ? `${base}--${w}` : `${base}--sky-${w}`;
 
 /** Thời tiết ao bây giờ (còn bao lâu), vài quãng sắp tới, và các quãng kỳ ảo (đột biến) sắp tới trong 24 giờ. */
@@ -455,7 +455,7 @@ function PondSchedule() {
     new Date(ms).toLocaleTimeString(lang === 'vi' ? 'vi-VN' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
   const minutesLeft = (end: number) =>
     fill(m.fish.book.left, { minutes: Math.max(1, Math.ceil((end - now) / 60_000)) });
-  const chip = (w: PondWeather, start: number, end: number) => (
+  const chip = (w: PondWeather | 'calm', start: number, end: number) => (
     <li key={start} className={`pond-chip ${tone('pond-chip', w)}`}>
       {fill(m.fish.book.spell, { name: m.fish.pondWeather[w], from: time(start), to: time(end) })}
     </li>
