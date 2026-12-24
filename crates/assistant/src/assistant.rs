@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 use tinyworld_backend::alarms::{self, AlarmCommand};
 use tinyworld_backend::log;
 use tinyworld_backend::playlist;
-use tinyworld_backend::shell::shell_open;
+use tinyworld_backend::shell::open_in_front;
 use tinyworld_core::geometry::{Geometry, Rect};
 use tinyworld_core::i18n::Lang;
 use tinyworld_core::text::fold_vi;
@@ -2071,9 +2071,9 @@ pub fn understands(raw: &str, index: &Arc<AppIndex>) -> bool {
     !matches!(resolve(raw, index), Resolved::NotCommand | Resolved::AppNotFound(_))
 }
 
-/// Mở ngay một `LaunchTarget` bằng Windows Shell.
+/// Opens a `LaunchTarget` through the Windows Shell, on top of the window in use.
 pub fn execute_launch(target: &LaunchTarget) -> bool {
-    shell_open(&target.target)
+    open_in_front(&target.target)
 }
 
 /// Khoá máy, thu nhỏ mọi cửa sổ. Âm lượng, nhạc ở `system.rs`; chụp màn hình và các lệnh thuộc về pet (`TellTime`,
