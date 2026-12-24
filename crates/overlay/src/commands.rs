@@ -173,8 +173,9 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
             Err(e) => Err(e),
         },
         "open_screenshots" => {
-            let opened = crate::snip::folder()
-                .is_some_and(|dir| std::fs::create_dir_all(&dir).is_ok() && shell::shell_open(&dir.to_string_lossy()));
+            let opened = crate::snip::folder().is_some_and(|dir| {
+                std::fs::create_dir_all(&dir).is_ok() && shell::open_in_front(&dir.to_string_lossy())
+            });
             if opened {
                 ok(())
             } else {
@@ -251,7 +252,7 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
                     .map(|dir| dir.join("notes.md"))
                     .ok_or_else(|| AppError::internal(i18n::t("errors.notesExport")))?;
                 notes.export(&path)?;
-                shell::shell_open(&path.to_string_lossy());
+                shell::open_in_front(&path.to_string_lossy());
                 ok(path.to_string_lossy())
             });
         }
@@ -279,7 +280,7 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
             .and_then(|url| shell::open_link(&url))
             .and_then(ok),
         "open_log_folder" => {
-            let opened = tinyworld_backend::log::dir().is_some_and(|dir| shell::shell_open(&dir.to_string_lossy()));
+            let opened = tinyworld_backend::log::dir().is_some_and(|dir| shell::open_in_front(&dir.to_string_lossy()));
             if opened {
                 ok(())
             } else {
