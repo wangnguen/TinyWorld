@@ -60,12 +60,9 @@ impl App {
         let sticky = !self.paused && (self.sticky_press.is_some() || sticky_hit.is_some());
         // Bảng điều khiển nhạc nhận chuột cả bảng (bấm vào chỗ trống không lọt xuống cửa sổ phía sau), cả lúc đang kéo.
         let panel = !self.paused && (self.music_drag.is_some() || self.over_music_panel());
-        let room = !self.paused
-            && !self.hidden
-            && self
-                .cursor
-                .is_some_and(|c| !c.pass_through && self.on_music_room(Point { x: c.x, y: c.y }));
-        let enabled = !over && !button && !pond && !sticky && !panel && !room && !self.held;
+        // The room itself always lets the mouse through; only its button takes it.
+        let music = !self.paused && self.over_music_button();
+        let enabled = !over && !button && !pond && !sticky && !panel && !music && !self.held;
         if enabled != self.click_through {
             self.click_through = enabled;
             window::set_click_through(self.hwnd, enabled);
@@ -76,10 +73,7 @@ impl App {
             && !self.held
             && self.sticky_press.as_ref().is_none_or(|press| !press.moved)
             && matches!(sticky_hit, Some((_, stickies::Part::Link(_, _))));
-        window::set_link_cursor(
-            self.hwnd,
-            over_link || (room && !over && !button && !sticky && !panel && !self.held),
-        );
+        window::set_link_cursor(self.hwnd, over_link || (music && !panel && !self.held));
         // Lăn chuột trên tờ dán: cuộn tờ, kể cả khi Windows tắt "Scroll inactive windows".
         // Trên bảng điều khiển nhạc: lăn chuột chỉnh âm lượng.
         window::set_wheel_hook(!self.hidden && (sticky_hit.is_some() && self.sticky_press.is_none() || panel));
@@ -160,6 +154,8 @@ impl App {
                 if self.paused || self.hidden {
                 } else if self.music_panel.shown() && self.music_panel.contains(point) {
                     self.press_music_panel(point);
+                } else if self.music_button.hit(point) {
+                    self.toggle_music_panel();
                 } else if let Some(action) = self.actions.shown().then(|| self.actions.hit(point)).flatten() {
                     pressed = Some(action);
                 } else if let Some((id, part)) = sticky {
@@ -168,9 +164,6 @@ impl App {
                     // Bấm vào ao: thả câu vào đó (trúng bóng cá thì con đó bơi lại), đang kéo co thì kéo.
                     self.world.fish_pond(point.x);
                     self.wake();
-                } else if self.pick(point).is_none() && self.on_music_room(point) {
-                    self.world.shuffle_music();
-                    self.redraw_soon();
                 } else {
                     interaction.down(self, point, f64::from(time));
                 }

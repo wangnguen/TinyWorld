@@ -466,12 +466,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ten_vua_bang_chinh_nhung_dai_hon_o_trong_danh_sach() {
-        use super::super::{MARQUEE_PAUSE, TITLE_WIDTH, marquee};
+    fn a_name_scrolls_only_when_it_is_wider_than_its_row() {
+        use super::super::{MARQUEE_PAUSE, marquee};
         let width = LABEL_WIDTH + 10.0;
         let elapsed = MARQUEE_PAUSE + 1.0;
         assert_eq!(marquee(LABEL_WIDTH, LABEL_WIDTH, elapsed), 0.0);
-        assert_eq!(marquee(width, TITLE_WIDTH, elapsed), 0.0);
+        assert_eq!(marquee(width, width, elapsed), 0.0);
         assert!(marquee(width, LABEL_WIDTH, elapsed) > 0.0);
     }
 

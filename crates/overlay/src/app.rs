@@ -27,6 +27,7 @@ use crate::ghost::Ghost;
 use crate::interaction::Interaction;
 use crate::ipc::{self, Ipc, Writer};
 use crate::member::Member;
+use crate::music_button::MusicButton;
 use crate::music_corner::{self, MusicCorner};
 use crate::music_list;
 use crate::music_panel::{self, MusicPanel, Part as MusicPart, Remote};
@@ -389,7 +390,9 @@ pub struct App {
     music_hover: f32,
     /// Bản dev: ép kiểu hiệu ứng của góc nhạc (`debug_music`).
     music_effect: Option<Effect>,
-    /// Bảng điều khiển nhạc trên góc: lớp vẽ, luồng gửi lệnh, đang hiện (con trỏ trên góc hay bảng), lúc con trỏ rời.
+    /// The button on the room that opens the music panel.
+    music_button: MusicButton,
+    /// Music panel above the corner: its layer, the command thread, whether it is open, when the cursor left it.
     music_panel: MusicPanel,
     music_input: music_panel::LinkInput,
     music_remote: Remote,
@@ -515,6 +518,7 @@ impl App {
         let ghost = Ghost::new(gfx.layer(None)?)?;
         let tag = TemperatureTag::new(gfx.layer(None)?)?;
         let actions = PetActions::new(&gfx)?;
+        let music_button = MusicButton::new(&gfx)?;
         let music_panel = MusicPanel::new(&gfx)?;
         let said = Said::load(data_dir.join("said.json"));
         let notes = Arc::new(NotesStore::load(&data_dir));
@@ -641,6 +645,7 @@ impl App {
             rhythm: Rhythm::default(),
             music_hover: 0.0,
             music_effect: None,
+            music_button,
             music_panel,
             music_input: Default::default(),
             music_remote,
@@ -1073,6 +1078,9 @@ impl App {
             member.view.update(&self.gfx, pet, &bounds, &occluders, at, lag, pace)?;
         }
         self.music_corner.update(&self.gfx, music_view.as_ref(), self.px())?;
+        let button_at = music_view.as_ref().and_then(|_| self.music_button_at());
+        self.music_button
+            .place(&self.gfx, button_at, self.music_panel_on, self.px())?;
         let panel = match (&music_view, self.music_panel_on) {
             (Some(view), true) => self.music_state().map(|state| {
                 let at = music_panel::spot(view.area.left, view.area.right, music_corner::roof(&view.area), &bounds);

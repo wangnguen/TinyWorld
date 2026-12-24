@@ -1,11 +1,12 @@
-//! Bảng điều khiển nhạc trên góc nghe nhạc: rê chuột vào góc (hay vào con đang ngồi nghe) thì hiện ngay trên mái phòng
-//! (góc mờ đi), rời cả góc lẫn bảng thì ẩn. Một thẻ nhỏ cỡ cố định (không theo cỡ pet), vẽ như nhãn nhiệt độ và hàng nút
-//! cạnh pet (nền kem viền tím đậm): tên bài (dài quá thì chạy chữ, lặp lại); thanh tua có giờ hai bên; nút bài trước,
-//! phát/dừng, bài sau; thanh âm lượng của app đang phát; nút mở danh sách nhạc (`list.rs`, thẻ mở ra phía trên bảng).
-//! Bấm, kéo trên hai thanh để tua, chỉnh âm lượng; lăn chuột trên bảng cũng chỉnh âm lượng, trên danh sách thì cuộn.
+//! Music panel, opened with the button on the music corner (`music_button.rs`) and placed right above the room. A small
+//! card of fixed size (it does not follow the pet size), drawn like the temperature tag and the buttons beside a pet
+//! (cream with a dark purple border): the title (long ones scroll in a loop) with the buttons that change the furniture
+//! and close the corner; a seek bar with times on both sides; previous, play/pause, next; the volume of the playing app;
+//! the button for the playlist (`list.rs`, a card above the panel). Click or drag the two bars to seek and set the
+//! volume; the wheel sets the volume on the panel and scrolls on the list.
 //!
-//! Lệnh cho app (`media::control`, `media::set_app_volume`) chạy ở luồng nền (`Remote`): chuyển bài có thể chờ vài giây
-//! tới lúc app báo bài mới.
+//! Commands for the app (`media::control`, `media::set_app_volume`) run on a background thread (`Remote`): changing the
+//! song can wait a few seconds for the app to report the new one.
 
 use crate::gfx::{Color, Gfx, Group, Layer, point, scale};
 use crate::sim::terrain::Bounds;
@@ -39,7 +40,7 @@ const TITLE_SIZE: f32 = 12.0;
 const TITLE_LINE: f32 = 16.0;
 /// Khung tên bài rộng chừng này; tên dài hơn thì chạy chữ: đứng yên `MARQUEE_PAUSE` giây, trôi sang trái
 /// `MARQUEE_SPEED` px/giây, bản sau theo sát cách `MARQUEE_GAP`, hết một vòng thì lặp lại.
-const TITLE_WIDTH: f32 = WIDTH as f32 - 2.0 * PAD;
+const TITLE_WIDTH: f32 = CORNER_BUTTONS[0].1 - CORNER_R - 6.0 - PAD;
 const MARQUEE_PAUSE: f64 = 1.5;
 const MARQUEE_SPEED: f64 = 28.0;
 const MARQUEE_GAP: f32 = 36.0;
@@ -60,6 +61,14 @@ const BUTTONS: [(Part, f32, f32); 3] = [
     (Part::Next, 80.0, 10.0),
 ];
 const ICON: f32 = 14.0;
+/// Buttons for the corner itself at the end of the title row: center x; shared center y, radius and icon size.
+const CORNER_BUTTONS: [(Part, f32); 2] = [
+    (Part::Shuffle, WIDTH as f32 - PAD - 27.0),
+    (Part::Close, WIDTH as f32 - PAD - 7.0),
+];
+const CORNER_Y: f32 = 14.0;
+const CORNER_R: f32 = 8.0;
+const CORNER_ICON: f32 = 13.0;
 /// Hình loa và thanh âm lượng.
 const SPEAKER_X: f32 = 100.0;
 const VOLUME_LEFT: f32 = 122.0;
@@ -96,6 +105,10 @@ pub enum Part {
     Remove(usize),
     /// Nút bật, tắt Tự phát tiếp trên thẻ danh sách.
     Auto,
+    /// Changes the player, speakers and rug of the corner.
+    Shuffle,
+    /// Closes the corner.
+    Close,
 }
 
 /// Bài đang phát như bảng hiện.
@@ -184,6 +197,11 @@ pub fn spot(left: f64, right: f64, roof: f64, bounds: &Bounds) -> Point {
 fn part_at(x: f32, y: f32) -> Option<Part> {
     for (part, cx, r) in BUTTONS {
         if (x - cx).hypot(y - CONTROLS_Y) <= r + 2.0 {
+            return Some(part);
+        }
+    }
+    for (part, cx) in CORNER_BUTTONS {
+        if (x - cx).hypot(y - CORNER_Y) <= CORNER_R + 1.0 {
             return Some(part);
         }
     }
@@ -282,7 +300,14 @@ impl MusicPanel {
             Part::Next => state.can_next,
             Part::Seek => state.can_seek && state.duration > 0.0,
             Part::Volume => state.volume.is_some(),
-            Part::Play | Part::List | Part::Row(_) | Part::Add | Part::Remove(_) | Part::Auto => true,
+            Part::Play
+            | Part::List
+            | Part::Row(_)
+            | Part::Add
+            | Part::Remove(_)
+            | Part::Auto
+            | Part::Shuffle
+            | Part::Close => true,
         };
         enabled.then_some(part)
     }
@@ -526,6 +551,11 @@ impl MusicPanel {
                     canvas.dc.FillEllipse(&circle(cx, CONTROLS_Y, r - BORDER), fill);
                 }
             }
+            for (part, cx) in CORNER_BUTTONS {
+                if hot == Some(part) {
+                    unsafe { canvas.dc.FillEllipse(&circle(cx, CORNER_Y, CORNER_R), &light) };
+                }
+            }
             // Chữ, hình vẽ theo pixel màn hình cho nét: bỏ phép phóng to, tính chỗ bằng tay.
             canvas.reset();
             if let Some((left, right, right_width)) = &times {
@@ -542,6 +572,14 @@ impl MusicPanel {
                 };
                 let svg = button_svg(part, state.playing, if enabled { INK_HEX } else { MUTED_HEX });
                 canvas.svg(&svg, (cx - ICON / 2.0) * k, (CONTROLS_Y - ICON / 2.0) * k, ICON * k)?;
+            }
+            for (part, cx) in CORNER_BUTTONS {
+                canvas.svg(
+                    &corner_svg(part, INK_HEX),
+                    (cx - CORNER_ICON / 2.0) * k,
+                    (CORNER_Y - CORNER_ICON / 2.0) * k,
+                    CORNER_ICON * k,
+                )?;
             }
             unsafe {
                 canvas.dc.FillEllipse(
@@ -602,6 +640,19 @@ fn button_svg(part: Part, playing: bool, ink: &str) -> String {
         ),
         (_, false) => format!(
             r##"<path d="M4.6 2.8v10.4L13.2 8z" fill="{ink}" stroke="{ink}" stroke-width="1" stroke-linejoin="round"/>"##
+        ),
+    };
+    format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">{body}</svg>"#)
+}
+
+/// Icons of the corner buttons (16×16 SVG): an armchair for the furniture, a cross to close.
+fn corner_svg(part: Part, ink: &str) -> String {
+    let body = match part {
+        Part::Close => {
+            format!(r##"<path d="M4 4l8 8M12 4l-8 8" stroke="{ink}" stroke-width="2" stroke-linecap="round"/>"##)
+        }
+        _ => format!(
+            r##"<path d="M4.4 7V4.4a2 2 0 0 1 2-2h3.2a2 2 0 0 1 2 2V7" fill="none" stroke="{ink}" stroke-width="1.5"/><path d="M2 7.4a1.3 1.3 0 0 1 2.6 0v1.8h6.8V7.4a1.3 1.3 0 0 1 2.6 0v4.4H2z" fill="#d9c8ff" stroke="{ink}" stroke-width="1.4" stroke-linejoin="round"/><path d="M4 12v1.8M12 12v1.8" stroke="{ink}" stroke-width="1.5" stroke-linecap="round"/>"##
         ),
     };
     format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">{body}</svg>"#)
@@ -742,6 +793,15 @@ mod tests {
         assert_eq!(part_at(WIDTH as f32 / 2.0, SEEK_Y + 2.0), Some(Part::Seek));
         assert_eq!(part_at(VOLUME_RIGHT, CONTROLS_Y), Some(Part::Volume));
         assert_eq!(part_at(PAD, TITLE_Y + 4.0), None, "tên bài không bấm được");
+        for (part, x) in CORNER_BUTTONS {
+            assert_eq!(part_at(x, CORNER_Y), Some(part));
+            assert!(x + CORNER_R < WIDTH as f32 && x - CORNER_R > PAD + TITLE_WIDTH);
+        }
+        assert_eq!(
+            part_at(SEEK_RIGHT, SEEK_Y),
+            Some(Part::Seek),
+            "the seek bar keeps its own room"
+        );
         assert_eq!(fraction(SEEK_LEFT - 20.0, SEEK_LEFT, SEEK_RIGHT), 0.0);
         assert_eq!(fraction(SEEK_RIGHT + 20.0, SEEK_LEFT, SEEK_RIGHT), 1.0);
     }

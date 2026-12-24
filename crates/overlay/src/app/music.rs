@@ -1,6 +1,7 @@
 //! Music corner, its panel and the playlist.
 
 use super::{App, Message, TaskRun};
+use crate::music_button;
 use crate::music_corner;
 use crate::music_list::{self, Run as MusicRun};
 use crate::music_panel::{self, MusicPanel, Part as MusicPart};
@@ -18,8 +19,8 @@ const MUSIC_BOB_HZ: f64 = 1.7;
 const MUSIC_BOB_MAX: f64 = 2.0;
 /// Rê chuột vào góc nhạc thì góc còn rõ chừng này.
 const MUSIC_HOVER_ALPHA: f64 = 0.2;
-/// Con trỏ rời cả góc nhạc lẫn bảng điều khiển chừng này thì bảng ẩn.
-const MUSIC_PANEL_LINGER: Duration = Duration::from_millis(300);
+/// The panel closes by itself once the cursor has been away from it and its button for this long.
+const MUSIC_PANEL_LINGER: Duration = Duration::from_secs(3);
 /// Lúc chuyển bài Windows báo "không phát gì" một hai giây: bảng điều khiển giữ bài vừa rồi chừng này, không nháy tắt.
 const MUSIC_GAP: Duration = Duration::from_secs(3);
 /// Mở bài của danh sách nhạc xong, tên bài mới Windows báo trong chừng này là tên của bài đó.
@@ -34,7 +35,7 @@ impl App {
             .as_secs_f64();
         self.music_at = now;
         let playing = self.now_playing.as_ref().is_some_and(|n| n.playing);
-        self.music.step(dt, playing, self.world.music_on);
+        self.music.step(dt, playing, self.ambience.music_show());
         if self.music.is_open() != self.world.music_open {
             self.world.set_music(self.music.is_open());
             // Góc vừa mở mà cả nhóm đang ngủ (vòng vẽ dừng): chạy lại để gọi một con ra nghe.
@@ -64,12 +65,11 @@ impl App {
         self.music_level = peak.max(self.music_level * 0.88);
         let (area, pet_width) = self.music_area();
         let unix = media::unix_ms() / 1000;
-        // Rê chuột vào góc (hay bảng điều khiển): cả góc mờ xuống còn `MUSIC_HOVER_ALPHA`, thấy (giữ Ctrl để bấm xuyên) cửa
-        // sổ phía sau.
-        let inside = self
-            .cursor
-            .is_some_and(|c| self.over_music_corner(Point { x: c.x, y: c.y }))
-            || self.music_panel_on;
+        // The mouse goes through the room, so it fades to `MUSIC_HOVER_ALPHA` under the cursor to show the window behind.
+        // On the button or the panel the room stays as it is.
+        let inside = self.cursor.map(|c| Point { x: c.x, y: c.y }).is_some_and(|point| {
+            self.over_music_corner(point) && !self.music_button.hit(point) && !self.music_panel.contains(point)
+        });
         self.music_hover += ((if inside { 1.0 } else { 0.0 }) - self.music_hover) * 0.3;
         Some(music_corner::View {
             area,
@@ -99,13 +99,42 @@ impl App {
         point.x >= area.left && point.x <= area.right && point.y >= top && point.y <= area.floor
     }
 
-    /// Chỉ nhận bấm trong phòng. Khoảng nốt nhạc bay phía trên vẫn cho bấm xuyên.
-    pub(super) fn on_music_room(&self, point: Point) -> bool {
-        if !self.music.is_open() || !self.music.visible() {
-            return false;
+    /// The cursor is on the music button (the overlay takes the mouse there).
+    pub(super) fn over_music_button(&self) -> bool {
+        self.cursor
+            .is_some_and(|c| !c.pass_through && self.music_button.hit(Point { x: c.x, y: c.y }))
+    }
+
+    /// Center of the music button on the room, `None` while there is nothing to control.
+    pub(super) fn music_button_at(&self) -> Option<Point> {
+        let usable = !self.hidden && self.music.is_open() && self.panel_playing().is_some();
+        usable.then(|| {
+            let (area, _) = self.music_area();
+            music_button::spot(&area, music_corner::roof(&area))
+        })
+    }
+
+    /// Opens or closes the panel (the music button). Opening reads the volume of the app again.
+    pub(super) fn toggle_music_panel(&mut self) {
+        self.music_panel_left = None;
+        if self.music_panel_on {
+            self.close_music_panel();
+            return;
         }
-        let (area, _) = self.music_area();
-        point.x >= area.left && point.x <= area.right && point.y >= music_corner::roof(&area) && point.y <= area.floor
+        self.music_panel_on = true;
+        if let Some(now) = &self.now_playing {
+            self.music_remote.read_volume(&now.app);
+        }
+        self.redraw_soon();
+    }
+
+    fn close_music_panel(&mut self) {
+        self.music_panel_on = false;
+        self.music_panel_left = None;
+        self.music_drag = None;
+        self.music_seek = None;
+        self.music_input.close();
+        self.redraw_soon();
     }
 
     /// Bài đang phát như bảng điều khiển hiện (`None`: không có gì để điều khiển).
@@ -250,40 +279,37 @@ impl App {
         self.say_and_hop(&reply);
     }
 
-    /// Bảng điều khiển nhạc: hiện lúc con trỏ ở trên góc nhạc (góc đang hiện, có bài để điều khiển), ẩn sau khi con trỏ
-    /// rời cả góc lẫn bảng `MUSIC_PANEL_LINGER`. Mỗi lần hiện thì đọc lại âm lượng của app.
+    /// Music panel: opened and closed with the music button. It also closes with the corner, when nothing is left to
+    /// control, and `MUSIC_PANEL_LINGER` after the cursor left it.
     pub(super) fn update_music_panel(&mut self, now: Instant) {
         let cursor = self
             .cursor
             .filter(|c| !c.pass_through)
             .map(|c| Point { x: c.x, y: c.y });
         let blocked = self.paused || self.hidden || self.held || !self.overlay.is_visible();
-        let available = !blocked && self.music.visible() && self.panel_playing().is_some();
+        let available = !blocked && self.music.is_open() && self.panel_playing().is_some();
         if !available || !self.music_input.focused() {
             self.music_input.close();
         }
-        let hovering = self.music_input.focused()
+        if self.music_panel_pin && available && !self.music_panel_on {
+            self.toggle_music_panel();
+        }
+        let in_use = self.music_input.focused()
             || self.music_drag.is_some()
             || self.music_panel_pin
-            || cursor.is_some_and(|point| self.over_music_corner(point) || self.music_panel.near(point));
-        if available && hovering {
-            self.music_panel_left = None;
-            if !self.music_panel_on {
-                self.music_panel_on = true;
-                if let Some(now) = &self.now_playing {
-                    self.music_remote.read_volume(&now.app);
-                }
-                self.redraw_soon();
-            }
-        } else if self.music_panel_on {
-            let left = *self.music_panel_left.get_or_insert(now);
-            if !available || now - left >= MUSIC_PANEL_LINGER {
-                self.music_panel_on = false;
+            || cursor.is_some_and(|point| self.music_button.hit(point) || self.music_panel.near(point));
+        if self.music_panel_on {
+            if !available {
+                self.close_music_panel();
+            } else if in_use {
                 self.music_panel_left = None;
-                self.music_drag = None;
-                self.music_seek = None;
-                self.redraw_soon();
+            } else if now - *self.music_panel_left.get_or_insert(now) >= MUSIC_PANEL_LINGER {
+                self.close_music_panel();
             }
+        }
+        let on_button = cursor.is_some_and(|point| self.music_button.hit(point));
+        if self.music_button.set_hot(on_button) {
+            self.redraw_soon();
         }
         let state = self.music_state();
         let hot = match self.music_drag {
@@ -327,6 +353,17 @@ impl App {
                     log!("Không mở được ô nhập link: {e}");
                 }
                 self.redraw_soon();
+                return;
+            }
+            Some(MusicPart::Shuffle) => {
+                self.world.shuffle_music();
+                self.redraw_soon();
+                return;
+            }
+            Some(MusicPart::Close) => {
+                self.music.dismiss();
+                self.close_music_panel();
+                self.step_music(Instant::now());
                 return;
             }
             Some(MusicPart::Auto) => {
@@ -513,7 +550,7 @@ impl App {
         self.music_expect = None;
     }
 
-    /// Lệnh nhạc (`music_list`): mở nhạc mới thì gọi góc nhạc ra luôn (không chờ 20 giây nhạc như lúc tự mở).
+    /// A music command (`music_list`). When the corner opens by itself, starting new music opens it right away.
     pub(super) fn music_command(&mut self, command: MusicCommand) -> TaskRun {
         let planned = music_list::plan(command, &self.playlist, self.now_playing.as_ref(), self.world.lang);
         self.run_music(planned)
@@ -524,7 +561,7 @@ impl App {
             let before = self.now_playing.as_ref().map(|n| n.title.clone()).unwrap_or_default();
             self.music_expect = Some((id, before, Instant::now()));
         }
-        if planned.summon && self.world.music_on && !self.music.is_open() {
+        if planned.summon && self.ambience.music_show() == music::Show::Auto && !self.music.is_open() {
             self.music.summon();
             self.step_music(Instant::now());
         }

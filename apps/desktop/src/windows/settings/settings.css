@@ -1017,6 +1017,11 @@ h2 {
   margin: var(--space-8) 0 var(--space-2) 36px;
 }
 
+/* A row that offers several choices instead of an on/off switch. */
+.toggle__choices {
+  margin: var(--space-8) 0 var(--space-2);
+}
+
 /* Công tắc phụ thuộc công tắc khác đang tắt. */
 .toggle--off {
   opacity: 0.5;
