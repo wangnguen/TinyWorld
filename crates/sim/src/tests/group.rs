@@ -288,3 +288,39 @@ fn man_hinh_doi_tai_cho_thi_khong_con_nao_chay_theo_ai() {
         assert!(pet.crossing.is_none());
     }
 }
+
+#[test]
+fn at_bedtime_pets_sleep_through_clicks_elsewhere() {
+    let asleep = |w: &World| w.pets.iter().all(|p| p.state() == PetState::Sleep);
+    let mut world = group(&[300.0, 700.0], 21, BOUNDS);
+    world.go_to_bed();
+    assert!(!world.all_in_bed(), "still up");
+    assert!(run_until(&mut world, 60.0, asleep));
+    assert!(world.all_in_bed());
+    assert!(!world.wake_all());
+    run(&mut world, 600.0);
+    assert!(asleep(&world));
+    // Touching one pet wakes only that one.
+    world.pet(0).poke();
+    assert!(!world.pets[0].in_bed && world.pets[1].in_bed);
+    run(&mut world, 5.0);
+    assert_ne!(world.pets[0].state(), PetState::Sleep);
+    assert_eq!(world.pets[1].state(), PetState::Sleep);
+    // Afterwards a click anywhere wakes the other one, as usual.
+    world.leave_bed();
+    assert!(world.wake_all());
+    assert_ne!(world.pets[1].state(), PetState::Sleep);
+}
+
+#[test]
+fn at_bedtime_a_pet_finishes_fishing_first() {
+    let mut world = group(&[300.0], 22, BOUNDS);
+    world.set_fishing(true);
+    world.request_fishing();
+    assert!(run_until(&mut world, 30.0, |w| w.pets[0].fishing));
+    world.go_to_bed();
+    run(&mut world, 20.0);
+    assert!(world.pets[0].fishing);
+    world.end_fishing();
+    assert!(run_until(&mut world, 60.0, |w| w.pets[0].state() == PetState::Sleep));
+}

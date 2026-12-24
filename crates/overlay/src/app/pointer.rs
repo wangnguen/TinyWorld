@@ -5,7 +5,6 @@ use crate::clock::now_ms;
 use crate::interaction;
 use crate::pond;
 use crate::sim::Point;
-use crate::sim::pet::PetState;
 use crate::stickies;
 use crate::window::{self, Input};
 use anyhow::Result;
@@ -105,7 +104,7 @@ impl App {
             let saving = pass_through && down(u16::from(b'S'));
             if saving && !self.saving && self.activity.save_pressed(now_ms() as u64) {
                 self.ambience
-                    .remind(&self.world, tinyworld_backend::activity::Reminder::SaveSpam);
+                    .remind(&mut self.world, tinyworld_backend::activity::Reminder::SaveSpam);
                 self.flush_ambience();
             }
             self.saving = saving;
@@ -122,11 +121,13 @@ impl App {
             pass_through,
             pressed,
         };
-        // Vừa bấm chuột ở bất kỳ đâu (kể cả ngoài pet): các con đang ngủ đều thức dậy.
+        // A click anywhere, not only on a pet, wakes the sleeping pets, except at bedtime.
         let was_pressed = self.cursor.is_some_and(|c| c.pressed);
-        if pressed && !was_pressed && !self.paused && self.world.pets.iter().any(|p| p.state() == PetState::Sleep) {
-            self.world.wake_all();
-            self.wake();
+        if pressed && !was_pressed && !self.paused {
+            self.check_bed();
+            if self.world.wake_all() {
+                self.wake();
+            }
         }
         self.cursor = Some(info);
         // Con đứng yên thì quay đầu nhìn theo con trỏ. Con đang ngủ không để ý con trỏ.

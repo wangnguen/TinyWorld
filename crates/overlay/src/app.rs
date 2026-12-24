@@ -6,6 +6,7 @@
 //! xuyên nên không tự nhận sự kiện chuột), bước mô phỏng 30 lần mỗi giây và vẽ lúc có gì đổi. Cả nhóm đứng yên thì chỉ
 //! thức dậy lúc có con đổi frame; cả nhóm ngủ thì không vẽ gì, chỉ còn đọc con trỏ.
 
+mod bed;
 mod chat;
 #[cfg(debug_assertions)]
 mod debug;
@@ -332,6 +333,8 @@ pub struct App {
     chat_warm_until: Option<Instant>,
     /// Con đang chat (`uid`): đứng yên cạnh khung chat tới khi đóng khung chat.
     listening: Option<u32>,
+    /// Bedtime (`Reminder::Bedtime`), until it is over.
+    bed: Option<bed::Bed>,
     /// Hàng nút cạnh pet (chat, ghi chú, hẹn giờ): của con nào, con trỏ rời đi từ lúc nào, có phải hàng nút bắt con đó
     /// đứng yên không (con đang chat thì vốn đã đứng yên).
     actions: PetActions,
@@ -597,6 +600,7 @@ impl App {
             hover_since: None,
             chat_warm_until: None,
             listening: None,
+            bed: None,
             actions,
             actions_pet: None,
             actions_left: None,
@@ -885,8 +889,15 @@ impl App {
             Event::WeatherFailed(failure) => self.with_ambience(|ambience, ctx| ambience.fail(ctx, failure)),
             Event::ActivityChanged(busy) => self.world.busy = busy,
             Event::Reminder(reminder) => {
-                if !self.hidden && !self.paused {
-                    self.ambience.remind(&self.world, reminder);
+                self.check_bed();
+                let bedtime = reminder == activity::Reminder::Bedtime;
+                if bedtime {
+                    self.start_bed();
+                }
+                // Bedtime waits until the overlay is back; the other reminders are dropped.
+                if bedtime || (!self.hidden && !self.paused) {
+                    self.ambience.remind(&mut self.world, reminder);
+                    self.follow_bed();
                 }
             }
             Event::UpdateAvailable(info) => self.ambience.announce_update(&self.world, &info.version),
@@ -988,6 +999,7 @@ impl App {
         self.step_showcase(elapsed);
         let ms = now_ms();
         self.with_ambience(|ambience, ctx| ambience.act(ctx, ms))?;
+        self.follow_bed();
         // Có con đang đi hoặc bay ra khỏi mép giáp màn hình khác: overlay sang bên đó, cả nhóm theo sang.
         let bounds = self.world.bounds();
         if let Some(leaving) = self.world.pets.iter().find_map(|p| p.leaving(&bounds)) {

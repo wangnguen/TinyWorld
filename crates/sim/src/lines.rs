@@ -122,7 +122,7 @@ pub fn water_line(lang: Lang) -> String {
     lang.t("pet.water")
 }
 
-/// Nhắc đi ngủ lúc khuya, `time` ví dụ "23:40".
+/// The pets go to bed; `time` is the clock, such as "23:40".
 pub fn bedtime_line(lang: Lang, time: &str) -> String {
     lang.tf("pet.bedtime", &[("time", &time)])
 }

@@ -201,11 +201,37 @@ impl World {
         self.pets.len() < 2
     }
 
-    /// Người dùng click ở chỗ khác trên màn hình: các con đang ngủ đều thức dậy.
-    pub fn wake_all(&mut self) {
+    /// The user clicked somewhere else on the screen: sleeping pets wake up, except the ones in bed (`go_to_bed`). Returns
+    /// whether any did.
+    pub fn wake_all(&mut self) -> bool {
+        let mut woke = false;
         for i in 0..self.pets.len() {
-            self.pet(i).wake();
+            if self.pets[i].state() == PetState::Sleep && !self.pets[i].in_bed {
+                self.pet(i).wake();
+                woke = true;
+            }
         }
+        woke
+    }
+
+    /// Bedtime: every pet goes to sleep once it is done with what it is doing (fishing, music, chat) and sleeps soundly
+    /// until the user touches or calls it, or until `leave_bed`.
+    pub fn go_to_bed(&mut self) {
+        for pet in &mut self.pets {
+            pet.in_bed = true;
+        }
+    }
+
+    /// Bedtime is over: pets that are asleep stay so, but wake up on a click like at any other time.
+    pub fn leave_bed(&mut self) {
+        for pet in &mut self.pets {
+            pet.in_bed = false;
+        }
+    }
+
+    /// All pets are asleep in bed, so reminders don't wake them.
+    pub fn all_in_bed(&self) -> bool {
+        !self.pets.is_empty() && self.pets.iter().all(|p| p.in_bed && p.state() == PetState::Sleep)
     }
 
     /// Phản ứng ngay với sự kiện, không tính vào lượt trò chuyện. Bỏ qua khi đang Im lặng.
@@ -729,8 +755,8 @@ impl World {
             .filter_map(|(i, p)| {
                 let rank = match p.state() {
                     PetState::Dragged => return None,
-                    _ if p.fishing || busy.contains(&Some(p.uid())) => return None,
-                    // Chỉ gọi con đang chat khi không còn con nào khác ra nghe được.
+                    _ if p.fishing || p.in_bed || busy.contains(&Some(p.uid())) => return None,
+                    // A pet in a chat only goes when no other pet can.
                     _ if p.listening.is_some() => 4,
                     PetState::Sleep => 3,
                     _ if p.mount.is_some() => 2,

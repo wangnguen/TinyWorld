@@ -257,7 +257,10 @@ impl App {
                 self.wake();
                 return reply;
             }
-            SysAction::WakeUp => self.world.wake_all(),
+            SysAction::WakeUp => {
+                self.world.leave_bed();
+                self.world.wake_all();
+            }
             SysAction::OpenSettings => self.open_settings(),
             SysAction::OpenNotes => self.open_notes(),
             SysAction::Screenshot => {
