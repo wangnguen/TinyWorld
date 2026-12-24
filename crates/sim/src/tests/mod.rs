@@ -7,6 +7,7 @@ mod group;
 mod music;
 mod pet;
 mod play;
+mod stress;
 mod study;
 mod windows;
 
