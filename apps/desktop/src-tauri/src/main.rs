@@ -6,6 +6,7 @@ extern crate tinyworld_backend;
 
 mod app_icon;
 mod frame;
+mod pick_file;
 mod ui;
 
 /// Không tham số: overlay (pet, khay, các luồng nền), xem `tinyworld_overlay`. `--ui`: cửa sổ Cài đặt và khung chat,

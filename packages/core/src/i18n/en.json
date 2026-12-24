@@ -68,6 +68,9 @@
     "shopUnknown": "That item isn't in the shop.",
     "shopNotEnough": "Not enough coins. Sell some fish from the basket",
     "shopNotOwned": "You don't own that item yet.",
+    "backupBad": "This file is not a TinyWorld backup, or it is damaged.",
+    "backupNewer": "This backup comes from a newer TinyWorld. Update the app and try again.",
+    "backupFolder": "Could not find the Documents folder.",
     "registryRead": "Couldn't read the registry (error {status}).",
     "registryWrite": "Couldn't write to the registry (error {status}).",
     "registryDelete": "Couldn't delete from the registry (error {status}).",
@@ -251,6 +254,18 @@
     },
     "startup": "Start with Windows",
     "startupHint": "Open TinyWorld when you sign in to Windows"
+  },
+  "backup": {
+    "title": "Back up or restore your data",
+    "create": "Back up",
+    "creating": "Saving...",
+    "created": "Saved {file}",
+    "restore": "Restore",
+    "pick": "Choose a backup",
+    "question": "Restore the backup from {date}, with {notes} notes and {pets} imported pets?",
+    "warning": "It replaces your current data and opens the app again. The old data is kept.",
+    "cancel": "Cancel",
+    "restarting": "Opening the app again..."
   },
   "picker": {
     "title": "Pets",

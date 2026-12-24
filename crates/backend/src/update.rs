@@ -299,6 +299,11 @@ impl Updater {
         Ok(())
     }
 
+    /// Version of the running app.
+    pub fn version(&self) -> &str {
+        &self.version
+    }
+
     /// App sắp thoát hẳn: có bộ cài đã tải thì chạy nó (cài đè, xong tự mở lại app).
     pub fn launch_pending(&self) {
         let Some(path) = lock(&self.pending).take() else {

@@ -399,6 +399,16 @@ export interface UpdateProgress {
   total: number;
 }
 
+/** Commands `inspect_backup` and `restore_backup`: what a backup file holds, matches `Info` in backup.rs. */
+export interface BackupInfo {
+  /** App version that made it. */
+  version: string;
+  /** Unix time in milliseconds. */
+  created: number;
+  notes: number;
+  pets: number;
+}
+
 /** Command `list_user_pets`: một pet người dùng nhập, khớp `UserPet` trong user_pets.rs. */
 export interface UserPet {
   id: string;

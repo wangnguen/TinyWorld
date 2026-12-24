@@ -9,6 +9,7 @@ pub mod log;
 pub mod activity;
 pub mod alarms;
 pub mod autostart;
+pub mod backup;
 pub mod events;
 pub mod fullscreen;
 pub mod media;

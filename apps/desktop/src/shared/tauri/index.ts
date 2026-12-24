@@ -11,6 +11,11 @@ export const appWindow = {
   close: () => getCurrentWindow().close(),
 };
 
+/** Let the user choose a zip in `folder` with the Windows file dialog. Null when they cancel. */
+export function pickZip(title: string, folder: string): Promise<string | null> {
+  return invoke<string | null>('pick_zip', { title, folder });
+}
+
 /** Forward an overlay command through the Tauri shell. */
 export function call<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
   return invoke<T>('call', { name, args });

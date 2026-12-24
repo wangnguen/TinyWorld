@@ -7,6 +7,7 @@ import { Panels } from '@/components/ui/Panels';
 import { Toggle } from '@/components/ui/Toggle';
 import { WindowBar } from '@/components/ui/WindowBar';
 import { AssistantSettings } from '@/features/assistant';
+import { BackupMenu } from '@/features/backup';
 import { FishArea } from '@/features/fishing';
 import { HealthSettings } from '@/features/health';
 import { PetPicker, PetPreview } from '@/features/pets';
@@ -153,6 +154,7 @@ export function SettingsWindow() {
           <h1>{m.settings.title}</h1>
           {version && <p className="hero__version">{versionLabel(version, m)}</p>}
           <UpdateCheck update={updater} />
+          <BackupMenu />
         </header>
         <UpdateCard update={updater} />
 

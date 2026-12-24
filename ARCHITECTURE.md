@@ -147,6 +147,9 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
     renamed to `tinyworld.old.log` and a new file starts. It never leaves the computer.
   - `said.json`: the event lines and the ghost already seen today and the last update announced, so
     reopening the app doesn't say them again.
+  - `before-restore\`: the data a restored backup replaced. `crates/backend/src/backup.rs` writes backups as a plain zip,
+    checks one completely before unpacking it to `restore.ready\`, and swaps the data at the next start, before any store
+    loads. A swap cut off half-way finishes at the start after that.
   - **Start with Windows** isn't stored here but as the `TinyWorld` value in
     `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (pointing to the running exe).
 

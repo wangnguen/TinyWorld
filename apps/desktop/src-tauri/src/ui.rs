@@ -94,6 +94,16 @@ async fn call(bridge: State<'_, Arc<Bridge>>, name: String, args: Option<Value>)
     bridge.call(name, args.unwrap_or(Value::Null)).await
 }
 
+/// Lets the user choose a zip in `folder`. This runs here rather than in the overlay so that the dialog belongs to the
+/// window that asked for it.
+#[tauri::command]
+async fn pick_zip(window: WebviewWindow, title: String, folder: String) -> AppResult<Option<String>> {
+    let owner = window.hwnd().map_err(AppError::internal)?.0 as isize;
+    tauri::async_runtime::spawn_blocking(move || crate::pick_file::zip(owner, &title, &folder))
+        .await
+        .map_err(AppError::internal)
+}
+
 /// Nối về overlay theo `TINYWORLD_IPC` rồi chạy tới khi đóng hết cửa sổ (hoặc overlay tắt).
 pub fn run() {
     let Some(stream) = connect() else {
@@ -119,7 +129,7 @@ pub fn run() {
                 Ok(())
             }
         })
-        .invoke_handler(tauri::generate_handler![call])
+        .invoke_handler(tauri::generate_handler![call, pick_zip])
         .build(tauri::generate_context!())
         .expect("không khởi động được cửa sổ giao diện")
         .run(|_app, _event| {});

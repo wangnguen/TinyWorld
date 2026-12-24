@@ -22,6 +22,8 @@ The arrow keys, Enter and Esc work in the menu too.
 - **Health** shows screen time and controls reminders.
 - **Fish book** includes the catch collection, basket and shop. Pond weather follows its own schedule, independent of your city. The pond is calm about a third of the time. When new weather starts, a pet names it and sparkles spread around that pet once.
 
+The box icon in the top-right corner of Settings backs up your data or restores it. **Back up** saves notes, imported pets, the fish book, reminders, the playlist, screen time and settings to one zip in `Documents\TinyWorld`. **Restore** replaces the current data with such a file and opens the app again; the data from before stays in the `before-restore` folder next to the log file.
+
 The running version appears under the Settings title. **Open log folder** opens the directory containing `tinyworld.log`.
 
 ## Chat and tasks

@@ -17,6 +17,7 @@ use tinyworld_assistant::assistant::CommandOutcome;
 use tinyworld_assistant::chat::{self, Chat};
 use tinyworld_assistant::system;
 use tinyworld_backend::activity::Activity;
+use tinyworld_backend::backup;
 use tinyworld_backend::error::{AppError, AppResult};
 use tinyworld_backend::events::{self, Event, Host};
 use tinyworld_backend::notes::{MAX_IMAGE_BYTES, MAX_IMAGE_SIDE, NotesState, NotesStore};
@@ -80,6 +81,11 @@ where
     F: FnOnce() -> AppResult<Value> + Send + 'static,
 {
     std::thread::spawn(move || writer.reply(id, task()));
+}
+
+/// Backups go to Documents\TinyWorld, beside the exported notes.
+fn backup_folder() -> AppResult<PathBuf> {
+    crate::snip::documents().ok_or_else(|| AppError::internal(i18n::t("errors.backupFolder")))
 }
 
 /// Sheet gốc gửi kèm lúc lưu pet nhập.
@@ -256,6 +262,37 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
                 ok(path.to_string_lossy())
             });
         }
+        "create_backup" => {
+            // The newest positions and minutes are still in memory.
+            app.save_now();
+            let (data_dir, version) = (services.data_dir.clone(), services.updater.version().to_owned());
+            return blocking(writer, id, move || {
+                let folder = backup_folder()?;
+                let now = jiff::Zoned::now();
+                let path = folder.join(format!("TinyWorld-{}.zip", now.strftime("%Y-%m-%d-%H%M")));
+                backup::create(&data_dir, &path, &version, now.timestamp().as_millisecond())?;
+                shell::open_in_front(&folder.to_string_lossy());
+                ok(path.to_string_lossy())
+            });
+        }
+        "backup_folder" => backup_folder().and_then(|dir| ok(dir.to_string_lossy())),
+        "inspect_backup" => match arg::<PathBuf>(&args, "path") {
+            Ok(path) => return blocking(writer, id, move || backup::inspect(&path).and_then(ok)),
+            Err(e) => Err(e),
+        },
+        // Unpacks the backup beside the data, then restarts the app, which swaps the two before loading anything.
+        "restore_backup" => match arg::<PathBuf>(&args, "path") {
+            Ok(path) => {
+                let (data_dir, tx) = (services.data_dir.clone(), services.tx.clone());
+                return blocking(writer, id, move || {
+                    let info = backup::stage(&data_dir, &path)?;
+                    let _ = tx.send(Message::Restart);
+                    crate::window::wake();
+                    ok(info)
+                });
+            }
+            Err(e) => Err(e),
+        },
         "open_import" => arg::<Option<String>>(&args, "pet").and_then(|pet| {
             if pet.as_deref().is_some_and(|id| !user_pets::is_user_id(id)) {
                 return Err(AppError::bad_request(i18n::t("errors.petNotFound")));
