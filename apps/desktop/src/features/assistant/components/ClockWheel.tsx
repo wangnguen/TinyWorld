@@ -171,7 +171,12 @@ export function ClockWheel({
           transform: `translateZ(${-RADIUS}px) rotateX(${-angle}deg) translateZ(${RADIUS}px)`,
         };
         return (
-          <span key={row} className="wheel__row" style={style} aria-hidden="true">
+          <span
+            key={row}
+            className={row === middle ? 'wheel__row wheel__row--chosen' : 'wheel__row'}
+            style={style}
+            aria-hidden="true"
+          >
             {pad(wrap(row, size))}
           </span>
         );

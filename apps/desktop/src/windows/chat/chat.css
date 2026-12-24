@@ -671,11 +671,14 @@ body {
   margin-top: var(--space-6);
 }
 
-/* Reminder form (ReminderForm.tsx): two rolling wheels like the iPhone clock, with one band across the middle row. */
+/*
+ * Reminder form (ReminderForm.tsx): two rolling wheels like the iPhone clock, with one band around the chosen time. The
+ * form and the row below it fit the 500 px window without a scrollbar.
+ */
 .reminder {
   display: flex;
   flex-direction: column;
-  gap: var(--space-8);
+  gap: var(--space-6);
   padding: 0 var(--space-10);
 }
 
@@ -685,17 +688,29 @@ body {
   position: relative;
   display: flex;
   justify-content: center;
-  height: 132px;
+  height: 120px;
   overflow: hidden;
+  /* The numbers fade out at the top and bottom instead of being cut. */
+  mask-image: linear-gradient(transparent, #000 34%, #000 66%, transparent);
 }
 
 .reminder__wheels::before {
   content: '';
   position: absolute;
-  inset: calc(50% - var(--row) / 2) 0 auto;
+  inset: calc(50% - var(--row) / 2) calc(50% - 88px) auto;
   height: var(--row);
-  border-radius: var(--radius-8);
-  background: var(--color-white-a08);
+  border-radius: var(--radius-10);
+  background: var(--color-navy-700);
+  box-shadow: inset 0 0 0 1px var(--color-blue-300-a35);
+}
+
+.reminder__colon {
+  position: relative;
+  align-self: center;
+  height: var(--row);
+  color: var(--color-blue-200);
+  font-size: 22px;
+  line-height: calc(var(--row) - 4px);
 }
 
 .wheel {
@@ -716,13 +731,18 @@ body {
   position: absolute;
   inset: calc(50% - var(--row) / 2) 0 auto;
   height: var(--row);
-  color: var(--text);
-  font-size: 23px;
+  color: var(--muted);
+  font-size: 22px;
   font-variant-numeric: tabular-nums;
   line-height: var(--row);
   text-align: center;
+  transition: color 120ms;
   backface-visibility: hidden;
   pointer-events: none;
+}
+
+.wheel__row--chosen {
+  color: var(--color-white);
 }
 
 /* The column that takes the typed digits. */

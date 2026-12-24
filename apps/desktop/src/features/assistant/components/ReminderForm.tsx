@@ -70,6 +70,9 @@ export function ReminderForm({
           onChange={setHour}
           onFull={() => minuteField.current?.focus()}
         />
+        <span className="reminder__colon" aria-hidden="true">
+          :
+        </span>
         <ClockWheel
           label={text.minute}
           initial={first.minute}
