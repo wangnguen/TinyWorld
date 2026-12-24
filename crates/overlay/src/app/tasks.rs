@@ -131,6 +131,32 @@ impl App {
                     lang.tf("assistant.replies.alarmSet", &[("clock", &clock), ("text", &text)])
                 }
             }
+            AlarmCommand::Ask { hour, minute, text } => {
+                // The buttons send the same reminder again, written so that it reads only one way.
+                outcome.failed = true;
+                let command = |time: String| {
+                    let arg = format!("{time} {text}");
+                    lang.tf("assistant.replies.alarmAskCommand", &[("arg", &arg.trim_end())])
+                };
+                let clock = format!("{hour:02}:{minute:02}");
+                let choice = |label: String, command: String| TaskOption {
+                    label,
+                    command,
+                    clock: None,
+                    detail: None,
+                };
+                outcome.options = vec![
+                    choice(
+                        lang.tf("assistant.replies.alarmAskAt", &[("clock", &clock)]),
+                        command(clock.clone()),
+                    ),
+                    choice(
+                        alarm::after_label(hour, minute, lang),
+                        command(format!("{hour}h{minute:02}p")),
+                    ),
+                ];
+                return lang.t("assistant.replies.alarmAsk");
+            }
             AlarmCommand::List => {
                 // Xem danh sách thì khỏi lưu vào hàng Gần đây, pet cũng khỏi nhảy.
                 outcome.failed = true;

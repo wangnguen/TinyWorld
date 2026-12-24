@@ -25,6 +25,8 @@ The running version appears under the Settings title. **Open log folder** opens 
 
 Right-click a pet. **Tasks** is enabled by default. Type the name of an app or website and press Enter: the first match is already selected and the arrow keys pick another. Any other text can go to YouTube, where the first video opens, or to Google. Plain requests such as "turn the volume up" work too, and `/` lists every command. An empty box shows your five most recent tasks. The window closes once the task is done and stays open when the pet has a question, a reminder list or a screenshot to show.
 
+The clock button beside the pet, or `/remind`, opens a time picker: roll the hour and minute with the mouse wheel, drag them or type the digits, say what to be reminded of and check the line that tells when it rings. Typing works too: `/remind 17:30 meeting` or `/remind 15m drink water`. When a time reads two ways, such as `17h30`, the pet asks whether you mean 17:30 or 17 hours 30 minutes from now.
+
 The camera button beside the pet takes a screenshot without opening the window.
 
 **Chat** starts disabled. Enable **Settings > Pets > Chat with pets** to ask a question online. The two tabs can be enabled independently. When both are available, select the one you want at the top of the window.

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 
 import { messages, TASK_COMMANDS } from '@tinyworld/core';
 
-import { recentRow, taskRows, type RowContext } from './taskRows';
+import { asksReminder, recentRow, taskRows, type RowContext } from './taskRows';
 
 const context: RowContext = {
   lang: 'vi',
@@ -39,6 +39,15 @@ test('a slash lists every command and keys stay unique', () => {
     const keys = taskRows(input, { ...context, understood: true }).map((row) => row.key);
     expect(new Set(keys).size, input).toBe(keys.length);
   }
+});
+
+test('the reminder command opens its form', () => {
+  expect(taskRows('/hen', context)[0]).toMatchObject({ fill: '/hen ' });
+  expect(asksReminder('/hen ')).toBe(true);
+  expect(asksReminder('/remind  ')).toBe(true);
+  for (const input of ['/hen', '/hen 17:30', '/yt ', 'hen ']) expect(asksReminder(input), input).toBe(false);
+  expect(runs('/hen ')).toEqual(['/hen']);
+  expect(runs('/hen 17:30 họp')).toEqual(['/hen 17:30 họp']);
 });
 
 test('recent tasks read like their target', () => {

@@ -167,6 +167,52 @@ test('cancelling a reminder keeps the rest of the list', async () => {
   expect(api.closeChat).not.toHaveBeenCalled();
 });
 
+test('the reminder form sends a clock time and the text', async () => {
+  vi.useFakeTimers({ now: new Date(2026, 11, 23, 15, 25), toFake: ['Date'] });
+  try {
+    await openTasks();
+    await type('/remind ');
+    const form = () => document.querySelector('.reminder');
+    const [hour, minute] = [...form()!.querySelectorAll('.wheel')];
+    const note = form()!.querySelector('input');
+    const digit = (input: Element, key: string) =>
+      act(async () => void input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })));
+    expect(document.querySelector('.reminder__when')!.textContent).toBe('Rings at 15:30 today, in 5 min');
+    await digit(hour!, '0');
+    await digit(hour!, '7');
+    expect(document.activeElement).toBe(minute);
+    await digit(minute!, 'ArrowDown');
+    expect(document.querySelector('.reminder__when')!.textContent).toBe('Rings at 07:31 tomorrow, in 16 h 6 min');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(note, 'meeting');
+      note!.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    api.runCommand.mockResolvedValueOnce(done);
+    await act(async () => button('.reminder__set').click());
+    expect(api.runCommand).toHaveBeenLastCalledWith('/remind 07:31 meeting');
+    expect(api.closeChat).toHaveBeenCalledTimes(1);
+    await type('/remind 17');
+    expect(form()).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('answering a question about the time runs that reminder and closes', async () => {
+  const options = [
+    { label: 'At 17:30', command: '/remind 17:30 meeting' },
+    { label: 'In 17 h 30 min', command: '/remind 17h30p meeting' },
+  ];
+  api.runCommand.mockResolvedValueOnce({ ...done, failed: true, options });
+  await openTasks();
+  await enter('/remind 17h30 meeting');
+  expect(api.closeChat).not.toHaveBeenCalled();
+  api.runCommand.mockResolvedValueOnce(done);
+  await act(async () => button('.options .chip').click());
+  expect(api.runCommand).toHaveBeenLastCalledWith('/remind 17:30 meeting');
+  expect(api.closeChat).toHaveBeenCalledTimes(1);
+});
+
 test('clearing tasks drops a late outcome and keeps the other tab', async () => {
   api.sendChat.mockResolvedValue({ text: 'hello' });
   await enter('keep-chat');

@@ -9,8 +9,9 @@ import { isClearCommand } from '../utils/clearCommand';
 import { MESSAGE_MAX } from '../utils/prompt';
 import { loadRecent, pushRecent, saveRecent } from '../utils/taskHistory';
 import { pngBlob } from '../utils/taskImage';
-import { recentRow, taskRows, type TaskRow } from '../utils/taskRows';
+import { asksReminder, recentRow, taskRows, type TaskRow } from '../utils/taskRows';
 import { OptionList } from './OptionList';
+import { ReminderForm } from './ReminderForm';
 
 /** Refresh the local app list after this many milliseconds. */
 const TARGETS_MS = 60_000;
@@ -53,13 +54,14 @@ export function TaskPanel({
   const [targets, setTargets] = useState<TaskTargets | null>(null);
   /** Whether the pet can do `text` as typed. Stale answers are ignored. */
   const [answer, setAnswer] = useState({ text: '', understood: false });
-  /** Null keeps the default row: the first result, or none while the box is empty. */
+  /** Null keeps the default row: the first result, or none while the box is empty or the reminder form is open. */
   const [picked, setPicked] = useState<number | null>(null);
   const [copied, setCopied] = useState<'done' | 'failed' | null>(null);
   /** Clearing the box drops the outcome of a task that is still running. */
   const session = useRef(0);
   const targetsAt = useRef(0);
   const box = useRef<HTMLInputElement>(null);
+  const hourField = useRef<HTMLDivElement>(null);
   const rowNodes = useRef<(HTMLElement | null)[]>([]);
   const listId = useId();
 
@@ -69,7 +71,8 @@ export function TaskPanel({
     () => (typed ? taskRows(input, { lang, name, m, targets, understood }) : recent.map((task) => recentRow(task, m))),
     [typed, input, lang, name, m, targets, understood, recent],
   );
-  const highlight = Math.min(picked ?? (typed ? 0 : -1), rows.length - 1);
+  const asking = asksReminder(input);
+  const highlight = Math.min(picked ?? (typed && !asking ? 0 : -1), rows.length - 1);
 
   const edit = (text: string) => {
     setInput(text);
@@ -83,9 +86,13 @@ export function TaskPanel({
     if (filled) edit(filled.text);
   }
 
-  /** Wait until React commits the new value before positioning the caret. */
+  /** Wait until React commits the new value before positioning the caret. The reminder form takes the focus itself. */
   const focusEnd = (text: string) => {
     requestAnimationFrame(() => {
+      if (asksReminder(text) && hourField.current) {
+        hourField.current.focus();
+        return;
+      }
       const el = box.current;
       if (!el) return;
       el.focus();
@@ -216,6 +223,10 @@ export function TaskPanel({
 
   const submit = async () => {
     if (isClearCommand(typed)) return clear();
+    if (asking && picked === null) {
+      hourField.current?.focus();
+      return;
+    }
     // Typing and pressing Enter at once can outrun the check of the last text.
     if (picked === null && typed && !typed.startsWith('/') && answer.text !== typed) {
       const started = session.current;
@@ -312,6 +323,11 @@ export function TaskPanel({
                 disabled={blocked}
                 cancelLabel={m.tasks.cancel}
                 onPick={(option, all) => {
+                  // Without reminder rows the buttons answer a question, so the chosen task runs like a typed one.
+                  if (all.length === 0) {
+                    void run(option.command);
+                    return;
+                  }
                   // Cancel all removes every reminder row.
                   const done = option.clock ? [option.command] : [option.command, ...all.map((r) => r.command)];
                   setResult({ ...result, used: [...(result.used ?? []), ...done] });
@@ -349,6 +365,14 @@ export function TaskPanel({
               </div>
             )}
           </section>
+        )}
+        {asking && (
+          <ReminderForm
+            hourField={hourField}
+            disabled={blocked}
+            onSet={(reminder) => void run(`${typed} ${reminder}`)}
+            onEscape={clear}
+          />
         )}
         {rows.length > 0 && !typed && <strong className="tasks__title">{m.tasks.recent}</strong>}
         <ul
