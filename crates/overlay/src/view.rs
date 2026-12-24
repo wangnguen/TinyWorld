@@ -320,7 +320,8 @@ impl PetView {
     /// Speech bubble ngay trên đầu, luôn nằm trong màn hình; đuôi bubble chỉ vào giữa đầu.
     fn place_bubble(&mut self, gfx: &Gfx, pet: &Pet, flip: bool, bounds: &Bounds) -> Result<()> {
         let text = pet.speech.as_ref().map_or("", |s| s.text.as_str());
-        self.bubble.set_text(gfx, text, self.px)?;
+        let badge = pet.speech.as_ref().and_then(|s| s.badge.as_deref()).unwrap_or_default();
+        self.bubble.set_text(gfx, text, badge, self.px)?;
         if text.is_empty() {
             return Ok(());
         }

@@ -207,7 +207,14 @@ impl App {
             "grab" => self.world.pet(index).grab(),
             "drag" => self.world.pet(index).drag_to(num("x"), num("y")),
             "release" => self.world.pet(index).release(num("vx"), num("vy")),
-            "say" => self.world.pets[index].say(args["text"].as_str().unwrap_or_default(), num("seconds").max(1.0)),
+            // `{"text": "...", "seconds": 5, "badge": "NEW"}`
+            "say" => {
+                let pet = &mut self.world.pets[index];
+                pet.say(args["text"].as_str().unwrap_or_default(), num("seconds").max(1.0));
+                if let Some(speech) = &mut pet.speech {
+                    speech.badge = args["badge"].as_str().map(str::to_owned);
+                }
+            }
             "sleepy" => self.world.pets[index].since_interaction = 1e6,
             "double" => interaction::Host::double_click(self, uid),
             "fish" => {
@@ -220,12 +227,15 @@ impl App {
                 self.pond.style = pond::Style::from_key(&look[6..]).unwrap_or_default();
             }
             look if look.starts_with("rod:") => self.pond.rod = pond::Rod::from_key(&look[4..]).unwrap_or_default(),
-            // Ép thời tiết của ao (`weather:storm`), `weather:none` thì về lịch. Kiểu chỉ có ban ngày (nắng, cầu vồng)
-            // hay chỉ có ban đêm (trời quang, sao băng) thì ép luôn ngày đêm cho thấy ngay; `weather:none` trả về lịch.
+            // Forces the pond weather (`weather:storm`, `weather:calm`) until `weather:none`. Kinds that only come by day
+            // (sunny, rainbow) or at night (clear, meteor) force day or night too.
             look if look.starts_with("weather:") => {
                 use crate::sim::pond_weather::Weather;
                 let weather = Weather::from_key(&look[8..]);
-                self.ambience.forced_pond_weather = weather;
+                self.ambience.forced_pond_weather = match &look[8..] {
+                    "calm" => Some(None),
+                    _ => weather.map(Some),
+                };
                 match weather {
                     Some(w) if !Weather::NIGHT.contains(&w) => self.pond.force_night = Some(false),
                     Some(w) if !Weather::DAY.contains(&w) => self.pond.force_night = Some(true),

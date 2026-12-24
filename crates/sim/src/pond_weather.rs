@@ -1,11 +1,14 @@
-//! Thời tiết của ao câu: riêng của ao, không theo trời thật ở thành phố đã chọn. Mỗi giờ chia theo ngày đêm của ao
-//! (`fishing::pond_light`) thành các quãng `BOUNDS`: đêm 0–10, ngày 10–25, đêm 25–40, ngày 40–50, đêm 50–60 phút. Mỗi
-//! quãng một kiểu thời tiết (`DAY` hay `NIGHT`, các kiểu ngang nhau), bốc bằng hàm băm cố định của ngày giờ: máy nào, mở
-//! lúc nào cũng ra cùng một lịch, và Cài đặt xem trước được.
+//! Weather of the fishing pond. It belongs to the pond and ignores the real weather of the chosen city. The pond's own
+//! day and night (`fishing::pond_light`) split every hour into the stretches of `BOUNDS`: night 0–10, day 10–25, night
+//! 25–40, day 40–50 and night 50–60 minutes. Each stretch is calm or has one kind of weather, picked by a fixed hash of
+//! the date and hour: every PC gets the same schedule at any time and Settings can show it ahead.
 //!
-//! Mỗi kiểu thời tiết gây ra một đột biến màu cá (`fishing::weather_variant`). Sáu kiểu kỳ ảo (cầu vồng, sao băng, cực
-//! quang, sương tím, bong bóng, mưa vàng) còn là đột biến của ao (`Weather::mutation`): nước đổi màu, ra cá kỳ ảo. Mỗi
-//! lúc chỉ có một kiểu nên không có cảnh mặt trời cùng sao băng hay cầu vồng giữa đêm.
+//! A stretch is calm in `CALM` percent of the cases, has ordinary weather in 56 and a magic one in 14.
+//!
+//! Every kind of weather causes one color variant of the fish (`fishing::weather_variant`). The six magic kinds
+//! (rainbow, meteor shower, aurora, purple mist, bubbles, golden rain) are also mutations of the pond
+//! (`Weather::mutation`): the water changes color and magic fish show up. Only one kind runs at a time, so there is never
+//! a sun next to shooting stars or a rainbow at night.
 
 use super::Sky;
 use super::mutation::Mutation;
@@ -13,7 +16,9 @@ use serde::{Deserialize, Serialize};
 
 /// Mốc (phút trong giờ) của các quãng: đêm, ngày, đêm, ngày, đêm.
 pub const BOUNDS: [u32; 6] = [0, 10, 25, 40, 50, 60];
-/// Muối của hàm băm: đổi số này là đổi cả lịch.
+/// Percentage of the stretches without any weather.
+const CALM: u32 = 30;
+/// Salt of the hash. Another number gives another schedule.
 const SALT: u64 = 0x7ea7_4e12;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -65,7 +70,7 @@ impl Weather {
         Self::Bubbles,
         Self::Gold,
     ];
-    /// Thời tiết ban ngày, ban đêm của ao: mỗi lúc mười hai kiểu, ngang nhau.
+    /// Kinds of the pond's day and night. How often each one comes: `day_share`, `night_share`.
     pub const DAY: [Self; 12] = [
         Self::Sunny,
         Self::Cloudy,
@@ -94,6 +99,38 @@ impl Weather {
         Self::Bubbles,
         Self::Gold,
     ];
+
+    /// Percentage of the day stretches with this weather, 0 for the kinds that only come at night.
+    fn day_share(self) -> u32 {
+        match self {
+            Self::Sunny => 13,
+            Self::Cloudy => 10,
+            Self::Rain => 8,
+            Self::Heat => 7,
+            Self::Wind => 6,
+            Self::Fog => 5,
+            Self::Snow => 4,
+            Self::Storm => 3,
+            Self::Mist | Self::Rainbow => 5,
+            Self::Bubbles | Self::Gold => 2,
+            Self::Clear | Self::Meteor | Self::Aurora => 0,
+        }
+    }
+
+    /// Percentage of the night stretches with this weather, 0 for the kinds that only come by day.
+    fn night_share(self) -> u32 {
+        match self {
+            Self::Clear => 13,
+            Self::Cloudy => 10,
+            Self::Rain => 8,
+            Self::Fog | Self::Wind => 7,
+            Self::Snow => 6,
+            Self::Storm => 5,
+            Self::Meteor | Self::Aurora => 4,
+            Self::Mist | Self::Bubbles | Self::Gold => 2,
+            Self::Sunny | Self::Heat | Self::Rainbow => 0,
+        }
+    }
 
     /// Tên như trong file chữ ("storm").
     pub fn key(self) -> &'static str {
@@ -148,10 +185,10 @@ impl Weather {
     }
 }
 
-/// Một quãng thời tiết: kiểu, phút bắt đầu và hết (tính trong giờ).
+/// One stretch: its weather (`None`: calm) and the minutes of the hour where it starts and ends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Stretch {
-    pub weather: Weather,
+    pub weather: Option<Weather>,
     pub start: u32,
     pub end: u32,
 }
@@ -169,18 +206,34 @@ pub fn stretches(year: i32, month: u32, day: u32, hour: u32) -> [Stretch; 5] {
             z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
             ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64
         };
-        let kinds: &[Weather] = if i % 2 == 0 { &Weather::NIGHT } else { &Weather::DAY };
-        let weather = kinds[((next() * kinds.len() as f64) as usize).min(kinds.len() - 1)];
+        // Even stretches are night.
+        let share = if i % 2 == 0 {
+            Weather::night_share
+        } else {
+            Weather::day_share
+        };
         Stretch {
-            weather,
+            weather: pick((next() * 100.0) as u32, share),
             start: BOUNDS[i],
             end: BOUNDS[i + 1],
         }
     })
 }
 
-/// Thời tiết của ao lúc `hour:minute` ngày `year-month-day`.
-pub fn at(year: i32, month: u32, day: u32, hour: u32, minute: u32) -> Weather {
+/// Weather for a `roll` of 0–99 when each kind takes `share` percent; the first `CALM` rolls are calm.
+fn pick(roll: u32, share: fn(Weather) -> u32) -> Option<Weather> {
+    let mut left = roll.checked_sub(CALM)?;
+    for weather in Weather::ALL {
+        match left.checked_sub(share(weather)) {
+            Some(rest) => left = rest,
+            None => return Some(weather),
+        }
+    }
+    None
+}
+
+/// Weather of the pond at `hour:minute` on `year-month-day`; `None` is calm.
+pub fn at(year: i32, month: u32, day: u32, hour: u32, minute: u32) -> Option<Weather> {
     let list = stretches(year, month, day, hour);
     list.iter().find(|s| minute < s.end).unwrap_or(&list[4]).weather
 }
@@ -192,42 +245,58 @@ mod tests {
     use std::collections::HashMap;
 
     #[test]
-    fn lich_co_dinh_va_cac_kieu_ngang_nhau() {
+    fn shares_add_up() {
+        for (kinds, share) in [
+            (Weather::DAY, Weather::day_share as fn(Weather) -> u32),
+            (Weather::NIGHT, Weather::night_share),
+        ] {
+            let sum = |magic: bool| -> u32 {
+                (Weather::ALL.into_iter())
+                    .filter(|w| w.mutation().is_some() == magic)
+                    .map(share)
+                    .sum()
+            };
+            assert_eq!((CALM, sum(false), sum(true)), (30, 56, 14));
+            assert!(Weather::ALL.into_iter().all(|w| kinds.contains(&w) == (share(w) > 0)));
+            assert_eq!(pick(0, share), None);
+            assert_eq!(pick(CALM - 1, share), None);
+            assert!((CALM..100).all(|roll| pick(roll, share).is_some()));
+        }
+    }
+
+    #[test]
+    fn schedule_is_fixed_and_follows_the_shares() {
         assert_eq!(stretches(2026, 12, 6, 20), stretches(2026, 12, 6, 20));
-        let mut seen: HashMap<Weather, usize> = HashMap::new();
-        let mut total = 0;
+        let mut seen: HashMap<(bool, Option<Weather>), usize> = HashMap::new();
         for day in 1..=28 {
             for month in 1..=12 {
                 for hour in 0..24 {
                     for (i, s) in stretches(2026, month, day, hour).iter().enumerate() {
-                        total += 1;
-                        *seen.entry(s.weather).or_default() += 1;
-                        // Trời quang, sao băng, cực quang chỉ có ban đêm; nắng, nắng nóng, cầu vồng chỉ có ban ngày.
                         let night = pond_light(f64::from(s.start) + 1.0) < NIGHT_LIGHT;
                         assert_eq!(night, i % 2 == 0, "{s:?}");
-                        let list: &[Weather] = if night { &Weather::NIGHT } else { &Weather::DAY };
-                        assert!(list.contains(&s.weather), "{s:?}");
+                        *seen.entry((night, s.weather)).or_default() += 1;
                     }
                 }
             }
         }
-        let share = |w: Weather| seen.get(&w).copied().unwrap_or(0) as f64 / total as f64;
-        // Kiểu có cả ngày lẫn đêm thì mỗi quãng một phần mười hai.
-        for w in [Weather::Cloudy, Weather::Storm, Weather::Mist, Weather::Gold] {
-            assert!((share(w) - 1.0 / 12.0).abs() < 0.01, "{w:?} {}", share(w));
+        for night in [false, true] {
+            let total: usize = seen
+                .iter()
+                .filter(|((n, _), _)| *n == night)
+                .map(|(_, count)| count)
+                .sum();
+            let share = |w: Option<Weather>| 100.0 * *seen.get(&(night, w)).unwrap_or(&0) as f64 / total as f64;
+            assert!((share(None) - f64::from(CALM)).abs() < 1.5, "calm {}", share(None));
+            for w in Weather::ALL {
+                let wanted = if night { w.night_share() } else { w.day_share() };
+                assert!(
+                    (share(Some(w)) - f64::from(wanted)).abs() < 1.0,
+                    "{w:?} {}",
+                    share(Some(w))
+                );
+                assert_eq!(wanted == 0, share(Some(w)) == 0.0, "{w:?}");
+            }
         }
-        // Kiểu chỉ ban ngày (2 trên 5 quãng) hay chỉ ban đêm (3 trên 5 quãng).
-        assert!(
-            (share(Weather::Rainbow) - 0.4 / 12.0).abs() < 0.008,
-            "{}",
-            share(Weather::Rainbow)
-        );
-        assert!(
-            (share(Weather::Meteor) - 0.6 / 12.0).abs() < 0.008,
-            "{}",
-            share(Weather::Meteor)
-        );
-        assert_eq!(seen.len(), Weather::ALL.len());
     }
 
     #[test]

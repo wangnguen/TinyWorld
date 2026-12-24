@@ -1,7 +1,8 @@
-//! Hàng nút cạnh pet: rê chuột vào pet chừng nửa giây thì hiện bốn nút tròn (chat, ghi chú, hẹn giờ, nghe nhạc), con trỏ rời cả
-//! pet lẫn hàng nút thì ẩn. Vẽ như nhãn nhiệt độ (`tag.rs`): nền kem viền tím đậm, bóng đổ xuống; nút dưới con trỏ sáng
-//! lên. Đứng thành cột cạnh thân pet về phía pet đang nhìn (sát mép màn hình thì sang bên kia), giữa thân: nhãn nhiệt độ
-//! ở sau lưng ngang đầu, bong bóng ở trên đầu, không đè nhau.
+//! Buttons beside a pet: resting the pointer on a pet for about half a second shows five round buttons (chat, notes,
+//! reminder, screenshot, music). They hide once the pointer leaves both the pet and the buttons. Drawn like the
+//! temperature tag (`tag.rs`): cream fill, dark purple border and a drop shadow; the button under the pointer lights up.
+//! They form a column on the side the pet faces, or the other side near a screen edge, centered on the body. The tag sits
+//! behind the head and the bubble above it, so nothing overlaps.
 
 use crate::gfx::{Color, Gfx, Group, Layer, point, scale};
 use crate::sim::terrain::Bounds;
@@ -15,12 +16,20 @@ pub enum Action {
     Chat,
     Notes,
     Remind,
+    /// Lets the user cut out part of the screen.
+    Screenshot,
     /// Gọi con này ra góc nghe nhạc.
     Music,
 }
 
 /// Thứ tự nút từ trên xuống.
-const ACTIONS: [Action; 4] = [Action::Chat, Action::Notes, Action::Remind, Action::Music];
+const ACTIONS: [Action; 5] = [
+    Action::Chat,
+    Action::Notes,
+    Action::Remind,
+    Action::Screenshot,
+    Action::Music,
+];
 /// Đường kính một nút (CSS pixel).
 const SIZE: f64 = 26.0;
 /// Khoảng giữa hai nút.
@@ -51,6 +60,10 @@ fn icon_svg(action: Action) -> &'static str {
         // Nốt nhạc móc đôi.
         Action::Music => {
             r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M6.2 11.6V3.6l7-1.6v8" fill="none" stroke="#2a2340" stroke-width="1.3" stroke-linejoin="round"/><path d="M6.2 5.6l7-1.6" stroke="#2a2340" stroke-width="1.3"/><ellipse cx="4.4" cy="11.9" rx="2.1" ry="1.7" fill="#d9c8ff" stroke="#2a2340" stroke-width="1.2"/><ellipse cx="11.4" cy="10.3" rx="2.1" ry="1.7" fill="#d9c8ff" stroke="#2a2340" stroke-width="1.2"/></svg>"##
+        }
+        // Camera with a lens and a shutter button.
+        Action::Screenshot => {
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M5.2 4.4l1-1.7h3.6l1 1.7h1.7a1.4 1.4 0 0 1 1.4 1.4v5.8a1.4 1.4 0 0 1-1.4 1.4h-9a1.4 1.4 0 0 1-1.4-1.4V5.8a1.4 1.4 0 0 1 1.4-1.4z" fill="#c9f0dc" stroke="#2a2340" stroke-width="1.3" stroke-linejoin="round"/><circle cx="8" cy="8.7" r="2.4" fill="#fffaf0" stroke="#2a2340" stroke-width="1.3"/></svg>"##
         }
         // Đồng hồ báo thức có hai chuông.
         Action::Remind => {

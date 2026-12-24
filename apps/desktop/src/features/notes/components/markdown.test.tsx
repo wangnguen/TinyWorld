@@ -194,6 +194,14 @@ describe('link', () => {
     expect(editor.getMarkdown()).toBe('Mở [trang chủ](https://github.com) đi');
   });
 
+  test('the selected text stays marked while the address field has the focus', () => {
+    const editor = open('Mở trang chủ đi');
+    editor.commands.setTextSelection({ from: 4, to: 13 });
+    expect(editor.view.dom.querySelector('.selection')?.textContent).toBe('trang chủ');
+    applyLink(editor, { from: 4, to: 13 }, 'github.com');
+    expect(editor.getMarkdown()).toBe('Mở [trang chủ](https://github.com) đi');
+  });
+
   test('nút link: con trỏ ở chỗ trống thì chèn link mới, gõ tiếp là chữ thường', () => {
     const editor = open('Việc ');
     const end = editor.state.doc.content.size - 1;

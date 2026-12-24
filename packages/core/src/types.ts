@@ -144,7 +144,8 @@ export const POND_WEATHERS: PondWeather[] = [
 
 /** Một quãng thời tiết của ao; `start`, `end`: ms từ 1970; `preview`: đang xem thử. */
 export interface PondStretch {
-  weather: PondWeather;
+  /** `calm`: no weather. */
+  weather: PondWeather | 'calm';
   start: number;
   end: number;
   preview: boolean;

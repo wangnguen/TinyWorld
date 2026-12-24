@@ -14,7 +14,9 @@ const api = vi.hoisted(() => {
     chatTarget: async () => ({ name: 'Boggo', pet: 'c-boggo' }),
     chatSuggestions: async () => [],
     takeChatPrefill: async () => null,
-    taskTargets: async () => ({ apps: [], sites: [], ready: true }),
+    taskTargets: async () => ({ apps: ['Zalo'], sites: ['YouTube'], ready: true }),
+    understandsTask: vi.fn(async () => false),
+    closeChat: vi.fn(async () => {}),
     onChatTarget: listen,
     onSettingsChanged: listen,
     onChatPrefill: listen,
@@ -34,16 +36,30 @@ vi.mock('@/shared/sprites/sprites', () => ({
 
 let root: Root;
 const button = (selector: string) => document.querySelector<HTMLButtonElement>(selector)!;
-async function enter(text: string) {
-  const box = document.querySelector<HTMLTextAreaElement>('.chat__pane:not([hidden]) textarea')!;
+const field = () =>
+  document
+    .querySelector('.chat__pane:not([hidden])')!
+    .querySelector<HTMLInputElement | HTMLTextAreaElement>('textarea, input')!;
+async function type(text: string) {
+  const box = field();
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(box, text);
+    const proto = box.tagName === 'INPUT' ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(box, text);
     box.dispatchEvent(new Event('input', { bubbles: true }));
   });
+}
+async function press(key: string) {
   await act(async () => {
-    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    field().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
   });
 }
+async function enter(text: string) {
+  await type(text);
+  await press('Enter');
+}
+const openTasks = () => act(async () => button('[role="tab"]:last-child').click());
+const labels = () => [...document.querySelectorAll('.tasks__label')].map((row) => row.textContent);
+const done = { handled: true, failed: false, stay: false, options: [], choices: [], reply: 'done-task' };
 
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -85,27 +101,88 @@ test('clearing a pending chat drops its reply and resets the next prompt', async
   expect(document.body.textContent).not.toContain('new-query-456');
 });
 
-test('clearing tasks skips dispatch and keeps recent commands and the other tab', async () => {
+test('a finished task closes the window and joins the recent tasks', async () => {
+  api.runCommand.mockResolvedValue(done);
+  await openTasks();
+  await type('zal');
+  expect(labels()[0]).toBe('Zalo');
+  expect(document.querySelector('[role="option"]')!.getAttribute('aria-selected')).toBe('true');
+  await press('Enter');
+  expect(api.runCommand).toHaveBeenCalledWith('/app Zalo');
+  expect(api.closeChat).toHaveBeenCalledTimes(1);
+  expect(field().value).toBe('');
+  expect(labels()).toEqual(['Zalo']);
+  await act(async () => button('.tasks__forget').click());
+  expect(labels()).toEqual([]);
+  expect(localStorage.getItem('tinyworld.tasks.recent')).toBe('[]');
+  expect(api.runCommand).toHaveBeenCalledTimes(1);
+});
+
+test('enter waits for the check of a sentence', async () => {
+  let answer!: (understood: boolean) => void;
+  api.understandsTask.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+  api.runCommand.mockResolvedValue(done);
+  await openTasks();
+  await enter('make it louder');
+  expect(api.runCommand).not.toHaveBeenCalled();
+  await act(async () => answer(true));
+  expect(api.runCommand).toHaveBeenCalledWith('make it louder');
+  api.understandsTask.mockImplementation(async () => false);
+});
+
+test('a task that failed or asks back keeps the window open', async () => {
+  await openTasks();
+  api.runCommand.mockResolvedValue({ ...done, failed: true, reply: 'cannot-do' });
+  await enter('/app Zalo');
+  expect(document.body.textContent).toContain('cannot-do');
+  expect(field().value).toBe('/app Zalo');
+  api.runCommand.mockResolvedValue({ ...done, failed: true, choices: ['Zalo', 'Zalo Web'], reply: 'which-one' });
+  await enter('/app Zalo');
+  expect(document.querySelectorAll('.tasks__suggest .chip')).toHaveLength(2);
+  expect(api.closeChat).not.toHaveBeenCalled();
+  expect(localStorage.getItem('tinyworld.tasks.recent')).toBeNull();
+});
+
+test('closing the window starts over for the next time', async () => {
+  await openTasks();
+  api.runCommand.mockResolvedValue({ ...done, failed: true, reply: 'cannot-do' });
+  await enter('/app Zalo');
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+  visibility.mockRestore();
+  expect(field().value).toBe('');
+  expect(document.body.textContent).not.toContain('cannot-do');
+});
+
+test('cancelling a reminder keeps the rest of the list', async () => {
+  const option = (id: string) => ({ label: id, command: `/remind cancel ${id}`, clock: '17:30', detail: '' });
+  api.runCommand.mockResolvedValueOnce({ ...done, failed: true, options: [option('a1'), option('b2')] });
+  await openTasks();
+  await enter('/remind list');
+  api.runCommand.mockResolvedValueOnce({ ...done, failed: true, reply: 'cancelled' });
+  await act(async () => button('.alarm__x').click());
+  expect(api.runCommand).toHaveBeenLastCalledWith('/remind cancel a1');
+  expect(document.querySelectorAll('.alarm')).toHaveLength(1);
+  expect(document.body.textContent).toContain('cancelled');
+  expect(api.closeChat).not.toHaveBeenCalled();
+});
+
+test('clearing tasks drops a late outcome and keeps the other tab', async () => {
   api.sendChat.mockResolvedValue({ text: 'hello' });
   await enter('keep-chat');
-  await act(async () => button('[role="tab"]:last-child').click());
+  await openTasks();
   let finish!: (outcome: unknown) => void;
-  api.runCommand.mockReturnValueOnce(
-    new Promise((resolve) => {
-      finish = resolve;
-    }),
-  );
+  api.runCommand.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
   await enter('/music');
   await enter('/cls');
-  await act(async () => finish({ handled: true, options: [], choices: [], reply: 'late-result' }));
+  await act(async () => finish(done));
   expect(api.runCommand).toHaveBeenCalledTimes(1);
-  expect(document.body.textContent).not.toContain('late-result');
-  expect(button('.recent__run').textContent).toBe('/music');
-  expect(localStorage.getItem('tinyworld.tasks.history')).toBe('["/music"]');
+  expect(api.closeChat).not.toHaveBeenCalled();
   expect(document.body.textContent).toContain('keep-chat');
-  api.runCommand.mockResolvedValue({ handled: true, options: [], choices: [], reply: 'done-task' });
-  await enter('/music');
-  expect(document.body.textContent).toContain('done-task');
-  await act(async () => button('.composer--task .composer__clear').click());
-  expect(document.body.textContent).not.toContain('done-task');
+  await type('zal');
+  await press('Escape');
+  expect(field().value).toBe('');
+  expect(api.closeChat).not.toHaveBeenCalled();
+  await press('Escape');
+  expect(api.closeChat).toHaveBeenCalledTimes(1);
 });

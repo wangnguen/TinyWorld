@@ -17,13 +17,15 @@ asleep if it was sleeping). Control it with the **TinyWorld** icon in the system
 - **Pets** lets you select one to three characters, import artwork, change pet size (50–200%), walking speed, motion smoothness, language and startup behavior.
 - **World** sets the city, weather, temperature label, pet dialogue, events and ghost. Preview a weather effect, temperature or ghost here. Click an active preview again to stop it.
 - **Health** shows screen time and controls reminders.
-- **Fish book** includes the catch collection, basket and shop. Pond weather follows its own schedule, independent of your city.
+- **Fish book** includes the catch collection, basket and shop. Pond weather follows its own schedule, independent of your city. The pond is calm about a third of the time. When new weather starts, a pet names it and sparkles spread around that pet once.
 
 The running version appears under the Settings title. **Open log folder** opens the directory containing `tinyworld.log`.
 
 ## Chat and tasks
 
-Right-click a pet. **Tasks** is enabled by default. Type `/` to browse commands, use `/note` to add a note or choose a shortcut for an app, website, reminder or music control.
+Right-click a pet. **Tasks** is enabled by default. Type the name of an app or website and press Enter: the first match is already selected and the arrow keys pick another. Any other text can go to YouTube, where the first video opens, or to Google. Plain requests such as "turn the volume up" work too, and `/` lists every command. An empty box shows your five most recent tasks. The window closes once the task is done and stays open when the pet has a question, a reminder list or a screenshot to show.
+
+The camera button beside the pet takes a screenshot without opening the window.
 
 **Chat** starts disabled. Enable **Settings > Pets > Chat with pets** to ask a question online. The two tabs can be enabled independently. When both are available, select the one you want at the top of the window.
 

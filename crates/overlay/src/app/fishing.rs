@@ -25,6 +25,8 @@ impl App {
         for event in std::mem::take(&mut self.world.fish_events) {
             // Dấu cá cắn cần để giật cần, lỗi lưu cá cũng phải báo ngay cả khi Im lặng.
             let mut important = matches!(event, FishEvent::Bite { .. });
+            // First catch of a species: the card carries a badge.
+            let mut new = false;
             let (uid, text, seconds) = match event {
                 FishEvent::Start { called: true, .. } => continue,
                 FishEvent::Start { uid, called: false } => {
@@ -56,7 +58,6 @@ impl App {
                         id: &species.id,
                         size: catch.size,
                         variant: catch.variant.map(fishing::Variant::key),
-                        first: false,
                         record: false,
                     };
                     let mut text = lines::catch_line(lang, &line, (random() * 3.0) as usize);
@@ -86,11 +87,11 @@ impl App {
                                 self.tackle.fishbook(),
                                 Some("settings"),
                             );
+                            new = added.first && catch.size.is_some();
                             let line = CatchText {
                                 id: &species.id,
                                 size: catch.size,
                                 variant: catch.variant.map(fishing::Variant::key),
-                                first: added.first,
                                 record: catch.record && added.bigger,
                             };
                             lines::catch_line(lang, &line, (random() * 3.0) as usize)
@@ -126,10 +127,13 @@ impl App {
                 FishEvent::End { .. } => continue,
             };
             if let Some(i) = self.world.index_of(uid).filter(|_| !text.is_empty()) {
-                if important {
-                    self.world.pets[i].say(text, seconds);
-                } else {
-                    self.world.say_event(i, text, seconds);
+                if !important && self.world.quiet {
+                    continue;
+                }
+                let pet = &mut self.world.pets[i];
+                pet.say(text, seconds);
+                if let Some(speech) = pet.speech.as_mut().filter(|_| new) {
+                    speech.badge = Some(lang.t("pet.fishing.card.new"));
                 }
             }
         }

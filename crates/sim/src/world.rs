@@ -433,11 +433,6 @@ impl World {
             .map(|(_, i)| i)
     }
 
-    /// Ao vừa có đột biến: nên nhắc người chơi đi câu (đang bật câu cá, giỏ còn chỗ, chưa ai câu). Pet không tự đi.
-    pub fn fishing_idle(&self) -> bool {
-        self.fishing && !self.basket_full && self.fisher().is_none()
-    }
-
     /// Chỗ ngồi câu và ao cho pet rộng `width` (góc trái mặt đất).
     pub fn fish_layout(&self, width: f64) -> (f64, Pond) {
         let b = self.bounds();

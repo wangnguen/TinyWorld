@@ -6,6 +6,7 @@ use crate::gfx::{Color, Gfx, Layer, rotation};
 use anyhow::Result;
 use windows::Win32::Graphics::Direct2D::D2D1_ROUNDED_RECT;
 use windows::Win32::Graphics::DirectWrite::IDWriteTextLayout;
+use windows_numerics::Matrix3x2;
 
 const FONT_SIZE: f32 = 13.0;
 const LINE: f32 = FONT_SIZE * 1.35;
@@ -22,11 +23,23 @@ const BELOW: f32 = 10.0;
 const INK: Color = Color::hex(0x2a2340, 1.0);
 const PAPER: Color = Color::hex(0xfffaf0, 1.0);
 const FADE_SECONDS: f32 = 0.15;
+/// Badge on the top right corner ("NEW"): text size, height, side padding and how far it sticks out of the frame.
+const BADGE_FONT: f32 = 9.0;
+const BADGE_HEIGHT: f32 = 15.0;
+const BADGE_PAD: f32 = 6.0;
+const BADGE_UP: f32 = 8.0;
+const BADGE_RIGHT: f32 = 4.0;
+const BADGE_EDGE: f32 = 1.5;
+const BADGE_FILL: Color = Color::hex(0xff6b6b, 1.0);
+const BADGE_TEXT: Color = Color::hex(0xffffff, 1.0);
 
 pub struct Bubble {
     layer: Layer,
     text: String,
     layout: Option<IDWriteTextLayout>,
+    badge: String,
+    /// Text of the badge and its width (CSS pixels).
+    badge_layout: Option<(IDWriteTextLayout, f32)>,
     /// Cỡ khung cả viền (CSS pixel), không tính đuôi và bóng.
     pub width: f64,
     pub height: f64,
@@ -49,18 +62,23 @@ impl Bubble {
             layer,
             text: String::new(),
             layout: None,
+            badge: String::new(),
+            badge_layout: None,
             width: 0.0,
             height: 0.0,
             drawn: None,
         })
     }
 
-    /// Đổi câu; rỗng là cất bubble. Câu mới thì đo lại cỡ và hiện dần lên.
-    pub fn set_text(&mut self, gfx: &Gfx, text: &str, px: f64) -> Result<()> {
-        if text == self.text {
+    /// Shows `text` with an optional `badge` on the corner; an empty text hides the bubble. A new text is measured again
+    /// and fades in.
+    pub fn set_text(&mut self, gfx: &Gfx, text: &str, badge: &str, px: f64) -> Result<()> {
+        if text == self.text && badge == self.badge {
             return Ok(());
         }
         self.text = text.to_owned();
+        self.badge = badge.to_owned();
+        self.badge_layout = None;
         self.drawn = None;
         if text.is_empty() {
             self.layout = None;
@@ -73,6 +91,11 @@ impl Bubble {
         unsafe { layout.SetMaxWidth((width / px).ceil() * px + 0.5)? };
         (self.width, self.height) = outer(width / px, height / px);
         self.layout = Some(layout);
+        if !badge.is_empty() {
+            let format = gfx.text_format(BADGE_FONT * px, 700, BADGE_HEIGHT * px)?;
+            let (layout, width, _) = gfx.layout(badge, &format, MAX_WIDTH * px)?;
+            self.badge_layout = Some((layout, width / px));
+        }
         self.layer.set_visible(true)?;
         gfx.fade_in(&self.layer, FADE_SECONDS)?;
         Ok(())
@@ -84,8 +107,14 @@ impl Bubble {
         let Some(layout) = &self.layout else {
             return Ok(());
         };
-        let width = (self.width * px).ceil() as u32;
-        let height = ((self.height + f64::from(BELOW)) * px).ceil() as u32;
+        // The badge sticks out of the frame, so the layer grows by that much above and to the right.
+        let (up, right) = if self.badge_layout.is_some() {
+            (BADGE_UP, BADGE_RIGHT)
+        } else {
+            (0.0, 0.0)
+        };
+        let width = ((self.width + f64::from(right)) * px).ceil() as u32;
+        let height = ((self.height + f64::from(up + BELOW)) * px).ceil() as u32;
         let resized = self.layer.resize(gfx, width, height)?;
         let key = ((tail * 4.0).round() as i64, px);
         if resized || self.drawn != Some(key) {
@@ -93,8 +122,9 @@ impl Bubble {
             let (w, h, k) = (self.width as f32, self.height as f32, px as f32);
             let tail = tail as f32;
             let layout = layout.clone();
+            let badge = self.badge_layout.clone();
             self.layer.draw(|canvas| {
-                let scale = crate::gfx::scale(k, k);
+                let scale = crate::gfx::scale(k, k) * Matrix3x2::translation(0.0, up * k);
                 canvas.transform(&scale);
                 let ink = canvas.brush(INK)?;
                 let paper = canvas.brush(PAPER)?;
@@ -124,11 +154,32 @@ impl Bubble {
                 canvas.fill_rect(left + TAIL - BORDER, top, BORDER, TAIL, &ink);
                 canvas.fill_rect(left, top + TAIL - BORDER, TAIL, BORDER, &ink);
                 canvas.reset();
-                canvas.text(&layout, (BORDER + PAD_X) * k, (BORDER + PAD_Y) * k, &ink);
+                canvas.text(&layout, (BORDER + PAD_X) * k, (BORDER + PAD_Y + up) * k, &ink);
+                if let Some((text, text_width)) = badge {
+                    let bw = text_width.ceil() + 2.0 * BADGE_PAD;
+                    let left = w + right - bw;
+                    let radius = BADGE_HEIGHT / 2.0;
+                    let fill = canvas.brush(BADGE_FILL)?;
+                    let white = canvas.brush(BADGE_TEXT)?;
+                    canvas.transform(&crate::gfx::scale(k, k));
+                    unsafe {
+                        canvas
+                            .dc
+                            .FillRoundedRectangle(&rounded(left, 0.0, bw, BADGE_HEIGHT, radius), &ink);
+                        let (inner_w, inner_h) = (bw - 2.0 * BADGE_EDGE, BADGE_HEIGHT - 2.0 * BADGE_EDGE);
+                        canvas.dc.FillRoundedRectangle(
+                            &rounded(left + BADGE_EDGE, BADGE_EDGE, inner_w, inner_h, radius - BADGE_EDGE),
+                            &fill,
+                        );
+                    }
+                    canvas.reset();
+                    canvas.text(&text, (left + BADGE_PAD) * k, 0.0, &white);
+                }
                 Ok(())
             })?;
         }
-        self.layer.move_to((x * px).round() as f32, (y * px).round() as f32)
+        self.layer
+            .move_to((x * px).round() as f32, ((y - f64::from(up)) * px).round() as f32)
     }
 }
 
