@@ -49,6 +49,15 @@ SITE_URL=https://example.org pnpm prepare:website
 The app's Build workflow skips pushes that only change `website/`, so website edits alone do not
 rebuild the Windows executable.
 
+## Deployment
+
+Every push to `main` that changes `website/` is uploaded to Cloudflare Pages by the
+[Deploy website](../.github/workflows/deploy-website.yml) workflow and goes live at https://wangnguen.shop.
+To deploy without a change, use **Actions > Deploy website > Run workflow**.
+
+The workflow needs the repository secret `CLOUDFLARE_API_TOKEN` (permission **Account > Cloudflare Pages >
+Edit**) and the repository variable `CLOUDFLARE_ACCOUNT_ID`.
+
 ## Caching after deployment
 
 HTML stays uncached. The rules in `_headers` allow browsers to cache CSS, JavaScript and images.
