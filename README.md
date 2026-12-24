@@ -13,8 +13,6 @@ Open [Releases](https://github.com/wangnguen/TinyWorld/releases) and choose a Wi
 
 Use Windows display scaling at **100%**. Windows SmartScreen may warn about an unfamiliar executable. Confirm you downloaded the file from this project and compare its SHA-256 with `SHA256SUMS.txt` before running it.
 
-**Coming from TinyWorld 2.x?** The updater cannot move from 2.x to a lower 0.x version. When a 0.x setup is available, back up `%APPDATA%\com.tinyworld.app` and install it over the existing copy to keep your settings and pets.
-
 ## Features
 
 - Drag pets between windows, give them a quick toss or let them find their own perch. Hold Ctrl to click through a pet.

@@ -84,7 +84,7 @@ copy; the NSIS hook closes the running copy and points "Start with Windows" at t
 - To test checking and downloading against the real GitHub: `cargo test -p tinyworld-backend -- --ignored
 github_that`.
 
-Use the exact setup and portable names above. Verify that GitHub reports a SHA-256 digest for the setup asset and that both downloads match `SHA256SUMS.txt`. A 2.x installation requires a manual setup download to move to 0.x.
+Use the exact setup and portable names above. Verify that GitHub reports a SHA-256 digest for the setup asset and that both downloads match `SHA256SUMS.txt`.
 
 ## Writing release notes
 
@@ -129,5 +129,5 @@ GitHub appends **What's Changed**, **New Contributors** when applicable, and a *
 
 - Confirm the target commit, version, issue title, label, reviewed text and attachments.
 - Check CI and the Windows Build artifacts. Test both the portable executable and setup on Windows.
-- Verify upgrades, data retention, startup registration and uninstall in an isolated profile. For the 2.x transition, test installing over an existing copy with settings and imported pets.
+- Verify upgrades, data retention, startup registration and uninstall in an isolated profile. Test installing over an existing copy with settings and imported pets.
 - Check the draft and prerelease inputs deliberately. Confirm the asset names, sizes and digests before offering the update.
