@@ -5,6 +5,7 @@ import { errorMessage, fill, messages, type Language, type Messages, type Settin
 import { ChatIcon, CubeIcon, GaugeIcon, GlobeIcon, InfoIcon, RunnerIcon, WindowsIcon } from '@/components/ui/icons';
 import { Panels } from '@/components/ui/Panels';
 import { Toggle } from '@/components/ui/Toggle';
+import { WindowBar } from '@/components/ui/WindowBar';
 import { AssistantSettings } from '@/features/assistant';
 import { FishArea } from '@/features/fishing';
 import { HealthSettings } from '@/features/health';
@@ -136,6 +137,7 @@ export function SettingsWindow() {
 
   return (
     <LangContext.Provider value={lang}>
+      <WindowBar />
       <main className="page">
         <header className="hero">
           <NightScene />

@@ -17,12 +17,12 @@ use tinyworld_core::error::{AppError, AppResult};
 use tinyworld_core::geometry::ScreenInfo;
 use tinyworld_core::i18n::{self, Lang};
 
-/// Cỡ phần trong cửa sổ chat (CSS pixel), cách pet chừng này.
+/// Size of the chat page below its title bar (CSS pixels), and its distance from the pet.
 pub const WIDTH: f64 = 360.0;
 pub const HEIGHT: f64 = 500.0;
 const GAP: f64 = 16.0;
-/// Viền và thanh tiêu đề (CSS pixel) trước khi đo được cửa sổ thật: Windows 10/11 ở 100%.
-pub const FRAME_GUESS: (f64, f64) = (16.0, 39.0);
+/// Height of the title bar the page draws in place of the Windows one (`--bar-height` in window-bar.css).
+pub const BAR: f64 = 36.0;
 /// Câu hỏi kèm vài lượt chat gần nhất, tối đa chừng này ký tự.
 const PROMPT_MAX_CHARS: usize = 8000;
 const NAME_MAX_CHARS: usize = 40;

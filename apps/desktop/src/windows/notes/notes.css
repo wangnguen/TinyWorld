@@ -48,8 +48,7 @@ button {
 .notes {
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  padding: var(--space-16) var(--space-18) 0;
+  padding: var(--space-6) var(--space-18) 0;
   gap: var(--space-12);
 }
 
@@ -498,7 +497,8 @@ span.group--active {
 
 .editor-backdrop {
   position: fixed;
-  inset: 0;
+  /* Below the title bar, so the window can still be moved and closed. */
+  inset: var(--bar-height) 0 0;
   z-index: 10;
   display: flex;
   align-items: center;
@@ -525,15 +525,6 @@ span.group--active {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-}
-
-.editor__scroll::-webkit-scrollbar {
-  width: 8px;
-}
-
-.editor__scroll::-webkit-scrollbar-thumb {
-  border-radius: var(--radius-4);
-  background: var(--color-slate-725);
 }
 
 @keyframes fade-in {
@@ -1279,13 +1270,4 @@ span.group--active {
   border: none;
   background: var(--accent);
   color: var(--color-white);
-}
-
-.notes__scroll::-webkit-scrollbar {
-  width: 8px;
-}
-
-.notes__scroll::-webkit-scrollbar-thumb {
-  border-radius: var(--radius-4);
-  background: var(--color-slate-725);
 }

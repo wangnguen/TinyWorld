@@ -3,5 +3,11 @@
   "identifier": "default",
   "description": "Quyền cho cửa sổ cài đặt, cửa sổ chat, cửa sổ Nhập pet và cửa sổ Ghi chú",
   "windows": ["settings", "chat", "import", "notes"],
-  "permissions": ["core:default"]
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close"
+  ]
 }

@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'rea
 
 import { fill, messages, type Settings, type SheetRows, type UserPet } from '@tinyworld/core';
 
+import { WindowBar } from '@/components/ui/WindowBar';
 import {
   BuildClient,
   BuildError,
@@ -148,6 +149,7 @@ export function ImporterWindow() {
 
   return (
     <LangContext.Provider value={lang}>
+      <WindowBar maximize />
       {screen.kind === 'editor' && client ? (
         <Editor
           key={screen.key}

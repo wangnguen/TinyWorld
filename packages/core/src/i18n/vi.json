@@ -1,4 +1,10 @@
 {
+  "window": {
+    "minimize": "Thu nhỏ",
+    "maximize": "Phóng to",
+    "restore": "Thu về cỡ cũ",
+    "close": "Đóng"
+  },
   "tray": {
     "pause": "Tạm dừng",
     "quiet": "Im lặng",
@@ -164,14 +170,38 @@
     "shortMonths": ["th1", "th2", "th3", "th4", "th5", "th6", "th7", "th8", "th9", "th10", "th11", "th12"]
   },
   "occasions": {
-    "tet": { "name": "Tết Nguyên Đán", "message": "Chúc mừng năm mới" },
-    "new-year": { "name": "Tết Dương lịch", "message": "Năm mới vui vẻ nha" },
-    "hung-kings": { "name": "Giỗ Tổ Hùng Vương", "message": "Hôm nay Giỗ Tổ Hùng Vương đó" },
-    "reunification": { "name": "Ngày Thống nhất", "message": "30/4 rồi, nghỉ lễ chưa?" },
-    "labour": { "name": "Quốc tế Lao động", "message": "1/5 nghỉ ngơi chút đi" },
-    "national-day": { "name": "Quốc khánh", "message": "Mừng Quốc khánh 2/9" },
-    "mid-autumn": { "name": "Trung thu", "message": "Trung thu ăn bánh chưa?" },
-    "christmas": { "name": "Giáng sinh", "message": "Giáng sinh vui vẻ" }
+    "tet": {
+      "name": "Tết Nguyên Đán",
+      "message": "Chúc mừng năm mới"
+    },
+    "new-year": {
+      "name": "Tết Dương lịch",
+      "message": "Năm mới vui vẻ nha"
+    },
+    "hung-kings": {
+      "name": "Giỗ Tổ Hùng Vương",
+      "message": "Hôm nay Giỗ Tổ Hùng Vương đó"
+    },
+    "reunification": {
+      "name": "Ngày Thống nhất",
+      "message": "30/4 rồi, nghỉ lễ chưa?"
+    },
+    "labour": {
+      "name": "Quốc tế Lao động",
+      "message": "1/5 nghỉ ngơi chút đi"
+    },
+    "national-day": {
+      "name": "Quốc khánh",
+      "message": "Mừng Quốc khánh 2/9"
+    },
+    "mid-autumn": {
+      "name": "Trung thu",
+      "message": "Trung thu ăn bánh chưa?"
+    },
+    "christmas": {
+      "name": "Giáng sinh",
+      "message": "Giáng sinh vui vẻ"
+    }
   },
   "settings": {
     "title": "Cài đặt",
@@ -182,18 +212,35 @@
     "applied": "Thay đổi được áp dụng ngay.",
     "openLog": "Mở thư mục log",
     "openLogHint": "Lỗi của app được ghi vào tinyworld.log trong thư mục này, chỉ nằm trên máy. Gửi kèm file khi báo lỗi.",
-    "tabs": { "pet": "Pet", "world": "Thế giới", "health": "Sức khoẻ", "fishbook": "Sổ cá" },
+    "tabs": {
+      "pet": "Pet",
+      "world": "Thế giới",
+      "health": "Sức khoẻ",
+      "fishbook": "Sổ cá"
+    },
     "size": "Cỡ nhân vật",
     "speed": "Tốc độ đi lại",
-    "speeds": { "slow": "Chậm", "normal": "Vừa", "fast": "Nhanh" },
+    "speeds": {
+      "slow": "Chậm",
+      "normal": "Vừa",
+      "fast": "Nhanh"
+    },
     "fps": "Độ mượt",
-    "fpsChoices": { "low": "30 fps", "high": "60 fps", "display": "Theo màn hình" },
+    "fpsChoices": {
+      "low": "30 fps",
+      "high": "60 fps",
+      "display": "Theo màn hình"
+    },
     "fpsHint": "Lúc pet đi lại, bay, bị kéo. 30 fps đỡ tốn pin nhất",
     "chat": "Chat với pet",
     "chatToggle": "Click chuột phải vào pet để chat",
     "chatHint": "Hỏi nhanh tỉ giá, tin tức, đổi đơn vị... Cần mạng; đóng khung chat là xoá đoạn chat",
     "language": "Ngôn ngữ",
-    "languages": { "auto": "Theo Windows", "vi": "Tiếng Việt", "en": "English" },
+    "languages": {
+      "auto": "Theo Windows",
+      "vi": "Tiếng Việt",
+      "en": "English"
+    },
     "startup": "Chạy cùng Windows",
     "startupHint": "Tự mở TinyWorld khi đăng nhập Windows"
   },
@@ -897,7 +944,13 @@
       "stopPreview": "Thôi xem",
       "needCoins": "Thiếu {coins} xu",
       "previewHint": "Hiện cần, hồ ở góc câu cá trong 40 giây để ngắm.",
-      "tiers": { "all": "Tất cả", "basic": "Thường", "fine": "Đẹp", "rare": "Quý", "legend": "Huyền thoại" },
+      "tiers": {
+        "all": "Tất cả",
+        "basic": "Thường",
+        "fine": "Đẹp",
+        "rare": "Quý",
+        "legend": "Huyền thoại"
+      },
       "filterTier": "Lọc theo hạng",
       "prev": "Món trước",
       "next": "Món sau",

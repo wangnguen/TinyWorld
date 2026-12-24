@@ -96,7 +96,7 @@ impl App {
         let target = chat::checked_target(target)?;
         self.chat.set_target(Some(target.clone()));
         let geometry = self.overlay.geometry();
-        let side = chat::side_of(&geometry.screen, pet, chat::WIDTH + chat::FRAME_GUESS.0);
+        let side = chat::side_of(&geometry.screen, pet, chat::WIDTH);
         let message = json!({
             "open": "chat",
             "target": target,

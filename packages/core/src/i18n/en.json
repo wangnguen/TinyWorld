@@ -1,4 +1,10 @@
 {
+  "window": {
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore",
+    "close": "Close"
+  },
   "tray": {
     "pause": "Pause",
     "quiet": "Quiet",
@@ -171,14 +177,38 @@
     "shortMonths": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
   },
   "occasions": {
-    "tet": { "name": "Lunar New Year", "message": "Happy Lunar New Year" },
-    "new-year": { "name": "New Year's Day", "message": "Happy New Year" },
-    "hung-kings": { "name": "Hung Kings' Day", "message": "Today is the Hung Kings' Commemoration Day" },
-    "reunification": { "name": "Reunification Day", "message": "It's April 30, holiday time" },
-    "labour": { "name": "Labour Day", "message": "Happy Labour Day, take it easy" },
-    "national-day": { "name": "National Day", "message": "Happy Vietnam National Day" },
-    "mid-autumn": { "name": "Mid-Autumn Festival", "message": "Had your mooncake yet?" },
-    "christmas": { "name": "Christmas", "message": "Merry Christmas" }
+    "tet": {
+      "name": "Lunar New Year",
+      "message": "Happy Lunar New Year"
+    },
+    "new-year": {
+      "name": "New Year's Day",
+      "message": "Happy New Year"
+    },
+    "hung-kings": {
+      "name": "Hung Kings' Day",
+      "message": "Today is the Hung Kings' Commemoration Day"
+    },
+    "reunification": {
+      "name": "Reunification Day",
+      "message": "It's April 30, holiday time"
+    },
+    "labour": {
+      "name": "Labour Day",
+      "message": "Happy Labour Day, take it easy"
+    },
+    "national-day": {
+      "name": "National Day",
+      "message": "Happy Vietnam National Day"
+    },
+    "mid-autumn": {
+      "name": "Mid-Autumn Festival",
+      "message": "Had your mooncake yet?"
+    },
+    "christmas": {
+      "name": "Christmas",
+      "message": "Merry Christmas"
+    }
   },
   "settings": {
     "title": "Settings",
@@ -189,18 +219,35 @@
     "applied": "Changes apply right away.",
     "openLog": "Open log folder",
     "openLogHint": "App errors are written to tinyworld.log in this folder and stay on this computer. Attach it when reporting a bug.",
-    "tabs": { "pet": "Pets", "world": "World", "health": "Health", "fishbook": "Fish book" },
+    "tabs": {
+      "pet": "Pets",
+      "world": "World",
+      "health": "Health",
+      "fishbook": "Fish book"
+    },
     "size": "Pet size",
     "speed": "Walking speed",
-    "speeds": { "slow": "Slow", "normal": "Normal", "fast": "Fast" },
+    "speeds": {
+      "slow": "Slow",
+      "normal": "Normal",
+      "fast": "Fast"
+    },
     "fps": "Smoothness",
-    "fpsChoices": { "low": "30 fps", "high": "60 fps", "display": "Match display" },
+    "fpsChoices": {
+      "low": "30 fps",
+      "high": "60 fps",
+      "display": "Match display"
+    },
     "fpsHint": "While pets walk, fly or get dragged. 30 fps saves the most battery",
     "chat": "Chat with pets",
     "chatToggle": "Right-click a pet to chat",
     "chatHint": "Quick questions about exchange rates, news, unit conversions... Needs internet; closing the chat clears it",
     "language": "Language",
-    "languages": { "auto": "Same as Windows", "vi": "Tiếng Việt", "en": "English" },
+    "languages": {
+      "auto": "Same as Windows",
+      "vi": "Tiếng Việt",
+      "en": "English"
+    },
     "startup": "Start with Windows",
     "startupHint": "Open TinyWorld when you sign in to Windows"
   },
@@ -904,7 +951,13 @@
       "stopPreview": "Stop preview",
       "needCoins": "Need {coins} more coins",
       "previewHint": "Shows the rod or pond in the fishing corner for 40 seconds, just to look.",
-      "tiers": { "all": "All", "basic": "Basic", "fine": "Fine", "rare": "Rare", "legend": "Legendary" },
+      "tiers": {
+        "all": "All",
+        "basic": "Basic",
+        "fine": "Fine",
+        "rare": "Rare",
+        "legend": "Legendary"
+      },
       "filterTier": "Filter by tier",
       "prev": "Previous item",
       "next": "Next item",

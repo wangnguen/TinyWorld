@@ -1,0 +1,39 @@
+/* One scrollbar for every window: a thin pill without arrows, faint until the pointer is over the part that scrolls.
+   Do not set scrollbar-width or scrollbar-color on an element, they switch it back to the Windows scrollbar.
+   scrollbar-width: none is fine for a row that has its own arrows. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+}
+
+/* The clear border keeps the pill away from the edge and the text while the area to grab stays 10px wide. */
+::-webkit-scrollbar-thumb {
+  min-width: 40px;
+  min-height: 40px;
+  border: 3px solid transparent;
+  border-radius: var(--radius-999);
+  background: var(--color-muted-a18) padding-box;
+}
+
+:hover::-webkit-scrollbar-thumb {
+  background-color: rgba(141, 163, 212, 0.38);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  border-width: 2px;
+  background-color: rgba(141, 163, 212, 0.6);
+}
+
+::-webkit-scrollbar-thumb:active {
+  border-width: 2px;
+  background-color: var(--color-blue-300);
+}

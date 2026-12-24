@@ -28,6 +28,10 @@ const NOTES: &str = "notes";
 /// Không còn cửa sổ nào hiện thì chờ chừng này mới thoát: mở lại Cài đặt hay khung chat trong lúc đó thì hiện ngay, khỏi
 /// chờ WebView2 khởi động (gần một giây).
 const LINGER: Duration = Duration::from_secs(60);
+/// Width of the Settings page (settings.css).
+const SETTINGS_WIDTH: f64 = 440.0;
+/// Room left around a window that would not fit on the screen (CSS pixels).
+const SCREEN_MARGIN: f64 = 24.0;
 /// Mã lỗi của `AppError` (khớp `ErrorCode` trong packages/core).
 const CODES: [&str; 7] = [
     "BAD_REQUEST",
@@ -296,20 +300,50 @@ fn open_settings(app: &AppHandle) -> tauri::Result<()> {
     }
 }
 
-/// Nền và thanh tiêu đề tối, trùng màu trang (settings.css) để lúc mở không bị loé trắng.
-fn build_settings(app: &AppHandle, visible: bool) -> tauri::Result<WebviewWindow> {
-    let window = WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App("settings.html".into()))
-        .title("TinyWorld")
-        .inner_size(440.0, 740.0)
-        .resizable(false)
-        .maximizable(false)
+/// What every window shares: no Windows frame, since the page draws its own title bar (WindowBar.tsx), and the dark
+/// colour of the page (settings.css) from the first moment, so opening does not flash white. `size` is the size of the
+/// page with that bar, made smaller to fit a small or strongly scaled screen; the page scrolls.
+fn window<'a>(
+    app: &'a AppHandle,
+    label: &str,
+    page: &str,
+    size: (f64, f64),
+) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
+    let (width, height) = fit(app, size);
+    WebviewWindowBuilder::new(app, label, WebviewUrl::App(page.into()))
+        .inner_size(width, height)
+        .decorations(false)
+        .shadow(true)
         .theme(Some(Theme::Dark))
         .background_color(Color(13, 22, 40, 255))
+}
+
+/// `size` (CSS pixels) cut down to the work area of the main screen: at 150%, a 1080p screen is only 720 pixels high.
+fn fit(app: &AppHandle, size: (f64, f64)) -> (f64, f64) {
+    let Ok(Some(monitor)) = app.primary_monitor() else {
+        return size;
+    };
+    let area = monitor.work_area().size.to_logical::<f64>(monitor.scale_factor());
+    (
+        size.0.min(area.width - SCREEN_MARGIN),
+        size.1.min(area.height - SCREEN_MARGIN),
+    )
+}
+
+fn build_settings(app: &AppHandle, visible: bool) -> tauri::Result<WebviewWindow> {
+    // Only the height can change: the page is drawn for this width. Do not use `resizable(false)` here: Windows 10 then
+    // paints the sizing frame around the page white.
+    let window = window(app, SETTINGS, "settings.html", (SETTINGS_WIDTH, 740.0 + chat::BAR))
+        .title("TinyWorld")
+        .min_inner_size(SETTINGS_WIDTH, 400.0)
+        .max_inner_size(SETTINGS_WIDTH, f64::from(i16::MAX))
+        .maximizable(false)
         .center()
         .visible(visible)
         .focused(visible)
         .build()?;
     crate::app_icon::set_small_icon(&window);
+    crate::frame::finish(&window);
     hide_on_close(&window, || {});
     Ok(window)
 }
@@ -321,16 +355,15 @@ fn open_import(app: &AppHandle, message: &Value) -> tauri::Result<()> {
         app.emit_to(IMPORT, events::IMPORT_TARGET, json!({ "pet": message["pet"] }))?;
         return show(&window);
     }
-    let window = WebviewWindowBuilder::new(app, IMPORT, WebviewUrl::App("import.html".into()))
+    let least = fit(app, (900.0, 600.0));
+    let window = window(app, IMPORT, "import.html", (1060.0, 740.0 + chat::BAR))
         .title(message["title"].as_str().unwrap_or("TinyWorld"))
-        .inner_size(1060.0, 740.0)
-        .min_inner_size(900.0, 600.0)
-        .theme(Some(Theme::Dark))
-        .background_color(Color(13, 22, 40, 255))
+        .min_inner_size(least.0, least.1)
         .center()
         .visible(false)
         .build()?;
     crate::app_icon::set_small_icon(&window);
+    crate::frame::finish(&window);
     let handle = app.clone();
     window.on_window_event(move |event| {
         if matches!(event, WindowEvent::Destroyed) {
@@ -345,16 +378,14 @@ fn open_notes(app: &AppHandle, message: &Value) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window(NOTES) {
         return show(&window);
     }
-    let window = WebviewWindowBuilder::new(app, NOTES, WebviewUrl::App("notes.html".into()))
+    let window = window(app, NOTES, "notes.html", (860.0, 620.0 + chat::BAR))
         .title(message["title"].as_str().unwrap_or("TinyWorld"))
-        .inner_size(860.0, 620.0)
         .min_inner_size(560.0, 420.0)
-        .theme(Some(Theme::Dark))
-        .background_color(Color(13, 22, 40, 255))
         .center()
         .visible(false)
         .build()?;
     crate::app_icon::set_small_icon(&window);
+    crate::frame::finish(&window);
     let handle = app.clone();
     window.on_window_event(move |event| {
         if matches!(event, WindowEvent::Destroyed) {
@@ -364,7 +395,7 @@ fn open_notes(app: &AppHandle, message: &Value) -> tauri::Result<()> {
     show(&window)
 }
 
-/// Cỡ cửa sổ cả viền và thanh tiêu đề (CSS pixel).
+/// Size of the whole window (CSS pixels).
 fn outer_size(window: &WebviewWindow) -> tauri::Result<(f64, f64)> {
     let size = window.outer_size()?.to_logical::<f64>(window.scale_factor()?);
     Ok((size.width, size.height))
@@ -397,14 +428,14 @@ fn open_chat(app: &AppHandle, message: &Value, bridge: &Arc<Bridge>) -> tauri::R
         window.set_position(to_screen(chat::place(&screen, pet, outer_size(&window)?, side)))?;
         return show(&window);
     }
-    let guess = (chat::WIDTH + chat::FRAME_GUESS.0, chat::HEIGHT + chat::FRAME_GUESS.1);
+    let guess = fit(app, (chat::WIDTH, chat::HEIGHT + chat::BAR));
     let window = build_chat(
         app,
         bridge,
         &title,
         Some(to_screen(chat::place(&screen, pet, guess, side))),
     )?;
-    // Cỡ thật cả viền và thanh tiêu đề chỉ đo được sau khi tạo: đặt lại cho trọn trong vùng làm việc.
+    // The real size is known only once the window exists: place it again so that it lies fully inside the work area.
     window.set_position(to_screen(chat::place(&screen, pet, outer_size(&window)?, side)))?;
     show(&window)
 }
@@ -416,20 +447,18 @@ fn build_chat(
     title: &str,
     position: Option<LogicalPosition<f64>>,
 ) -> tauri::Result<WebviewWindow> {
-    let mut builder = WebviewWindowBuilder::new(app, CHAT, WebviewUrl::App("chat.html".into()))
+    let mut builder = window(app, CHAT, "chat.html", (chat::WIDTH, chat::HEIGHT + chat::BAR))
         .title(title)
-        .inner_size(chat::WIDTH, chat::HEIGHT)
         // Không hẹp hơn cảnh ở đầu khung chat (ChatScene.tsx rộng 360), để pet đứng đúng trên đồi.
         .min_inner_size(chat::WIDTH, 360.0)
         .maximizable(false)
-        .theme(Some(Theme::Dark))
-        .background_color(Color(13, 22, 40, 255))
         .visible(false);
     if let Some(start) = position {
         builder = builder.position(start.x, start.y);
     }
     let window = builder.build()?;
     crate::app_icon::set_small_icon(&window);
+    crate::frame::finish(&window);
     let bridge = bridge.clone();
     // Pet đang chat lại đi lại như thường.
     hide_on_close(&window, move || {

@@ -38,13 +38,10 @@ h2 {
   display: flex;
   flex-direction: column;
   gap: var(--space-20);
-  height: 100vh;
   padding: 0 22px var(--space-16);
   /* Nội dung dài hơn cửa sổ (tên nhân vật dài xuống dòng) thì cuộn, không ép các mục chồng lên nhau. */
   overflow-x: hidden;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-slate-750) transparent;
 }
 
 .page > *,
