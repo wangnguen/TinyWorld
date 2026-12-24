@@ -43,6 +43,7 @@ test('the shop starts from the equipped items every time it is opened', async ()
     earned: 0,
     basket: [],
     basketMax: 300,
+    quests: [],
     rod: 'pro',
     pond: 'swamp',
     rods: items(['wood', 'bamboo', 'lantern', 'pro', 'gold']),

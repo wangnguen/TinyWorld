@@ -117,6 +117,11 @@
         "{name}, ready. Off to the pond"
       ],
       "newPond": ["{name}! So pretty", "{name} looks lovely", "{name} it is. Time to fish"],
+      "quest": [
+        "Quest done, {coins} coins for us",
+        "That finishes a quest, +{coins} coins",
+        "Another {coins} quest coins, we are rich"
+      ],
       "card": {
         "name": "Fish: {fish}",
         "size": "Size: {size} cm",
@@ -947,6 +952,36 @@
       "book": "Fish book",
       "basket": "Basket",
       "shop": "Shop"
+    },
+    "quests": {
+      "title": "Today's quests",
+      "done": "All done, new ones tomorrow",
+      "any": "Catch {n} fish",
+      "day": "Catch {n} fish while it is day at the pond",
+      "night": "Catch {n} fish while it is night at the pond",
+      "weather": "Catch {n} fish {when}",
+      "rare": "Catch {n} fish that are Rare or better",
+      "variant": "Catch {n} fish in a variant color",
+      "size": "Catch {n} fish of {size} cm or more",
+      "progress": "{have}/{need}",
+      "reward": "+{coins} coins",
+      "when": {
+        "sunny": "in the sun",
+        "cloudy": "under clouds",
+        "rain": "in the rain",
+        "clear": "on a clear night",
+        "snow": "in the snow",
+        "storm": "in a storm",
+        "fog": "in the fog",
+        "heat": "in the heat",
+        "wind": "in strong wind",
+        "rainbow": "under a rainbow",
+        "meteor": "during a meteor shower",
+        "aurora": "under the aurora",
+        "mist": "in the purple mist",
+        "bubbles": "among the bubbles",
+        "gold": "in the golden rain"
+      }
     },
     "coins": "{coins} coins",
     "basket": {

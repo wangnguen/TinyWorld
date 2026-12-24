@@ -334,7 +334,7 @@ impl Ambience {
         member.effect.set_warmth(self.warmth_shown);
     }
 
-    fn wall(&self) -> DateTime {
+    pub fn wall(&self) -> DateTime {
         wall_clock(
             Timestamp::now(),
             self.settings.city.as_ref().and_then(|c| c.timezone.as_deref()),

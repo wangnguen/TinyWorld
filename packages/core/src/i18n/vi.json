@@ -113,6 +113,11 @@
       "start": ["Đi câu cá đây", "Ra ao ngồi câu tí", "Hôm nay cá có cắn không ta?"],
       "newRod": ["{name} mới đây, xịn ghê", "{name} đây, xem cá có mê không", "{name} về tay rồi, ra ao thôi"],
       "newPond": ["{name} đẹp quá đi", "{name} nhìn mát mắt ghê", "{name} đây rồi, ngồi câu thôi"],
+      "quest": [
+        "Xong nhiệm vụ, được {coins} xu nè",
+        "Nhiệm vụ xong rồi, +{coins} xu",
+        "Thêm {coins} xu nhiệm vụ, giàu to"
+      ],
       "card": {
         "name": "Tên cá: {fish}",
         "size": "Kích thước: {size} cm",
@@ -940,6 +945,36 @@
       "book": "Sổ cá",
       "basket": "Giỏ cá",
       "shop": "Cửa hàng"
+    },
+    "quests": {
+      "title": "Nhiệm vụ hôm nay",
+      "done": "Xong hết rồi, mai có nhiệm vụ mới",
+      "any": "Câu {n} con cá",
+      "day": "Câu {n} con lúc ao ban ngày",
+      "night": "Câu {n} con lúc ao ban đêm",
+      "weather": "Câu {n} con lúc {when}",
+      "rare": "Câu {n} con từ hạng Hiếm trở lên",
+      "variant": "Câu {n} con có màu đột biến",
+      "size": "Câu {n} con dài từ {size} cm",
+      "progress": "{have}/{need}",
+      "reward": "+{coins} xu",
+      "when": {
+        "sunny": "trời nắng",
+        "cloudy": "trời nhiều mây",
+        "rain": "trời mưa",
+        "clear": "đêm trời quang",
+        "snow": "có tuyết",
+        "storm": "có giông",
+        "fog": "có sương mù",
+        "heat": "trời nắng nóng",
+        "wind": "trời gió mạnh",
+        "rainbow": "có cầu vồng",
+        "meteor": "mưa sao băng",
+        "aurora": "có cực quang",
+        "mist": "có sương tím",
+        "bubbles": "mưa bong bóng",
+        "gold": "mưa vàng"
+      }
     },
     "coins": "{coins} xu",
     "basket": {

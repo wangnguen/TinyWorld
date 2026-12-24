@@ -2312,6 +2312,109 @@ h2 {
   text-align: center;
 }
 
+/* Today's fishing quests (Quests.tsx): one line each, the bar under the text fills up. */
+.quests {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-10) var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-12);
+  background: linear-gradient(120deg, #3a3216 0%, var(--color-slate-950) 60%);
+}
+
+.quests__list {
+  display: grid;
+  gap: var(--space-10);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quests__done {
+  margin: 0;
+  color: var(--color-green-400);
+  font-size: var(--font-size-13);
+}
+
+.quest {
+  display: grid;
+  grid-template-columns: 16px 1fr auto auto;
+  gap: var(--space-4) var(--space-8);
+  align-items: center;
+  font-size: var(--font-size-13);
+}
+
+.quest__mark {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--color-slate-600);
+  border-radius: 50%;
+}
+
+.quest__mark svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.quest__count {
+  color: var(--muted);
+  font-size: var(--font-size-12);
+  font-variant-numeric: tabular-nums;
+}
+
+.quest__reward {
+  color: var(--color-yellow-300);
+  font-weight: 700;
+}
+
+.quest__bar {
+  grid-column: 2 / -1;
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border: none;
+  border-radius: var(--radius-999);
+  background: var(--color-slate-725);
+  appearance: none;
+}
+
+.quest__bar::-webkit-progress-bar {
+  background: transparent;
+}
+
+.quest__bar::-webkit-progress-value {
+  border-radius: var(--radius-999);
+  background: var(--color-yellow-300);
+  transition: inline-size 0.3s;
+}
+
+.quest--done .quest__text {
+  color: var(--muted);
+}
+
+.quest--done .quest__mark {
+  border-color: var(--color-green-400);
+  background: var(--color-green-400);
+}
+
+.quest--done .quest__mark svg {
+  stroke: var(--color-navy-950);
+}
+
+.quest--done .quest__bar::-webkit-progress-value {
+  background: var(--color-green-400);
+}
+
 /* Lịch của ao: nền mang hai màu, góc trên trái theo đột biến đang có (cạnh các dòng Đột biến), góc dưới phải theo
    trời ao (cạnh các dòng Trời ao). */
 .pond-now {

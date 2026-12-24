@@ -10,6 +10,7 @@ import ponds from './fish/ponds.json';
 import rare from './fish/rare.json';
 import rates from './fish/rates.json';
 import seasons from './fish/seasons.json';
+import type { PondWeather } from './types';
 
 export type FishTier = 'common' | 'rare' | 'epic' | 'legend' | 'junk';
 /**
@@ -225,6 +226,13 @@ export function lookTier(price: number): LookTier {
   return 'legend';
 }
 
+/** A daily quest (`crates/sim/src/quests.rs`) and how far it is. */
+export type Quest = { need: number; have: number; reward: number } & (
+  | { kind: 'any' | 'day' | 'night' | 'rare' | 'variant' }
+  | { kind: 'weather'; weather: PondWeather }
+  | { kind: 'size'; size: number }
+);
+
 /** Giỏ cá, ví xu và cửa hàng (lệnh `tackle`, sự kiện `tackle-changed`). */
 export interface TackleState {
   revision: number;
@@ -233,6 +241,8 @@ export interface TackleState {
   earned: number;
   basket: Kept[];
   basketMax: number;
+  /** Today's quests, the easiest first. */
+  quests: Quest[];
   /** Cần và hồ đang dùng. */
   rod: string;
   pond: string;
