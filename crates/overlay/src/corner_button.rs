@@ -1,6 +1,8 @@
-//! The buttons on the wall of the music corner. The room lets the mouse through, so these are the only parts that take it:
-//! the note opens and closes the music panel (`music_panel.rs`), the smaller cross leaves the corner while the music goes
-//! on and shows only while the cursor is over the room. Fixed size, drawn like the buttons beside a pet (`actions.rs`).
+//! The round buttons of the music corner and of the clock of a focus session. Both let the mouse through, so these are the
+//! only parts that take it. On the room of the music corner the note opens and closes the music panel (`music_panel.rs`)
+//! and the smaller cross leaves the corner while the music goes on. Above the clock a cross ends the session and another
+//! button ends a rest early (`study_corner::button_spots`). All but the note show only while the cursor is there. Fixed
+//! size, drawn like the buttons beside a pet (`actions.rs`).
 
 use crate::gfx::{Color, Gfx, Group, Layer, point, scale};
 use crate::sim::music::Area;
@@ -13,9 +15,9 @@ const R: f64 = 11.0;
 /// Distance from the inner end of the room, and how far the button reaches above the roof.
 const INSET: f64 = 5.0;
 const RISE: f64 = 3.0;
-/// Radius of the cross and its distance from the note.
-const EXIT_R: f64 = 8.0;
-const EXIT_GAP: f64 = 4.0;
+/// Radius of the smaller buttons, and between two of them.
+pub const SMALL_R: f64 = 8.0;
+pub const GAP: f64 = 4.0;
 const BORDER: f32 = 2.0;
 const SHADOW: f32 = 2.0;
 const INK: Color = Color::hex(0x2a2340, 1.0);
@@ -27,6 +29,9 @@ const FADE_SECONDS: f32 = 0.3;
 const NOTE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M6.2 11.8V3.4l7-1.6v8.4M6.2 5.8l7-1.6" fill="none" stroke="#2a2340" stroke-width="1.7" stroke-linejoin="round"/><ellipse cx="4.3" cy="12" rx="2.3" ry="1.9" fill="#2a2340"/><ellipse cx="11.3" cy="10.4" rx="2.3" ry="1.9" fill="#2a2340"/></svg>"##;
 
 const CROSS: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" stroke="#2a2340" stroke-width="2.4" stroke-linecap="round"/></svg>"##;
+
+/// A triangle against a bar: on to the next round.
+const SKIP: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M3 3.5 10 8l-7 4.5z" fill="#2a2340" stroke="#2a2340" stroke-width="1.6" stroke-linejoin="round"/><path d="M12.6 3.4v9.2" stroke="#2a2340" stroke-width="2.4" stroke-linecap="round"/></svg>"##;
 
 /// Center of the note in the corner at `area` whose roof is at `roof`: at the inner top, away from the screen edge.
 pub fn spot(area: &Area, roof: f64) -> Point {
@@ -41,14 +46,14 @@ pub fn spot(area: &Area, roof: f64) -> Point {
 /// Center of the cross: right beside the note, inside the room so that it never lies over the desktop.
 pub fn exit_spot(area: &Area, roof: f64) -> Point {
     let note = spot(area, roof);
-    let step = R + EXIT_GAP + EXIT_R;
+    let step = R + GAP + SMALL_R;
     Point {
         x: if area.side > 0 { note.x + step } else { note.x - step },
-        y: roof - RISE + EXIT_R,
+        y: roof - RISE + SMALL_R,
     }
 }
 
-pub struct MusicButton {
+pub struct CornerButton {
     /// Own group so that the button lies above the pets.
     group: Group,
     layer: Layer,
@@ -61,15 +66,20 @@ pub struct MusicButton {
     drawn: Option<(bool, bool, f64)>,
 }
 
-impl MusicButton {
+impl CornerButton {
     /// The note that opens the panel.
     pub fn note(gfx: &Gfx) -> Result<Self> {
         Self::new(gfx, R, NOTE, 13.0)
     }
 
-    /// The cross that leaves the corner.
+    /// The cross that leaves the music corner or ends a focus session.
     pub fn exit(gfx: &Gfx) -> Result<Self> {
-        Self::new(gfx, EXIT_R, CROSS, 9.0)
+        Self::new(gfx, SMALL_R, CROSS, 9.0)
+    }
+
+    /// Ends a rest early.
+    pub fn skip(gfx: &Gfx) -> Result<Self> {
+        Self::new(gfx, SMALL_R, SKIP, 9.0)
     }
 
     fn new(gfx: &Gfx, radius: f64, icon: &'static str, icon_size: f32) -> Result<Self> {
@@ -197,11 +207,14 @@ mod tests {
                 );
                 let exit = exit_spot(&area, roof);
                 assert!(
-                    exit.x - EXIT_R >= area.left && exit.x + EXIT_R <= area.right,
+                    exit.x - SMALL_R >= area.left && exit.x + SMALL_R <= area.right,
                     "inside the room"
                 );
-                assert!(exit.y + EXIT_R <= area.floor && panel.y + crate::music_panel::HEIGHT < exit.y - EXIT_R);
-                assert!((exit.x - at.x).abs() > R + EXIT_R + 2.0, "the two buttons do not touch");
+                assert!(exit.y + SMALL_R <= area.floor && panel.y + crate::music_panel::HEIGHT < exit.y - SMALL_R);
+                assert!(
+                    (exit.x - at.x).abs() > R + SMALL_R + 2.0,
+                    "the two buttons do not touch"
+                );
             }
         }
     }

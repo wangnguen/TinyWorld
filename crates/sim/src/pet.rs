@@ -12,7 +12,7 @@ use super::moves::{
 use super::snapshot::PetSnapshot;
 use super::terrain::{Bounds, Ledge, Wall};
 use super::tuning as t;
-use super::world::World;
+use super::world::{Corner, World};
 use super::{Point, Rect, Remap, js_round};
 
 /// 1: nhìn sang phải, -1: nhìn sang trái.
@@ -268,7 +268,7 @@ pub struct Pet {
     pub listening: Option<Facing>,
     /// Đang ngồi câu cá (`World::session`): ngồi yên cầm cần, nhảy mừng xong lại ngồi xuống.
     pub fishing: bool,
-    /// Đang ngồi nghe nhạc ở góc nhạc (`World::music_listener`): ngồi yên, không nói chuyện.
+    /// Đang ngồi nghe nhạc ở góc nhạc hay đang học cạnh đồng hồ (`World::corner_of`): ngồi yên, không nói chuyện.
     pub music: bool,
     /// In bed (`World::go_to_bed`): sleeps when it has nothing else to do, and a click elsewhere does not wake it.
     pub in_bed: bool,
@@ -964,7 +964,7 @@ impl PetMut<'_> {
         match state {
             PetState::Idle => {
                 self.plan(t::IDLE_TIME);
-                if self.called() || self.called_icon() || self.called_music() {
+                if self.called() || self.called_icon() || self.called_to_corner() {
                     self.p().planned = 0.0;
                 }
             }
@@ -1011,7 +1011,7 @@ impl PetMut<'_> {
             PetState::Dizzy => (time >= t::DIZZY_TIME).then_some(PetState::Idle),
             PetState::Climb => self.climb(dt),
             // Được gọi đi câu hay đi bấm icon thì đứng dậy luôn (`next_activity` đưa xuống đất).
-            PetState::Perch if (self.called() || self.called_icon() || self.called_music()) && !self.seated() => {
+            PetState::Perch if (self.called() || self.called_icon() || self.called_to_corner()) && !self.seated() => {
                 Some(PetState::Idle)
             }
             PetState::Perch => (time >= self.me().planned && !self.seated()).then(|| self.leave_perch()),
@@ -1029,7 +1029,7 @@ impl PetMut<'_> {
     /// Việc tiếp theo sau lượt đứng yên; `None` là đã tự chuyển state (rủ con khác đi cùng).
     fn next_activity(&mut self) -> Option<PetState> {
         // Giữ liên kết với khung chat, nhưng cho phép pet đi ra góc nhạc khi được gọi.
-        if let Some(side) = self.me().listening.filter(|_| !self.called_music()) {
+        if let Some(side) = self.me().listening.filter(|_| !self.called_to_corner()) {
             // Đang chat: đứng yên nhìn về phía khung chat, không tính là bỏ mặc nên không buồn ngủ.
             self.p().facing = side;
             self.p().since_interaction = 0.0;
@@ -1056,13 +1056,13 @@ impl PetMut<'_> {
             self.w.fish_call = None;
             return Some(self.go_fish(true));
         }
-        // Được gọi ra góc nghe nhạc. Đang ở trên cửa sổ thì xuống trước.
-        if self.called_music() && self.w.music_listener.is_none() {
+        // Called to a corner. A pet on a window comes down first.
+        let corner = self.w.called_to(self.me().uid);
+        if let Some(corner) = corner.filter(|&corner| self.w.seat(corner).pet.is_none()) {
             if ground.ledge.is_some() {
                 return Some(self.go_down(&ground));
             }
-            self.w.music_call = None;
-            return Some(self.go_music());
+            return Some(self.go_to_corner(corner));
         }
         // Chỉ ngủ trên taskbar: đang ở trên cửa sổ thì xuống trước. Có con đang ngủ gần đó thì ra nằm cạnh.
         let sleep_after = if self.w.night {
@@ -1230,7 +1230,7 @@ impl PetMut<'_> {
             },
             Goal::Nap { .. } => PetState::Sleep,
             Goal::Fish { .. } => self.start_fishing(),
-            Goal::Music { .. } => self.start_music(),
+            Goal::Music { .. } => self.sit_in_corner(),
             Goal::TapIcon { id, x, y, desktop } => self.finish_tap_icon(id, x, y, desktop),
             _ => PetState::Idle,
         }
@@ -1453,9 +1453,9 @@ impl PetMut<'_> {
         self.w.fish_call == Some(self.me().uid)
     }
 
-    /// Được gọi ra góc nghe nhạc, đang chờ rảnh tay để đi.
-    fn called_music(&self) -> bool {
-        self.w.music_call == Some(self.me().uid)
+    /// Called to a corner, goes as soon as it is free.
+    fn called_to_corner(&self) -> bool {
+        self.w.called_to(self.me().uid).is_some()
     }
 
     /// Đang ngồi một chỗ có việc (câu cá, nghe nhạc): ngồi yên, đứng dậy (nhảy mừng) xong lại ngồi xuống.
@@ -1577,14 +1577,15 @@ impl PetMut<'_> {
         PetState::Perch
     }
 
-    /// Đi ra góc nghe nhạc (xa thì chạy), tới nơi thì ngồi nghe.
-    fn go_music(&mut self) -> PetState {
+    /// Goes to its seat in `corner`, running when it is far.
+    fn go_to_corner(&mut self, corner: Corner) -> PetState {
         let ground = self.ground();
-        let area = self.w.music_layout(self.me().width);
-        let x = clamp(area.spot, ground.from, ground.to);
-        self.w.music_listener = Some(self.me().uid);
+        let x = self.w.seat_x(corner, self.me().width, ground.from, ground.to);
+        let uid = self.me().uid;
+        let seat = self.w.seat_mut(corner);
+        (seat.call, seat.pet) = (None, Some(uid));
         if (x - self.me().x).abs() < 1.0 {
-            return self.start_music();
+            return self.sit_in_corner();
         }
         let pet = self.p();
         pet.facing = sign(x - pet.x);
@@ -1596,15 +1597,14 @@ impl PetMut<'_> {
         }
     }
 
-    /// Tới góc nhạc: đứng yên quay mặt vào máy phát nhạc (góc đã tắt thì thôi).
-    fn start_music(&mut self) -> PetState {
-        let uid = self.me().uid;
-        let area = self.w.music_layout(self.me().width);
-        let pet = self.p();
-        pet.goal = None;
-        if self.w.music_listener != Some(uid) || !self.w.music_open {
+    /// Arrived in its corner: stands still and looks at the record player or the clock, unless the corner has closed.
+    fn sit_in_corner(&mut self) -> PetState {
+        self.p().goal = None;
+        let corner = self.w.corner_of(self.me().uid).filter(|&c| self.w.seats_pet(c));
+        let Some(corner) = corner else {
             return PetState::Idle;
-        }
+        };
+        let area = self.w.corner_layout(corner, self.me().width);
         let pet = self.p();
         pet.x = area.spot;
         pet.facing = area.facing();
@@ -1959,7 +1959,7 @@ impl PetMut<'_> {
         if pet.fishing {
             return Some(PetState::Perch);
         }
-        if pet.music || pet.in_bed || self.called() || self.called_music() {
+        if pet.music || pet.in_bed || self.called() || self.called_to_corner() {
             return Some(PetState::Idle);
         }
         // Nhảy xong thì đi hoặc chạy tiếp luôn: đứng lại ngay sau khi bị click trông như bị đơ.

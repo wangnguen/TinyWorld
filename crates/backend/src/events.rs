@@ -111,6 +111,11 @@ pub const IMPORT_TARGET: &str = "import-target";
 pub const FISHBOOK_CHANGED: &str = "fishbook-changed";
 /// Giỏ cá, xu, đồ đã mua (crates/overlay/src/tackle.rs), chỉ gửi cho cửa sổ Cài đặt.
 pub const TACKLE_CHANGED: &str = "tackle-changed";
+/// Only for Settings: show another tab (the Focus button beside a pet). The page fetches it with `take_settings_tab`.
+pub const SETTINGS_TAB: &str = "settings-tab";
+/// The focus sessions (crates/overlay/src/focus.rs), only for Settings: one started, changed phase or ended, or brought a
+/// decoration.
+pub const FOCUS_CHANGED: &str = "focus-changed";
 /// `{ path, src }` (crates/overlay/src/snip.rs), chỉ gửi cho cửa sổ chat: ảnh chụp màn hình của việc giao `/chup` vừa lưu
 /// (`src` là ảnh PNG dạng `data:`).
 pub const TASK_IMAGE: &str = "task-image";

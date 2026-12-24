@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type RefObject } from 'react';
 
-import { nearest, pad, typedValue, wheelRows, wrap } from '../utils/reminder';
+import { typedValue, wheelRows } from '@/shared/input/numbers';
+
+import { nearest, pad, wrap } from '../utils/reminder';
 
 /** Height of one row at the front of the drum, in pixels. Matches `--row` in chat.css. */
 const ROW = 32;

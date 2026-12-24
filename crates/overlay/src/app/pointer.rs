@@ -60,9 +60,9 @@ impl App {
         let sticky = !self.paused && (self.sticky_press.is_some() || sticky_hit.is_some());
         // Bảng điều khiển nhạc nhận chuột cả bảng (bấm vào chỗ trống không lọt xuống cửa sổ phía sau), cả lúc đang kéo.
         let panel = !self.paused && (self.music_drag.is_some() || self.over_music_panel());
-        // The room itself always lets the mouse through; only its buttons take it.
-        let music = !self.paused && self.over_music_button();
-        let enabled = !over && !button && !pond && !sticky && !panel && !music && !self.held;
+        // The corners always let the mouse through; only their buttons take it.
+        let corner = !self.paused && (self.over_music_button() || self.over_study_button());
+        let enabled = !over && !button && !pond && !sticky && !panel && !corner && !self.held;
         if enabled != self.click_through {
             self.click_through = enabled;
             window::set_click_through(self.hwnd, enabled);
@@ -73,7 +73,7 @@ impl App {
             && !self.held
             && self.sticky_press.as_ref().is_none_or(|press| !press.moved)
             && matches!(sticky_hit, Some((_, stickies::Part::Link(_, _))));
-        window::set_link_cursor(self.hwnd, over_link || (music && !panel && !self.held));
+        window::set_link_cursor(self.hwnd, over_link || (corner && !panel && !self.held));
         // Lăn chuột trên tờ dán: cuộn tờ, kể cả khi Windows tắt "Scroll inactive windows".
         // Trên bảng điều khiển nhạc: lăn chuột chỉnh âm lượng.
         window::set_wheel_hook(!self.hidden && (sticky_hit.is_some() && self.sticky_press.is_none() || panel));
@@ -156,6 +156,10 @@ impl App {
                     self.press_music_panel(point);
                 } else if self.music_exit.hit(point) {
                     self.exit_music();
+                } else if self.study_stop.hit(point) {
+                    self.stop_focus();
+                } else if self.study_skip.hit(point) {
+                    self.skip_rest();
                 } else if self.music_button.hit(point) {
                     self.toggle_music_panel();
                 } else if let Some(action) = self.actions.shown().then(|| self.actions.hit(point)).flatten() {

@@ -4,6 +4,7 @@ export * from './sprite';
 export * from './petImport';
 export * from './zip';
 export * from './fish';
+export * from './focus';
 export * from './tasks';
 export * from './notes';
 export * from './i18n';

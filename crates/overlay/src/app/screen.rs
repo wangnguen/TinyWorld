@@ -2,11 +2,15 @@
 
 use super::{App, bounds_of};
 use crate::actions::PetActions;
+use crate::corner_button::CornerButton;
 use crate::gfx::Gfx;
 use crate::ghost::Ghost;
 use crate::member::Member;
+use crate::music_corner::MusicCorner;
+use crate::music_panel::MusicPanel;
 use crate::pond::Pond;
 use crate::sim::{Point, Rect};
+use crate::study_corner::StudyCorner;
 use crate::tag::TemperatureTag;
 use crate::window;
 use crate::{screens, view};
@@ -203,6 +207,14 @@ impl App {
         let mut pond = Pond::new(self.gfx.layer(None)?)?;
         (pond.rod, pond.style, pond.force_night) = (self.pond.rod, self.pond.style, self.pond.force_night);
         self.pond = pond;
+        // The corners lie between the pond and the pets, like in `App::new`; their buttons and the panel come back on top.
+        self.music_corner = MusicCorner::new(self.gfx.layer(None)?)?;
+        self.study_corner = StudyCorner::new(self.gfx.layer(None)?)?;
+        self.music_button = CornerButton::note(&self.gfx)?;
+        self.music_exit = CornerButton::exit(&self.gfx)?;
+        self.study_stop = CornerButton::exit(&self.gfx)?;
+        self.study_skip = CornerButton::skip(&self.gfx)?;
+        self.music_panel = MusicPanel::new(&self.gfx)?;
         let ghost = Ghost::new(self.gfx.layer(None)?)?;
         let tag = TemperatureTag::new(self.gfx.layer(None)?)?;
         // Hàng nút cạnh pet cũng nằm trên thiết bị cũ (đã gỡ khỏi cây): tạo lại, `redraw` hiện lại nếu đang mở.

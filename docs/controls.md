@@ -7,6 +7,7 @@ asleep if it was sleeping). Control it with the **TinyWorld** icon in the system
 | Item                 | What it does                                                                                                                                                                                                                                                                       |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Go fishing**       | A pet goes to the pond, or comes back when one is there already                                                                                                                                                                                                                    |
+| **Focus**            | Starts a focus session, or stops the one that is running (see [Focus sessions](#focus-sessions))                                                                                                                                                                                   |
 | **Hide / Show pets** | Hides the pets completely (the app stops its loop and uses no CPU)                                                                                                                                                                                                                 |
 | **Pause**            | Pets stand still and the mouse passes through them; click again to bring them back to life                                                                                                                                                                                         |
 | **Quiet**            | For 30 minutes, 1 hour or until you turn it off: pets say nothing (chit-chat and reminders are skipped, weather, event and update notices wait until Quiet ends) and walk around much less. Click the lit choice again to turn it off; it also ends on its own when the time is up |
@@ -20,11 +21,22 @@ The arrow keys, Enter and Esc work in the menu too.
 - **Pets** lets you select one to three characters, import artwork, change pet size (50–200%), walking speed, motion smoothness, language and startup behavior.
 - **World** sets the city, weather, temperature label, pet dialogue, events and ghost. Preview a weather effect, temperature or ghost here. Click an active preview again to stop it.
 - **Health** shows screen time and controls reminders.
+- **Focus** runs focus sessions and shows the decorations for the clock.
 - **Fish book** includes the catch collection, basket and shop. Three small quests at the top change every day; their coins arrive with the fish that finishes them. Pond weather follows its own schedule, independent of your city. The pond is calm about a third of the time. When new weather starts, a pet names it and sparkles spread around that pet once.
 
 The box icon in the top-right corner of Settings backs up your data or restores it. **Back up** saves notes, imported pets, the fish book, reminders, the playlist, screen time and settings to one zip in `Documents\TinyWorld`. **Restore** replaces the current data with such a file and opens the app again; the data from before stays in the `before-restore` folder next to the log file.
 
 The running version appears under the Settings title. **Open log folder** opens the directory containing `tinyworld.log`.
+
+## Focus sessions
+
+The stopwatch button beside a pet opens **Settings > Focus**. Pick focus, break or rounds and turn the ring: drag it to move in steps, or use the mouse wheel, the arrow keys or digits for any number. The line above **Start** tells when you will be done. **Focus** in the tray menu and `/focus` in Tasks start with the same times.
+
+While you work, a small clock counts down at the end of the ground with a pet beside it, and all pets stay quiet; your own `/remind` reminders still ring. That pet does not go fishing or to the music corner before the break, but another one can. When the time is up the pet tells you to rest and wanders off, and it comes back by itself for the next round.
+
+Every finished round brings a decoration, which goes up at once: a lamp, something for the desk or a toy on top of the clock, or something bigger beside it. There are 28, each in three colors. Click one in **Settings > Focus** to put it up or away. A round that is stopped early, or during which the computer sleeps, brings nothing.
+
+The clock stands at the right end of the ground, or at the other end when the music corner or the pond is there, so you can work with music on. It lets the mouse through and fades under the cursor like the other corners. Point at it for its buttons: ✕ stops the session and, during a break, ⏭ goes on with the next round.
 
 ## Chat and tasks
 

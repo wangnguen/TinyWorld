@@ -119,6 +119,22 @@ impl App {
         self.ipc.open(json!({ "open": ipc::SETTINGS }));
     }
 
+    /// Opens Settings on `tab`. A new window cannot hear events yet, so the tab waits in `settings_tab` and the event only
+    /// tells an open page to fetch it.
+    fn open_settings_at(&mut self, tab: &'static str) {
+        self.settings_tab = Some(tab);
+        self.open_settings();
+        self.ipc.event(
+            tinyworld_backend::events::SETTINGS_TAB,
+            Value::Null,
+            Some(ipc::SETTINGS),
+        );
+    }
+
+    pub(crate) fn take_settings_tab(&mut self) -> Option<&'static str> {
+        self.settings_tab.take()
+    }
+
     /// Mở cửa sổ Nhập pet (nút trong Cài đặt); `pet`: mở thẳng màn sửa pet nhập đó. Cửa sổ mới mở hỏi lại bằng command
     /// `import_target`, cửa sổ đang mở nhận event `import-target`.
     pub(crate) fn open_import(&mut self, pet: Option<String>) {
@@ -254,6 +270,7 @@ impl App {
             }
             Action::Notes => self.open_notes(),
             Action::Music => self.music_for(uid),
+            Action::Focus => self.open_settings_at("focus"),
             Action::Screenshot => {
                 // Hide the buttons first so they do not end up in the picture.
                 self.hide_actions();

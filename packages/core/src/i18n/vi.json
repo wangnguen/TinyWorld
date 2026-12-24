@@ -15,6 +15,8 @@
     "show": "Hiện pet",
     "fishing": "Đi câu cá",
     "fishingStop": "Thôi câu cá",
+    "focus": "Tập trung",
+    "focusStop": "Dừng tập trung",
     "settings": "Cài đặt…",
     "quit": "Thoát"
   },
@@ -87,7 +89,8 @@
     "petdexTooBig": "Ảnh pet trên Petdex to quá.",
     "petdexOffline": "Mất mạng hoặc Petdex không trả lời.",
     "petdexFailed": "Lỗi khi lấy pet từ Petdex: {error}",
-    "petdexOdd": "Petdex trả về dữ liệu lạ: {error}"
+    "petdexOdd": "Petdex trả về dữ liệu lạ: {error}",
+    "focusPiece": "Chưa có món này."
   },
   "pet": {
     "greetings": ["Chào", "Xin chào", "Ơ, cậu đây rồi!", "Đi đâu đấy?"],
@@ -136,6 +139,20 @@
       "full": ["Giỏ đầy rồi, vào Cài đặt > Giỏ cá bán bớt đi", "Hết chỗ đựng cá rồi, bán bớt rồi tui câu tiếp"],
       "practice": ["Câu thử thôi, thả về ao nhé", "Đang xem thử nên thả lại cho cá đi"],
       "snapped": ["Đứt dây rồi", "Phựt! Đứt dây mất rồi"]
+    },
+    "focus": {
+      "start": ["Vào học thôi", "Tập trung nào, tui học cùng cậu", "Bắt đầu nhé, có gì để lát nghỉ tính"],
+      "rest": ["Nghỉ {minutes} phút nha", "Xong một phiên, nghỉ {minutes} phút đi"],
+      "restPiece": [
+        "Nghỉ {minutes} phút nha, có thêm {piece} nè",
+        "Xong một phiên, được {piece} nè. Nghỉ {minutes} phút đi"
+      ],
+      "work": ["Hết giờ nghỉ rồi, học tiếp nào", "Vào phiên {round} thôi"],
+      "finished": ["Xong hết rồi, giỏi quá trời", "Đủ số phiên rồi, đi chơi thôi"],
+      "finishedPiece": ["Xong hết rồi, có thêm {piece} nữa nè", "Đủ số phiên rồi, được {piece} nè"],
+      "stop": ["Ok, dừng ở đây nhé", "Thôi nghỉ, lúc khác học tiếp"],
+      "slept": ["Máy ngủ mất nên tui dừng phiên học rồi"],
+      "busy": ["Đang tập trung mà, lát nghỉ đi"]
     },
     "break": "Ngồi liền {minutes} phút rồi, đứng dậy nghỉ mắt chút đi",
     "water": "Uống ngụm nước đi nè",
@@ -225,6 +242,7 @@
       "pet": "Pet",
       "world": "Thế giới",
       "health": "Sức khoẻ",
+      "focus": "Tập trung",
       "fishbook": "Sổ cá"
     },
     "size": "Cỡ nhân vật",
@@ -686,6 +704,10 @@
         "title": "Câu cá",
         "args": "thôi"
       },
+      "focus": {
+        "title": "Tập trung",
+        "args": "thôi"
+      },
       "sleep": {
         "title": "Đi ngủ"
       },
@@ -763,6 +785,8 @@
       "tellTime": "Để mình xem giờ với thời tiết nhé",
       "startFishing": "Ra ao câu cá liền đây",
       "stopFishing": "Ok, cất cần nghỉ câu nhé",
+      "startFocus": "Bắt đầu tập trung nhé",
+      "stopFocus": "Ok, dừng phiên tập trung",
       "sleep": "Ngáp... đi ngủ đây",
       "wakeUp": "Dậy rồi đây, gọi gì mình đó?",
       "openSettings": "Mở Cài đặt cho cậu nè",
@@ -909,6 +933,66 @@
     "c-boggo": "ếch coder mắt lúc nào cũng mệt, ôm ly cà phê",
     "c-cut": "chim cánh cụt tròn mặc hoodie xanh ngọc, má hồng, hiền lành và hơi rụt rè",
     "c-rom": "bé thú trắng đội mũ rơm, có chú chuột xám ngồi trên mũ làm bạn, mặc quần yếm, vui vẻ và chăm chỉ"
+  },
+  "focus": {
+    "work": "Tập trung",
+    "rest": "Nghỉ",
+    "round": "Phiên {round}/{rounds}",
+    "minutes": "{n} phút",
+    "unit": "phút",
+    "start": "Bắt đầu",
+    "stop": "Dừng",
+    "skip": "Bỏ qua nghỉ",
+    "rounds": "Số phiên",
+    "today": "Hôm nay",
+    "total": "Tất cả",
+    "time": "Thời gian",
+    "sessions": "{n} phiên",
+    "hours": "{h} giờ {m} phút",
+    "hint": "Đồng hồ hiện ở góc dưới màn hình, pet đứng học cùng cậu",
+    "decor": "Đồ trang trí",
+    "decorHint": "Mỗi phiên xong được một món. Bấm để bày hoặc cất",
+    "have": "{have}/{all}",
+    "locked": "Chưa có",
+    "color": "{piece}, màu {n}",
+    "slots": {
+      "lamp": "Đèn",
+      "desk": "Đồ bàn học",
+      "toy": "Đồ chơi",
+      "floor": "Đứng cạnh đồng hồ"
+    },
+    "pieces": {
+      "mushroom": "đèn nấm",
+      "lantern": "đèn bão",
+      "moon": "đèn mặt trăng",
+      "reading": "đèn đọc sách",
+      "candle": "cây nến",
+      "lava": "đèn dung nham",
+      "jar": "lọ đom đóm",
+      "mug": "cốc ca cao",
+      "boba": "ly trà sữa",
+      "cactus": "cây xương rồng",
+      "fishbowl": "bể cá nhỏ",
+      "books": "chồng sách",
+      "hourglass": "đồng hồ cát",
+      "pencils": "ống bút",
+      "duck": "vịt cao su",
+      "kitten": "mèo con ngủ",
+      "teddy": "gấu bông",
+      "snowglobe": "quả cầu tuyết",
+      "radio": "đài radio",
+      "headphones": "tai nghe",
+      "robot": "robot thiếc",
+      "plant": "chậu cây",
+      "globe": "quả địa cầu",
+      "beanbag": "ghế lười có mèo",
+      "easel": "tranh núi",
+      "telescope": "kính thiên văn",
+      "guitar": "đàn guitar",
+      "gifts": "chồng quà"
+    },
+    "ends": "Bắt đầu bây giờ thì xong lúc {time}",
+    "adjust": "Kéo vòng tròn, lăn chuột hoặc gõ số"
   },
   "fish": {
     "book": {

@@ -80,6 +80,9 @@ pub enum SysAction {
     TellTime,
     StartFishing,
     StopFishing,
+    /// Start and stop a focus session.
+    StartFocus,
+    StopFocus,
     Sleep,
     WakeUp,
     OpenSettings,
@@ -976,6 +979,10 @@ fn parse_slash(rest: &str) -> Option<Intent> {
             "thoi" | "nghi" | "dung" | "stop" => system(SysAction::StopFishing),
             _ => system(SysAction::StartFishing),
         },
+        "focus" => match folded.as_str() {
+            "thoi" | "nghi" | "dung" | "stop" => system(SysAction::StopFocus),
+            _ => system(SysAction::StartFocus),
+        },
         "sleep" => system(SysAction::Sleep),
         "wake" => system(SysAction::WakeUp),
         "settings" => system(SysAction::OpenSettings),
@@ -1266,6 +1273,18 @@ fn parse_system(folded: &str) -> Option<SysAction> {
     }
     if exact_or_prefix(&["thoi cau ca", "dung cau ca", "nghi cau ca", "nghi cau", "stop fishing"]) {
         return Some(SysAction::StopFishing);
+    }
+    if exact_or_prefix(&[
+        "bat dau tap trung",
+        "tap trung lam viec",
+        "tap trung hoc",
+        "start focus",
+        "focus mode",
+    ]) {
+        return Some(SysAction::StartFocus);
+    }
+    if exact_or_prefix(&["dung tap trung", "thoi tap trung", "ket thuc tap trung", "stop focus"]) {
+        return Some(SysAction::StopFocus);
     }
     if matches!(
         folded,
@@ -2126,6 +2145,8 @@ pub fn system_reply(action: SysAction, lang: Lang) -> String {
         SysAction::TellTime => "assistant.replies.tellTime",
         SysAction::StartFishing => "assistant.replies.startFishing",
         SysAction::StopFishing => "assistant.replies.stopFishing",
+        SysAction::StartFocus => "assistant.replies.startFocus",
+        SysAction::StopFocus => "assistant.replies.stopFocus",
         SysAction::Sleep => "assistant.replies.sleep",
         SysAction::WakeUp => "assistant.replies.wakeUp",
         SysAction::OpenSettings => "assistant.replies.openSettings",
@@ -2512,6 +2533,10 @@ mod tests {
         assert_eq!(parse("/nhac"), Some(Intent::System(SysAction::MediaPlayPause)));
         assert_eq!(parse("/nhạc tiếp"), Some(Intent::System(SysAction::MediaNext)));
         assert_eq!(parse("/cauca thôi"), Some(Intent::System(SysAction::StopFishing)));
+        assert_eq!(parse("/taptrung"), Some(Intent::System(SysAction::StartFocus)));
+        assert_eq!(parse("/pomodoro"), Some(Intent::System(SysAction::StartFocus)));
+        assert_eq!(parse("/taptrung thôi"), Some(Intent::System(SysAction::StopFocus)));
+        assert_eq!(parse("dừng tập trung"), Some(Intent::System(SysAction::StopFocus)));
         assert_eq!(parse("/caidat"), Some(Intent::System(SysAction::OpenSettings)));
         // Tên tiếng Anh, tiếng Việt đều hiểu, bất kể ngôn ngữ đang dùng.
         assert_eq!(parse("/music next"), Some(Intent::System(SysAction::MediaNext)));

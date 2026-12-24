@@ -48,6 +48,10 @@ export const EVENTS = {
   fishbookChanged: 'fishbook-changed',
   /** `TackleState`, chỉ gửi cho cửa sổ Cài đặt: giỏ cá hay ví xu vừa đổi (câu được cá). */
   tackleChanged: 'tackle-changed',
+  /** `FocusState`, only for Settings: a focus session started, changed phase or ended, or brought a decoration. */
+  focusChanged: 'focus-changed',
+  /** Only for Settings: show another tab, fetched with `takeTab`. */
+  settingsTab: 'settings-tab',
   /** `TaskImage`, chỉ gửi cho cửa sổ chat: ảnh chụp màn hình của việc giao `/chup` vừa lưu. */
   taskImage: 'task-image',
   /** `{ mode, text }`, chỉ gửi cho cửa sổ chat: chuyển sang tab `mode`, gõ sẵn `text` (nút hẹn giờ cạnh pet). */
