@@ -5,6 +5,7 @@ use crate::pond;
 use crate::random::random;
 use crate::sim::fishing::{self, FishEvent, Session};
 use crate::sim::lines::CatchText;
+use crate::sim::pond_weather;
 use crate::sim::world::FishCall;
 use crate::sim::{Point, lines, tuning as t};
 use crate::tackle;
@@ -68,15 +69,23 @@ impl App {
                 }
                 FishEvent::Caught { uid, catch } => {
                     let species = &fishing::TABLE.fish[catch.species];
-                    let at = jiff::Zoned::now();
-                    let saved = self.tackle.keep(
-                        &species.id,
-                        &catch,
-                        at.timestamp().as_millisecond(),
-                        &at.date().to_string(),
-                    );
-                    let mut text = match saved {
-                        Ok(Some(added)) => {
+                    let now = jiff::Zoned::now();
+                    let pond = self.ambience.wall();
+                    let moment = tackle::Moment {
+                        epoch: now.timestamp().as_millisecond(),
+                        date: now.date(),
+                        pond,
+                        // The schedule itself: a preview of the weather from Settings finishes no quest.
+                        weather: pond_weather::at(
+                            i32::from(pond.year()),
+                            pond.month() as u32,
+                            pond.day() as u32,
+                            pond.hour() as u32,
+                            pond.minute() as u32,
+                        ),
+                    };
+                    let mut text = match self.tackle.keep(&species.id, &catch, &moment) {
+                        Ok(Some(tackle::Landed { added, coins })) => {
                             self.ipc.event(
                                 tinyworld_backend::events::TACKLE_CHANGED,
                                 self.tackle(),
@@ -94,7 +103,11 @@ impl App {
                                 variant: catch.variant.map(fishing::Variant::key),
                                 record: catch.record && added.bigger,
                             };
-                            lines::catch_line(lang, &line, (random() * 3.0) as usize)
+                            let mut text = lines::catch_line(lang, &line, (random() * 3.0) as usize);
+                            if let Some(quest) = pick(lines::fishing_lines(lang, "quest")).filter(|_| coins > 0) {
+                                text = lines::join(&text, &quest.replace("{coins}", &coins.to_string()));
+                            }
+                            text
                         }
                         Ok(None) => String::new(),
                         Err(e) => {
@@ -188,7 +201,7 @@ impl App {
 
     /// Giỏ cá, xu, đồ đã mua cho Cài đặt (command `tackle`), kèm món đang xem thử (`preview`).
     pub(crate) fn tackle(&self) -> Value {
-        let mut state = self.tackle.json();
+        let mut state = self.tackle.json(self.ambience.wall().date());
         state["preview"] = json!(self.look_shown);
         state
     }

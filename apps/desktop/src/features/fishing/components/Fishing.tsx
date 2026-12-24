@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 
 import {
-  errorMessage,
   fill,
   FISH,
   LOOK_TIERS,
@@ -21,15 +20,15 @@ import { useLang, useMessages } from '@/shared/i18n';
 import { fishingApi } from '../api';
 import { nameOf, useRevealTop } from '../utils/fishList';
 import { lookImage } from '../utils/lookImages';
+import { useTackle } from '../utils/useTackle';
 import { FishBook, FishSprite, Pager } from './FishBook';
+import { Quests } from './Quests';
 
 /** Fish per basket page. */
 const BASKET_PAGE = 20;
 
 type Section = 'book' | 'basket' | 'shop';
 const SECTIONS: Section[] = ['book', 'basket', 'shop'];
-const newest = (current: TackleState | null, next: TackleState) =>
-  current && current.revision > next.revision ? current : next;
 
 /** Switch between the collection, basket and shop. */
 export function FishArea() {
@@ -52,41 +51,29 @@ export function FishArea() {
         ))}
       </div>
       <Panels ids={SECTIONS} active={section}>
-        {(id) => (id === 'book' ? <FishBook /> : <Tackle view={id} />)}
+        {(id) =>
+          id === 'book' ? (
+            <>
+              <TodaysQuests />
+              <FishBook />
+            </>
+          ) : (
+            <Tackle view={id} />
+          )
+        }
       </Panels>
     </>
   );
 }
 
-/** Load the basket and wallet and subscribe to changes. */
+function TodaysQuests() {
+  const { state } = useTackle();
+  return state && <Quests quests={state.quests} />;
+}
+
 function Tackle({ view }: { view: 'basket' | 'shop' }) {
   const m = useMessages();
-  const [state, setState] = useState<TackleState | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    const unlisten = fishingApi.onTackleChanged((next) => alive && setState((current) => newest(current, next)));
-    unlisten
-      .then(() => fishingApi.tackle())
-      .then((loaded) => alive && setState((current) => newest(current, loaded)))
-      .catch((e: unknown) => alive && setError(errorMessage(e)));
-    return () => {
-      alive = false;
-      unlisten.then((stop) => stop()).catch(() => {});
-    };
-  }, []);
-
-  /** Run an action that returns an updated basket. */
-  const run = async (task: () => Promise<TackleState | void>) => {
-    try {
-      const next = await task();
-      if (next) setState((current) => newest(current, next));
-      setError(null);
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-  };
+  const { state, error, run } = useTackle();
 
   if (!state) return <p className="muted loading">{error ?? m.settings.loading}</p>;
   return (

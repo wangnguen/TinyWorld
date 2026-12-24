@@ -12,6 +12,7 @@ pub mod music;
 pub mod mutation;
 pub mod pet;
 pub mod pond_weather;
+pub mod quests;
 pub mod rng;
 pub mod snapshot;
 pub mod step;

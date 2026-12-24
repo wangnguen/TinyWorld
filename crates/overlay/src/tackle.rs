@@ -5,6 +5,9 @@
 use crate::fishbook::{Added, FishBook};
 use crate::pond::{Rod, Style};
 use crate::sim::fishing::{Catch, Rarity, TABLE, Tier, Variant};
+use crate::sim::pond_weather::Weather;
+use crate::sim::quests::{self, Quest};
+use jiff::civil::{Date, DateTime};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -183,6 +186,42 @@ pub struct Kept {
     pub value: u64,
 }
 
+/// How far the quests of one day are (`sim::quests`). Another day starts from zero.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+struct Daily {
+    /// "2026-12-24"
+    day: String,
+    have: [u32; quests::COUNT],
+}
+
+/// When a fish was caught and what the pond was like.
+#[derive(Debug, Clone, Copy)]
+pub struct Moment {
+    /// Milliseconds since 1970.
+    pub epoch: i64,
+    /// Local date for the fish book.
+    pub date: Date,
+    /// Clock of the pond, which follows the chosen city (`Ambience::wall`).
+    pub pond: DateTime,
+    /// Weather of the pond by its schedule.
+    pub weather: Option<Weather>,
+}
+
+/// The day whose quests count when the pond says `today` and the last ones were for `last`. Choosing a city further
+/// west can put the clock back by a day; the later day stays then, so that no quest pays twice. Being further ahead can
+/// only come from a wrong clock.
+fn quest_day(last: &str, today: Date) -> Date {
+    match last.parse::<Date>() {
+        Ok(last) if today.tomorrow().is_ok_and(|tomorrow| tomorrow == last) => last,
+        _ => today,
+    }
+}
+
+fn quests_of(day: Date) -> [Quest; quests::COUNT] {
+    quests::of_day(i32::from(day.year()), day.month() as u32, day.day() as u32)
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct File {
@@ -192,6 +231,7 @@ struct File {
     basket: Vec<Kept>,
     last_key: u64,
     fishbook: Option<FishBook>,
+    quests: Daily,
     rods: BTreeSet<String>,
     ponds: BTreeSet<String>,
     rod: String,
@@ -206,6 +246,7 @@ impl Default for File {
             basket: Vec::new(),
             last_key: 0,
             fishbook: None,
+            quests: Daily::default(),
             rods: BTreeSet::from([Rod::default().key().to_owned()]),
             ponds: BTreeSet::from([Style::default().key().to_owned()]),
             rod: Rod::default().key().to_owned(),
@@ -240,6 +281,14 @@ impl Refusal {
             Self::Storage => "errors.fishingSave",
         }
     }
+}
+
+/// What keeping a fish brought.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Landed {
+    pub added: Added,
+    /// Coins for the quests this fish finished, 0 for none.
+    pub coins: u64,
 }
 
 pub struct Tackle {
@@ -384,8 +433,8 @@ impl Tackle {
         self.file.basket.len() >= PRICES.basket
     }
 
-    /// Lưu giỏ và sổ trong một lần thay file. Giỏ đầy thì thả lại.
-    pub fn keep(&mut self, id: &str, catch: &Catch, at: i64, day: &str) -> AppResult<Option<Added>> {
+    /// Saves the basket, the book, the quests and their coins in one write. A full basket keeps nothing (`None`).
+    pub fn keep(&mut self, id: &str, catch: &Catch, moment: &Moment) -> AppResult<Option<Landed>> {
         if self.full() {
             return Ok(None);
         }
@@ -397,12 +446,51 @@ impl Tackle {
             size: catch.size,
             variant: catch.variant.map(Variant::key).map(str::to_owned),
             record: catch.record,
-            at: Some(at as f64),
+            at: Some(moment.epoch as f64),
             value: value(catch),
         });
-        let added = next.fishbook.get_or_insert_with(FishBook::default).add(id, catch, day);
+        let added = next
+            .fishbook
+            .get_or_insert_with(FishBook::default)
+            .add(id, catch, &moment.date.to_string());
+        let day = quest_day(&next.quests.day, moment.pond.date());
+        if next.quests.day != day.to_string() {
+            next.quests = Daily {
+                day: day.to_string(),
+                ..Daily::default()
+            };
+        }
+        let minute = f64::from(moment.pond.minute()) + f64::from(moment.pond.second()) / 60.0;
+        let mut coins = 0;
+        for (quest, have) in quests_of(day).iter().zip(&mut next.quests.have) {
+            if *have < quest.need && quest.goal.takes(catch, minute, moment.weather) {
+                *have += 1;
+                if *have == quest.need {
+                    coins += quest.reward;
+                }
+            }
+        }
+        next.coins += coins;
+        next.earned += coins;
         self.save(next)?;
-        Ok(Some(added))
+        Ok(Some(Landed { added, coins }))
+    }
+
+    /// The quests of the day and how far each one is.
+    fn quests(&self, today: Date) -> Vec<serde_json::Value> {
+        let day = quest_day(&self.file.quests.day, today);
+        let have = if self.file.quests.day == day.to_string() {
+            self.file.quests.have
+        } else {
+            Default::default()
+        };
+        (quests_of(day).iter().zip(have))
+            .map(|(quest, have)| {
+                let mut value = serde_json::json!(quest);
+                value["have"] = have.min(quest.need).into();
+                value
+            })
+            .collect()
     }
 
     /// Bán theo mã từng con, kể cả khi vị trí của nó trong giỏ đã đổi.
@@ -472,8 +560,8 @@ impl Tackle {
             .map_or_else(|| serde_json::json!({}), FishBook::json)
     }
 
-    /// Cả giỏ, xu, đồ đã có, đồ đang dùng, bảng giá, gửi cho Cài đặt.
-    pub fn json(&self) -> serde_json::Value {
+    /// Cả giỏ, xu, đồ đã có, đồ đang dùng, bảng giá, nhiệm vụ của ngày `today`, gửi cho Cài đặt.
+    pub fn json(&self, today: Date) -> serde_json::Value {
         let items = |list: &[Item], owned: &BTreeSet<String>| {
             list.iter()
                 .map(
@@ -487,6 +575,7 @@ impl Tackle {
             "earned": self.file.earned,
             "basket": self.file.basket,
             "basketMax": PRICES.basket,
+            "quests": self.quests(today),
             "rod": self.rod().key(),
             "pond": self.pond().key(),
             "rods": items(&PRICES.rods, &self.file.rods),
@@ -519,6 +608,72 @@ mod tests {
 
     const CAUGHT_AT: i64 = 1_796_619_600_000;
     const DAY: &str = "2026-12-07";
+
+    /// Nine in the evening, minute 5 of the hour: night at the pond.
+    fn moment(day: &str, weather: Option<Weather>) -> Moment {
+        let date: Date = day.parse().unwrap();
+        Moment {
+            epoch: CAUGHT_AT,
+            date,
+            pond: date.at(21, 5, 0, 0),
+            weather,
+        }
+    }
+
+    #[test]
+    fn quests_count_pay_once_and_start_again_the_next_day() {
+        let day: Date = DAY.parse().unwrap();
+        let [easy, ..] = quests_of(day);
+        let mut t = Tackle::memory();
+        // Big, rare and in color: takes every goal except the time of day and the weather.
+        let fish = catch("ho", Some(200.0), Some(Variant::Gold));
+        let weather = quests_of(day).iter().find_map(|q| match q.goal {
+            quests::Goal::Weather { weather } => Some(weather),
+            _ => None,
+        });
+        let mut paid = 0;
+        for _ in 0..20 {
+            paid += t.keep("ho", &fish, &moment(DAY, weather)).unwrap().unwrap().coins;
+        }
+        let state = t.json(day);
+        let quests = state["quests"].as_array().unwrap();
+        let finished: u64 = quests
+            .iter()
+            .filter(|q| q["have"] == q["need"])
+            .map(|q| q["reward"].as_u64().unwrap())
+            .sum();
+        assert_eq!(quests.len(), quests::COUNT);
+        assert_eq!((paid, t.file.coins, t.file.earned), (finished, finished, finished));
+        assert!(finished >= quests[1]["reward"].as_u64().unwrap() + quests[2]["reward"].as_u64().unwrap());
+        assert_eq!(quests[0]["need"], easy.need);
+
+        let next = day.tomorrow().unwrap();
+        assert!(
+            t.json(next)["quests"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|q| q["have"] == 0)
+        );
+        t.keep("ho", &fish, &moment(&next.to_string(), None)).unwrap();
+        assert_eq!(t.file.quests.day, next.to_string());
+        // Back over midnight with another city: the later day stays and only its quests pay.
+        for _ in 0..20 {
+            t.keep("ho", &fish, &moment(DAY, weather)).unwrap();
+        }
+        assert_eq!(t.file.quests.day, next.to_string());
+        let most: u64 = quests_of(next).iter().map(|q| q.reward).sum();
+        assert!(t.file.earned <= finished + most);
+    }
+
+    #[test]
+    fn quest_day_ignores_a_clock_that_was_far_ahead() {
+        let day: Date = DAY.parse().unwrap();
+        assert_eq!(quest_day("", day), day);
+        assert_eq!(quest_day("2026-12-01", day), day);
+        assert_eq!(quest_day("2026-12-08", day).to_string(), "2026-12-08");
+        assert_eq!(quest_day("2027-05-01", day), day);
+    }
 
     fn catch(id: &str, size: Option<f64>, variant: Option<Variant>) -> Catch {
         let species = TABLE.fish.iter().position(|s| s.id == id).unwrap();
@@ -587,8 +742,9 @@ mod tests {
     #[test]
     fn ban_mua_dung() {
         let mut t = Tackle::memory();
-        t.keep("ho", &catch("ho", Some(200.0), None), CAUGHT_AT, DAY).unwrap();
-        t.keep("ro-phi", &catch("ro-phi", Some(20.0), None), CAUGHT_AT, DAY)
+        t.keep("ho", &catch("ho", Some(200.0), None), &moment(DAY, None))
+            .unwrap();
+        t.keep("ro-phi", &catch("ro-phi", Some(20.0), None), &moment(DAY, None))
             .unwrap();
         assert_eq!(t.buy(Kind::Rod, "bamboo"), Err(Refusal::NotEnough));
         let key = t.file.basket[0].key;
@@ -613,21 +769,23 @@ mod tests {
     #[test]
     fn gio_day_thi_khong_bo_them_duoc_ban_bot_thi_lai_co_cho() {
         let mut t = Tackle::memory();
+        let mut from_quests = 0;
         for i in 0..PRICES.basket {
-            assert!(
-                t.keep("ro-phi", &catch("ro-phi", Some(20.0), None), CAUGHT_AT + i as i64, DAY)
-                    .unwrap()
-                    .is_some()
-            );
+            let at = Moment {
+                epoch: CAUGHT_AT + i as i64,
+                ..moment(DAY, None)
+            };
+            let landed = t.keep("ro-phi", &catch("ro-phi", Some(20.0), None), &at).unwrap();
+            from_quests += landed.expect("còn chỗ").coins;
         }
         assert!(t.full());
         assert!(
-            t.keep("ro-phi", &catch("ro-phi", Some(20.0), None), CAUGHT_AT, DAY)
+            t.keep("ro-phi", &catch("ro-phi", Some(20.0), None), &moment(DAY, None))
                 .unwrap()
                 .is_none()
         );
         assert_eq!(t.file.basket.len(), PRICES.basket);
-        assert_eq!(t.file.coins, 0, "giỏ đầy không được tự bán");
+        assert_eq!(t.file.coins, from_quests, "giỏ đầy không được tự bán");
         t.sell(&[t.file.basket[0].key]).unwrap();
         assert!(!t.full());
     }
@@ -652,13 +810,13 @@ mod tests {
         let blocked = path.with_extension("json.tmp");
         fs::create_dir(&blocked).unwrap();
         let fish = catch("ro-phi", Some(20.0), None);
-        assert!(tackle.keep("ro-phi", &fish, CAUGHT_AT, DAY).is_err());
+        assert!(tackle.keep("ro-phi", &fish, &moment(DAY, None)).is_err());
         assert_eq!(tackle.file.basket.len(), 1);
         assert_eq!(tackle.fishbook()["ro-phi"]["count"], 1);
         assert_eq!(Tackle::load(path.clone()).file.basket.len(), 1);
 
         fs::remove_dir(&blocked).unwrap();
-        tackle.keep("ro-phi", &fish, CAUGHT_AT, DAY).unwrap();
+        tackle.keep("ro-phi", &fish, &moment(DAY, None)).unwrap();
         let reloaded = Tackle::load(path);
         assert_eq!(reloaded.file.basket.len(), 2);
         assert_ne!(reloaded.file.basket[0].key, reloaded.file.basket[1].key);
@@ -698,12 +856,12 @@ mod tests {
         let (dir, path) = signed_dir("sync");
         let mut tackle = Tackle::load(path.clone());
         tackle
-            .keep("ro-phi", &catch("ro-phi", Some(20.0), None), CAUGHT_AT, DAY)
+            .keep("ro-phi", &catch("ro-phi", Some(20.0), None), &moment(DAY, None))
             .unwrap();
         // Giả như lần lưu vừa rồi không ghi được bản dự phòng: bản dự phòng còn là lần lưu trước (giỏ trống).
         let old = fs::read(&path).unwrap();
         tackle
-            .keep("ro-phi", &catch("ro-phi", Some(21.0), None), CAUGHT_AT, DAY)
+            .keep("ro-phi", &catch("ro-phi", Some(21.0), None), &moment(DAY, None))
             .unwrap();
         fs::write(backup_of(&path), &old).unwrap();
         assert_eq!(Tackle::load(path.clone()).file.basket.len(), 2);
@@ -762,7 +920,7 @@ mod tests {
         let (dir, path) = signed_dir("edit");
         let mut tackle = Tackle::load(path.clone());
         tackle
-            .keep("ro-phi", &catch("ro-phi", Some(20.0), None), CAUGHT_AT, DAY)
+            .keep("ro-phi", &catch("ro-phi", Some(20.0), None), &moment(DAY, None))
             .unwrap();
         let text = String::from_utf8(fs::read(&path).unwrap()).unwrap();
         fs::write(&path, text.replace(r#""coins":12"#, r#""coins":99999999"#)).unwrap();
