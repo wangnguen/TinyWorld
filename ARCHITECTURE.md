@@ -147,6 +147,8 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
     renamed to `tinyworld.old.log` and a new file starts. It never leaves the computer.
   - `said.json`: the event lines and the ghost already seen today and the last update announced, so
     reopening the app doesn't say them again.
+  - `focus.json`: the plan for focus sessions, the rounds and minutes done, and the decorations earned and in use. A
+    running session is not saved. The daily quests are part of `tackle.json`.
   - `before-restore\`: the data a restored backup replaced. `crates/backend/src/backup.rs` writes backups as a plain zip,
     checks one completely before unpacking it to `restore.ready\`, and swaps the data at the next start, before any store
     loads. A swap cut off half-way finishes at the start after that.
@@ -165,17 +167,20 @@ A frame change redraws the surface. Moving a pet only updates the visual offset 
 
 ### Source map relative to crates/overlay
 
-| File                                               | Responsibility                                                                                                                                                                        |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `../sim/src/`                                      | Pet simulation ported from `packages/sim`, including fixed time steps, terrain, state machines, groups, weather, lunar dates, events and dialogue. Tests live in `../sim/src/tests/`. |
-| `src/app.rs`                                       | Startup, main loop, messages, simulation steps, rendering, tray and `world.json` persistence                                                                                          |
-| `src/app/`                                         | The rest of `App`, one file per area: `pets`, `pointer`, `screen`, `chat`, `notes`, `tasks`, `music`, `fishing`, `previews` and `debug`                                               |
-| `src/view.rs`, `bubble.rs`, `dizzy.rs`             | Per-pet frames, window occlusion, swaying, stars, speech bubbles and hit testing                                                                                                      |
-| `src/weather.rs`, `tag.rs`, `ghost.rs`             | Local weather effects, temperature labels and the ghost                                                                                                                               |
-| `src/ambience.rs`                                  | Live and simulated weather, nighttime, holidays, reminders, update notifications and Preview                                                                                          |
-| `src/interaction.rs`                               | Clicks, drags, throws and double-clicks                                                                                                                                               |
-| `src/sprites.rs`, `assets.rs`, `build.rs`          | Manifest loading, frame extraction, masks and embedding sprites in the executable at build time                                                                                       |
-| `src/ipc.rs`, `commands.rs`                        | UI process connection and commands for Settings and chat                                                                                                                              |
-| `src/gfx.rs`, `window.rs`, `screens.rs`, `tray.rs` | Direct2D, DirectComposition, overlay windows, monitor enumeration and the tray icon                                                                                                   |
+| File                                                | Responsibility                                                                                                                                                                                      |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `../sim/src/`                                       | Pet simulation ported from `packages/sim`, including fixed time steps, terrain, state machines, groups, weather, lunar dates, events and dialogue. Tests live in `../sim/src/tests/`.               |
+| `src/app.rs`                                        | Startup, main loop, messages, simulation steps, rendering, tray and `world.json` persistence                                                                                                        |
+| `src/app/`                                          | The rest of `App`, one file per area: `pets`, `pointer`, `screen`, `chat`, `notes`, `tasks`, `music`, `focus`, `fishing`, `previews` and `debug`                                                    |
+| `src/view.rs`, `bubble.rs`, `dizzy.rs`              | Per-pet frames, window occlusion, swaying, stars, speech bubbles and hit testing                                                                                                                    |
+| `src/weather.rs`, `tag.rs`, `ghost.rs`              | Local weather effects, temperature labels and the ghost                                                                                                                                             |
+| `src/ambience.rs`                                   | Live and simulated weather, nighttime, holidays, reminders, update notifications and Preview                                                                                                        |
+| `src/interaction.rs`                                | Clicks, drags, throws and double-clicks                                                                                                                                                             |
+| `src/sprites.rs`, `assets.rs`, `build.rs`           | Manifest loading, frame extraction, masks and embedding sprites in the executable at build time                                                                                                     |
+| `src/ipc.rs`, `commands.rs`                         | UI process connection and commands for Settings and chat                                                                                                                                            |
+| `src/room.rs`, `music_corner.rs`, `study_corner.rs` | Drawing at the ends of the ground: the grid both share with the room of the music corner, and the clock of a focus session with its decorations. Who sits where is in `../sim/src/world/corners.rs` |
+| `src/focus.rs`, `../sim/src/focus.rs`, `quests.rs`  | Focus sessions with their rewards (store and rules) and the rules of the daily fishing quests                                                                                                       |
+| `src/tray.rs`, `tray/menu.rs`                       | Tray icon and its menu, a small window of its own, on their own thread                                                                                                                              |
+| `src/gfx.rs`, `window.rs`, `screens.rs`             | Direct2D, DirectComposition, overlay windows and monitor enumeration                                                                                                                                |
 
 See [Development](DEVELOPMENT.md#development-ipc) for the debug protocol.

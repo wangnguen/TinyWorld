@@ -126,6 +126,8 @@ pub struct Ambience {
     /// Nóng lạnh đang vẽ quanh pet (tắt hiệu ứng thời tiết thì không vẽ).
     warmth_shown: Option<Warmth>,
     pub tag: TemperatureTag,
+    /// This pet has its buttons around it, which take the place of the tag.
+    pub untagged: Option<u32>,
     /// Câu thời tiết đang chờ tới lượt nói cho vui (`World::chat`).
     sky_line: Option<String>,
     notices: VecDeque<Notice>,
@@ -170,6 +172,7 @@ impl Ambience {
             warmth: None,
             warmth_shown: None,
             tag,
+            untagged: None,
             sky_line: None,
             notices: VecDeque::new(),
             queued: HashSet::new(),
@@ -414,7 +417,8 @@ impl Ambience {
             if !tagged {
                 // Pet đang câu: nhãn lên trên đầu, khỏi đè cần câu và bến; pet đang nói thì nhường chỗ cho bong bóng.
                 let fishing = ctx.world.fisher() == Some(pet.uid());
-                let body = (!fishing || pet.speech.is_none()).then_some(body);
+                let room = (!fishing || pet.speech.is_none()) && self.untagged != Some(pet.uid());
+                let body = room.then_some(body);
                 self.tag.place(ctx.gfx, body, pet.facing, fishing, &bounds, ctx.px)?;
                 tagged = true;
             }

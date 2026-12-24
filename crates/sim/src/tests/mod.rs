@@ -7,6 +7,7 @@ mod group;
 mod music;
 mod pet;
 mod play;
+mod study;
 mod windows;
 
 use super::pet::{PetOptions, PetState};

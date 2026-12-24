@@ -9,6 +9,7 @@
 mod art;
 
 use crate::gfx::{Canvas, Color, Gfx, Layer, scale};
+use crate::room::{Easel, FLOOR_BAND, FRAME_IN, WALL, WOOD};
 use crate::sim::music::{Area, Effect, Player, Props, Rhythm, Speaker, hash};
 use anyhow::Result;
 use art::Art;
@@ -20,13 +21,7 @@ pub const ABOVE: f64 = 110.0;
 /// Đồ đứng trên thảm (máy phát nhạc, pet ngồi nghe) cao hơn mặt đất chừng này px: chân nằm trên thảm, thảm lộ ra
 /// phía trước chân. Loa đứng ngoài thảm thì vẫn ở mặt đất.
 pub const RUG_LIFT: f64 = 2.0;
-/// Tường phòng cao chừng này px trên mặt đất (đầu pet nhô lên trên), sàn gỗ dày chừng này px.
-const WALL: f32 = 64.0;
-const FLOOR_BAND: f32 = 5.0;
-/// Đồ không lấn ra ngoài nẹp gỗ hai bên.
-const FRAME_IN: f32 = 5.0;
-/// Phòng: nẹp gỗ (sáng, giữa, tối), tường giấy dán (nền, sọc). Tường đục: nền màn hình lộ qua thì cả phòng trông nhoè.
-const WOOD: (u32, u32, u32) = (0xbfa488, 0x9c8066, 0x846a54);
+/// Tường giấy dán của phòng: nền, sọc.
 const PAPER: (u32, u32) = (0xe6dccb, 0xdacfbb);
 /// Dây đèn: màu bóng (nhạt), khoảng cách giữa hai bóng.
 const BULBS: [u32; 4] = [0xe8cf7a, 0xe0a0a0, 0xa4c8dc, 0xb2d2a0];
@@ -202,42 +197,8 @@ impl Scene<'_> {
     /// gỗ, cửa sổ trên máy phát nhạc (`player_x`, rộng `player_w`), kệ đĩa than trên loa (`speaker_x`, rộng
     /// `speaker_w`), poster giữa pet và cửa sổ, dây đèn dọc mép trên.
     fn room(&self, speaker_x: f32, speaker_w: f32, player_x: f32, player_w: f32) -> Result<()> {
-        let (w, f) = (self.width, self.floor);
-        let top = f - WALL;
-        let (light, mid, dark) = WOOD;
-        let (paper, stripe) = PAPER;
-        // Tường giấy dán, sọc nhạt. Pet dưới 100% thì bỏ sọc: sọc 1 px giữ một điểm ảnh thật nên dày gấp đôi, rối mắt.
-        let (inner, inner_w) = (4.0, w - 8.0);
-        self.rect(inner, top, inner_w, WALL - FLOOR_BAND, paper, 1.0)?;
-        let mut x = inner + 4.0;
-        while self.pixel_scale >= 1.0 && x < inner + inner_w {
-            self.rect(x, top, 1.0, WALL - FLOOR_BAND - 14.0, stripe, 1.0)?;
-            x += 8.0;
-        }
-        // Ốp gỗ chân tường.
-        let wainscot = f - FLOOR_BAND - 14.0;
-        self.rect(inner, wainscot, inner_w, 14.0, 0xc2a88e, 0.9)?;
-        self.rect(inner, wainscot, inner_w, 1.0, mid, 1.0)?;
-        let mut x = inner + 9.0;
-        while x < inner + inner_w - 2.0 {
-            self.rect(x, wainscot + 3.0, 1.0, 9.0, 0xb0957b, 1.0)?;
-            x += 18.0;
-        }
-        // Sàn gỗ.
-        self.rect(2.0, f - FLOOR_BAND, w - 4.0, FLOOR_BAND, mid, 1.0)?;
-        self.rect(2.0, f - FLOOR_BAND, w - 4.0, 1.0, light, 1.0)?;
-        let mut x = 10.0;
-        while x < w - 4.0 {
-            self.rect(x, f - FLOOR_BAND + 1.0, 1.0, FLOOR_BAND - 1.0, dark, 1.0)?;
-            x += 16.0;
-        }
-        // Nẹp gỗ: xà trên, hai cột.
-        self.rect(2.0, top - 2.0, w - 4.0, 2.0, mid, 1.0)?;
-        self.rect(2.0, top - 2.0, w - 4.0, 1.0, light, 1.0)?;
-        for x in [2.0, w - 4.0] {
-            self.rect(x, top, 2.0, WALL - FLOOR_BAND, mid, 1.0)?;
-            self.rect(x, top, 1.0, WALL - FLOOR_BAND, light, 1.0)?;
-        }
+        let top = self.floor - WALL;
+        self.easel().room(self.floor, PAPER)?;
         if self.v.playing && self.v.effects.lights {
             self.disco(top)?;
         }
@@ -255,33 +216,8 @@ impl Scene<'_> {
     /// Cửa sổ 22×16 góc trên trái ở `(x, y)`: trời đêm có trăng sao lúc hiệu ứng là đom đóm, lấp lánh, tuyết; trời xanh có
     /// mây lúc khác (theo lịch của góc, không theo giờ thật). Màu trời nhạt, khung gỗ mảnh.
     fn window(&self, x: f32, y: f32) -> Result<()> {
-        let (light, mid, dark) = WOOD;
         let night = matches!(self.v.effect, Effect::Fireflies | Effect::Sparkles | Effect::Snow);
-        self.rect(x, y, 22.0, 16.0, mid, 1.0)?;
-        self.rect(x, y, 22.0, 1.0, light, 1.0)?;
-        self.rect(
-            x + 2.0,
-            y + 2.0,
-            18.0,
-            12.0,
-            if night { 0x56628c } else { 0xbcd6e8 },
-            1.0,
-        )?;
-        if night {
-            self.rect(x + 14.0, y + 4.0, 3.0, 3.0, 0xece2c0, 1.0)?;
-            for (sx, sy) in [(4.0, 4.0), (8.0, 10.0), (17.0, 11.0)] {
-                let twinkle = 0.5 + 0.3 * (self.t * 1.2 + sx).sin();
-                self.rect(x + sx, y + sy, 1.0, 1.0, 0xf4ecd0, twinkle)?;
-            }
-        } else {
-            self.rect(x + 4.0, y + 6.0, 6.0, 2.0, 0xf2f7fb, 1.0)?;
-            self.rect(x + 5.0, y + 5.0, 3.0, 1.0, 0xf2f7fb, 1.0)?;
-            self.rect(x + 13.0, y + 10.0, 5.0, 1.0, 0xe8f1f8, 1.0)?;
-        }
-        self.rect(x + 10.0, y + 2.0, 2.0, 12.0, mid, 1.0)?;
-        self.rect(x + 2.0, y + 7.0, 18.0, 1.0, mid, 1.0)?;
-        self.rect(x - 1.0, y + 14.0, 24.0, 2.0, light, 1.0)?;
-        self.rect(x - 1.0, y + 15.0, 24.0, 1.0, dark, 1.0)
+        self.easel().window(x, y, night, self.t)
     }
 
     /// Kệ trên loa (`x`, rộng `w`): tấm ván, giá đỡ, vài đĩa than dựng đứng màu nhạt, một hộp băng cát-sét.
@@ -386,52 +322,28 @@ impl Scene<'_> {
         Ok(())
     }
 
+    fn easel(&self) -> Easel<'_> {
+        Easel {
+            canvas: self.canvas,
+            width: self.width,
+            mirror: self.mirror,
+            pixel_scale: self.pixel_scale,
+        }
+    }
+
     /// Ô chữ nhật ở toạ độ chưa lật (góc ở mép trái thì lật ngang).
     fn rect(&self, x: f32, y: f32, w: f32, h: f32, hex: u32, alpha: f32) -> Result<()> {
-        let x = if self.mirror { self.width - x - w } else { x };
-        self.rect_abs(x, y, w, h, hex, alpha)
+        self.easel().rect(x, y, w, h, hex, alpha)
     }
 
-    /// Ô chữ nhật ở toạ độ thật của cảnh (không lật). Mép ô làm tròn theo điểm ảnh thật, ô mảnh hơn một điểm ảnh thật thì
-    /// giữ một điểm ảnh: pet 50% thì nét 1 px không lúc có lúc mất, pet 75%, 150% thì các nét 1 px dày đều nhau.
+    /// Ô chữ nhật ở toạ độ thật của cảnh (không lật).
     fn rect_abs(&self, x: f32, y: f32, w: f32, h: f32, hex: u32, alpha: f32) -> Result<()> {
-        if w > 0.0 && h > 0.0 && alpha > 0.0 {
-            let s = self.pixel_scale;
-            let snap = |from: f32, size: f32| {
-                let (start, end) = ((from * s).round(), ((from + size) * s).round());
-                // Co mất thì lấy điểm ảnh chứa tâm ô: không thò ra ngoài ô (hàng đáy của loa không xuống dưới sàn).
-                let (start, end) = if end > start {
-                    (start, end)
-                } else {
-                    let center = ((from + size / 2.0) * s).floor();
-                    (center, center + 1.0)
-                };
-                (start / s, (end - start) / s)
-            };
-            let ((x, w), (y, h)) = (snap(x, w), snap(y, h));
-            self.canvas
-                .fill_rect(x, y, w, h, &self.canvas.brush(Color::hex(hex, alpha.min(1.0)))?.into());
-        }
-        Ok(())
+        self.easel().rect_abs(x, y, w, h, hex, alpha)
     }
 
-    /// Vẽ hình `art` góc trên trái ở `(x, y)`: mỗi dải ô cùng màu trên một hàng là một ô chữ nhật.
+    /// Vẽ hình `art` góc trên trái ở `(x, y)`.
     fn art(&self, art: &Art, x: f32, y: f32) -> Result<()> {
-        for (row, line) in art.rows.iter().enumerate() {
-            let cells: Vec<char> = line.chars().collect();
-            let mut i = 0;
-            while i < cells.len() {
-                let ch = cells[i];
-                let start = i;
-                while i < cells.len() && cells[i] == ch {
-                    i += 1;
-                }
-                if let Some(color) = art.color(ch) {
-                    self.rect(x + start as f32, y + row as f32, (i - start) as f32, 1.0, color, 1.0)?;
-                }
-            }
-        }
-        Ok(())
+        self.easel().art(art.rows, |ch| art.color(ch), x, y)
     }
 
     /// Thảm dày 3 px từ trước mặt pet tới sát mép: viền, nền, hoa văn chấm, tua hai đầu.

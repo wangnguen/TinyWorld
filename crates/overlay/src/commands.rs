@@ -312,6 +312,22 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
         "preview_look" => arg(&args, "kind")
             .and_then(|kind| arg::<String>(&args, "id").and_then(|id| app.preview_look(kind, &id)))
             .and_then(ok),
+        "take_settings_tab" => ok(app.take_settings_tab()),
+        "focus_state" => Ok(app.focus_state()),
+        "start_focus" => {
+            app.start_focus();
+            Ok(app.focus_state())
+        }
+        "stop_focus" => {
+            app.stop_focus();
+            Ok(app.focus_state())
+        }
+        "skip_rest" => {
+            app.skip_rest();
+            Ok(app.focus_state())
+        }
+        "set_focus_plan" => arg(&args, "plan").and_then(|plan| app.set_focus_plan(plan)),
+        "place_decoration" => arg::<String>(&args, "key").and_then(|key| app.place_decoration(&key)),
         "import_target" => ok(app.import_target()),
         "open_link" => arg::<String>(&args, "url")
             .and_then(|url| shell::open_link(&url))
@@ -433,6 +449,8 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
         "debug_open" => app.debug_open(&args),
         #[cfg(debug_assertions)]
         "debug_music" => app.debug_music(&args),
+        #[cfg(debug_assertions)]
+        "debug_focus" => app.debug_focus(&args),
         #[cfg(debug_assertions)]
         "debug_rebuild" => app.debug_rebuild(),
         other => Err(AppError::bad_request(format!("Không có command {other}."))),

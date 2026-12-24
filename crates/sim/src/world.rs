@@ -1,8 +1,11 @@
 //! Thế giới pet sống (`world.ts`): địa hình, các pet, số ngẫu nhiên chung, con trỏ, ngày/đêm, giới hạn nói chuyện.
 
+mod corners;
+
+pub use corners::{Corner, StudyPlace};
+
 use super::fishing::{self, Env, FishEvent, Phase, Pond, Session};
 use super::math::clamp;
-use super::music::{self, Area};
 use super::pet::{Facing, Goal, Pet, PetMut, PetOptions, PetState};
 use super::rng::Rng;
 use super::snapshot::{SNAPSHOT_VERSION, WorldSnapshot};
@@ -18,8 +21,6 @@ const EDGE_SLACK: f64 = 2.0;
 const FOLLOW_SCALE: f64 = 0.15;
 const FOLLOW_MAX: f64 = 320.0;
 const FOLLOW_GAP: f64 = 0.8;
-/// Con ngồi nghe nhạc bỏ đi giữa chừng (bị kéo, đi mở icon): chờ chừng này giây mới gọi con khác ra góc nhạc.
-const MUSIC_WAIT: f64 = 30.0;
 
 #[derive(Debug, Clone)]
 pub struct World {
@@ -72,12 +73,14 @@ pub struct World {
     music_pref: Facing,
     /// Số chọn đồ cho góc nhạc, 0 khi chưa từng mở.
     pub music_seed: u64,
-    /// Con đang ngồi nghe nhạc hay đang đi ra góc nhạc.
-    pub(super) music_listener: Option<u32>,
-    /// Con được gọi ra góc nhạc: rảnh tay là đi.
-    pub(super) music_call: Option<u32>,
-    /// Còn chừng này giây mới gọi con khác ra góc nhạc (`MUSIC_WAIT`).
-    music_wait: f64,
+    /// Where the clock of the running focus session stands. It stays there over the rests.
+    pub study: Option<StudyPlace>,
+    /// The user works, so a pet studies beside the clock.
+    study_working: bool,
+    /// Room for the clock and what stands beside it (px for pets of 100%, `set_study_room`).
+    study_room: f64,
+    /// Who sits in each `Corner`.
+    seats: [corners::Seat; 2],
 }
 
 /// Một việc đi bấm mở icon trên màn hình (chế độ `OpenMode::Walk`).
@@ -91,18 +94,20 @@ pub struct IconTask {
     pub desktop: bool,
 }
 
-/// Kết quả của Đi câu cá trong khay, cho app cho pet thứ `i` nói.
+/// What came of calling a pet to fish. The app lets pet `i` say it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FishCall {
-    /// Câu cá đang tắt trong Cài đặt.
+    /// Fishing is turned off in Settings.
     Off(usize),
-    /// Giỏ cá đầy, phải bán bớt đã.
+    /// The basket is full: sell some fish first.
     Full(usize),
-    /// Pet đi câu.
+    /// The pet goes fishing.
     Going(usize),
-    /// Đang câu hoặc đang đi ra ao: thôi câu.
+    /// It was fishing or on its way to the pond and stops.
     Stopped(usize),
-    /// Không có pet nào đi được.
+    /// The only pet that could go studies with the user.
+    Studying(usize),
+    /// No pet can go.
     Nobody,
 }
 
@@ -136,9 +141,10 @@ impl World {
             music_side: 1,
             music_pref: 0,
             music_seed: 0,
-            music_listener: None,
-            music_call: None,
-            music_wait: 0.0,
+            study: None,
+            study_working: false,
+            study_room: super::focus::CLOCK_ROOM,
+            seats: Default::default(),
         }
     }
 
@@ -186,11 +192,9 @@ impl World {
             if self.fish_call == Some(pet.uid()) {
                 self.fish_call = None;
             }
-            if self.music_call == Some(pet.uid()) {
-                self.music_call = None;
-            }
-            if self.music_listener == Some(pet.uid()) {
-                self.music_listener = None;
+            for seat in &mut self.seats {
+                seat.call = seat.call.filter(|uid| *uid != pet.uid());
+                seat.pet = seat.pet.filter(|uid| *uid != pet.uid());
             }
         }
     }
@@ -335,7 +339,7 @@ impl World {
         let fisher = self.session.as_ref().filter(|s| s.phase != Phase::End).map(|s| s.uid);
         let left = fisher.is_some_and(|uid| followers.iter().any(|&(i, _, _)| self.pets[i].uid() == uid));
         self.relayout_fishing(left);
-        self.relayout_music();
+        self.relayout_corners();
         followers.sort_by(|a, b| a.2.total_cmp(&b.2));
         let mut behind = [f64::NEG_INFINITY; 2];
         for (i, side, distance) in followers {
@@ -412,7 +416,7 @@ impl World {
             self.pet(i).step(dt);
         }
         self.step_fishing(dt);
-        self.step_music(dt);
+        self.step_corners(dt);
         // Đồng hồ "không đụng tới" tính chung cả nhóm: click, kéo con nào cũng tính, nên cả nhóm cùng buồn ngủ và lần
         // lượt đi ngủ. Cả nhóm ngủ thì overlay dừng hẳn vòng lặp vẽ (`resting`).
         if self.pets.len() < 2 {
@@ -439,14 +443,15 @@ impl World {
             .or(self.fish_call.filter(|&uid| self.index_of(uid).is_some()))
     }
 
-    /// Con nên đi câu: con đang đứng, đi lại dưới đất trước, rồi con đang làm gì đó dưới đất, con ở trên cửa sổ, con
-    /// đang ngủ. Không lấy con đang bị kéo hay đang nghe chat.
+    /// The pet that should go fishing: one that stands or walks on the ground first, then one that is busy there, one on a
+    /// window, one that sleeps, and last the one that studies. Not one that is dragged or in a chat.
     fn fish_candidate(&self) -> Option<usize> {
         (self.pets.iter().enumerate())
             .filter_map(|(i, p)| {
                 let rank = match p.state() {
                     PetState::Dragged => return None,
                     _ if p.listening.is_some() => return None,
+                    _ if self.student() == Some(p.uid()) => 4,
                     PetState::Sleep => 3,
                     _ if p.mount.is_some() => 2,
                     _ if p.music => 1,
@@ -470,7 +475,7 @@ impl World {
     pub fn set_pond_scale(&mut self, scale: f64) {
         self.pond_scale = if scale.is_finite() && scale > 0.0 { scale } else { 1.0 };
         self.relayout_fishing(false);
-        self.relayout_music();
+        self.relayout_corners();
     }
 
     /// Bật, tắt câu cá (Settings). Tắt thì buổi đang câu mờ dần, pet đứng dậy.
@@ -506,10 +511,12 @@ impl World {
             return FishCall::Full(i);
         }
         let uid = self.pets[i].uid();
-        // A pet in the music corner stays seated until it is told to stop listening.
-        if self.listener() == Some(uid) {
-            self.end_music();
+        // An only pet would be called back to the clock at once. It can fish during the rest.
+        if self.seats_pet(Corner::Study) && (self.student() == Some(uid) || self.pets.len() == 1) {
+            return FishCall::Studying(i);
         }
+        // A pet in a corner stays seated until it is told to get up.
+        self.leave_corners(uid);
         self.fish_call = Some(uid);
         self.pet(i).heed_call();
         FishCall::Going(i)
@@ -626,196 +633,6 @@ impl World {
                 self.pets[i].fishing = false;
                 self.fish_events.push(FishEvent::End { uid });
             }
-        }
-    }
-
-    // Góc nghe nhạc.
-
-    /// Góc nhạc và chỗ ngồi cho pet rộng `width`.
-    pub fn music_layout(&self, width: f64) -> Area {
-        let b = self.bounds();
-        music::layout(self.music_side, b.left, b.right, b.floor, width, self.pond_scale)
-    }
-
-    /// App mở, tắt góc nhạc. Mở thì chọn mép: góc câu cá (mép trái) đang dùng thì mép phải, không thì ngẫu nhiên.
-    pub fn set_music(&mut self, open: bool) {
-        if open == self.music_open {
-            return;
-        }
-        self.music_open = open;
-        if open {
-            self.music_side = match self.music_pref {
-                0 if self.fishing_corner_busy() || self.rng.chance(0.5) => 1,
-                0 => -1,
-                pref => self.side_for(pref),
-            };
-            self.shuffle_music();
-            self.music_wait = 0.0;
-        } else {
-            self.end_music();
-        }
-    }
-
-    /// Đổi cả ba món, không dời phòng hay gọi lại pet đang nghe.
-    pub fn shuffle_music(&mut self) {
-        if !self.music_open {
-            return;
-        }
-        let old = music::Props::pick(self.music_seed);
-        loop {
-            let seed = 1 + (self.rng.next() * 4_294_967_296.0) as u64;
-            let next = music::Props::pick(seed);
-            if self.music_seed == 0 || (next.player != old.player && next.speaker != old.speaker && next.rug != old.rug)
-            {
-                self.music_seed = seed;
-                break;
-            }
-        }
-    }
-
-    /// Cài đặt chọn bên cho góc nhạc (-1 trái, 1 phải, 0 ngẫu nhiên). Góc đang mở mà khác bên thì dời sang, con đang nghe
-    /// đi theo.
-    pub fn set_music_side(&mut self, pref: Facing) {
-        self.music_pref = pref.signum();
-        if self.music_open && self.music_pref != 0 {
-            let side = self.side_for(self.music_pref);
-            if side != self.music_side {
-                self.music_side = side;
-                self.end_music();
-            }
-        }
-    }
-
-    /// Bên của góc nhạc khi người dùng chọn `pref`: chọn trái mà góc câu cá (bên trái) đang dùng thì tạm sang phải.
-    fn side_for(&self, pref: Facing) -> Facing {
-        if pref < 0 && self.fishing_corner_busy() {
-            1
-        } else {
-            pref
-        }
-    }
-
-    /// Có buổi câu hay có con được gọi đi câu: góc trái mặt đất là của ao.
-    fn fishing_corner_busy(&self) -> bool {
-        self.session.is_some() || self.fish_call.is_some()
-    }
-
-    /// Con đang ngồi nghe nhạc, đang đi ra góc nhạc hay đã được gọi ra.
-    pub fn listener(&self) -> Option<u32> {
-        self.music_listener
-            .or(self.music_call)
-            .filter(|&uid| self.index_of(uid).is_some())
-    }
-
-    /// Người dùng bấm nút nghe nhạc cạnh con `uid`: góc đang mở (`set_music`) thì con này ra nghe, con đang nghe (nếu là
-    /// con khác) đứng dậy nhường chỗ. Trả về `false` nếu không gọi được (góc chưa mở, con đó đang bị kéo, đang câu, đang
-    /// đi mở icon).
-    pub fn call_music(&mut self, uid: u32) -> bool {
-        let Some(i) = self.index_of(uid) else {
-            return false;
-        };
-        let pet = &self.pets[i];
-        let busy =
-            pet.state() == PetState::Dragged || pet.fishing || self.fisher() == Some(uid) || self.on_icon_task(uid);
-        if !(self.music_open && self.music_on) || busy {
-            return false;
-        }
-        if self.listener() == Some(uid) {
-            return true;
-        }
-        self.end_music();
-        self.music_wait = 0.0;
-        self.music_call = Some(uid);
-        self.pet(i).heed_call();
-        true
-    }
-
-    /// Thôi nghe nhạc: pet đứng dậy (đang đi ra góc thì thôi đi).
-    fn end_music(&mut self) {
-        self.music_call = None;
-        if let Some(i) = self.music_listener.take().and_then(|uid| self.index_of(uid)) {
-            let pet = &mut self.pets[i];
-            pet.music = false;
-            if matches!(pet.goal, Some(Goal::Music { .. })) {
-                pet.goal = None;
-                pet.planned = 0.0;
-            }
-        }
-    }
-
-    /// Mặt đất đổi chỗ, đổi cỡ pet: con đang ngồi nghe ngồi đúng chỗ mới.
-    fn relayout_music(&mut self) {
-        let Some(i) = self.music_listener.and_then(|uid| self.index_of(uid)) else {
-            return;
-        };
-        if self.pets[i].music && self.pets[i].mount.is_none() {
-            self.pets[i].x = self.music_layout(self.pets[i].width).spot;
-        }
-    }
-
-    /// Con nên ra góc nhạc: như con đi câu, không lấy con đang câu, đang được gọi đi câu hay đi mở icon.
-    fn music_candidate(&self) -> Option<usize> {
-        let busy = [self.fisher(), self.icon_task.map(|t| t.uid)];
-        (self.pets.iter().enumerate())
-            .filter_map(|(i, p)| {
-                let rank = match p.state() {
-                    PetState::Dragged => return None,
-                    _ if p.fishing || p.in_bed || busy.contains(&Some(p.uid())) => return None,
-                    // A pet in a chat only goes when no other pet can.
-                    _ if p.listening.is_some() => 4,
-                    PetState::Sleep => 3,
-                    _ if p.mount.is_some() => 2,
-                    PetState::Idle | PetState::Walk | PetState::Run => 0,
-                    _ => 1,
-                };
-                Some((rank, i))
-            })
-            .min()
-            .map(|(_, i)| i)
-    }
-
-    fn step_music(&mut self, dt: f64) {
-        if !(self.music_open && self.music_on) {
-            if self.listener().is_some() {
-                self.end_music();
-            }
-            return;
-        }
-        // Câu cá bắt đầu mà góc nhạc đang ở góc trái: dời góc nhạc sang phải, con đang nghe đi sang. Thôi câu mà người
-        // dùng chọn bên trái thì về lại bên trái.
-        if self.music_side < 0 && self.fishing_corner_busy() {
-            self.music_side = 1;
-            self.end_music();
-        } else if self.music_pref < 0 && self.music_side > 0 && !self.fishing_corner_busy() {
-            self.music_side = -1;
-            self.end_music();
-        }
-        if let Some(uid) = self.music_listener {
-            let seated = self.index_of(uid).is_some_and(|i| {
-                let pet = &self.pets[i];
-                if matches!(pet.goal, Some(Goal::Music { .. })) {
-                    return matches!(pet.state(), PetState::Walk | PetState::Run);
-                }
-                let spot = self.music_layout(pet.width).spot;
-                pet.music
-                    && pet.mount.is_none()
-                    && (pet.x - spot).abs() < 2.0
-                    && matches!(pet.state(), PetState::Perch | PetState::React | PetState::Idle)
-            });
-            if !seated {
-                self.end_music();
-                self.music_wait = MUSIC_WAIT;
-            }
-            return;
-        }
-        self.music_wait = (self.music_wait - dt).max(0.0);
-        if self.music_wait > 0.0 || self.music_call.is_some_and(|uid| self.index_of(uid).is_some()) {
-            return;
-        }
-        self.music_call = None;
-        if let Some(i) = self.music_candidate() {
-            self.music_call = Some(self.pets[i].uid());
-            self.pet(i).heed_call();
         }
     }
 

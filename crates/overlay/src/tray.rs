@@ -39,6 +39,8 @@ pub enum Action {
     Quiet(usize),
     /// Send a pet to the pond now, or call it back.
     Fishing,
+    /// Start a focus session, or end the one that is running.
+    Focus,
     Toggle,
     Settings,
     Quit,
@@ -54,6 +56,8 @@ struct State {
     quiet: Option<usize>,
     /// A pet is fishing or on its way to the pond, so the item calls it back.
     fishing: bool,
+    /// A focus session is running, so the item ends it.
+    focus: bool,
     /// The user has hidden the pets, so the item shows them.
     hidden: bool,
 }
@@ -136,6 +140,7 @@ impl Tray {
             paused: false,
             quiet: None,
             fishing: false,
+            focus: false,
             hidden: false,
         };
         let (ready_tx, ready) = mpsc::channel();
@@ -181,6 +186,11 @@ impl Tray {
     /// A pet is fishing or on its way to the pond.
     pub fn set_fishing(&self, fishing: bool) {
         self.change(|state| state.fishing = fishing);
+    }
+
+    /// A focus session is running.
+    pub fn set_focus(&self, focus: bool) {
+        self.change(|state| state.focus = focus);
     }
 
     /// The user has hidden the pets.

@@ -882,15 +882,17 @@ h2 {
 }
 
 .tab {
-  flex: 1;
+  flex: 1 1 auto;
   height: 34px;
+  padding: 0 var(--space-4);
   border: none;
   border-radius: var(--radius-9);
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: var(--font-size-15);
+  font-size: var(--font-size-14);
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition:
     background 0.15s,
@@ -2310,6 +2312,374 @@ h2 {
   align-self: center;
   margin: 0;
   text-align: center;
+}
+
+/* Focus sessions (features/focus): the ring with the plan or the running round, and the decorations. */
+.focus-card {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  padding: var(--space-14) var(--space-16);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-14);
+  background: linear-gradient(150deg, #2b2c1c 0%, var(--color-slate-950) 58%);
+}
+
+.focus-card--rest {
+  background: linear-gradient(150deg, #173226 0%, var(--color-slate-950) 58%);
+}
+
+.focus-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 20px;
+  color: var(--text-2);
+  font-size: var(--font-size-14);
+  font-weight: 600;
+}
+
+.focus-card__rounds {
+  display: flex;
+  gap: var(--space-6);
+}
+
+.focus-card__round {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--color-slate-600);
+  border-radius: 50%;
+}
+
+.focus-card__round--now {
+  border-color: var(--color-amber-300);
+}
+
+.focus-card__round--done {
+  border-color: var(--color-amber-300);
+  background: var(--color-amber-300);
+}
+
+/* The ring (Ring.tsx, Dial.tsx). Its color tells what it counts. */
+.ring {
+  --tone: var(--color-amber-300);
+
+  position: relative;
+  width: 184px;
+  height: 184px;
+  margin: 0 auto;
+}
+
+.ring--rest {
+  --tone: var(--color-green-400);
+}
+
+.ring--rounds {
+  --tone: var(--color-blue-300);
+}
+
+.ring svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ring__track,
+.ring__fill {
+  fill: none;
+  stroke: var(--color-slate-725);
+  stroke-width: 12;
+}
+
+.ring__fill {
+  stroke: var(--tone);
+  stroke-linecap: round;
+}
+
+.ring__tick {
+  fill: var(--color-white);
+  opacity: 0.28;
+}
+
+.ring__knob {
+  fill: var(--color-white);
+  stroke: var(--tone);
+  stroke-width: 4;
+}
+
+.ring__middle {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.ring__value {
+  font-size: 52px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.ring__unit {
+  color: var(--muted);
+  font-size: var(--font-size-13);
+}
+
+.ring__clock {
+  color: var(--tone);
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.dial {
+  width: 184px;
+  margin: 0 auto;
+  border-radius: 50%;
+  outline: none;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.dial:active {
+  cursor: grabbing;
+}
+
+.dial:focus-visible {
+  outline: 2px solid var(--color-blue-200);
+  outline-offset: 2px;
+}
+
+.focus-card__plan {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-8);
+}
+
+.plan-part {
+  --tone: var(--color-amber-300);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-8) var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--color-navy-a75);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.plan-part--rest {
+  --tone: var(--color-green-400);
+}
+
+.plan-part--rounds {
+  --tone: var(--color-blue-300);
+}
+
+.plan-part:hover {
+  border-color: var(--color-slate-600);
+}
+
+.plan-part--active,
+.plan-part--active:hover {
+  border-color: var(--tone);
+}
+
+.plan-part__name {
+  color: var(--muted);
+  font-size: var(--font-size-12);
+}
+
+.plan-part__value {
+  font-size: var(--font-size-16);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-part__value small {
+  color: var(--muted);
+  font-size: var(--font-size-11);
+  font-weight: 400;
+}
+
+.plan-part:focus-visible,
+.decor__tile:focus-visible,
+.decor__color:focus-visible {
+  outline: 2px solid var(--color-blue-200);
+  outline-offset: 1px;
+}
+
+.focus-card__actions {
+  display: flex;
+  gap: var(--space-8);
+}
+
+.focus-card__actions .button {
+  flex: 1;
+  height: 38px;
+  font-size: var(--font-size-14);
+}
+
+.focus-card__hint,
+.focus-card__end {
+  margin: 0;
+  text-align: center;
+}
+
+.focus-card__end {
+  color: var(--text-2);
+  font-size: var(--font-size-13);
+}
+
+.focus-stats {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-12);
+  background: var(--color-navy-925);
+}
+
+.focus-stats div {
+  padding: var(--space-10) var(--space-6);
+  text-align: center;
+}
+
+.focus-stats div + div {
+  border-left: 1px solid var(--line);
+}
+
+.focus-stats dt {
+  color: var(--muted);
+  font-size: var(--font-size-12);
+}
+
+.focus-stats dd {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-14);
+  font-weight: 600;
+}
+
+.decor__count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--font-size-13);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.decor {
+  display: grid;
+  gap: var(--space-10);
+}
+
+.decor__name {
+  margin: 0 0 var(--space-6);
+  color: var(--muted);
+  font-size: var(--font-size-12);
+  font-weight: 400;
+}
+
+.decor__row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--space-6);
+}
+
+.decor__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.decor__tile {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 54px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: #cfd8c4;
+  cursor: pointer;
+}
+
+.decor__tile:hover:not(:disabled) {
+  border-color: var(--color-blue-300);
+}
+
+.decor__tile--placed {
+  border-color: var(--color-amber-300);
+  box-shadow: 0 0 0 1px var(--color-amber-300);
+}
+
+.decor__tile:disabled {
+  background: var(--color-navy-925);
+  cursor: default;
+}
+
+/* What is still to come shows its shape only. */
+.decor__tile:disabled canvas {
+  filter: brightness(0) invert(1);
+  opacity: 0.12;
+}
+
+.decor__tile canvas {
+  image-rendering: pixelated;
+}
+
+.decor__colors {
+  display: flex;
+  height: 18px;
+}
+
+.decor__color {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-6);
+  background: transparent;
+  cursor: pointer;
+}
+
+.decor__color::before {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--piece);
+  content: '';
+}
+
+.decor__color--shown::before {
+  outline: 1.5px solid var(--color-white);
+  outline-offset: 1.5px;
+}
+
+.decor__color:disabled {
+  cursor: default;
+}
+
+.decor__color:disabled::before {
+  width: 5px;
+  height: 5px;
+  background: var(--color-slate-725);
 }
 
 /* Today's fishing quests (Quests.tsx): one line each, the bar under the text fills up. */

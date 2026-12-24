@@ -2,7 +2,9 @@ import { expect, test } from 'vitest';
 
 import { messages } from '@tinyworld/core';
 
-import { clockText, firstClock, nearest, nextRing, ringText, typedValue, wheelRows, wrap } from './reminder';
+import { typedValue, wheelRows } from '@/shared/input/numbers';
+
+import { clockText, firstClock, nearest, nextRing, ringText, wrap } from './reminder';
 
 const at = (hour: number, minute: number, second = 0) => new Date(2026, 11, 23, hour, minute, second);
 

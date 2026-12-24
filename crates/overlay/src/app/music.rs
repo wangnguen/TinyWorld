@@ -1,7 +1,7 @@
 //! Music corner, its panel and the playlist.
 
 use super::{App, Message, TaskRun};
-use crate::music_button;
+use crate::corner_button;
 use crate::music_corner;
 use crate::music_list::{self, Run as MusicRun};
 use crate::music_panel::{self, MusicPanel, Part as MusicPart};
@@ -27,6 +27,13 @@ const MUSIC_VOLUME_RETRY: Duration = Duration::from_secs(1);
 const MUSIC_GAP: Duration = Duration::from_secs(3);
 /// Mở bài của danh sách nhạc xong, tên bài mới Windows báo trong chừng này là tên của bài đó.
 const MUSIC_EXPECT: Duration = Duration::from_secs(30);
+
+/// Moves `hover` (0 to 1) on by one frame and returns how clear a corner is: 1, down to
+/// `least` under the cursor.
+pub(super) fn hover_fade(hover: &mut f32, inside: bool, least: f64) -> f64 {
+    *hover += ((if inside { 1.0 } else { 0.0 }) - *hover) * 0.3;
+    1.0 - f64::from(*hover) * (1.0 - least)
+}
 
 impl App {
     /// Góc nghe nhạc (`sim::music`) bước theo thời gian thật, cả lúc vòng vẽ đang dừng (cả nhóm ngủ).
@@ -67,18 +74,9 @@ impl App {
         self.music_level = peak.max(self.music_level * 0.88);
         let (area, pet_width) = self.music_area();
         let unix = media::unix_ms() / 1000;
-        // The mouse goes through the room, so it fades to `MUSIC_HOVER_ALPHA` under the cursor to show the window behind.
-        // On the button or the panel the room stays as it is.
-        let inside = self.cursor.map(|c| Point { x: c.x, y: c.y }).is_some_and(|point| {
-            self.over_music_corner(point)
-                && !self.music_button.hit(point)
-                && !self.music_exit.hit(point)
-                && !self.music_panel.contains(point)
-        });
-        self.music_hover += ((if inside { 1.0 } else { 0.0 }) - self.music_hover) * 0.3;
         Some(music_corner::View {
             area,
-            fade: self.music.fade * (1.0 - f64::from(self.music_hover) * (1.0 - MUSIC_HOVER_ALPHA)),
+            fade: self.music.fade * self.music_hover_fade(),
             props: Props::pick(self.world.music_seed),
             effect: self.music_effect.unwrap_or_else(|| music::effect_at(unix)),
             playing,
@@ -91,14 +89,26 @@ impl App {
     }
 
     /// Chỗ góc nhạc và bề ngang pet đang (hay sẽ) ngồi nghe.
-    fn music_area(&self) -> (music::Area, f64) {
+    pub(super) fn music_area(&self) -> (music::Area, f64) {
         let listener = self.world.listener().and_then(|uid| self.world.index_of(uid));
         let pet_width = listener.map_or(60.0 * self.size, |i| self.world.pets[i].width);
         (self.world.music_layout(pet_width), pet_width)
     }
 
+    /// How clear the corner is, 1 or less: the mouse goes through the room, so it fades under the cursor to show the window
+    /// behind. On a button or the panel it stays as it is.
+    fn music_hover_fade(&mut self) -> f64 {
+        let inside = self.cursor.map(|c| Point { x: c.x, y: c.y }).is_some_and(|point| {
+            self.over_music_corner(point)
+                && !self.music_button.hit(point)
+                && !self.music_exit.hit(point)
+                && !self.music_panel.contains(point)
+        });
+        hover_fade(&mut self.music_hover, inside, MUSIC_HOVER_ALPHA)
+    }
+
     /// `point` nằm trong khung góc nhạc (cả phần trên mái, chỗ nốt nhạc bay).
-    fn over_music_corner(&self, point: Point) -> bool {
+    pub(super) fn over_music_corner(&self, point: Point) -> bool {
         let (area, _) = self.music_area();
         let top = area.floor - music_corner::ABOVE * area.scale;
         point.x >= area.left && point.x <= area.right && point.y >= top && point.y <= area.floor
@@ -117,12 +127,12 @@ impl App {
         let usable = !self.hidden && self.music.is_open() && self.panel_playing().is_some();
         usable.then(|| {
             let (area, _) = self.music_area();
-            music_button::spot(&area, music_corner::roof(&area))
+            corner_button::spot(&area, music_corner::roof(&area))
         })
     }
 
-    /// Center of the cross that leaves the corner. It shows while the cursor is over the room, even with nothing to
-    /// control, and stays out of the way otherwise. The open panel has its own.
+    /// Center of the cross that leaves the corner. It shows while the cursor is over the room,
+    /// even with nothing to control, and stays out of the way otherwise. The open panel has its own.
     pub(super) fn music_exit_at(&self) -> Option<Point> {
         let over_room = self
             .cursor
@@ -134,7 +144,7 @@ impl App {
         let shown = over_room && !self.hidden && !self.paused && !self.music_panel_on && self.music.is_open();
         shown.then(|| {
             let (area, _) = self.music_area();
-            music_button::exit_spot(&area, music_corner::roof(&area))
+            corner_button::exit_spot(&area, music_corner::roof(&area))
         })
     }
 
@@ -538,7 +548,7 @@ impl App {
     /// cao thấp theo độ to (px overlay).
     pub(super) fn music_bob(&self, uid: u32, now: f64) -> f64 {
         let seated = self.world.index_of(uid).is_some_and(|i| self.world.pets[i].music);
-        if !seated {
+        if !seated || self.world.listener() != Some(uid) {
             return 0.0;
         }
         let playing = self.now_playing.as_ref().is_some_and(|n| n.playing);
@@ -559,6 +569,10 @@ impl App {
         let Some(i) = self.world.index_of(uid) else {
             return;
         };
+        if self.world.student() == Some(uid) {
+            self.say_focus("busy", &[], Some(uid));
+            return;
+        }
         if self.music.is_open() {
             self.exit_music();
             self.wake();

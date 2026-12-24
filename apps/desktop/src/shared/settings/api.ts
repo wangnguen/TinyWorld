@@ -19,6 +19,9 @@ export const settingsApi = {
   openLogFolder: () => call<void>('open_log_folder'),
   /** Imported pets in the data directory. */
   listUserPets: () => call<UserPet[]>('list_user_pets'),
+  /** The tab that was asked for from outside, once, or null. */
+  takeTab: () => call<string | null>('take_settings_tab'),
+  onTab: (callback: () => void) => listen(EVENTS.settingsTab, () => callback()),
   onSettingsChanged: (callback: (settings: Settings) => void) =>
     listen<Settings>(EVENTS.settingsChanged, (event) => callback(event.payload)),
   /** The overlay changed the active preview. */

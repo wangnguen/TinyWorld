@@ -267,6 +267,14 @@ impl App {
                 }
                 return reply;
             }
+            SysAction::StartFocus => {
+                self.start_focus();
+                return reply;
+            }
+            SysAction::StopFocus => {
+                self.stop_focus();
+                return reply;
+            }
             SysAction::Sleep => {
                 // Đang câu thì không tự đi ngủ: thu cần trước, về tới nơi là ngủ.
                 if self.world.fisher().is_some() {

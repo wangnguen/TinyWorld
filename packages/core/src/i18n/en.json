@@ -15,6 +15,8 @@
     "show": "Show pets",
     "fishing": "Go fishing",
     "fishingStop": "Stop fishing",
+    "focus": "Focus",
+    "focusStop": "Stop focusing",
     "settings": "Settings…",
     "quit": "Quit"
   },
@@ -87,7 +89,8 @@
     "petdexTooBig": "The pet image on Petdex is too large.",
     "petdexOffline": "No internet, or Petdex isn't answering.",
     "petdexFailed": "Couldn't get the pet from Petdex: {error}",
-    "petdexOdd": "Petdex sent back unexpected data: {error}"
+    "petdexOdd": "Petdex sent back unexpected data: {error}",
+    "focusPiece": "You don't have that one yet."
   },
   "pet": {
     "greetings": ["Hi", "Hello", "Oh, there you are!", "Where are you going?"],
@@ -143,6 +146,20 @@
       ],
       "practice": ["Just a test cast, back in the pond you go", "Only a preview, so I let it go"],
       "snapped": ["The line snapped", "Snap! Lost it"]
+    },
+    "focus": {
+      "start": ["Time to study", "Let's focus, I'll study with you", "Starting now, the rest can wait"],
+      "rest": ["Take {minutes} minutes off", "One round done, rest for {minutes} minutes"],
+      "restPiece": [
+        "Take {minutes} minutes off, and look, a {piece}",
+        "One round done and a new {piece}. Rest for {minutes} minutes"
+      ],
+      "work": ["Break's over, back to it", "On to round {round}"],
+      "finished": ["All done, great work", "That was the last round, go play"],
+      "finishedPiece": ["All done, and one more {piece}", "That was the last round, here's a {piece}"],
+      "stop": ["Okay, stopping here", "Enough for now, more another time"],
+      "slept": ["The computer fell asleep, so I stopped the session"],
+      "busy": ["We're focusing, wait for the break"]
     },
     "break": "You've been sitting for {minutes} minutes, get up and rest your eyes",
     "water": "Time for a sip of water",
@@ -232,6 +249,7 @@
       "pet": "Pets",
       "world": "World",
       "health": "Health",
+      "focus": "Focus",
       "fishbook": "Fish book"
     },
     "size": "Pet size",
@@ -693,6 +711,10 @@
         "title": "Fishing",
         "args": "stop"
       },
+      "focus": {
+        "title": "Focus",
+        "args": "stop"
+      },
       "sleep": {
         "title": "Sleep"
       },
@@ -770,6 +792,8 @@
       "tellTime": "Let me check the time and weather",
       "startFishing": "Off to the fishing pond",
       "stopFishing": "Alright, putting the rod away",
+      "startFocus": "Let's focus",
+      "stopFocus": "Okay, session stopped",
       "sleep": "Yawn... off to sleep",
       "wakeUp": "I'm up! What's up?",
       "openSettings": "Opening Settings for you",
@@ -916,6 +940,66 @@
     "c-boggo": "a coder frog with forever-tired eyes, hugging a cup of coffee",
     "c-cut": "a chubby penguin in a teal hoodie with rosy cheeks, gentle and a little shy",
     "c-rom": "a little white critter in a straw hat with a grey mouse buddy riding on top, wearing dungarees, cheerful and hardworking"
+  },
+  "focus": {
+    "work": "Focus",
+    "rest": "Break",
+    "round": "Round {round}/{rounds}",
+    "minutes": "{n} min",
+    "unit": "min",
+    "start": "Start",
+    "stop": "Stop",
+    "skip": "Skip break",
+    "rounds": "Rounds",
+    "today": "Today",
+    "total": "All time",
+    "time": "Time",
+    "sessions": "{n} rounds",
+    "hours": "{h} h {m} min",
+    "hint": "The clock stands at the bottom of the screen and a pet studies beside it",
+    "decor": "Decorations",
+    "decorHint": "Every round brings one. Click to put it around the clock or away",
+    "have": "{have}/{all}",
+    "locked": "Not yet",
+    "color": "{piece}, color {n}",
+    "slots": {
+      "lamp": "Lamps",
+      "desk": "Desk things",
+      "toy": "Toys",
+      "floor": "Beside the clock"
+    },
+    "pieces": {
+      "mushroom": "mushroom lamp",
+      "lantern": "lantern",
+      "moon": "moon lamp",
+      "reading": "reading lamp",
+      "candle": "candle",
+      "lava": "lava lamp",
+      "jar": "jar of fireflies",
+      "mug": "mug of cocoa",
+      "boba": "cup of bubble tea",
+      "cactus": "cactus",
+      "fishbowl": "fishbowl",
+      "books": "pile of books",
+      "hourglass": "hourglass",
+      "pencils": "cup of pencils",
+      "duck": "rubber duck",
+      "kitten": "sleeping kitten",
+      "teddy": "teddy bear",
+      "snowglobe": "snow globe",
+      "radio": "radio",
+      "headphones": "pair of headphones",
+      "robot": "tin robot",
+      "plant": "potted plant",
+      "globe": "globe",
+      "beanbag": "beanbag with a cat",
+      "easel": "mountain painting",
+      "telescope": "telescope",
+      "guitar": "guitar",
+      "gifts": "pile of presents"
+    },
+    "ends": "Start now and you are done at {time}",
+    "adjust": "Drag the ring, use the mouse wheel or type a number"
   },
   "fish": {
     "book": {

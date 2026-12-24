@@ -7,6 +7,7 @@ use crate::pond;
 use crate::sim::Point;
 use crate::sim::fishing;
 use crate::sim::music::{Corner, Effect};
+use crate::sim::world::StudyPlace;
 use crate::window::Input;
 use serde_json::{Value, json};
 use std::time::Instant;
@@ -73,6 +74,45 @@ impl App {
         })
     }
 
+    /// Debug builds: a focus session to look at. `{"start": true}`, `{"stop": true}`, `{"skip": true}` as the user would,
+    /// `{"left": 3}` leaves so many seconds of the running phase, `{"side": -1}` moves the clock, `{"give": ["mug-0"]}` earns
+    /// decorations and puts them up.
+    pub(crate) fn debug_focus(&mut self, args: &Value) -> tinyworld_backend::error::AppResult<Value> {
+        if args["start"] == true {
+            self.start_focus();
+        }
+        if args["stop"] == true {
+            self.stop_focus();
+        }
+        if args["skip"] == true {
+            self.skip_rest();
+        }
+        if let Some(left) = args["left"].as_f64() {
+            self.focus.hurry(left);
+        }
+        if let Some(side) = args["side"].as_i64() {
+            let side = if side < 0 { -1 } else { 1 };
+            self.world.study = self.world.study.map(|place| StudyPlace { side, ..place });
+        }
+        if let Some(keys) = args["give"].as_array() {
+            self.focus.give(keys.iter().filter_map(Value::as_str));
+        }
+        let mut state = self.focus_state();
+        state["student"] = json!(self.world.student());
+        state["quiet"] = json!(self.world.quiet);
+        state["place"] = json!(
+            self.world
+                .study
+                .map(|place| json!({ "side": place.side, "shift": place.shift }))
+        );
+        let area = self.world.study_layout(60.0 * self.size);
+        state["area"] = json!([area.left, area.right, area.floor]);
+        for (name, button) in [("stopAt", &self.study_stop), ("skipAt", &self.study_skip)] {
+            state[name] = json!(button.center().map(|o| [o.x, o.y]));
+        }
+        Ok(state)
+    }
+
     /// Bản dev: góc nhạc để soát hình (`{"open": true, "seed": n, "side": -1, "effect": "snow"}`): mở ngay không chờ
     /// nhạc, chọn đồ theo `seed`, mép, ép kiểu hiệu ứng (`"effect": null` thôi ép); `"open": false` tắt; `"panel": true`
     /// giữ bảng điều khiển luôn mở.
@@ -127,7 +167,8 @@ impl App {
                 pass_through: false,
                 pressed: false,
             });
-            self.refresh_click_through();
+            // Resting on a pet brings its buttons, like the real one.
+            self.hover_since = self.refresh_click_through().then(Instant::now);
         }
         // A click that goes through the same code as the real mouse.
         if let Some(point) = at("click") {

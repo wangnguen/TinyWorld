@@ -11,6 +11,7 @@ mod chat;
 #[cfg(debug_assertions)]
 mod debug;
 mod fishing;
+mod focus;
 mod music;
 mod notes;
 mod pets;
@@ -22,12 +23,13 @@ mod tasks;
 use crate::actions::PetActions;
 use crate::ambience::{self, Ambience};
 use crate::clock::now_ms;
+use crate::corner_button::CornerButton;
+use crate::focus::Focus;
 use crate::gfx::Gfx;
 use crate::ghost::Ghost;
 use crate::interaction::Interaction;
 use crate::ipc::{self, Ipc, Writer};
 use crate::member::Member;
-use crate::music_button::MusicButton;
 use crate::music_corner::{self, MusicCorner};
 use crate::music_list;
 use crate::music_panel::{self, MusicPanel, Part as MusicPart, Remote};
@@ -44,6 +46,7 @@ use crate::sim::terrain::Bounds;
 use crate::sim::world::World;
 use crate::sim::{Point, Rect};
 use crate::stickies::{self, Stickies};
+use crate::study_corner::StudyCorner;
 use crate::tackle::Tackle;
 use crate::tag::TemperatureTag;
 use crate::tray::{self, Tray};
@@ -111,6 +114,8 @@ const SAVE_INTERVAL: Duration = Duration::from_secs(30);
 const MUSIC_FRAME: f64 = 1.0 / 15.0;
 /// Tên bài trên bảng điều khiển đang chạy chữ: vẽ nhịp này cho chữ trôi mượt.
 const MARQUEE_FRAME: f64 = 1.0 / 30.0;
+/// The clock of a focus session and the steam on it need no more than this.
+const STUDY_FRAME: f64 = 1.0 / 5.0;
 /// `DwmFlush` trả về nhanh hơn chừng này là không có gì chờ ghép hình: hẹn giờ như thường để khỏi quay vòng.
 const FLUSH_MIN: Duration = Duration::from_millis(2);
 /// Màn hình làm tươi sớm hơn lần vẽ kế (`App::smooth_due`) chừng này vẫn vẽ: nhịp làm tươi xê dịch đôi chút.
@@ -400,6 +405,14 @@ pub struct App {
     now_playing: Option<NowPlaying>,
     music: Corner,
     music_at: Instant,
+    /// Focus sessions, their clock and how it was drawn last, and the buttons above it.
+    focus: Focus,
+    study: focus::Study,
+    study_corner: StudyCorner,
+    study_stop: CornerButton,
+    study_skip: CornerButton,
+    /// The tab Settings should show (`open_settings_at`), fetched by the page with `take_settings_tab`.
+    settings_tab: Option<&'static str>,
     /// Lớp vẽ góc nhạc, độ to của app đang phát (luồng nền) và độ to đã làm mượt để vẽ.
     music_corner: MusicCorner,
     meter: Arc<Meter>,
@@ -410,9 +423,9 @@ pub struct App {
     /// Bản dev: ép kiểu hiệu ứng của góc nhạc (`debug_music`).
     music_effect: Option<Effect>,
     /// The button on the room that opens the music panel.
-    music_button: MusicButton,
+    music_button: CornerButton,
     /// Leaves the corner while the music goes on.
-    music_exit: MusicButton,
+    music_exit: CornerButton,
     /// Music panel above the corner: its layer, the command thread, whether it is open, when the cursor left it.
     music_panel: MusicPanel,
     music_input: music_panel::LinkInput,
@@ -522,6 +535,8 @@ impl App {
         // Ao câu cá nằm dưới mọi thứ khác: các pet tạo sau nằm trên.
         let mut pond = Pond::new(gfx.layer(None)?)?;
         let music_corner = MusicCorner::new(gfx.layer(None)?)?;
+        let study_corner = StudyCorner::new(gfx.layer(None)?)?;
+        let focus = Focus::load(data_dir.join(crate::focus::FILE));
         let volume_tx = tx.clone();
         let music_remote = Remote::spawn(move |app, level| {
             let _ = volume_tx.send(Message::MusicVolume(app, level));
@@ -543,8 +558,10 @@ impl App {
         let ghost = Ghost::new(gfx.layer(None)?)?;
         let tag = TemperatureTag::new(gfx.layer(None)?)?;
         let actions = PetActions::new(&gfx)?;
-        let music_button = MusicButton::note(&gfx)?;
-        let music_exit = MusicButton::exit(&gfx)?;
+        let music_button = CornerButton::note(&gfx)?;
+        let music_exit = CornerButton::exit(&gfx)?;
+        let study_stop = CornerButton::exit(&gfx)?;
+        let study_skip = CornerButton::skip(&gfx)?;
         let music_panel = MusicPanel::new(&gfx)?;
         let said = Said::load(data_dir.join("said.json"));
         let notes = Arc::new(NotesStore::load(&data_dir));
@@ -667,6 +684,12 @@ impl App {
             now_playing: None,
             music: Corner::default(),
             music_at: now,
+            focus,
+            study: focus::Study::new(now),
+            study_corner,
+            study_stop,
+            study_skip,
+            settings_tab: None,
             music_corner,
             meter: media::meter(),
             music_level: 0.0,
@@ -780,6 +803,7 @@ impl App {
             self.prepare_chat(now);
             self.update_actions(now);
             self.update_music_panel(now);
+            self.update_study_buttons();
             self.check_autoplay();
         }
         if now >= self.next_watch {
@@ -792,6 +816,7 @@ impl App {
             self.with_ambience(|ambience, ctx| ambience.tick(ctx));
         }
         self.flush_ambience();
+        self.step_focus(now);
         self.step_music(now);
         if now >= self.next_save {
             self.next_save = now + SAVE_INTERVAL;
@@ -1050,8 +1075,10 @@ impl App {
         }
         self.redraw()?;
         self.flush_ambience();
-        // Cả nhóm ngủ thì dừng hẳn vòng lặp (trừ lúc con ma còn đang bay, ao để ngắm còn hiện); click hoặc kéo sẽ chạy lại.
-        if self.world.resting() && !self.ambience.flying() && self.showcase.is_none() {
+        // Cả nhóm ngủ thì dừng hẳn vòng lặp (trừ lúc con ma còn đang bay, ao để ngắm hay góc học còn hiện); click hoặc kéo sẽ
+        // chạy lại.
+        let still = !self.ambience.flying() && self.showcase.is_none() && self.study.fade <= 0.0;
+        if self.world.resting() && still {
             self.running = false;
             self.set_resting(true);
             return Ok(());
@@ -1077,6 +1104,10 @@ impl App {
                 MUSIC_FRAME
             });
         }
+        if self.study.fade > 0.0 {
+            let fading = self.study.fade < 1.0 || (0.01..0.99).contains(&self.study.hover);
+            wait = wait.min(if fading { MUSIC_FRAME } else { STUDY_FRAME });
+        }
         let pace = self.world.pace();
         for member in &self.members {
             let Some(i) = self.world.index_of(member.uid) else {
@@ -1100,6 +1131,7 @@ impl App {
         // Vẽ trễ mô phỏng một bước, nội suy theo `alpha` (`StepBlend`).
         let lag = (1.0 - alpha) * self.step.dt;
         let music_view = self.music_view(ms / 1000.0);
+        let study_view = self.study_view(ms / 1000.0);
         let bobs: Vec<f64> = self
             .members
             .iter()
@@ -1116,11 +1148,15 @@ impl App {
             member.view.update(&self.gfx, pet, &bounds, &occluders, at, lag, pace)?;
         }
         self.music_corner.update(&self.gfx, music_view.as_ref(), self.px())?;
+        self.study_corner.update(&self.gfx, study_view.as_ref(), self.px())?;
         let button_at = music_view.as_ref().and_then(|_| self.music_button_at());
         self.music_button
             .place(&self.gfx, button_at, self.music_panel_on, self.px())?;
         let exit_at = music_view.as_ref().and_then(|_| self.music_exit_at());
         self.music_exit.place(&self.gfx, exit_at, false, self.px())?;
+        let (stop_at, skip_at) = self.study_buttons_at();
+        self.study_stop.place(&self.gfx, stop_at, false, self.px())?;
+        self.study_skip.place(&self.gfx, skip_at, false, self.px())?;
         let panel = match (&music_view, self.music_panel_on) {
             (Some(view), true) => self.music_state().map(|state| {
                 let at = music_panel::spot(view.area.left, view.area.right, music_corner::roof(&view.area), &bounds);
@@ -1157,20 +1193,15 @@ impl App {
             weather,
         };
         self.pond.update(&self.gfx, session, ms / 1000.0, sky, self.px())?;
+        self.ambience.untagged = self.actions_pet;
         self.with_ambience(|ambience, ctx| ambience.place(ctx, ms))?;
         let actions_at = self.actions_pet.and_then(|uid| {
-            let body = self.members.iter().find(|m| m.uid == uid)?.view.body()?;
-            Some((body, self.world.pets[self.world.index_of(uid)?].facing))
+            self.world.index_of(uid)?;
+            self.members.iter().find(|m| m.uid == uid)?.view.body()
         });
         let px = self.px();
         self.stickies.place(&self.gfx, &bounds, px)?;
-        self.actions.place(
-            &self.gfx,
-            actions_at.map(|(body, _)| body),
-            actions_at.map_or(1, |(_, f)| f),
-            &bounds,
-            px,
-        )?;
+        self.actions.place(&self.gfx, actions_at, &bounds, px)?;
         self.gfx.commit()?;
         self.refresh_click_through();
         Ok(())
@@ -1197,6 +1228,13 @@ impl App {
             }
             tray::Action::Fishing => {
                 self.toggle_fishing();
+            }
+            tray::Action::Focus => {
+                if self.focus.timer().is_some() {
+                    self.stop_focus();
+                } else {
+                    self.start_focus();
+                }
             }
             tray::Action::Toggle => {
                 self.overlay.set_user_hidden(!self.overlay.is_user_hidden());
@@ -1228,7 +1266,15 @@ impl App {
         self.quiet = choice;
         self.quiet_until = choice.and_then(|i| tray::QUIET[i].1).map(|d| Instant::now() + d);
         self.tray.set_quiet(choice);
-        self.ambience.set_quiet(&mut self.world, choice.is_some());
+        self.apply_quiet();
+    }
+
+    /// The pets are quiet when the tray says so and while the user works in a focus session.
+    fn apply_quiet(&mut self) {
+        let quiet = self.quiet.is_some() || self.focus_working();
+        if quiet != self.world.quiet {
+            self.ambience.set_quiet(&mut self.world, quiet);
+        }
         self.flush_ambience();
     }
 

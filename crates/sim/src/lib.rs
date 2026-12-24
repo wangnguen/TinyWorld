@@ -4,6 +4,7 @@
 
 pub mod calendar;
 pub mod fishing;
+pub mod focus;
 pub mod lines;
 pub mod lunar;
 pub mod math;

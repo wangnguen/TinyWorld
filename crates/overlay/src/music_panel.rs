@@ -1,4 +1,4 @@
-//! Music panel, opened with the button on the music corner (`music_button.rs`) and placed right above the room. A small
+//! Music panel, opened with the button on the music corner (`corner_button.rs`) and placed right above the room. A small
 //! card of fixed size (it does not follow the pet size), drawn like the temperature tag and the buttons beside a pet
 //! (cream with a dark purple border): the title (long ones scroll in a loop) with the buttons that change the furniture
 //! and close the corner; a seek bar with times on both sides; previous, play/pause, next; the volume of the playing app;

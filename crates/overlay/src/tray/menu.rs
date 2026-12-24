@@ -62,7 +62,7 @@ const CHIP_LINE: f32 = 16.0;
 const FADE_SECONDS: f32 = 0.1;
 
 /// Height of the card.
-const HEIGHT: f32 = HEADER + 3.0 * ROW + QUIET_ROW + CHIP + CHIPS_BELOW + 2.0 * DIVIDER + 2.0 * ROW + PAD;
+const HEIGHT: f32 = HEADER + 4.0 * ROW + QUIET_ROW + CHIP + CHIPS_BELOW + 2.0 * DIVIDER + 2.0 * ROW + PAD;
 
 // The colours of the app's windows (tokens.css).
 const CARD_TOP: Color = Color::hex(0x1a2c52, 1.0);
@@ -90,8 +90,9 @@ const STARS: [(f32, f32, f32); 6] = [
 ];
 
 /// The items from top to bottom, for the arrow keys. The choices of Quiet are one step.
-const ORDER: [Action; 6] = [
+const ORDER: [Action; 7] = [
     Action::Fishing,
+    Action::Focus,
     Action::Toggle,
     Action::Pause,
     Action::Quiet(0),
@@ -154,6 +155,7 @@ fn areas(chips: [f32; QUIET.len()]) -> Vec<(Action, Area)> {
         *y += ROW;
     };
     row(&mut list, Action::Fishing, &mut y);
+    row(&mut list, Action::Focus, &mut y);
     row(&mut list, Action::Toggle, &mut y);
     row(&mut list, Action::Pause, &mut y);
     y += DIVIDER + QUIET_ROW;
@@ -296,6 +298,7 @@ impl Words {
                         "tray.fishing"
                     },
                 )?,
+                row(Action::Focus, if state.focus { "tray.focusStop" } else { "tray.focus" })?,
                 row(Action::Toggle, if state.hidden { "tray.show" } else { "tray.hide" })?,
                 row(Action::Pause, "tray.pause")?,
                 row(Action::Settings, "tray.settings")?,
@@ -317,6 +320,7 @@ fn icon_svg(action: Action, hidden: bool, ink: &str) -> String {
         r#"<path d="M1.8 8S4 3.9 8 3.9 14.2 8 14.2 8 12 12.1 8 12.1 1.8 8 1.8 8z"/><circle cx="8" cy="8" r="1.8"/>"#;
     let body = match action {
         Action::Fishing => r#"<path d="M2.6 13.8 10.6 2.4c2.6 1.3 3 4 2.6 7.4v1.7a1.6 1.6 0 0 1-3.2 0"/>"#.to_owned(),
+        Action::Focus => r#"<circle cx="8" cy="9" r="5"/><path d="M8 6.2V9l1.9 1.3M6.4 1.9h3.2"/>"#.to_owned(),
         Action::Toggle if hidden => eye.to_owned(),
         Action::Toggle => format!(r#"{eye}<path d="M3.2 13.2 12.8 2.8"/>"#),
         Action::Pause => r#"<path d="M5.6 3.4v9.2M10.4 3.4v9.2" stroke-width="2"/>"#.to_owned(),
@@ -718,6 +722,7 @@ mod tests {
         paused: false,
         quiet: None,
         fishing: false,
+        focus: false,
         hidden: false,
     };
 
@@ -728,7 +733,7 @@ mod tests {
     #[test]
     fn items_fill_the_card_without_touching_each_other() {
         let list = areas([44.0, 28.0, 60.0]);
-        assert_eq!(list.len(), 8);
+        assert_eq!(list.len(), 9);
         for (i, (_, a)) in list.iter().enumerate() {
             assert!(a.x >= PAD && a.x + a.width <= WIDTH - PAD + 0.01, "{a:?}");
             for (_, b) in &list[i + 1..] {
@@ -748,7 +753,7 @@ mod tests {
             at = step(at, down, Some(1));
             seen.push(at.unwrap());
         }
-        assert_eq!(seen[3], Action::Quiet(1), "enters at the choice that is on");
+        assert_eq!(seen[4], Action::Quiet(1), "enters at the choice that is on");
         assert_eq!(seen.last(), Some(&Action::Quit));
         assert_eq!(step(at, down, None), Some(Action::Fishing), "wraps around");
         assert_eq!(step(None, up, None), Some(Action::Quit));
@@ -805,6 +810,7 @@ mod tests {
             paused: true,
             quiet: Some(1),
             fishing: true,
+            focus: true,
             hidden: true,
             ..STATE
         };

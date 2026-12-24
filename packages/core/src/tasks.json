@@ -30,6 +30,12 @@
     },
     { "id": "time", "names": { "vi": "gio", "en": "time" }, "aliases": ["thoitiet", "weather"], "arg": "none" },
     { "id": "fish", "names": { "vi": "cauca", "en": "fish" }, "aliases": ["cau"], "arg": "optional" },
+    {
+      "id": "focus",
+      "names": { "vi": "taptrung", "en": "focus" },
+      "aliases": ["pomodoro", "hoc", "study"],
+      "arg": "optional"
+    },
     { "id": "sleep", "names": { "vi": "ngu", "en": "sleep" }, "aliases": [], "arg": "none" },
     { "id": "wake", "names": { "vi": "day", "en": "wake" }, "aliases": ["thucday"], "arg": "none" },
     { "id": "settings", "names": { "vi": "caidat", "en": "settings" }, "aliases": ["cai", "setting"], "arg": "none" }

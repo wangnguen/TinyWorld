@@ -9,6 +9,7 @@ import { WindowBar } from '@/components/ui/WindowBar';
 import { AssistantSettings } from '@/features/assistant';
 import { BackupMenu } from '@/features/backup';
 import { FishArea } from '@/features/fishing';
+import { FocusArea } from '@/features/focus';
 import { HealthSettings } from '@/features/health';
 import { PetPicker, PetPreview } from '@/features/pets';
 import { UpdateCard, UpdateCheck, useUpdate } from '@/features/update';
@@ -43,8 +44,8 @@ const FPS: { value: number; key: keyof Messages['settings']['fpsChoices'] }[] = 
 
 const LANGUAGES: Language[] = ['auto', 'vi', 'en'];
 
-type Tab = 'pet' | 'world' | 'health' | 'fishbook';
-const TABS: Tab[] = ['pet', 'world', 'health', 'fishbook'];
+type Tab = 'pet' | 'world' | 'health' | 'focus' | 'fishbook';
+const TABS: Tab[] = ['pet', 'world', 'health', 'focus', 'fishbook'];
 
 /** Dòng dưới tiêu đề: bản Release chỉ có số version, bản build khi push lên `main` kèm số lần chạy và commit. */
 function versionLabel(version: string, m: Messages): string {
@@ -99,6 +100,23 @@ export function SettingsWindow() {
     return () => {
       alive = false;
       for (const promise of unlisten) promise.then((stop) => stop()).catch(() => {});
+    };
+  }, []);
+
+  useEffect(() => {
+    // The Focus button beside a pet opens Settings on that tab.
+    const show = () =>
+      settingsApi
+        .takeTab()
+        .then((wanted) => {
+          const next = TABS.find((id) => id === wanted);
+          if (next) setTab(next);
+        })
+        .catch((e: unknown) => console.warn('Could not read the tab to show:', errorMessage(e)));
+    const unlisten = settingsApi.onTab(() => void show());
+    void unlisten.then(show, show);
+    return () => {
+      unlisten.then((stop) => stop()).catch(() => {});
     };
   }, []);
 
@@ -183,6 +201,8 @@ export function SettingsWindow() {
                   <WorldSettings settings={settings} onChange={update} />
                 ) : id === 'health' ? (
                   <HealthSettings settings={settings} onChange={update} />
+                ) : id === 'focus' ? (
+                  <FocusArea />
                 ) : id === 'fishbook' ? (
                   <FishArea />
                 ) : (

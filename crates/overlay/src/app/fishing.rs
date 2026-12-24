@@ -152,14 +152,12 @@ impl App {
         }
     }
 
-    /// Khay (và lệnh debug `fish`): Đi câu cá hay Thôi câu cá; pet được gọi nói ngay một câu cho biết.
-    /// Khay, `/fish`: gọi một con đi câu hay thôi câu (`World::request_fishing`), con đó nói một câu. `false`: không có
-    /// con nào nghe gọi.
+    /// Fishing in the tray and `/fish`: calls a pet to the pond or back (`World::request_fishing`), and that pet says so.
+    /// `false` when none of them goes.
     pub(super) fn toggle_fishing(&mut self) -> bool {
         let mut call = self.world.request_fishing();
-        // Con đang nghe chat không bị gọi đi câu khi còn con khác; chỉ còn mỗi nó thì thôi nghe để nó đi (khung chat vẫn
-        // mở), bấm ở khay hay gõ `/fish` đều vậy.
-        if matches!(call, FishCall::Nobody) && self.listening.is_some() {
+        // A pet in a chat is only called when no other can go. It stops listening then; the chat stays open.
+        if matches!(call, FishCall::Nobody | FishCall::Studying(_)) && self.listening.is_some() {
             self.stop_listening();
             call = self.world.request_fishing();
         }
@@ -168,8 +166,12 @@ impl App {
             FishCall::Stopped(i) => (i, "stop"),
             FishCall::Off(i) => (i, "off"),
             FishCall::Full(i) => (i, "full"),
+            FishCall::Studying(i) => {
+                self.say_focus("busy", &[], Some(self.world.pets[i].uid()));
+                return false;
+            }
             FishCall::Nobody => {
-                // Không con nào đi được (đang bị kéo, đang bay): con đầu tiên báo một câu, khỏi im lặng.
+                // None can go (dragged, flying): the first pet says so.
                 let lines = lines::fishing_lines(self.world.lang, "busy");
                 if let (Some(pet), Some(text)) = (
                     self.world.pets.first_mut(),
@@ -257,7 +259,11 @@ impl App {
         let i = match fisher {
             Some(i) => i,
             None => match self.world.call_fishing() {
-                FishCall::Going(i) | FishCall::Off(i) | FishCall::Full(i) | FishCall::Stopped(i) => i,
+                FishCall::Going(i)
+                | FishCall::Off(i)
+                | FishCall::Full(i)
+                | FishCall::Stopped(i)
+                | FishCall::Studying(i) => i,
                 FishCall::Nobody => return,
             },
         };

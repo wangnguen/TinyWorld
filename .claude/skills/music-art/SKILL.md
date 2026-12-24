@@ -16,11 +16,14 @@ Chủ repo duyệt bằng mắt ở **cỡ thật**. Không báo "ổn", "rõ" k
 - `scripts/music-art.mjs`: dựng mọi món đồ (máy cát-sét, mâm đĩa than, radio gỗ; loa thùng đứng, loa chồng kiểu ampli,
   loa sân khấu) (`Grid`: `rect`, `box`, `ellipse`, `line`, `outline`), ghi ra
   `crates/overlay/src/music_corner/art.rs`. **Sửa hình ở script, không sửa file Rust** (`--check` bắt lệch).
+- `scripts/pixel-art.mjs`: `Grid`, `drawSheet` dùng chung. Đồng hồ tập trung (`study_corner.rs`) dùng cùng lưới
+  vẽ (`Easel` ở `crates/overlay/src/room.rs`), không có phòng; đồ trang trí của nó dựng ở `scripts/study-art.mjs`, ghi ra
+  `study_corner/art.rs` và `features/focus/decorations.json`.
 - `crates/overlay/src/music_corner.rs`: lớp vẽ của góc (dưới các pet), đặt đồ theo chỗ pet ngồi, lật khi góc ở mép trái, vẽ
   thảm, vệt sáng đĩa than, màng loa phập phồng (`*_CONES`), nốt nhạc, hiệu ứng.
 - `crates/sim/src/music.rs`: luật không vẽ: lúc góc mở, tắt (`Corner`), chỗ góc và chỗ ngồi (`layout`, `WIDTH`,
   `PLAYER_ROOM`), bốc đồ ngẫu nhiên mỗi lần mở (`Props`: máy, loa, thảm), lịch hiệu ứng riêng của góc (`effect_at`).
-- `crates/sim/src/world.rs`, `pet.rs`: pet được gọi ra góc (`Goal::Music`), ngồi nghe (`Pet::music`), không nói
+- `crates/sim/src/world/corners.rs`, `pet.rs`: pet được gọi ra góc (`Goal::Music`), ngồi nghe (`Pet::music`), không nói
   chuyện (`World::chat`).
 
 ## Bố cục và cỡ chuẩn (pet 100%, màn 100%)
