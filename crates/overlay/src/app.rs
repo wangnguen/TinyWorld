@@ -6,6 +6,7 @@
 //! xuyên nên không tự nhận sự kiện chuột), bước mô phỏng 30 lần mỗi giây và vẽ lúc có gì đổi. Cả nhóm đứng yên thì chỉ
 //! thức dậy lúc có con đổi frame; cả nhóm ngủ thì không vẽ gì, chỉ còn đọc con trỏ.
 
+mod bed;
 mod chat;
 #[cfg(debug_assertions)]
 mod debug;
@@ -19,7 +20,7 @@ mod screen;
 mod tasks;
 
 use crate::actions::PetActions;
-use crate::ambience::{self, Ambience, BEDTIME};
+use crate::ambience::{self, Ambience};
 use crate::clock::now_ms;
 use crate::gfx::Gfx;
 use crate::ghost::Ghost;
@@ -331,8 +332,8 @@ pub struct App {
     chat_warm_until: Option<Instant>,
     /// Con đang chat (`uid`): đứng yên cạnh khung chat tới khi đóng khung chat.
     listening: Option<u32>,
-    /// The pets were sent to bed (`Reminder::Bedtime`): until when, and `Activity::rests` at that moment.
-    bed: Option<(Instant, u64)>,
+    /// Bedtime (`Reminder::Bedtime`), until it is over.
+    bed: Option<bed::Bed>,
     /// Hàng nút cạnh pet (chat, ghi chú, hẹn giờ): của con nào, con trỏ rời đi từ lúc nào, có phải hàng nút bắt con đó
     /// đứng yên không (con đang chat thì vốn đã đứng yên).
     actions: PetActions,
@@ -890,11 +891,12 @@ impl App {
                 self.check_bed();
                 let bedtime = reminder == activity::Reminder::Bedtime;
                 if bedtime {
-                    self.bed = Some((Instant::now() + BEDTIME, self.activity.rests()));
+                    self.start_bed();
                 }
                 // Bedtime waits until the overlay is back; the other reminders are dropped.
                 if bedtime || (!self.hidden && !self.paused) {
                     self.ambience.remind(&mut self.world, reminder);
+                    self.follow_bed();
                 }
             }
             Event::UpdateAvailable(info) => self.ambience.announce_update(&self.world, &info.version),
@@ -902,15 +904,6 @@ impl App {
         }
         self.flush_ambience();
         Ok(())
-    }
-
-    /// Bedtime is over after `BEDTIME`, or once the user has been away and is back: from then on the pets wake up on a click
-    /// as usual.
-    fn check_bed(&mut self) {
-        if (self.bed).is_some_and(|(until, rests)| Instant::now() >= until || self.activity.rests() != rests) {
-            self.bed = None;
-            self.world.leave_bed();
-        }
     }
 
     /// Báo Cài đặt thứ đang xem thử, chạy lại vòng lặp nếu ambience có gì đổi.
@@ -1005,6 +998,7 @@ impl App {
         self.step_showcase(elapsed);
         let ms = now_ms();
         self.with_ambience(|ambience, ctx| ambience.act(ctx, ms))?;
+        self.follow_bed();
         // Có con đang đi hoặc bay ra khỏi mép giáp màn hình khác: overlay sang bên đó, cả nhóm theo sang.
         let bounds = self.world.bounds();
         if let Some(leaving) = self.world.pets.iter().find_map(|p| p.leaving(&bounds)) {
