@@ -315,3 +315,193 @@ fn serve(stream: TcpStream, token: &str, tx: &Sender<Message>, wake: fn()) {
         send(Message::Disconnected);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Read;
+    use std::sync::mpsc::{self, Receiver};
+    use std::time::Duration;
+
+    const WAIT: Duration = Duration::from_secs(5);
+
+    /// The overlay's side with its messages, and the port and token a window gets.
+    fn overlay() -> (Ipc, Receiver<Message>, u16, String) {
+        let (tx, rx) = mpsc::channel();
+        let ipc = Ipc::start(tx, || {}, None, None).unwrap();
+        let env = lock(&ipc.0).env.clone();
+        let (port, token) = env.split_once(' ').unwrap();
+        (ipc, rx, port.parse().unwrap(), token.to_owned())
+    }
+
+    /// A window process as the overlay sees it.
+    struct Window {
+        stream: TcpStream,
+        lines: std::io::Lines<BufReader<TcpStream>>,
+    }
+
+    impl Window {
+        fn connect(port: u16, first: &str) -> Self {
+            let mut stream = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();
+            stream.set_read_timeout(Some(WAIT)).unwrap();
+            stream.write_all(first.as_bytes()).unwrap();
+            let lines = BufReader::new(stream.try_clone().unwrap()).lines();
+            Self { stream, lines }
+        }
+
+        fn say(&mut self, line: &str) {
+            self.stream.write_all(format!("{line}\n").as_bytes()).unwrap();
+        }
+
+        fn hear(&mut self) -> Value {
+            serde_json::from_str(&self.lines.next().unwrap().unwrap()).unwrap()
+        }
+    }
+
+    fn hello(token: &str) -> String {
+        format!("{}\n", json!({ "hello": token }))
+    }
+
+    fn connected(rx: &Receiver<Message>) -> Writer {
+        match rx.recv_timeout(WAIT).unwrap() {
+            Message::Connected(writer) => writer,
+            _ => panic!("something came before the connection"),
+        }
+    }
+
+    #[test]
+    fn a_wrong_token_or_none_is_turned_away() {
+        let (_ipc, rx, port, token) = overlay();
+        for first in [
+            hello("guess"),
+            hello(&token[1..]),
+            "{\"id\":1,\"call\":\"quit\"}\n".into(),
+            "not json\n".into(),
+            "\n".into(),
+        ] {
+            let mut window = Window::connect(port, &first);
+            // It is hung up on without a word, and what it asks for afterwards never arrives.
+            let _ = window.stream.write_all(b"{\"id\":1,\"call\":\"quit\"}\n");
+            let mut rest = Vec::new();
+            let _ = window.stream.read_to_end(&mut rest);
+            assert!(rest.is_empty(), "{first:?} got an answer");
+        }
+        assert!(rx.recv_timeout(Duration::from_millis(200)).is_err());
+    }
+
+    #[test]
+    fn calls_arrive_in_order_and_answers_find_their_way_back() {
+        let (_ipc, rx, port, token) = overlay();
+        let mut window = Window::connect(port, &hello(&token));
+        connected(&rx);
+        window.say(r#"{"id":7,"call":"set_settings","args":{"settings":{"lang":"Tiếng Việt"}}}"#);
+        // Broken or unknown lines are skipped, the next ones still count.
+        for line in [
+            "{",
+            "",
+            "[]",
+            r#"{"id":-1,"call":"x"}"#,
+            r#"{"id":8}"#,
+            r#"{"closed":"settings"}"#,
+        ] {
+            window.say(line);
+        }
+        window.say(r#"{"closed":"chat"}"#);
+        window.say(r#"{"id":9,"call":"tackle"}"#);
+
+        let Message::Call { id, name, args, writer } = rx.recv_timeout(WAIT).unwrap() else {
+            panic!("no call");
+        };
+        assert_eq!((id, name.as_str()), (7, "set_settings"));
+        assert_eq!(args["settings"]["lang"], "Tiếng Việt");
+        assert!(matches!(rx.recv_timeout(WAIT).unwrap(), Message::ChatClosed));
+        let Message::Call { id: later, args, .. } = rx.recv_timeout(WAIT).unwrap() else {
+            panic!("no second call");
+        };
+        assert!(args.is_null());
+
+        // The slow answer comes last although it was asked for first.
+        writer.reply(later, Ok(json!({ "coins": 3 })));
+        writer.reply(id, Err(AppError::bad_request("hai\ndòng")));
+        assert_eq!(window.hear(), json!({ "id": 9, "ok": { "coins": 3 } }));
+        let answer = window.hear();
+        assert_eq!(answer["id"], 7);
+        assert_eq!(answer["err"]["message"], "hai\ndòng");
+    }
+
+    #[test]
+    fn answers_from_many_threads_stay_whole() {
+        let (_ipc, rx, port, token) = overlay();
+        let mut window = Window::connect(port, &hello(&token));
+        let writer = connected(&rx);
+        let long = "x".repeat(20_000);
+        let threads: Vec<_> = (0..8u64)
+            .map(|t| {
+                let (writer, long) = (writer.clone(), long.clone());
+                std::thread::spawn(move || (0..20).for_each(|i| writer.reply(t * 100 + i, Ok(json!(long)))))
+            })
+            .collect();
+        let mut seen: Vec<u64> = (0..160)
+            .map(|_| {
+                let answer = window.hear();
+                assert_eq!(answer["ok"].as_str().map(str::len), Some(long.len()));
+                answer["id"].as_u64().unwrap()
+            })
+            .collect();
+        threads.into_iter().for_each(|t| t.join().unwrap());
+        seen.sort_unstable();
+        seen.dedup();
+        assert_eq!(seen.len(), 160);
+    }
+
+    #[test]
+    fn events_reach_the_window_until_it_leaves() {
+        let (mut ipc, rx, port, token) = overlay();
+        // Nobody listens yet: the event is dropped, not kept.
+        ipc.event("early", json!(1), None);
+        let mut window = Window::connect(port, &hello(&token));
+        ipc.connected(connected(&rx));
+        ipc.event("focus-changed", json!({ "today": 1 }), Some("settings"));
+        assert_eq!(
+            window.hear(),
+            json!({ "event": "focus-changed", "payload": { "today": 1 }, "to": "settings" })
+        );
+        drop(window);
+        assert!(matches!(rx.recv_timeout(WAIT).unwrap(), Message::Disconnected));
+        ipc.disconnected();
+        ipc.event("late", json!(1), None);
+        // The next window process connects as before.
+        let mut next = Window::connect(port, &hello(&token));
+        ipc.connected(connected(&rx));
+        ipc.quit();
+        assert_eq!(next.hear(), json!({ "quit": true }));
+        assert!(lock(&ipc.0).writer.is_none(), "still talks to it after quitting");
+    }
+
+    #[test]
+    fn messages_wait_for_a_window_process_that_is_starting() {
+        let (mut ipc, rx, port, token) = overlay();
+        {
+            let mut shared = lock(&ipc.0);
+            shared.pending = vec![json!({ "warm": SETTINGS }), json!({ "open": SETTINGS })];
+            shared.warm = vec![SETTINGS];
+        }
+        let mut window = Window::connect(port, &hello(&token));
+        ipc.connected(connected(&rx));
+        assert_eq!(window.hear(), json!({ "warm": "settings" }));
+        assert_eq!(window.hear(), json!({ "open": "settings" }));
+        // A prepared window that is not wanted any more is told so once.
+        ipc.cool(SETTINGS);
+        ipc.cool(SETTINGS);
+        ipc.event("next", json!(null), None);
+        assert_eq!(window.hear(), json!({ "cool": "settings" }));
+        assert_eq!(window.hear()["event"], "next");
+    }
+
+    #[test]
+    fn every_run_has_its_own_token() {
+        let (a, b) = (token(), token());
+        assert_eq!(a.len(), 64);
+        assert_ne!(a, b);
+    }
+}
