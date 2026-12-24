@@ -2,6 +2,7 @@ export { TaskPanel } from './components/TaskPanel';
 export { buildPrompt, dayKey, dayText, MESSAGE_MAX, personaOf, pickSuggestions, turnsOf } from './utils/prompt';
 export { ClearScreen } from './components/ClearScreen';
 export { isClearCommand } from './utils/clearCommand';
+export { withoutSignInPitch } from './utils/reply';
 export { ChatScene } from './components/ChatScene';
 export { assistantApi } from './api';
 export { AssistantSettings } from './components/AssistantSettings';

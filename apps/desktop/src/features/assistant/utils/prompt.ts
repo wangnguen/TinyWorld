@@ -101,6 +101,7 @@ export function buildPrompt(
     format(prompt.you, { name: persona.name, about: persona.about }),
     prompt.language,
     prompt.style,
+    prompt.scope,
     format(prompt.now, { time: timeText(now, text) }),
   ].join('\n');
   const line = (turn: Turn) => `${turn.from === 'user' ? prompt.user : persona.name}: ${turn.text.trim()}`;
