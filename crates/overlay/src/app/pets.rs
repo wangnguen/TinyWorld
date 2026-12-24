@@ -238,6 +238,7 @@ impl App {
         if !self.chat_on {
             self.chat_closed();
         }
+        self.update_shortcut();
         let next_settings = next.clone();
         self.with_ambience(|ambience, ctx| ambience.set_settings(ctx, next_settings));
         if next.size != self.size {

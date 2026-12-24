@@ -1,8 +1,13 @@
-import type { OpenMode, Settings } from '@tinyworld/core';
+import { useEffect, useState } from 'react';
+
+import { errorMessage, type OpenMode, type Settings } from '@tinyworld/core';
 
 import { TaskIcon } from '@/components/ui/icons';
 import { Toggle } from '@/components/ui/Toggle';
 import { useMessages } from '@/shared/i18n';
+
+import { assistantApi } from '../api';
+import { ShortcutField } from './ShortcutField';
 
 const OPEN_MODES: OpenMode[] = ['fast', 'walk'];
 
@@ -15,6 +20,21 @@ export function AssistantSettings({
   onChange: (patch: Partial<Settings>) => void;
 }) {
   const m = useMessages();
+  const [taken, setTaken] = useState(false);
+  const setQuickKey = (quickKey: string | null) => onChange({ quickKey });
+  // The overlay tries the shortcut as it saves the settings, so ask again with every saved copy.
+  useEffect(() => {
+    let alive = true;
+    assistantApi
+      .quickKeyTaken()
+      .then((next) => {
+        if (alive) setTaken(next);
+      })
+      .catch((e: unknown) => console.warn('Could not check the shortcut:', errorMessage(e)));
+    return () => {
+      alive = false;
+    };
+  }, [settings]);
   return (
     <section className="field">
       <h2 className="field__label">
@@ -29,6 +49,11 @@ export function AssistantSettings({
           onChange={(assistant) => onChange({ assistant })}
         />
       </div>
+      {settings.assistant && (
+        <div className="sub-field">
+          <ShortcutField value={settings.quickKey} taken={taken} onChange={setQuickKey} />
+        </div>
+      )}
       {settings.assistant && (
         <div className="sub-field">
           <p className="hint">{m.assistant.openModeHint}</p>

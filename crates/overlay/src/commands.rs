@@ -146,6 +146,10 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
         "get_preview" => ok(app.preview_state()),
         "chat_target" => ok(app.chat_target()),
         "take_chat_prefill" => ok(app.take_chat_prefill()),
+        "quick_key_taken" => ok(app.shortcut_taken()),
+        "pause_quick_key" => arg(&args, "paused")
+            .map(|paused| app.pause_shortcut(paused))
+            .and_then(ok),
         "run_command" => match arg::<String>(&args, "text").map(|text| app.execute_command(&text)) {
             Ok(TaskRun::Done(outcome)) => ok(outcome),
             Ok(TaskRun::Background(action, lang)) => {

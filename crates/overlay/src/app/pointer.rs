@@ -197,6 +197,7 @@ impl App {
                 self.overlay.set_user_hidden(false);
                 self.apply_visibility();
             }
+            Input::QuickKey => self.toggle_tasks(),
         }
         for remap in self.remaps.drain(..) {
             interaction.remap(&remap);

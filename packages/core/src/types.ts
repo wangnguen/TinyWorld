@@ -242,6 +242,8 @@ export interface Settings {
   assistant: boolean;
   /** Cách mở trang web, ứng dụng khi giao việc: pet chạy tới icon (`walk`) hay mở ngay (`fast`). */
   openMode: OpenMode;
+  /** Shortcut that opens the Tasks box from any app while `assistant` is on, such as "Ctrl+Alt+K". Null turns it off. */
+  quickKey: string | null;
   /** Ngôn ngữ chọn trong Cài đặt; mặc định theo Windows. */
   language: Language;
   /** Ngôn ngữ đang dùng, Rust tính từ `language` (và ngôn ngữ Windows); gửi lại Rust thì bị bỏ qua. */

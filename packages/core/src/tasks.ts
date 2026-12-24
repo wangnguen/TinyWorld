@@ -66,3 +66,6 @@ export interface TaskImage {
 }
 
 export type OpenMode = 'walk' | 'fast';
+
+/** Shortcut that opens the Tasks box until the user picks another. Matches the default of `quick_key` in settings.rs. */
+export const DEFAULT_QUICK_KEY = 'Alt+Space';

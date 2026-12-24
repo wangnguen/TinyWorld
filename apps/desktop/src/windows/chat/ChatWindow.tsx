@@ -104,6 +104,8 @@ export function ChatWindow() {
     ];
     /** Apply any pending overlay prefill to its target tab. */
     const takePrefill = () => {
+      // Taking it empties it in the overlay, so a page that is already gone must leave it for the next one.
+      if (!alive) return;
       assistantApi
         .takeChatPrefill()
         .then((next) => {

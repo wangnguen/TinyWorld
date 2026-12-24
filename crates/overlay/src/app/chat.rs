@@ -260,16 +260,62 @@ impl App {
                 self.run_system(SysAction::Screenshot);
             }
             Action::Remind => {
-                if self.chat_with(uid) {
-                    // Mở thẳng tab Giao việc, gõ sẵn lệnh hẹn giờ. Khung chat mới tạo chưa kịp nghe event nên chữ để ở
-                    // đây, event chỉ báo trang (đã mở) lấy về.
-                    self.chat_prefill = Some(json!({ "mode": "tasks", "text": "/hen " }));
-                    self.ipc
-                        .event(tinyworld_backend::events::CHAT_PREFILL, Value::Null, Some(ipc::CHAT));
-                }
+                self.tasks_with(uid, "/hen ");
             }
         }
         self.hide_actions();
+    }
+
+    /// Opens the Tasks tab beside the pet `uid` with `text` in the box. A new window cannot hear events yet, so the text
+    /// waits in `chat_prefill` and the event only tells an open page to fetch it.
+    fn tasks_with(&mut self, uid: u32, text: &str) {
+        if self.chat_with(uid) {
+            self.chat_prefill = Some(json!({ "mode": "tasks", "text": text }));
+            self.ipc
+                .event(tinyworld_backend::events::CHAT_PREFILL, Value::Null, Some(ipc::CHAT));
+        }
+    }
+
+    /// The shortcut was pressed: opens the Tasks box beside a pet, or closes it when it is the window in use.
+    pub(super) fn toggle_tasks(&mut self) {
+        if self.chat.target().is_some() && self.ipc.in_front() {
+            self.close_chat();
+        } else if let Some(uid) = self.pet_to_ask() {
+            self.tasks_with(uid, "");
+        }
+    }
+
+    /// The pet already chatting, otherwise the closest free one to the cursor, otherwise the closest one.
+    fn pet_to_ask(&self) -> Option<u32> {
+        if self.listening.is_some_and(|uid| self.world.index_of(uid).is_some()) {
+            return self.listening;
+        }
+        let from = self.cursor.as_ref().map(|c| c.x);
+        let rank = |uid: u32, x: f64, music: bool| {
+            let busy = music || self.world.fisher() == Some(uid) || self.world.on_icon_task(uid);
+            (busy, from.map_or(0.0, |from| (x - from).abs()))
+        };
+        (self.world.pets.iter())
+            .map(|pet| (pet.uid(), rank(pet.uid(), pet.x, pet.music)))
+            .min_by(|(_, a), (_, b)| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)))
+            .map(|(uid, _)| uid)
+    }
+
+    /// Listens for the shortcut chosen in Settings. While a fullscreen app hides the pets the keys belong to that app.
+    pub(super) fn update_shortcut(&mut self) {
+        let settings = self.settings.get();
+        let wanted = settings.assistant && !self.overlay.is_auto_hidden();
+        self.shortcut.set(settings.quick_key.filter(|_| wanted));
+    }
+
+    /// The user is pressing a new shortcut in Settings, or has finished.
+    pub(crate) fn pause_shortcut(&mut self, paused: bool) {
+        self.shortcut.pause(paused);
+    }
+
+    /// Another app already uses the chosen shortcut.
+    pub(crate) fn shortcut_taken(&self) -> bool {
+        self.shortcut.taken()
     }
 
     pub(crate) fn chat_target(&self) -> Option<ChatTarget> {

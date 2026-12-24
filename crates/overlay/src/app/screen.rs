@@ -61,6 +61,7 @@ impl App {
         window::set_visible(self.hwnd, visible);
         self.hidden = !visible;
         self.tray.set_hidden(self.overlay.is_user_hidden());
+        self.update_shortcut();
         if self.hidden {
             // Ẩn thì vòng lặp dừng: gỡ hook lăn chuột ngay, kẻo nó nuốt lăn chuột của cả máy tới lúc hiện lại.
             window::set_wheel_hook(false);

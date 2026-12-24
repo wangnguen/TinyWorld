@@ -20,7 +20,9 @@ use std::process::{Child, Command};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard};
 use tinyworld_backend::error::AppError;
-use windows::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow;
+use windows::Win32::UI::WindowsAndMessaging::{
+    AllowSetForegroundWindow, GetForegroundWindow, GetWindowThreadProcessId,
+};
 
 /// Biến môi trường tiến trình giao diện đọc để nối về overlay.
 pub const ENV: &str = "TINYWORLD_IPC";
@@ -193,6 +195,15 @@ impl Ipc {
                 let _ = AllowSetForegroundWindow(child.id());
             }
         }
+    }
+
+    /// The window in use belongs to the UI process.
+    pub fn in_front(&self) -> bool {
+        let shared = lock(&self.0);
+        let mut owner = 0u32;
+        // SAFETY: `owner` outlives the call; a missing foreground window leaves it at 0.
+        unsafe { GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut owner)) };
+        shared.child.as_ref().is_some_and(|child| child.id() == owner)
     }
 
     /// Sắp mở `window`: dựng sẵn cửa sổ ẩn, chưa chạy tiến trình giao diện thì chạy. Đang dựng sẵn rồi thì thôi.

@@ -296,6 +296,98 @@ impl<'de> Deserialize<'de> for MusicShow {
     }
 }
 
+/// Shortcut that opens the Tasks box from any app, written as "Ctrl+Alt+K". The same rules as `readShortcut` in
+/// apps/desktop keep out keys that other apps need, such as Ctrl+C.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct QuickKey {
+    pub ctrl: bool,
+    pub alt: bool,
+    pub shift: bool,
+    pub win: bool,
+    /// Virtual-key code: Space, a letter, a digit or F1 to F12.
+    pub code: u8,
+}
+
+const VK_SPACE: u8 = 0x20;
+const VK_F1: u8 = 0x70;
+
+impl QuickKey {
+    pub const DEFAULT: Self = Self {
+        ctrl: false,
+        alt: true,
+        shift: false,
+        win: false,
+        code: VK_SPACE,
+    };
+
+    fn parse(text: &str) -> Option<Self> {
+        let (modifiers, key) = text.rsplit_once('+')?;
+        let code = match key.as_bytes() {
+            b"Space" => VK_SPACE,
+            [c] if c.is_ascii_uppercase() || c.is_ascii_digit() => *c,
+            [b'F', ..] => {
+                let n: u8 = key[1..].parse().ok()?;
+                (1..=12).contains(&n).then(|| VK_F1 + n - 1)?
+            }
+            _ => return None,
+        };
+        let mut out = Self {
+            ctrl: false,
+            alt: false,
+            shift: false,
+            win: false,
+            code,
+        };
+        for modifier in modifiers.split('+') {
+            let held = match modifier {
+                "Ctrl" => &mut out.ctrl,
+                "Alt" => &mut out.alt,
+                "Shift" => &mut out.shift,
+                "Win" => &mut out.win,
+                _ => return None,
+            };
+            if std::mem::replace(held, true) {
+                return None;
+            }
+        }
+        let only = |held: bool| held && [out.ctrl, out.alt, out.shift, out.win].iter().filter(|h| **h).count() == 1;
+        let common = (only(out.ctrl) && code.is_ascii_alphanumeric() && code < VK_F1) || (only(out.alt) && key == "F4");
+        ((out.ctrl || out.alt || out.win) && !common).then_some(out)
+    }
+}
+
+impl std::fmt::Display for QuickKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for (held, name) in [
+            (self.ctrl, "Ctrl"),
+            (self.alt, "Alt"),
+            (self.shift, "Shift"),
+            (self.win, "Win"),
+        ] {
+            if held {
+                write!(f, "{name}+")?;
+            }
+        }
+        match self.code {
+            VK_SPACE => write!(f, "Space"),
+            code if code >= VK_F1 => write!(f, "F{}", code - VK_F1 + 1),
+            code => write!(f, "{}", char::from(code)),
+        }
+    }
+}
+
+impl Serialize for QuickKey {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
+/// `null` turns the shortcut off. Anything unknown falls back to the default instead of rejecting the whole file.
+fn read_quick_key<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<QuickKey>, D::Error> {
+    let text = Option::<String>::deserialize(deserializer)?;
+    Ok(text.map(|text| QuickKey::parse(&text).unwrap_or(QuickKey::DEFAULT)))
+}
+
 /// How a task opens a website or app; matches `OpenMode` in packages/core.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -380,6 +472,9 @@ pub struct Settings {
     pub assistant: bool,
     /// How tasks open websites and apps: right away, or after the pet runs to the icon.
     pub open_mode: OpenMode,
+    /// Shortcut for the Tasks box while `assistant` is on; `None` is off.
+    #[serde(deserialize_with = "read_quick_key")]
+    pub quick_key: Option<QuickKey>,
     /// Ngôn ngữ chọn trong Cài đặt; mặc định theo Windows (i18n.rs).
     pub language: Language,
     /// Ngôn ngữ đang dùng, tính từ `language` lúc kẹp lại (`sanitized`) để frontend khỏi tự đoán. Chỉ để gửi
@@ -420,6 +515,7 @@ impl Default for Settings {
             chat: false,
             assistant: true,
             open_mode: OpenMode::Fast,
+            quick_key: Some(QuickKey::DEFAULT),
             language: Language::Auto,
             lang: Language::Auto.resolve(),
         }
@@ -765,5 +861,49 @@ mod tests {
 
         let walk: Settings = serde_json::from_str(r#"{ "openMode": "walk" }"#).unwrap();
         assert_eq!(walk.open_mode, OpenMode::Walk);
+    }
+
+    #[test]
+    fn quick_key_defaults_to_alt_space() {
+        let read = |json: &str| serde_json::from_str::<Settings>(json).unwrap().quick_key;
+        assert_eq!(read("{}"), Some(QuickKey::DEFAULT), "files from before the shortcut");
+        assert_eq!(QuickKey::DEFAULT.to_string(), "Alt+Space");
+        assert_eq!(read(r#"{ "quickKey": null }"#), None);
+        assert_eq!(read(r#"{ "quickKey": "Alt+Banana" }"#), Some(QuickKey::DEFAULT));
+    }
+
+    #[test]
+    fn quick_key_takes_what_the_user_pressed() {
+        for text in [
+            "Alt+Space",
+            "Ctrl+Alt+Shift+K",
+            "Win+1",
+            "Ctrl+F12",
+            "Ctrl+Space",
+            "Ctrl+Shift+C",
+        ] {
+            let key = QuickKey::parse(text).unwrap_or_else(|| panic!("{text}"));
+            assert_eq!(key.to_string(), text);
+            assert_eq!(serde_json::to_value(key).unwrap(), text);
+        }
+        assert_eq!(QuickKey::parse("Ctrl+Alt+K").unwrap().code, b'K');
+        assert_eq!(QuickKey::parse("Alt+F1").unwrap().code, 0x70);
+        for text in [
+            "",
+            "Space",
+            "K",
+            "Shift+K",
+            "Ctrl+C",
+            "Alt+F4",
+            "Alt+Tab",
+            "Ctrl+F13",
+            "Ctrl+F0",
+            "Alt+Alt+K",
+            "Alt+k",
+            "+K",
+            "Ctrl+",
+        ] {
+            assert_eq!(QuickKey::parse(text), None, "{text}");
+        }
     }
 }
