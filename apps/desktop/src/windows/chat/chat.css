@@ -537,11 +537,33 @@ body {
   overflow-y: auto;
 }
 
-.tasks__title {
+.tasks__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   padding: var(--space-4) var(--space-10) 0;
+}
+
+.tasks__title {
   color: var(--muted);
   font-size: var(--font-size-12);
   font-weight: 600;
+}
+
+.tasks__clear {
+  margin-right: calc(-1 * var(--space-6));
+  padding: var(--space-2) var(--space-6);
+  border: none;
+  border-radius: var(--radius-8);
+  background: none;
+  color: var(--color-blue-200);
+  font: inherit;
+  font-size: var(--font-size-12);
+  cursor: pointer;
+}
+
+.tasks__clear:hover {
+  background: var(--color-white-a08);
 }
 
 .tasks__rows {
