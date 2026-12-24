@@ -17,6 +17,10 @@ export const assistantApi = {
   chatTarget: () => call<ChatTarget | null>('chat_target'),
   /** Consume the pending task or chat draft once, or return null. */
   takeChatPrefill: () => call<ChatPrefill | null>('take_chat_prefill'),
+  /** Whether another app already uses the chosen shortcut. */
+  quickKeyTaken: () => call<boolean>('quick_key_taken'),
+  /** Stop listening for the shortcut while the user presses a new one. It resumes by itself after a while. */
+  pauseQuickKey: (paused: boolean) => call<void>('pause_quick_key', { paused }),
   /** Run a command from the Tasks tab. */
   runCommand: (text: string) => call<CommandOutcome>('run_command', { text }),
   /** Whether a pet can do this text as typed. */

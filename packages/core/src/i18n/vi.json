@@ -688,6 +688,18 @@
     "title": "Giao việc cho pet",
     "toggle": "Tab Giao việc trong khung chat",
     "hint": "Click chuột phải vào pet, chọn Giao việc rồi gõ tên app, trang web hay việc cần làm",
+    "shortcut": {
+      "title": "Phím tắt mở ô Giao việc",
+      "hint": "Bấm ở bất cứ đâu để mở, bấm lần nữa để đóng",
+      "change": "Bấm để đổi phím",
+      "press": "Bấm tổ hợp phím bạn muốn, Esc để thôi",
+      "none": "Chưa đặt",
+      "off": "Bỏ phím tắt",
+      "reset": "Về Alt + Space",
+      "taken": "App khác đang dùng phím này, chọn phím khác nha",
+      "weak": "Cần Ctrl, Alt hoặc Win đi cùng một chữ, số, phím F hoặc Space",
+      "common": "Phím này app nào cũng dùng, thêm Alt hoặc Shift nha"
+    },
     "openMode": "Cách mở trang web, ứng dụng",
     "openModes": {
       "walk": "Pet chạy đi mở",

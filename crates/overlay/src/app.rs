@@ -32,6 +32,7 @@ use crate::music_corner::{self, MusicCorner};
 use crate::music_list;
 use crate::music_panel::{self, MusicPanel, Part as MusicPart, Remote};
 use crate::pond::{self, Pond};
+use crate::quick_key::Shortcut;
 use crate::said::Said;
 use crate::sim::fishing::{Phase, Session, pond_hour, pond_light};
 use crate::sim::music::{Corner, Effect, Rhythm};
@@ -329,6 +330,7 @@ pub struct App {
     smooth_due: Instant,
     /// Chat với pet đang bật trong Cài đặt (Phase 6).
     chat_on: bool,
+    shortcut: Shortcut,
     /// Con trỏ nằm trên pet từ lúc nào, và đang dựng sẵn khung chat tới lúc nào (`prepare_chat`).
     hover_since: Option<Instant>,
     chat_warm_until: Option<Instant>,
@@ -608,6 +610,7 @@ impl App {
             fps: current_settings.fps,
             smooth_due: now,
             chat_on: current_settings.chat || current_settings.assistant,
+            shortcut: Shortcut::new(hwnd),
             hover_since: None,
             chat_warm_until: None,
             listening: None,
@@ -680,6 +683,7 @@ impl App {
         app.sync_stickies();
         app.redraw()?;
         app.wake();
+        app.update_shortcut();
         Ok(app)
     }
 
@@ -747,6 +751,7 @@ impl App {
             self.interaction.remap(&remap);
         }
         let now = Instant::now();
+        self.shortcut.tick(now);
         if self.quiet_until.is_some_and(|until| now >= until) {
             self.set_quiet(None);
         }

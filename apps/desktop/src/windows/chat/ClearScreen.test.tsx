@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
+import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
@@ -13,7 +13,7 @@ const api = vi.hoisted(() => {
     getSettings: async () => ({ chat: true, assistant: true, lang: 'en' }),
     chatTarget: async () => ({ name: 'Boggo', pet: 'c-boggo' }),
     chatSuggestions: async () => [],
-    takeChatPrefill: async () => null,
+    takeChatPrefill: vi.fn(async (): Promise<{ mode: string; text: string } | null> => null),
     taskTargets: async () => ({ apps: ['Zalo'], sites: ['YouTube'], ready: true }),
     understandsTask: vi.fn(async () => false),
     closeChat: vi.fn(async () => {}),
@@ -72,6 +72,23 @@ afterEach(async () => {
   document.body.replaceChildren();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+});
+
+test('opens on the tab the overlay asked for, also when React mounts the page twice', async () => {
+  await act(async () => root.unmount());
+  api.takeChatPrefill.mockClear();
+  // The overlay hands the request over once.
+  api.takeChatPrefill.mockResolvedValueOnce({ mode: 'tasks', text: '' });
+  root = createRoot(document.body.appendChild(document.createElement('div')));
+  await act(async () =>
+    root.render(
+      <StrictMode>
+        <ChatWindow />
+      </StrictMode>,
+    ),
+  );
+  expect(api.takeChatPrefill).toHaveBeenCalledTimes(1);
+  expect(document.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe('Tasks');
 });
 
 test('clear only matches standalone commands', () => {

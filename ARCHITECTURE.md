@@ -108,6 +108,9 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
   window (`chat-partial` event), which types the answer out as it arrives; links, pictures, follow-up
   questions and the Copy button show once it is complete. Markdown answers are parsed into blocks
   (`markdown.ts`) and drawn with React, never as raw HTML.
+- **Tasks shortcut** (`crates/overlay/src/quick_key.rs`): registered with `RegisterHotKey`, so Windows only reports that one
+  combination and no keyboard hook is needed. It is released while a fullscreen app hides the pets and while Settings
+  records a new combination.
 - **Language** (`packages/core/src/i18n/`): all user-facing text is in `vi.json` and `en.json`, shared by
   the React windows and Rust (`i18n.rs` embeds both files at build time: pet lines, tray menu, chat window
   title, error messages). `{name}` placeholders are filled in when used. Add new text to both files; a

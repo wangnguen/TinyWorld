@@ -695,6 +695,18 @@
     "title": "Tasks for pets",
     "toggle": "Tasks tab in the chat window",
     "hint": "Right-click a pet, pick Tasks, then type an app, a website or a task",
+    "shortcut": {
+      "title": "Shortcut for the Tasks box",
+      "hint": "Press it anywhere to open, press it again to close",
+      "change": "Click to change",
+      "press": "Press the keys you want, Esc to cancel",
+      "none": "Not set",
+      "off": "Turn off",
+      "reset": "Back to Alt + Space",
+      "taken": "Another app uses this shortcut, pick a different one",
+      "weak": "Use Ctrl, Alt or Win with a letter, a number, an F key or Space",
+      "common": "Every app uses this one, add Alt or Shift"
+    },
     "openMode": "How pets open sites and apps",
     "openModes": {
       "walk": "Run over to open",

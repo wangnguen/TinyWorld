@@ -553,6 +553,99 @@ h2 {
 }
 
 /* Ô "Chạy cùng Windows". */
+/* Shortcut for the Tasks box (ShortcutField.tsx): key caps on the right, click them to press new keys. */
+.shortcut__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.shortcut__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.shortcut__text strong {
+  font-size: var(--font-size-14);
+}
+
+.shortcut__text small {
+  color: var(--muted);
+  font-size: var(--font-size-12-5);
+}
+
+.shortcut__keys {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  min-width: 118px;
+  height: 40px;
+  padding: 0 var(--space-10);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-10);
+  background: var(--color-navy-775);
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--font-size-13);
+  cursor: pointer;
+}
+
+.shortcut__keys:hover,
+.shortcut__keys--waiting {
+  border-color: var(--color-blue-300);
+}
+
+.shortcut__keys--waiting {
+  box-shadow: 0 0 0 3px var(--color-blue-300-a35);
+}
+
+.shortcut__keys:focus-visible {
+  outline: 2px solid var(--color-blue-200);
+  outline-offset: 1px;
+}
+
+.shortcut__keys kbd {
+  padding: var(--space-2) var(--space-8);
+  border-bottom: 2px solid var(--color-line-strong);
+  border-radius: var(--radius-6);
+  background: var(--color-navy-700);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+}
+
+.shortcut__problem {
+  margin: var(--space-6) 0 0;
+  color: var(--danger);
+  font-size: var(--font-size-13);
+}
+
+.shortcut__links {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-14);
+  margin-top: var(--space-6);
+}
+
+.shortcut__links button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--font-size-12-5);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.shortcut__links button:hover {
+  color: var(--text);
+}
+
 .startup {
   position: relative;
   z-index: 1;

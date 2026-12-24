@@ -27,6 +27,7 @@ mod music_corner;
 mod music_list;
 mod music_panel;
 mod pond;
+mod quick_key;
 mod random;
 mod said;
 mod screens;
