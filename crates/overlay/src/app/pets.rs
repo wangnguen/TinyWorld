@@ -201,7 +201,7 @@ impl App {
         self.activity.configure(&settings);
         if settings.lang != before.lang {
             i18n::set(settings.lang);
-            self.tray.retitle(settings.lang);
+            self.tray.set_lang(settings.lang);
             if let Some(target) = self.chat.target() {
                 self.ipc.send(json!({ "title": chat::title(&target.name) }));
             }
