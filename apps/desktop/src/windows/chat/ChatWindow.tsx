@@ -18,6 +18,7 @@ import {
   pickSuggestions,
   TaskPanel,
   turnsOf,
+  withoutSignInPitch,
   type Entry,
 } from '@/features/assistant';
 import { guessLang, LangContext } from '@/shared/i18n';
@@ -64,7 +65,7 @@ export function ChatWindow() {
   const written = useRef<string[]>([]);
   const nextId = useRef(1);
   const currentTarget = useRef<ChatTarget | null>(null);
-  const activeRequest = useRef<{ request: string; replyId: number } | null>(null);
+  const activeRequest = useRef<{ request: string; replyId: number; question: string } | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
 
@@ -97,7 +98,8 @@ export function ChatWindow() {
       assistantApi.onChatPartial(({ request, text }) => {
         const active = activeRequest.current;
         if (alive && active?.request === request) {
-          setEntries((list) => upsert(list, { id: active.replyId, kind: 'pet', text, streaming: true }));
+          const shown = withoutSignInPitch(text, active.question);
+          setEntries((list) => upsert(list, { id: active.replyId, kind: 'pet', text: shown, streaming: true }));
         }
       }),
       assistantApi.onChatPrefill(() => takePrefill()),
@@ -184,14 +186,14 @@ export function ChatWindow() {
     setInput('');
     setSending(true);
     const replyId = nextId.current++;
-    const active = { request: crypto.getRandomValues(new Uint32Array(4)).join('-'), replyId };
+    const active = { request: crypto.getRandomValues(new Uint32Array(4)).join('-'), replyId, question: message };
     activeRequest.current = active;
     try {
       const reply = await assistantApi.sendChat(prompt, active.request);
       if (activeRequest.current !== active) return;
-      setEntries((list) =>
-        upsert(list, { id: replyId, kind: 'pet', text: reply.text, followUps: reply.followUps, images: reply.images }),
-      );
+      const { followUps, images } = reply;
+      const shown = withoutSignInPitch(reply.text, message);
+      setEntries((list) => upsert(list, { id: replyId, kind: 'pet', text: shown, followUps, images }));
     } catch (e) {
       if (activeRequest.current !== active) return;
       // Exclude incomplete replies from the context of future turns.
