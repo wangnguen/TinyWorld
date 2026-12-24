@@ -119,7 +119,7 @@
       "shoo": ["Shh, you'll scare the fish", "Don't scare them off"],
       "stop": ["Okay, fishing another time", "Packing up the rod", "Fine, no more fishing"],
       "off": ["The fishing corner is off in Settings"],
-      "busy": ["Put me down first, then I will go fishing :)))", "A bit busy, I will go fishing in a moment :)"],
+      "busy": ["Put me down first, then I will go fishing", "A bit busy, I will go fishing in a moment"],
       "fight": ["Big one! Keep clicking to reel it in", "This one is strong, click fast", "Tug of war, keep clicking"],
       "fightAuto": ["Big one! I'll reel it, click to help", "This one's big, pulling now"],
       "full": [
@@ -131,7 +131,7 @@
     },
     "break": "You've been sitting for {minutes} minutes, get up and rest your eyes",
     "water": "Time for a sip of water",
-    "bedtime": "It's {time}, I'm off to bed. You should sleep too :)",
+    "bedtime": "It's {time}, I'm off to bed. You should sleep too",
     "saveSpam": "It's already saved",
     "chatOff": "Turn on Chat with pets in Settings and let's talk",
     "update": "Version {version} is out, update it in Settings",
