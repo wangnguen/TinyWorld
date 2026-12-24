@@ -482,135 +482,158 @@ body {
   font-size: var(--font-size-12);
 }
 
-/* Hàng Gần đây trên đầu tab Giao việc: một dòng, cuộn ngang (lăn chuột cũng được), mới nhất bên trái. Bấm chữ là làm
-   lại, × trong chip để bỏ, thùng rác bên phải để xoá hết. */
-.recent {
+/* Tasks tab: a search box, then the matching rows or the recent tasks. */
+.tasks__search {
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: var(--space-8);
-  padding: var(--space-7) var(--space-8) var(--space-7) var(--space-12);
-  border-bottom: 1px solid var(--line-soft);
+  gap: var(--space-10);
+  padding: var(--space-10) var(--space-14);
+  border-bottom: 1px solid var(--color-slate-700);
+  background: var(--color-navy-a75);
 }
 
-.recent__title {
+.tasks__search svg {
   flex-shrink: 0;
-  color: var(--muted);
-  font-size: var(--font-size-11);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--color-slate-400);
+  stroke-linecap: round;
+  stroke-width: 1.6;
 }
 
-.recent__list {
-  display: flex;
+.tasks__search:focus-within svg {
+  stroke: var(--color-blue-200);
+}
+
+/* The caret is enough of a focus mark: this box is the only field of the tab. */
+.tasks__search input {
   flex: 1;
-  gap: var(--space-6);
   min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-  mask-image: linear-gradient(90deg, var(--color-black) calc(100% - 24px), transparent);
-}
-
-.recent__list::-webkit-scrollbar {
-  display: none;
-}
-
-.recent__item {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  max-width: 150px;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-999);
-  background: rgba(23, 34, 62, 0.75);
-  transition: border-color 0.12s;
-}
-
-.recent__item:hover,
-.recent__item:focus-within {
-  border-color: var(--color-slate-500);
-}
-
-.recent__run {
-  min-width: 0;
-  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-10);
-  overflow: hidden;
+  height: 32px;
+  padding: 0;
   border: none;
+  outline: none;
   background: none;
   color: var(--text);
   font: inherit;
+  font-size: var(--font-size-15);
+}
+
+.tasks__search input::placeholder {
+  color: var(--color-slate-400);
+}
+
+.tasks__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-height: 0;
+  padding: var(--space-8);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.tasks__title {
+  padding: var(--space-4) var(--space-10) 0;
+  color: var(--muted);
   font-size: var(--font-size-12);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-weight: 600;
+}
+
+.tasks__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tasks__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  min-height: 36px;
+  padding: var(--space-4) var(--space-10);
+  border-radius: var(--radius-8);
+  color: var(--text);
+  font-size: var(--font-size-13);
   cursor: pointer;
 }
 
-.recent__run:disabled {
-  cursor: default;
-  opacity: 0.55;
+.tasks__row--active {
+  background: var(--color-navy-700);
 }
 
-.recent__x,
-.recent__clear {
+.tasks__row[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.tasks__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tasks__detail {
+  flex-shrink: 0;
+  max-width: 50%;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-size-12);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tasks__forget {
   display: grid;
   flex-shrink: 0;
   place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
   border: none;
+  border-radius: 50%;
   background: none;
   color: var(--color-slate-400);
   cursor: pointer;
 }
 
-.recent__x {
-  width: 20px;
-  height: 20px;
-  margin-right: var(--space-2);
-  border-radius: 50%;
-}
-
-.recent__x svg {
-  width: 9px;
-  height: 9px;
-}
-
-.recent__clear {
-  width: 26px;
-  height: 26px;
-  border-radius: var(--radius-8);
-}
-
-.recent__clear svg {
-  width: 14px;
-  height: 14px;
-}
-
-.recent__x svg,
-.recent__clear svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.6;
-}
-
-.recent__x:hover,
-.recent__x:focus-visible {
-  background: rgba(255, 255, 255, 0.1);
+.tasks__forget:hover {
+  background: var(--color-white-a08);
   color: var(--text);
 }
 
-.recent__clear:hover,
-.recent__clear:focus-visible {
-  background: rgba(255, 120, 120, 0.12);
-  color: #ff9d9d;
+.tasks__forget svg {
+  width: 9px;
+  height: 9px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.6;
+}
+
+.tasks__result {
+  padding: var(--space-8) var(--space-10);
+}
+
+.tasks__result p {
+  margin: 0;
+  font-size: var(--font-size-13);
+  overflow-wrap: anywhere;
+}
+
+.tasks__hint {
+  margin: 0;
+  padding: var(--space-4) var(--space-10);
+  color: var(--muted);
+  font-size: var(--font-size-12);
 }
 
 /* Ảnh chụp màn hình của /chup: bấm ảnh hay nút để chép. */
-.shot {
-  max-width: 88%;
-}
-
 .shot__image {
   display: block;
   width: 100%;
@@ -640,92 +663,11 @@ body {
   margin-top: var(--space-6);
 }
 
-.tasks__empty {
-  gap: var(--space-8);
-}
-
-.tasks__heading,
-.tasks__command {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.tasks__heading {
-  font-size: var(--font-size-13);
-  color: var(--text);
-}
-
-.tasks__heading button {
-  padding: var(--space-4);
-  border: none;
-  background: none;
-  color: #9bc1ff;
-  font: inherit;
-  cursor: pointer;
-}
-
-.tasks__heading button:hover {
-  text-decoration: underline;
-}
-
-.tasks__commands {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-6);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tasks__command {
-  width: 100%;
-  height: 100%;
-  min-height: 34px;
-  padding: var(--space-6) var(--space-8);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-8);
-  background: var(--panel);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--font-size-12);
-  text-align: left;
-  cursor: pointer;
-}
-
-.tasks__command:hover:not(:disabled) {
-  border-color: var(--color-slate-500);
-  background: var(--color-navy-700);
-}
-
-.tasks__command code,
-.tasks__arg-hint code {
-  color: var(--color-teal-300);
-  font-family: inherit;
-  font-weight: 600;
-}
-
-.tasks__command code {
-  font-size: var(--font-size-11);
-}
-
-.tasks__command:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
 .tasks__suggest {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-6);
   margin-top: var(--space-6);
-}
-
-.tasks__suggest-command {
-  max-width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 
 /* Danh sách hẹn của `/hen` (OptionList trong TaskPanel.tsx): mỗi hẹn một hàng, giờ đậm, còn bao lâu, nút ✕. */
@@ -811,83 +753,4 @@ body {
 
 .alarm__x:disabled {
   cursor: default;
-}
-
-/* Bảng gợi ý (lệnh "/", ứng dụng, trang web) nổi ngay trên ô nhập. */
-.composer {
-  position: relative;
-}
-
-.composer--task {
-  flex-wrap: wrap;
-}
-
-.tasks__arg-hint {
-  flex: 0 0 100%;
-  padding: 0 var(--space-4);
-  color: var(--muted);
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-
-.tasks__menu {
-  position: absolute;
-  right: 12px;
-  bottom: calc(100% + 4px);
-  left: 12px;
-  z-index: 2;
-  max-height: 260px;
-  padding: var(--space-4);
-  overflow-y: auto;
-  border: 1px solid var(--color-slate-600);
-  border-radius: var(--radius-12);
-  background: var(--color-navy-900);
-  box-shadow: 0 8px 24px var(--color-black-a45);
-  scrollbar-width: thin;
-}
-
-.tasks__menu ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tasks__option {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-10);
-  width: 100%;
-  padding: var(--space-6) var(--space-10);
-  border: none;
-  border-radius: var(--radius-8);
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--font-size-13);
-  text-align: left;
-  cursor: pointer;
-}
-
-.tasks__option--active {
-  background: var(--color-navy-700);
-}
-
-.tasks__option-label {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.tasks__option-detail {
-  flex-shrink: 0;
-  max-width: 42%;
-  color: var(--muted);
-  font-size: var(--font-size-12);
-}
-
-.tasks__menu-hint {
-  display: block;
-  padding: var(--space-4) var(--space-10) var(--space-2);
-  color: var(--color-slate-400);
-  font-size: var(--font-size-11);
 }

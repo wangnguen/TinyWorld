@@ -193,7 +193,7 @@ fn clip(text: &str) -> String {
 }
 
 /// Mã video YouTube: 11 ký tự chữ, số, `-`, `_`.
-fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
     id.len() == 11 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 

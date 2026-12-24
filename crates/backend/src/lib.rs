@@ -22,5 +22,6 @@ pub mod update;
 pub mod user_pets;
 pub mod weather;
 pub mod window_list;
+pub mod youtube;
 
 pub use tinyworld_core::{error, geometry, i18n, preview, text};

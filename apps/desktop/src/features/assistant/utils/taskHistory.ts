@@ -1,29 +1,25 @@
 /** Recent successful tasks stored in the chat WebView. */
 export const RECENT_KEY = 'tinyworld.tasks.recent';
 /** Maximum number of distinct recent tasks. */
-export const RECENT_MAX = 12;
-/** Up and Down recall all typed entries, including unrecognized commands. */
-export const HISTORY_KEY = 'tinyworld.tasks.history';
-/** Maximum number of entries in the input history. */
-export const HISTORY_MAX = 50;
+export const RECENT_MAX = 5;
 
-export function loadList(key: string): string[] {
+export function loadRecent(): string[] {
   try {
-    const list: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
-    return Array.isArray(list) ? list.filter((t): t is string => typeof t === 'string') : [];
+    const list: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
+    return Array.isArray(list) ? list.filter((t): t is string => typeof t === 'string').slice(0, RECENT_MAX) : [];
   } catch {
     return [];
   }
 }
 
-export function saveList(key: string, list: string[]) {
+export function saveRecent(list: string[]) {
   try {
-    localStorage.setItem(key, JSON.stringify(list));
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list));
   } catch (e) {
-    console.warn('Không lưu được việc đã giao:', e);
+    console.warn('Could not save the recent tasks:', e);
   }
 }
 
 /** Move the text to the front, deduplicate and trim to the limit. */
-export const pushFront = (list: string[], text: string, max: number) =>
-  [text, ...list.filter((t) => t !== text)].slice(0, max);
+export const pushRecent = (list: string[], text: string) =>
+  [text, ...list.filter((t) => t !== text)].slice(0, RECENT_MAX);

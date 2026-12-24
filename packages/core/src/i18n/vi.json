@@ -537,25 +537,22 @@
     }
   },
   "tasks": {
-    "can": "Gợi ý",
-    "all": "Tất cả lệnh",
-    "less": "Thu gọn",
-    "placeholder": "Nhập việc hoặc gõ / để xem lệnh",
-    "send": "Gửi",
-    "sendTitle": "Gửi (Enter)",
+    "placeholder": "Gõ tên app, trang web hoặc việc cần làm",
+    "hint": "Gõ \"/\" để xem các lệnh",
+    "results": "Kết quả",
     "recent": "Gần đây",
-    "forget": "Bỏ lệnh này",
-    "clearRecent": "Xoá hết lệnh gần đây",
+    "forget": "Bỏ việc này",
     "copyImage": "Chép ảnh",
     "copied": "Đã chép",
     "copyFailed": "Không chép được",
     "openFolder": "Mở thư mục",
-    "notUnderstood": "Bạn muốn làm gì?",
     "cancel": "Huỷ",
-    "menuHint": "↑↓ · Enter · Esc",
+    "notUnderstood": "Chưa hiểu việc này",
     "apps": "Ứng dụng",
     "sites": "Trang web",
-    "typeMore": "Gõ để tìm",
+    "ask": "Nhờ {name}",
+    "youtube": "Mở trên YouTube",
+    "google": "Tìm Google",
     "commands": {
       "yt": {
         "title": "YouTube",
@@ -626,13 +623,13 @@
   "assistant": {
     "title": "Giao việc cho pet",
     "toggle": "Tab Giao việc trong khung chat",
-    "hint": "Click chuột phải vào pet, chọn Giao việc, gõ / để xem lệnh",
+    "hint": "Click chuột phải vào pet, chọn Giao việc rồi gõ tên app, trang web hay việc cần làm",
     "openMode": "Cách mở trang web, ứng dụng",
     "openModes": {
       "walk": "Pet chạy đi mở",
       "fast": "Mở ngay"
     },
-    "openModeHint": "Pet chạy tới icon trên Desktop, Taskbar rồi bấm mở",
+    "openModeHint": "Mở ngay, hoặc để pet chạy tới icon trên Desktop, Taskbar rồi bấm mở",
     "replies": {
       "openedFast": "Mở {name} rồi nè :)",
       "walkingToOpen": "Đợi tí, để mình chạy ra mở {name} :)))",

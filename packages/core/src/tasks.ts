@@ -33,6 +33,8 @@ export interface CommandOutcome {
   choices: string[];
   /** Nút bấm kèm câu trả lời (huỷ từng hẹn của `/hen`): bấm là giao luôn `command`. */
   options: TaskOption[];
+  /** More is coming for this task (the picture of a screenshot), so the window stays open. */
+  stay: boolean;
 }
 
 /** Một nút bấm kèm câu trả lời của pet, khớp `TaskOption` trong assistant.rs. */

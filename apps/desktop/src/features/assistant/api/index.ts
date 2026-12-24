@@ -19,7 +19,11 @@ export const assistantApi = {
   takeChatPrefill: () => call<ChatPrefill | null>('take_chat_prefill'),
   /** Run a command from the Tasks tab. */
   runCommand: (text: string) => call<CommandOutcome>('run_command', { text }),
-  /** Apps and sites available for /app and /web completion. */
+  /** Whether a pet can do this text as typed. */
+  understandsTask: (text: string) => call<boolean>('understands_task', { text }),
+  /** Hide the chat window. */
+  closeChat: () => call<void>('close_chat'),
+  /** Apps and sites a task can open. */
   taskTargets: () => call<TaskTargets>('task_targets'),
   /** Open the folder containing /chup screenshots. */
   openScreenshots: () => call<void>('open_screenshots'),

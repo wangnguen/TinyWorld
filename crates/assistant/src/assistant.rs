@@ -148,6 +148,8 @@ pub struct CommandOutcome {
     pub choices: Vec<String>,
     /// Nút bấm kèm câu trả lời (huỷ từng hẹn của `/hen`): bấm là giao luôn `command`.
     pub options: Vec<TaskOption>,
+    /// More is coming for this task (the picture of a screenshot), so the window stays open.
+    pub stay: bool,
 }
 
 /// Một nút bấm kèm câu trả lời của pet, khớp `TaskOption` trong packages/core.
@@ -171,6 +173,7 @@ impl CommandOutcome {
             failed: false,
             choices: Vec::new(),
             options: Vec::new(),
+            stay: false,
         }
     }
 
@@ -182,6 +185,7 @@ impl CommandOutcome {
             failed: false,
             choices: Vec::new(),
             options: Vec::new(),
+            stay: false,
         }
     }
 }
@@ -1560,7 +1564,7 @@ fn youtube_search(query: &str) -> Intent {
     let q = query.trim();
     Intent::OpenUrl {
         label: format!("YouTube: {q}"),
-        url: format!("https://www.youtube.com/results?search_query={}", url_encode(q)),
+        url: tinyworld_backend::youtube::results_url(&url_encode(q)),
         hints: browser_hints("youtube"),
     }
 }
@@ -2059,6 +2063,12 @@ pub fn resolve(raw: &str, index: &Arc<AppIndex>) -> Resolved {
         Some(Intent::Music(command)) => Resolved::Music(command),
         None => Resolved::NotCommand,
     }
+}
+
+/// Whether `raw` is a task that can run as typed. An app that is not on this PC does not count: the Tasks tab offers
+/// a web search for that text instead.
+pub fn understands(raw: &str, index: &Arc<AppIndex>) -> bool {
+    !matches!(resolve(raw, index), Resolved::NotCommand | Resolved::AppNotFound(_))
 }
 
 /// Mở ngay một `LaunchTarget` bằng Windows Shell.
@@ -2602,6 +2612,17 @@ mod tests {
                 close,
             },
             Pick::None => Pick::None,
+        }
+    }
+
+    #[test]
+    fn only_tasks_that_can_run_are_understood() {
+        let index = index_of(&["Zalo", "Telegram"]);
+        for text in ["mở zalo", "/app telegram", "tăng âm lượng", "bật nhạc lofi", "/yt lofi"] {
+            assert!(understands(text, &index), "{text}");
+        }
+        for text in ["giá vàng hôm nay", "zalo web là gì", "mở photoshop"] {
+            assert!(!understands(text, &index), "{text}");
         }
     }
 
