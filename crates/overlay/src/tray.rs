@@ -1,68 +1,70 @@
-//! Icon ở system tray. Overlay không có nút trên taskbar nên mọi điều khiển của app nằm ở đây: Tạm dừng, Im lặng,
-//! Ẩn / hiện pet, Cài đặt…, Thoát. Bấm một mục thì `muda` gửi event; vòng lặp chính đọc ở `take_events`.
+//! The icon in the system tray. The overlay has no taskbar button, so the app is controlled from here: go fishing, show
+//! or hide the pets, pause, quiet, Settings, quit. The menu is drawn by the app (`tray/menu.rs`). A choice becomes an
+//! `Action` that the main loop reads with `take_events`.
 //!
-//! Icon và menu sống trên một luồng riêng: menu khay chạy vòng lặp modal (`TrackPopupMenu`) trên luồng tạo icon tới
-//! khi đóng, để trên luồng chính thì pet đứng hình suốt lúc menu mở.
+//! Icon and menu live on a thread of their own, so drawing and showing the menu never makes a pet stutter.
+
+mod menu;
 
 use anyhow::{Context, Result};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use menu::{Menu, Outcome};
+use std::cell::Cell;
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::time::Duration;
+use std::time::{Duration, Instant};
+use tinyworld_backend::geometry::PhysicalRect;
 use tinyworld_backend::i18n::Lang;
-use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
+use tinyworld_backend::log;
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-use windows::Win32::UI::WindowsAndMessaging::{
-    DispatchMessageW, GetMessageW, MSG, PM_REMOVE, PeekMessageW, PostMessageW, WM_CANCELMODE, WM_NULL,
-};
+use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, GetMessageW, MSG, PostMessageW, WM_NULL};
 
-/// Các lựa chọn Im lặng: id mục trong menu, khoá chữ, thời gian (`None`: tới khi tắt).
-pub const QUIET: [(&str, &str, Option<Duration>); 3] = [
-    ("quiet-30", "tray.quiet30", Some(Duration::from_secs(30 * 60))),
-    ("quiet-60", "tray.quiet60", Some(Duration::from_secs(60 * 60))),
-    ("quiet-on", "tray.quietOn", None),
+/// The choices of Quiet: the key of the text and how long it lasts (`None`: until it is turned off).
+pub const QUIET: [(&str, Option<Duration>); 3] = [
+    ("tray.quiet30", Some(Duration::from_secs(30 * 60))),
+    ("tray.quiet60", Some(Duration::from_secs(60 * 60))),
+    ("tray.quietOn", None),
 ];
 
-/// Lúc thoát chờ luồng khay gỡ icon tối đa chừng này.
+/// How long quitting waits for the tray thread to remove the icon.
 const STOP_WAIT: Duration = Duration::from_secs(1);
+/// Pressing the icon while the menu is open takes the focus away and so closes it. A press this soon after that is the
+/// one that closed it, and must not open it again.
+const SAME_PRESS: Duration = Duration::from_millis(300);
 
-/// Một mục vừa được bấm, hay menu vừa đóng.
+/// What was chosen, or the menu has closed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     Pause,
-    /// Chỉ số trong `QUIET`.
+    /// Index in `QUIET`.
     Quiet(usize),
-    /// Đi câu cá: một con ra góc câu ngay.
+    /// Send a pet to the pond now, or call it back.
     Fishing,
     Toggle,
     Settings,
     Quit,
-    /// Menu vừa đóng; có chọn mục nào thì mục đó tới trước.
+    /// The menu has closed. What was chosen in it comes first.
     Closed,
 }
 
-impl Action {
-    fn from_id(id: &str) -> Option<Self> {
-        match id {
-            "pause" => Some(Self::Pause),
-            "fishing" => Some(Self::Fishing),
-            "toggle" => Some(Self::Toggle),
-            "settings" => Some(Self::Settings),
-            "quit" => Some(Self::Quit),
-            id => QUIET.iter().position(|(quiet, ..)| *quiet == id).map(Self::Quiet),
-        }
-    }
+/// What the menu shows about the app.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct State {
+    lang: Lang,
+    paused: bool,
+    quiet: Option<usize>,
+    /// A pet is fishing or on its way to the pond, so the item calls it back.
+    fishing: bool,
+    /// The user has hidden the pets, so the item shows them.
+    hidden: bool,
 }
 
-/// Vòng lặp chính nhờ luồng khay đổi menu.
-enum Command {
-    Paused(bool),
-    Quiet(Option<usize>),
-    Retitle(Lang),
-    /// Có pet đang câu (hay đang đi ra ao): mục Đi câu cá đổi thành Thôi câu cá.
-    Fishing(bool),
-    /// App thoát: gỡ icon rồi dừng luồng.
+/// What the tray thread is told, by the main loop or by the icon.
+enum Message {
+    State(State),
+    /// The icon at this place (screen pixels) was pressed or let go.
+    Press,
+    Release(PhysicalRect),
+    /// The app is quitting: remove the icon and end the thread.
     Stop,
 }
 
@@ -90,251 +92,186 @@ fn icon() -> Option<Icon> {
     Icon::from_rgba(image.into_raw(), width, height).ok()
 }
 
-/// Đầu bên vòng lặp chính của icon khay.
+/// The main loop's side of the tray icon.
 pub struct Tray {
-    /// Cửa sổ ẩn của `tray-icon` trên luồng khay: post message vào đó để luồng khay đọc `commands`.
+    /// Hidden window of `tray-icon` on the tray thread. A message posted there makes the thread read `messages`.
     hwnd: isize,
-    commands: Sender<Command>,
+    messages: Sender<Message>,
     events: Receiver<Action>,
-    /// Luồng khay dừng (đã gỡ icon) thì đầu gửi bị bỏ.
+    /// Closed once the tray thread has ended and removed the icon.
     done: Receiver<()>,
-}
-
-/// Icon và các mục menu. `muda` không cho đưa mục menu sang luồng khác nên chỉ dùng trên luồng khay.
-struct Items {
-    icon: TrayIcon,
-    pause: CheckMenuItem,
-    quiet: Submenu,
-    quiet_items: Vec<CheckMenuItem>,
-    fishing: MenuItem,
-    toggle: MenuItem,
-    settings: MenuItem,
-    quit: MenuItem,
-    lang: std::cell::Cell<Lang>,
-    /// Đang câu: mục câu cá là Thôi câu cá.
-    fishing_now: std::cell::Cell<bool>,
-}
-
-/// Chữ của các mục: Tạm dừng, Im lặng, Đi câu cá, Ẩn / hiện pet, Cài đặt…, Thoát.
-fn labels(lang: Lang) -> [String; 6] {
-    [
-        "tray.pause",
-        "tray.quiet",
-        "tray.fishing",
-        "tray.toggle",
-        "tray.settings",
-        "tray.quit",
-    ]
-    .map(|key| lang.t(key))
+    state: Cell<State>,
 }
 
 impl Tray {
-    /// Tạo icon khay trên luồng riêng; `wake` đánh thức vòng lặp chính mỗi lần có mục được bấm hay menu đóng.
-    /// `on_open` chạy trên luồng khay lúc bấm icon, ngay trước khi menu hiện.
-    pub fn new(lang: Lang, wake: fn(), on_open: impl Fn() + Send + Sync + 'static) -> Result<Self> {
+    /// Puts the icon in the tray on a thread of its own. `wake` wakes the main loop whenever something was chosen or the
+    /// menu closed. `on_open` runs on the tray thread right before the menu shows.
+    pub fn new(lang: Lang, wake: fn(), on_open: impl Fn() + Send + 'static) -> Result<Self> {
         let (tx, events) = mpsc::channel();
-        let menu_tx = tx.clone();
-        MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
-            if let Some(action) = Action::from_id(event.id.as_ref()) {
-                let _ = menu_tx.send(action);
-                wake();
-            }
-        }));
-        let opened = Arc::new(AtomicBool::new(false));
-        let clicked = opened.clone();
+        let (messages, received) = mpsc::channel();
+        let clicks = messages.clone();
+        // Runs on the tray thread, inside the dispatch of the message from the icon.
         TrayIconEvent::set_event_handler(Some(move |event| {
-            if let TrayIconEvent::Click {
-                button,
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
-                && matches!(button, MouseButton::Left | MouseButton::Right)
-            {
-                clicked.store(true, Ordering::Relaxed);
-                on_open();
-            }
+            let message = match event {
+                TrayIconEvent::Click {
+                    button: MouseButton::Left | MouseButton::Right,
+                    button_state,
+                    rect,
+                    ..
+                } => match button_state {
+                    MouseButtonState::Down => Message::Press,
+                    MouseButtonState::Up => Message::Release(PhysicalRect {
+                        x: rect.position.x as i32,
+                        y: rect.position.y as i32,
+                        width: rect.size.width,
+                        height: rect.size.height,
+                    }),
+                },
+                _ => return,
+            };
+            let _ = clicks.send(message);
         }));
-        let (commands, received) = mpsc::channel();
+        let state = State {
+            lang,
+            paused: false,
+            quiet: None,
+            fishing: false,
+            hidden: false,
+        };
         let (ready_tx, ready) = mpsc::channel();
         let (done_tx, done) = mpsc::channel::<()>();
         std::thread::spawn(move || {
             let _done = done_tx;
-            serve(lang, wake, &opened, &tx, &received, &ready_tx);
+            let icon = match build_icon() {
+                Ok(icon) => icon,
+                Err(e) => {
+                    let _ = ready_tx.send(Err(e));
+                    return;
+                }
+            };
+            let _ = ready_tx.send(Ok(icon.window_handle() as isize));
+            serve(state, &received, &on_open, |action| {
+                let _ = tx.send(action);
+                wake();
+            });
         });
         let hwnd = ready.recv().context("luồng khay dừng trước khi tạo icon")??;
         Ok(Self {
             hwnd,
-            commands,
+            messages,
             events,
             done,
+            state: Cell::new(state),
         })
     }
 
-    /// Các mục vừa được bấm (và lần menu đóng) từ lần gọi trước.
+    /// What was chosen (and whether the menu closed) since the last call.
     pub fn take_events(&self) -> Vec<Action> {
         self.events.try_iter().collect()
     }
 
-    /// Menu tự đảo dấu tick khi bấm; đặt lại theo trạng thái thật.
     pub fn set_paused(&self, paused: bool) {
-        self.send(Command::Paused(paused));
+        self.change(|state| state.paused = paused);
     }
 
     pub fn set_quiet(&self, choice: Option<usize>) {
-        self.send(Command::Quiet(choice));
+        self.change(|state| state.quiet = choice);
     }
 
-    /// Có pet đang câu hay đang đi ra ao: mục Đi câu cá thành Thôi câu cá.
+    /// A pet is fishing or on its way to the pond.
     pub fn set_fishing(&self, fishing: bool) {
-        self.send(Command::Fishing(fishing));
+        self.change(|state| state.fishing = fishing);
     }
 
-    /// Đổi chữ trong menu theo ngôn ngữ `lang`.
-    pub fn retitle(&self, lang: Lang) {
-        self.send(Command::Retitle(lang));
+    /// The user has hidden the pets.
+    pub fn set_hidden(&self, hidden: bool) {
+        self.change(|state| state.hidden = hidden);
     }
 
-    /// Gửi lệnh rồi đánh thức luồng khay; menu đang mở thì lệnh chờ tới lúc menu đóng.
-    fn send(&self, command: Command) {
-        let _ = self.commands.send(command);
-        self.post(WM_NULL);
+    pub fn set_lang(&self, lang: Lang) {
+        self.change(|state| state.lang = lang);
     }
 
-    fn post(&self, message: u32) {
+    /// Tells the menu about a change; an open menu shows it at once.
+    fn change(&self, set: impl FnOnce(&mut State)) {
+        let mut state = self.state.get();
+        set(&mut state);
+        if state != self.state.replace(state) {
+            self.send(Message::State(state));
+        }
+    }
+
+    fn send(&self, message: Message) {
+        let _ = self.messages.send(message);
         unsafe {
-            let _ = PostMessageW(Some(HWND(self.hwnd as _)), message, WPARAM(0), LPARAM(0));
+            let _ = PostMessageW(Some(HWND(self.hwnd as _)), WM_NULL, WPARAM(0), LPARAM(0));
         }
     }
 }
 
 impl Drop for Tray {
     fn drop(&mut self) {
-        let _ = self.commands.send(Command::Stop);
-        // Thoát lúc menu đang mở (từ Cài đặt, lúc cài bản mới) thì đóng menu để luồng khay đọc được lệnh dừng.
-        self.post(WM_CANCELMODE);
+        self.send(Message::Stop);
         // Chờ luồng khay gỡ icon, không thì icon còn trên khay tới lúc rê chuột qua.
         let _ = self.done.recv_timeout(STOP_WAIT);
     }
 }
 
-/// Luồng khay: tạo icon, báo `ready` (cửa sổ ẩn của icon hoặc lỗi), rồi xử lý message tới khi `Command::Stop`.
-fn serve(
-    lang: Lang,
-    wake: fn(),
-    opened: &AtomicBool,
-    events: &Sender<Action>,
-    commands: &Receiver<Command>,
-    ready: &Sender<Result<isize>>,
-) {
-    let items = match Items::new(lang) {
-        Ok(items) => items,
-        Err(e) => {
-            let _ = ready.send(Err(e));
-            return;
-        }
-    };
-    let _ = ready.send(Ok(items.icon.window_handle() as isize));
+fn build_icon() -> Result<TrayIcon> {
+    let mut builder = TrayIconBuilder::new().with_tooltip("TinyWorld");
+    if let Some(icon) = icon() {
+        builder = builder.with_icon(icon);
+    }
+    Ok(builder.build()?)
+}
+
+/// The loop of the tray thread, until `Message::Stop`.
+fn serve(mut state: State, messages: &Receiver<Message>, on_open: &impl Fn(), send: impl Fn(Action)) {
+    let mut open: Option<Menu> = None;
+    let mut closed_at: Option<Instant> = None;
+    let mut ignore_release = false;
     let mut msg = MSG::default();
     // GetMessageW trả 0 lúc gặp WM_QUIT, -1 lúc lỗi.
     while unsafe { GetMessageW(&mut msg, None, 0, 0) }.0 > 0 {
         unsafe { DispatchMessageW(&msg) };
-        // Bấm icon thì menu hiện rồi đóng ngay trong lần dispatch vừa rồi. Mục được chọn còn nằm trong hàng đợi
-        // (WM_COMMAND): xử lý nốt rồi mới báo menu đóng.
-        if opened.swap(false, Ordering::Relaxed) {
-            unsafe {
-                while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
-                    DispatchMessageW(&msg);
-                }
+        for input in menu::take_input() {
+            let Some(shown) = &mut open else { continue };
+            let outcome = shown.input(input).unwrap_or_else(|e| {
+                log!("Menu khay lỗi: {e:#}");
+                Outcome::Close
+            });
+            if let Outcome::Chosen(action) = outcome {
+                send(action);
             }
-            let _ = events.send(Action::Closed);
-            wake();
-        }
-        for command in commands.try_iter() {
-            match command {
-                Command::Paused(paused) => items.pause.set_checked(paused),
-                Command::Quiet(choice) => items.set_quiet(choice),
-                Command::Retitle(lang) => items.retitle(lang),
-                Command::Fishing(on) => {
-                    items.fishing_now.set(on);
-                    items.retitle(items.lang.get());
-                }
-                Command::Stop => return,
+            if outcome == Outcome::Close || matches!(outcome, Outcome::Chosen(action) if menu::closes(action)) {
+                open = None;
+                closed_at = Some(Instant::now());
+                send(Action::Closed);
             }
         }
-    }
-}
-
-impl Items {
-    fn new(lang: Lang) -> Result<Self> {
-        let [pause, quiet, fishing, toggle, settings, quit] = labels(lang);
-        let pause = CheckMenuItem::with_id("pause", pause, true, false, None);
-        let quiet_items: Vec<CheckMenuItem> = QUIET
-            .iter()
-            .map(|(id, key, _)| CheckMenuItem::with_id(*id, lang.t(key), true, false, None))
-            .collect();
-        let refs: Vec<&dyn tray_icon::menu::IsMenuItem> = quiet_items
-            .iter()
-            .map(|item| item as &dyn tray_icon::menu::IsMenuItem)
-            .collect();
-        let quiet = Submenu::with_items(quiet, true, &refs)?;
-        let fishing = MenuItem::with_id("fishing", fishing, true, None);
-        let toggle = MenuItem::with_id("toggle", toggle, true, None);
-        let settings = MenuItem::with_id("settings", settings, true, None);
-        let quit = MenuItem::with_id("quit", quit, true, None);
-        let menu = Menu::with_items(&[
-            &pause,
-            &quiet,
-            &fishing,
-            &toggle,
-            &settings,
-            &PredefinedMenuItem::separator(),
-            &quit,
-        ])?;
-        let mut builder = TrayIconBuilder::new()
-            .with_tooltip("TinyWorld")
-            .with_menu(Box::new(menu))
-            .with_menu_on_left_click(true);
-        if let Some(icon) = icon() {
-            builder = builder.with_icon(icon);
+        for message in messages.try_iter() {
+            match message {
+                Message::State(now) => {
+                    state = now;
+                    if let Some(Err(e)) = open.as_mut().map(|menu| menu.update(state)) {
+                        log!("Menu khay lỗi: {e:#}");
+                    }
+                }
+                Message::Press => ignore_release = closed_at.is_some_and(|at| at.elapsed() < SAME_PRESS),
+                Message::Release(icon) => {
+                    if !std::mem::take(&mut ignore_release) && open.is_none() {
+                        on_open();
+                        match Menu::open(icon, state) {
+                            Ok(menu) => open = Some(menu),
+                            Err(e) => {
+                                log!("Không mở được menu khay: {e:#}");
+                                send(Action::Closed);
+                            }
+                        }
+                    }
+                }
+                Message::Stop => return,
+            }
         }
-        let icon = builder.build()?;
-        let (lang, fishing_now) = (std::cell::Cell::new(lang), std::cell::Cell::new(false));
-        Ok(Self {
-            icon,
-            pause,
-            quiet,
-            quiet_items,
-            fishing,
-            toggle,
-            settings,
-            quit,
-            lang,
-            fishing_now,
-        })
-    }
-
-    fn set_quiet(&self, choice: Option<usize>) {
-        for (i, item) in self.quiet_items.iter().enumerate() {
-            item.set_checked(choice == Some(i));
-        }
-    }
-
-    fn retitle(&self, lang: Lang) {
-        self.lang.set(lang);
-        let [pause, quiet, fishing, toggle, settings, quit] = labels(lang);
-        let fishing = if self.fishing_now.get() {
-            lang.t("tray.fishingStop")
-        } else {
-            fishing
-        };
-        self.pause.set_text(pause);
-        self.quiet.set_text(quiet);
-        for (item, (_, key, _)) in self.quiet_items.iter().zip(QUIET) {
-            item.set_text(lang.t(key));
-        }
-        self.fishing.set_text(fishing);
-        self.toggle.set_text(toggle);
-        self.settings.set_text(settings);
-        self.quit.set_text(quit);
     }
 }

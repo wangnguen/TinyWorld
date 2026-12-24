@@ -1198,7 +1198,7 @@ impl App {
     /// Im lặng theo lựa chọn `choice` (`None` là tắt): đánh dấu menu, báo ambience, hẹn giờ tự tắt.
     fn set_quiet(&mut self, choice: Option<usize>) {
         self.quiet = choice;
-        self.quiet_until = choice.and_then(|i| tray::QUIET[i].2).map(|d| Instant::now() + d);
+        self.quiet_until = choice.and_then(|i| tray::QUIET[i].1).map(|d| Instant::now() + d);
         self.tray.set_quiet(choice);
         self.ambience.set_quiet(&mut self.world, choice.is_some());
         self.flush_ambience();
