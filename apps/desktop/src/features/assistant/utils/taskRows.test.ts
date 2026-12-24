@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 
 import { messages, TASK_COMMANDS } from '@tinyworld/core';
 
-import { asksReminder, recentRow, taskRows, type RowContext } from './taskRows';
+import { asksReminder, completion, recentRow, taskRows, type RowContext } from './taskRows';
 
 const context: RowContext = {
   lang: 'vi',
@@ -15,14 +15,14 @@ const runs = (input: string, understood = false) =>
   taskRows(input, { ...context, understood }).map((row) => row.run ?? row.fill);
 
 test('names need no command', () => {
-  expect(runs('zal')).toEqual(['/app Zalo', '/yt zal', '/gg zal']);
+  expect(runs('zal')).toEqual(['/app Zalo', '/gg zal', '/yt zal']);
   expect(runs('mở zalo', true)[0]).toBe('/app Zalo');
   expect(runs('studio')[0]).toBe('/app Visual Studio Code');
   expect(runs('am luong')[0]).toBe('/amluong');
 });
 
-test('other text goes to the pet, YouTube or Google', () => {
-  expect(runs('giá vàng')).toEqual(['/yt giá vàng', '/gg giá vàng']);
+test('other text goes to the pet, else it is searched on the web', () => {
+  expect(runs('giá vàng')).toEqual(['/gg giá vàng', '/yt giá vàng']);
   expect(runs('tăng âm lượng', true)[0]).toBe('tăng âm lượng');
   expect(runs('github.com')[0]).toBe('/web github.com');
 });
@@ -48,6 +48,28 @@ test('the reminder command opens its form', () => {
   for (const input of ['/hen', '/hen 17:30', '/yt ', 'hen ']) expect(asksReminder(input), input).toBe(false);
   expect(runs('/hen ')).toEqual(['/hen']);
   expect(runs('/hen 17:30 họp')).toEqual(['/hen 17:30 họp']);
+});
+
+test('Tab finishes the name being typed', () => {
+  const tab = (input: string) => completion(taskRows(input, context)[0], input, context);
+  expect(tab('/y')).toBe('/yt ');
+  expect(tab('/we')).toBe('/web ');
+  expect(tab('we')).toBe('web ');
+  expect(tab('za')).toBe('Zalo');
+  expect(tab('/za')).toBe('/app Zalo');
+  expect(tab('/app chro')).toBe('/app Google Chrome');
+  expect(tab('/chu')).toBe('/chup');
+  // The reminder form opens only with the slash.
+  expect(tab('he')).toBe('/hen ');
+  // Other text is left alone.
+  for (const input of ['giá vàng', 'yt lofi', '/yt lofi', 'github.com', '/khongco'])
+    expect(tab(input), input).toBeNull();
+  // Enter then runs what the first row said, and one more Tab changes nothing.
+  for (const input of ['/y', 'we', 'za', 'studio', '/chu', 'am luong']) {
+    const text = tab(input) ?? '';
+    expect(taskRows(text, context)[0]?.key, input).toBe(taskRows(input, context)[0]?.key);
+    expect(tab(text), text).toBeNull();
+  }
 });
 
 test('recent tasks read like their target', () => {

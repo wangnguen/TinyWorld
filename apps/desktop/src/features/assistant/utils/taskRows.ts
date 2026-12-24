@@ -22,6 +22,8 @@ export interface TaskRow {
   detail: string;
   run?: string;
   fill?: string;
+  /** Name of the command, app or website, for Tab to finish. Rows made from the typed text have none. */
+  name?: string;
 }
 
 export interface RowContext {
@@ -58,6 +60,21 @@ export function asksReminder(input: string): boolean {
   return commandNamed(name)?.id === 'remind';
 }
 
+/**
+ * What Tab writes in the box: the name being typed, finished ("/y" to "/yt ", "we" to "web "). Null when `row` is not
+ * such a name or the box already says it.
+ */
+export function completion(row: TaskRow | undefined, input: string, context: RowContext): string | null {
+  if (!row?.name) return null;
+  // Commands that take text end with a space, ready for it.
+  const space = row.name.endsWith(' ') ? ' ' : '';
+  const slashed = row.fill ?? `${row.run}${space}`;
+  // Without a slash the plain name is enough, unless it would mean something else.
+  const plain = !input.trimStart().startsWith('/') && !asksReminder(slashed);
+  const text = plain && taskRows(row.name, context)[0]?.key === row.key ? row.name : slashed;
+  return text === input ? null : text;
+}
+
 function commandRow(command: TaskCommand, { lang, m }: RowContext): TaskRow {
   const { title, args } = textOf(command, m);
   const name = slash(command, lang);
@@ -65,6 +82,7 @@ function commandRow(command: TaskCommand, { lang, m }: RowContext): TaskRow {
     key: `command:${command.id}`,
     label: title,
     detail: args ? `${name} ${args}` : name,
+    name: command.arg === 'none' ? command.names[lang] : `${command.names[lang]} `,
     // The reminder command opens its form.
     ...(command.arg === 'required' || command.id === 'remind' ? { fill: `${name} ` } : { run: name }),
   };
@@ -90,7 +108,7 @@ function matches(query: string, context: RowContext, pools: ('commands' | 'sites
     const site = pool === 'sites';
     for (const name of targets?.[pool] ?? []) {
       const run = `${site ? '/web' : '/app'} ${name}`;
-      add({ key: run, label: name, detail: site ? m.tasks.sites : m.tasks.apps, run }, rank(name, query));
+      add({ key: run, label: name, detail: site ? m.tasks.sites : m.tasks.apps, run, name }, rank(name, query));
     }
   }
   // Sorting is stable, so equal matches keep their order: commands, websites, then the most used apps.
@@ -149,10 +167,11 @@ export function taskRows(input: string, context: RowContext): TaskRow[] {
   if (understood && (rows.length === 0 || (!command && opening === text && /\s/.test(text)))) {
     rows.push({ key: 'ask', label: text, detail: m.tasks.ask.replace('{name}', () => name), run: text });
   }
+  // Text that is nothing else is searched on the web.
+  if (command?.id !== 'gg') rows.push({ key: 'google', label: text, detail: m.tasks.google, run: `/gg ${text}` });
   if (command?.id !== 'yt') {
     rows.push({ key: 'youtube', label: text, detail: m.tasks.youtube, run: `/yt ${text}` });
   }
-  if (command?.id !== 'gg') rows.push({ key: 'google', label: text, detail: m.tasks.google, run: `/gg ${text}` });
   return rows.filter((row, i) => rows.findIndex((other) => other.key === row.key) === i);
 }
 

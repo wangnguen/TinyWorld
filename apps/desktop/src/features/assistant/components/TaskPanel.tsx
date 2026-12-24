@@ -9,7 +9,7 @@ import { isClearCommand } from '../utils/clearCommand';
 import { MESSAGE_MAX } from '../utils/prompt';
 import { loadRecent, pushRecent, saveRecent } from '../utils/taskHistory';
 import { pngBlob } from '../utils/taskImage';
-import { asksReminder, recentRow, taskRows, type TaskRow } from '../utils/taskRows';
+import { asksReminder, completion, recentRow, taskRows, type TaskRow } from '../utils/taskRows';
 import { OptionList } from './OptionList';
 import { ReminderForm } from './ReminderForm';
 
@@ -250,9 +250,15 @@ export function TaskPanel({
     } else if (event.key === 'Enter') {
       event.preventDefault();
       void submit();
-    } else if (event.key === 'Tab' && !event.shiftKey && rows[highlight]?.fill !== undefined) {
+    } else if (event.key === 'Tab' && !event.shiftKey) {
+      // Finishes the name being typed without running it. The focus stays in the box while there is text; with an empty
+      // box or the reminder form open, Tab moves on as usual.
+      if (!typed || asking) return;
       event.preventDefault();
-      pick(rows[highlight]);
+      const text = completion(rows[highlight], input, { lang, name, m, targets, understood });
+      if (text === null) return;
+      edit(text);
+      focusEnd(text);
     } else if (event.key === 'Escape') {
       event.preventDefault();
       if (input || result) clear();
