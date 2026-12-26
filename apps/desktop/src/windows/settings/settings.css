@@ -1734,43 +1734,50 @@ h2 {
    thường trắng, hiếm xanh lá, quý xanh dương, huyền thoại tím, thần thoại vàng cam, bảy sắc cầu vồng. */
 .fish-tile,
 .fish-detail,
-.segment--tier-common {
+.segment--tier-common,
+.basket-dot--common {
   --tier: #e4eaf4;
 }
 
 .fish-tile--rare,
 .fish-detail--rare,
-.segment--tier-rare {
+.segment--tier-rare,
+.basket-dot--rare {
   --tier: #5fd47a;
 }
 
 .fish-tile--epic,
 .fish-detail--epic,
-.segment--tier-epic {
+.segment--tier-epic,
+.basket-dot--epic {
   --tier: #4fa8ff;
 }
 
 .fish-tile--legend,
 .fish-detail--legend,
-.segment--tier-legend {
+.segment--tier-legend,
+.basket-dot--legend {
   --tier: var(--color-violet-400);
 }
 
 .fish-tile--mythic,
 .fish-detail--mythic,
-.segment--tier-mythic {
+.segment--tier-mythic,
+.basket-dot--mythic {
   --tier: #ffb43a;
 }
 
 .fish-tile--rainbow,
 .fish-detail--rainbow,
-.segment--tier-rainbow {
+.segment--tier-rainbow,
+.basket-dot--rainbow {
   --tier: #ff8ad0;
 }
 
 .fish-tile--junk,
 .fish-detail--junk,
-.segment--tier-junk {
+.segment--tier-junk,
+.basket-dot--junk {
   --tier: #8a93a6;
 }
 
@@ -3124,16 +3131,237 @@ h2 {
   background: var(--color-yellow-300);
 }
 
-/* Một hàng: Chọn hết bên trái, hai nút bán bên phải; không xuống dòng. */
-.basket__actions {
+/* What to sell: one row of drop-downs for color, species and what stays. */
+/* Fixed shares: the words on a chip change without moving the others. */
+.basket-filters {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.basket-chip {
   display: flex;
   align-items: center;
   gap: var(--space-6);
+  height: 32px;
+  padding: 0 var(--space-9) 0 var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-999);
+  background: var(--color-panel-alt);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--font-size-13);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.basket-chip:hover,
+.basket-chip[aria-expanded='true'] {
+  border-color: var(--color-line-strong);
+  color: var(--color-white);
+}
+
+.basket-chip--on,
+.basket-chip--on:hover {
+  border-color: var(--color-blue-300);
+  background: var(--color-blue-700);
+  color: var(--color-white);
+}
+
+.basket-chip__name {
+  flex: 1;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+
+.basket-chip__arrow,
+.basket-chip__lock,
+.basket-item__check {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.4;
+}
+
+.basket-chip__arrow {
+  opacity: 0.7;
+}
+
+.basket-chip[aria-expanded='true'] .basket-chip__arrow {
+  transform: rotate(180deg);
+}
+
+.basket-dots {
+  display: flex;
+}
+
+.basket-dots .basket-dot + .basket-dot {
+  margin-left: -4px;
+}
+
+.basket-dot {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--tier);
+  box-shadow: 0 0 0 1.5px var(--color-navy-875);
+}
+
+.basket-dot--rainbow {
+  background: conic-gradient(#ff8a8a, #ffd06b, #d8ee6a, #6fe0a0, #6fbcff, #b98aff, #ff8ad0, #ff8a8a);
+}
+
+.basket-filters__clear {
+  padding: var(--space-6) var(--space-2);
+  border: none;
+  background: none;
+  color: var(--color-blue-200);
+  font: inherit;
+  font-size: var(--font-size-13);
+  cursor: pointer;
+}
+
+.basket-filters__clear:disabled {
+  visibility: hidden;
+}
+
+.basket-filters__clear:hover {
+  text-decoration: underline;
+}
+
+/* Below the whole row, over the list. */
+.basket-menu {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  max-height: 286px;
+  padding: var(--space-6);
+  overflow-y: auto;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-14);
+  background: rgba(15, 25, 48, 0.86);
+  box-shadow: 0 14px 34px var(--color-black-a45);
+  backdrop-filter: blur(16px);
+}
+
+.basket-menu--two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.basket-menu__hint {
+  margin: 0;
+  padding: var(--space-4) var(--space-10) var(--space-6);
+  color: var(--muted);
+  font-size: var(--font-size-12);
+}
+
+.basket-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  height: 34px;
+  padding: 0 var(--space-10);
+  border: none;
+  border-radius: var(--radius-9);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--font-size-13);
+  text-align: left;
+  cursor: pointer;
+}
+
+.basket-item:hover:not(:disabled) {
+  background: var(--color-white-a08);
+}
+
+.basket-item:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.basket-item__art {
+  display: grid;
+  flex: 0 0 40px;
+  place-items: center;
+}
+
+.basket-item__art .fish-sprite {
+  max-width: 100%;
+  image-rendering: auto;
+}
+
+.basket-item__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.basket-item__count {
+  color: var(--muted);
+  font-size: var(--font-size-12);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keeps its room, so that nothing moves when it shows. */
+.basket-item__check {
+  width: 14px;
+  height: 14px;
+  stroke: var(--color-blue-200);
+  stroke-width: 1.8;
+  visibility: hidden;
+}
+
+.basket-item[aria-checked='true'] {
+  font-weight: 600;
+}
+
+.basket-item[aria-checked='true'] .basket-item__check {
+  visibility: visible;
+}
+
+.basket-chip:focus-visible,
+.basket-item:focus-visible,
+.basket-filters__clear:focus-visible {
+  outline: 2px solid var(--color-blue-200);
+  outline-offset: -1px;
+}
+
+/* Stays in sight while the user picks fish further down. */
+.basket__actions {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: flex;
+  gap: var(--space-8);
+  padding: var(--space-6) 0;
+}
+
+.basket__actions .button {
+  height: 36px;
+}
+
 .basket__pick {
-  margin-right: auto;
+  background: var(--color-navy-875);
+}
+
+.basket__sell {
+  flex: 1;
 }
 
 .basket {

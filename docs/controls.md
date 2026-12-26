@@ -22,7 +22,7 @@ The arrow keys, Enter and Esc work in the menu too.
 - **World** sets the city, weather, temperature label, pet dialogue, events and ghost. Preview a weather effect, temperature or ghost here. Click an active preview again to stop it.
 - **Health** shows screen time and controls reminders.
 - **Focus** runs focus sessions and shows the decorations for the clock.
-- **Fish book** includes the catch collection, basket and shop. Three small quests at the top change every day; their coins arrive with the fish that finishes them. Pond weather follows its own schedule, independent of your city. The pond is calm about a third of the time. When new weather starts, a pet names it and sparkles spread around that pet once.
+- **Fish book** includes the catch collection, basket and shop. Three small quests at the top change every day; their coins arrive with the fish that finishes them. In the basket, **Color** and **Species** narrow the list, and only what is listed or selected is sold. **Keep** holds back variants, rare fish or giants and is remembered. Pond weather follows its own schedule, independent of your city. The pond is calm about a third of the time. When new weather starts, a pet names it and sparkles spread around that pet once.
 
 The box icon in the top-right corner of Settings backs up your data or restores it. **Back up** saves notes, imported pets, the fish book, reminders, the playlist, screen time and settings to one zip in `Documents\TinyWorld`. **Restore** replaces the current data with such a file and opens the app again; the data from before stays in the `before-restore` folder next to the log file.
 
