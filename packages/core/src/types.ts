@@ -177,6 +177,13 @@ export type MusicSide = 'auto' | 'left' | 'right';
 /** When the music corner opens: from the music button beside a pet, or also by itself while music plays. */
 export type MusicShow = 'call' | 'auto';
 
+/** A value on the strip with the load of the computer, in the order they stand there. */
+export type VitalsItem = 'cpu' | 'ram' | 'gpu' | 'heat' | 'vram' | 'fps' | 'network' | 'claude' | 'codex';
+export type VitalsLayout = 'line' | 'column';
+/** The free room of the taskbar, a corner of the screen, or where the user dragged the strip. */
+export type VitalsPlace = 'taskbar' | 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight' | 'custom';
+export type VitalsBack = 'clear' | 'soft' | 'solid';
+
 export interface Settings {
   /** Cỡ nhân vật so với cỡ gốc của sprite pack, 0.5–2. */
   size: number;
@@ -244,6 +251,12 @@ export interface Settings {
   openMode: OpenMode;
   /** Shortcut that opens the Tasks box from any app while `assistant` is on, such as "Ctrl+Alt+K". Null turns it off. */
   quickKey: string | null;
+  /** Strip on the screen with the load of the computer and the limits of Claude Code and Codex. */
+  vitals: boolean;
+  vitalsItems: VitalsItem[];
+  vitalsLayout: VitalsLayout;
+  vitalsPlace: VitalsPlace;
+  vitalsBack: VitalsBack;
   /** Ngôn ngữ chọn trong Cài đặt; mặc định theo Windows. */
   language: Language;
   /** Ngôn ngữ đang dùng, Rust tính từ `language` (và ngôn ngữ Windows); gửi lại Rust thì bị bỏ qua. */

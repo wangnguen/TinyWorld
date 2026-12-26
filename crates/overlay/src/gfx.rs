@@ -268,11 +268,41 @@ impl Gfx {
         })
     }
 
+    /// A layer that fills `hwnd`, another window of this thread. It shows as long as the target lives; a window can only
+    /// have one, so the old one goes first when the graphics device is made again.
+    pub fn window_layer(&self, hwnd: HWND) -> Result<(Layer, IDCompositionTarget)> {
+        let mut layer = unsafe {
+            let target = self.device.CreateTargetForHwnd(hwnd, true)?;
+            let visual = self.device.CreateVisual()?;
+            target.SetRoot(&visual)?;
+            let layer = Layer {
+                visual,
+                surface: None,
+                width: 0,
+                height: 0,
+                visible: true,
+                offset: (f32::NAN, f32::NAN),
+            };
+            (layer, target)
+        };
+        layer.0.move_to(0.0, 0.0)?;
+        Ok(layer)
+    }
+
     /// Đưa `group` lên trên các visual khác của overlay.
     pub fn raise(&self, group: &Group) -> Result<()> {
         unsafe {
             self.root.RemoveVisual(&group.visual)?;
             self.root.AddVisual(&group.visual, false, None)?;
+        }
+        Ok(())
+    }
+
+    /// Puts a layer made with `layer(None)` in front of everything there is now.
+    pub fn bring_to_front(&self, layer: &Layer) -> Result<()> {
+        unsafe {
+            self.root.RemoveVisual(&layer.visual)?;
+            self.root.AddVisual(&layer.visual, false, None)?;
         }
         Ok(())
     }

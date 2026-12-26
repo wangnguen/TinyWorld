@@ -62,7 +62,7 @@ const CHIP_LINE: f32 = 16.0;
 const FADE_SECONDS: f32 = 0.1;
 
 /// Height of the card.
-const HEIGHT: f32 = HEADER + 4.0 * ROW + QUIET_ROW + CHIP + CHIPS_BELOW + 2.0 * DIVIDER + 2.0 * ROW + PAD;
+const HEIGHT: f32 = HEADER + 5.0 * ROW + QUIET_ROW + CHIP + CHIPS_BELOW + 2.0 * DIVIDER + 2.0 * ROW + PAD;
 
 // The colours of the app's windows (tokens.css).
 const CARD_TOP: Color = Color::hex(0x1a2c52, 1.0);
@@ -90,9 +90,10 @@ const STARS: [(f32, f32, f32); 6] = [
 ];
 
 /// The items from top to bottom, for the arrow keys. The choices of Quiet are one step.
-const ORDER: [Action; 7] = [
+const ORDER: [Action; 8] = [
     Action::Fishing,
     Action::Focus,
+    Action::Vitals,
     Action::Toggle,
     Action::Pause,
     Action::Quiet(0),
@@ -156,6 +157,7 @@ fn areas(chips: [f32; QUIET.len()]) -> Vec<(Action, Area)> {
     };
     row(&mut list, Action::Fishing, &mut y);
     row(&mut list, Action::Focus, &mut y);
+    row(&mut list, Action::Vitals, &mut y);
     row(&mut list, Action::Toggle, &mut y);
     row(&mut list, Action::Pause, &mut y);
     y += DIVIDER + QUIET_ROW;
@@ -254,14 +256,14 @@ fn note(input: Input) {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Outcome {
     Stay,
-    /// The item was chosen. Pause and Quiet are switches, so the menu stays open for them (`closes`).
+    /// The item was chosen. Pause, Quiet and the card are switches, so the menu stays open for them (`closes`).
     Chosen(Action),
     Close,
 }
 
 /// Whether the menu goes away once `action` is chosen.
 pub fn closes(action: Action) -> bool {
-    !matches!(action, Action::Pause | Action::Quiet(_))
+    !matches!(action, Action::Pause | Action::Vitals | Action::Quiet(_))
 }
 
 /// The words of the menu, laid out for one screen scale.
@@ -299,6 +301,7 @@ impl Words {
                     },
                 )?,
                 row(Action::Focus, if state.focus { "tray.focusStop" } else { "tray.focus" })?,
+                row(Action::Vitals, "tray.vitals")?,
                 row(Action::Toggle, if state.hidden { "tray.show" } else { "tray.hide" })?,
                 row(Action::Pause, "tray.pause")?,
                 row(Action::Settings, "tray.settings")?,
@@ -321,6 +324,9 @@ fn icon_svg(action: Action, hidden: bool, ink: &str) -> String {
     let body = match action {
         Action::Fishing => r#"<path d="M2.6 13.8 10.6 2.4c2.6 1.3 3 4 2.6 7.4v1.7a1.6 1.6 0 0 1-3.2 0"/>"#.to_owned(),
         Action::Focus => r#"<circle cx="8" cy="9" r="5"/><path d="M8 6.2V9l1.9 1.3M6.4 1.9h3.2"/>"#.to_owned(),
+        Action::Vitals => {
+            r#"<path d="M2.4 12.4a6.2 6.2 0 1 1 11.2 0"/><path d="M8 10.4l2.8-3.8"/><circle cx="8" cy="10.4" r="1"/>"#.to_owned()
+        }
         Action::Toggle if hidden => eye.to_owned(),
         Action::Toggle => format!(r#"{eye}<path d="M3.2 13.2 12.8 2.8"/>"#),
         Action::Pause => r#"<path d="M5.6 3.4v9.2M10.4 3.4v9.2" stroke-width="2"/>"#.to_owned(),
@@ -421,7 +427,12 @@ fn paint(canvas: &Canvas, words: &Words, state: &State, hot: Option<Action>, k: 
                 canvas.dc.FillRoundedRectangle(&area.rounded(ROW_RADIUS), &hot_fill);
             }
         }
-        if *action == Action::Pause {
+        let switch = match action {
+            Action::Pause => Some(state.paused),
+            Action::Vitals => Some(state.vitals),
+            _ => None,
+        };
+        if let Some(on) = switch {
             let (width, height) = SWITCH;
             let track = Area {
                 x: area.x + area.width - 10.0 - width,
@@ -431,17 +442,14 @@ fn paint(canvas: &Canvas, words: &Words, state: &State, hot: Option<Action>, k: 
             };
             let r = height / 2.0;
             let knob = D2D1_ELLIPSE {
-                point: crate::gfx::point(
-                    if state.paused { track.x + width - r } else { track.x + r },
-                    track.y + r,
-                ),
+                point: crate::gfx::point(if on { track.x + width - r } else { track.x + r }, track.y + r),
                 radiusX: r - 2.5,
                 radiusY: r - 2.5,
             };
             unsafe {
                 canvas
                     .dc
-                    .FillRoundedRectangle(&track.rounded(r), if state.paused { &accent } else { &off });
+                    .FillRoundedRectangle(&track.rounded(r), if on { &accent } else { &off });
                 canvas.dc.FillEllipse(&knob, &text);
             }
         }
@@ -723,6 +731,7 @@ mod tests {
         quiet: None,
         fishing: false,
         focus: false,
+        vitals: false,
         hidden: false,
     };
 
@@ -733,7 +742,7 @@ mod tests {
     #[test]
     fn items_fill_the_card_without_touching_each_other() {
         let list = areas([44.0, 28.0, 60.0]);
-        assert_eq!(list.len(), 9);
+        assert_eq!(list.len(), 10);
         for (i, (_, a)) in list.iter().enumerate() {
             assert!(a.x >= PAD && a.x + a.width <= WIDTH - PAD + 0.01, "{a:?}");
             for (_, b) in &list[i + 1..] {
@@ -753,7 +762,7 @@ mod tests {
             at = step(at, down, Some(1));
             seen.push(at.unwrap());
         }
-        assert_eq!(seen[4], Action::Quiet(1), "enters at the choice that is on");
+        assert_eq!(seen[5], Action::Quiet(1), "enters at the choice that is on");
         assert_eq!(seen.last(), Some(&Action::Quit));
         assert_eq!(step(at, down, None), Some(Action::Fishing), "wraps around");
         assert_eq!(step(None, up, None), Some(Action::Quit));
@@ -783,7 +792,7 @@ mod tests {
 
     #[test]
     fn switches_keep_the_menu_open() {
-        assert!(!closes(Action::Pause) && !closes(Action::Quiet(2)));
+        assert!(!closes(Action::Pause) && !closes(Action::Vitals) && !closes(Action::Quiet(2)));
         assert!(closes(Action::Settings) && closes(Action::Quit) && closes(Action::Fishing) && closes(Action::Toggle));
     }
 
@@ -811,6 +820,7 @@ mod tests {
             quiet: Some(1),
             fishing: true,
             focus: true,
+            vitals: true,
             hidden: true,
             ..STATE
         };

@@ -17,6 +17,7 @@
     "fishingStop": "Stop fishing",
     "focus": "Focus",
     "focusStop": "Stop focusing",
+    "vitals": "Computer load",
     "settings": "Settings…",
     "quit": "Quit"
   },
@@ -1000,6 +1001,66 @@
     },
     "ends": "Start now and you are done at {time}",
     "adjust": "Drag the ring, use the mouse wheel or type a number"
+  },
+  "vitals": {
+    "title": "Computer load and AI limits",
+    "machine": "Computer load",
+    "limits": "AI limits",
+    "toggle": "Show the load on the screen",
+    "hint": "Point at it for details, drag it to move it",
+    "show": "Show",
+    "items": {
+      "cpu": "CPU",
+      "ram": "RAM",
+      "gpu": "GPU",
+      "heat": "GPU temperature",
+      "vram": "VRAM",
+      "fps": "FPS",
+      "network": "Network",
+      "claude": "Claude Code",
+      "codex": "Codex"
+    },
+    "layout": "Layout",
+    "layouts": {
+      "line": "One line",
+      "column": "Column"
+    },
+    "place": "Place",
+    "places": {
+      "taskbar": "Taskbar",
+      "topLeft": "Top left",
+      "topRight": "Top right",
+      "bottomLeft": "Bottom left",
+      "bottomRight": "Bottom right"
+    },
+    "back": "Background",
+    "backs": {
+      "clear": "None",
+      "soft": "Soft",
+      "solid": "Dark"
+    },
+    "network": "Network",
+    "heat": "Temp",
+    "left": "left",
+    "reading": "reading…",
+    "asOf": "at {time}",
+    "hours": "{n} hours",
+    "days": "{n} days",
+    "week": "Week",
+    "weekOf": "Week {model}",
+    "inDays": "{d} days",
+    "inHours": "{h}h{m}m",
+    "inMinutes": "{m} min",
+    "signIn": "sign in",
+    "signingIn": "signing in…",
+    "retry": "Try again",
+    "none": "No Claude Code or Codex found",
+    "signedOut": "signed out",
+    "signInTo": "Sign in to {tool}",
+    "signInHint": "Continue in the window that opened",
+    "noPlan": "API key, no limits",
+    "failed": "could not read",
+    "resets": "resets in"
   },
   "fish": {
     "book": {

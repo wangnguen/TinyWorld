@@ -19,6 +19,7 @@ mod pointer;
 mod previews;
 mod screen;
 mod tasks;
+mod vitals;
 
 use crate::actions::PetActions;
 use crate::ambience::{self, Ambience};
@@ -50,6 +51,7 @@ use crate::study_corner::StudyCorner;
 use crate::tackle::Tackle;
 use crate::tag::TemperatureTag;
 use crate::tray::{self, Tray};
+use crate::vitals_panel::{self, Peek, VitalsPanel};
 use crate::window;
 use crate::{alarm, screens, snip, sprites, view};
 use anyhow::{Context, Result};
@@ -62,6 +64,7 @@ use std::time::{Duration, Instant};
 use tinyworld_assistant::assistant::{AppIndex, CommandOutcome, IconSpot, LaunchTarget, SysAction};
 use tinyworld_assistant::chat::Chat;
 use tinyworld_backend::activity::{self, Activity};
+use tinyworld_backend::ai_limits::{self, Limits};
 use tinyworld_backend::alarms::{Alarm, AlarmsStore};
 use tinyworld_backend::events::{Event, Host};
 use tinyworld_backend::geometry::{Geometry, Overlay, ScreenInfo};
@@ -72,7 +75,9 @@ use tinyworld_backend::playlist::Playlist;
 use tinyworld_backend::preview::Preview;
 use tinyworld_backend::settings::{Settings, SettingsStore};
 use tinyworld_backend::storage::Storage;
+use tinyworld_backend::taskbar::{self, Taskbar};
 use tinyworld_backend::update::Updater;
+use tinyworld_backend::vitals::Vitals;
 use tinyworld_backend::weather::Weather;
 use tinyworld_backend::window_list::{self, Windows};
 use tinyworld_backend::{backup, fullscreen, i18n, update, user_pets, weather};
@@ -188,6 +193,11 @@ pub enum Message {
     AlarmsDue(Vec<Alarm>),
     /// Bài đang phát trên máy vừa đổi (`media::spawn`); `None`: không có gì đang phát.
     Media(Option<NowPlaying>),
+    /// New numbers for the strip (`vitals_panel`), from the threads of `vitals` and `ai_limits`.
+    Vitals(Vitals),
+    Limits(Vec<Limits>),
+    /// The free room on the taskbar for the strip (`tinyworld_backend::taskbar`).
+    Taskbar(Option<Taskbar>),
     /// Đọc xong âm lượng của app (`music_panel::Remote`): `None` là app không phát tiếng.
     MusicVolume(String, Option<f32>),
     /// Tải xong bộ cài bản mới: thoát để chạy nó.
@@ -309,6 +319,11 @@ pub struct App {
     stickies: Stickies,
     /// Đang bấm giữ một tờ dán (kéo dời chỗ, hay bấm ô tích, nút ×).
     sticky_press: Option<StickyPress>,
+    /// The strip with the load of the computer: whether its card is open, the readings, the mouse button down on it.
+    vitals_panel: VitalsPanel,
+    vitals_peek: Peek,
+    readings: vitals::Readings,
+    vitals_press: Option<vitals::VitalsPress>,
     /// Ghi chú cửa sổ Ghi chú cần mở (bấm vào tờ dán), trang lấy bằng `take_notes_focus`.
     notes_focus: Option<String>,
     /// Pet nhập cửa sổ Nhập pet mở để sửa lần gần nhất (`open_import`).
@@ -577,6 +592,23 @@ impl App {
                 window::wake();
             }),
         )?;
+        // Above the notes and below the pets.
+        let vitals_panel = VitalsPanel::new(&gfx, data_dir.join(vitals_panel::FILE))?;
+        let (vitals_tx, limits_tx, taskbar_tx) = (tx.clone(), tx.clone(), tx.clone());
+        let readings = vitals::Readings::new(
+            tinyworld_backend::vitals::spawn(move |vitals| {
+                let _ = vitals_tx.send(Message::Vitals(vitals));
+                window::wake();
+            }),
+            ai_limits::spawn(move |limits| {
+                let _ = limits_tx.send(Message::Limits(limits));
+                window::wake();
+            }),
+            taskbar::spawn(move |taskbar| {
+                let _ = taskbar_tx.send(Message::Taskbar(taskbar));
+                window::wake();
+            }),
+        );
         alarm::watch(alarms.clone(), tx.clone(), Message::AlarmsDue);
         let media_tx = tx.clone();
         media::spawn(move |now| {
@@ -619,6 +651,10 @@ impl App {
             alarms,
             stickies,
             sticky_press: None,
+            vitals_panel,
+            vitals_peek: Peek::default(),
+            readings,
+            vitals_press: None,
             notes_focus: None,
             import_target: None,
             data_dir,
@@ -725,6 +761,8 @@ impl App {
         app.redraw()?;
         app.wake();
         app.update_shortcut();
+        app.tray.set_vitals(current_settings.vitals);
+        app.watch_vitals();
         Ok(app)
     }
 
@@ -804,6 +842,7 @@ impl App {
             self.update_actions(now);
             self.update_music_panel(now);
             self.update_study_buttons();
+            self.update_vitals()?;
             self.check_autoplay();
         }
         if now >= self.next_watch {
@@ -811,6 +850,8 @@ impl App {
             if let Err(e) = self.refit() {
                 log!("Không đặt lại được overlay theo màn hình: {e}");
             }
+            // The time until a limit starts again goes on without new readings.
+            self.draw_vitals()?;
         }
         if now >= self.ambience.next_due() {
             self.with_ambience(|ambience, ctx| ambience.tick(ctx));
@@ -923,6 +964,9 @@ impl App {
                 }
                 self.now_playing = now;
             }
+            Message::Vitals(vitals) => self.vitals_read(vitals)?,
+            Message::Limits(limits) => self.limits_read(limits)?,
+            Message::Taskbar(taskbar) => self.taskbar_read(taskbar)?,
             Message::MusicVolume(app, level) => {
                 // Đang kéo thanh âm lượng thì giữ chỗ núm theo con trỏ, không nhảy về số đọc được.
                 if self.music_drag != Some(MusicPart::Volume) {
@@ -1201,6 +1245,7 @@ impl App {
         });
         let px = self.px();
         self.stickies.place(&self.gfx, &bounds, px)?;
+        self.place_vitals()?;
         self.actions.place(&self.gfx, actions_at, &bounds, px)?;
         self.gfx.commit()?;
         self.refresh_click_through();
@@ -1236,6 +1281,7 @@ impl App {
                     self.start_focus();
                 }
             }
+            tray::Action::Vitals => self.toggle_vitals(),
             tray::Action::Toggle => {
                 self.overlay.set_user_hidden(!self.overlay.is_user_hidden());
                 self.apply_visibility();

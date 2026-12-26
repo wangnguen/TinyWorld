@@ -70,6 +70,7 @@ impl App {
                 "exit": self.music_exit.center().map(|o| [o.x, o.y]),
                 "volume": self.music_volume.as_ref().and_then(|(_, v)| *v),
             },
+            "vitals": self.vitals_panel.debug(),
             "pets": pets,
         })
     }
@@ -177,6 +178,37 @@ impl App {
             for input in [Input::Down { x, y, time: 0 }, Input::Up { x, y, time: 0 }] {
                 if let Err(e) = self.input(input) {
                     log!("debug click: {e}");
+                }
+            }
+        }
+        // Presses at `drag` [x, y], moves by `by` [dx, dy] and lets go.
+        if let (Some(from), Some(by)) = (at("drag"), at("by")) {
+            let px = self.px();
+            let point = |share: f64| {
+                let css = (from.x + by.x * share, from.y + by.y * share);
+                ((css.0 * px) as i32, (css.1 * px) as i32)
+            };
+            let ((x, y), (half_x, half_y), (end_x, end_y)) = (point(0.0), point(0.5), point(1.0));
+            for input in [
+                Input::Down { x, y, time: 0 },
+                Input::Move {
+                    x: half_x,
+                    y: half_y,
+                    time: 50,
+                },
+                Input::Move {
+                    x: end_x,
+                    y: end_y,
+                    time: 100,
+                },
+                Input::Up {
+                    x: end_x,
+                    y: end_y,
+                    time: 110,
+                },
+            ] {
+                if let Err(e) = self.input(input) {
+                    log!("debug drag: {e}");
                 }
             }
         }

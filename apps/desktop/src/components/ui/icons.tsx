@@ -50,6 +50,15 @@ export function GaugeIcon() {
   );
 }
 
+export function ChipIcon() {
+  return (
+    <svg className="icon icon--chip" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M6.5 6.5h11v11h-11zM10 10h4v4h-4z" />
+      <path d="M9.5 6.5v-3M14.5 6.5v-3M9.5 20.5v-3M14.5 20.5v-3M6.5 9.5h-3M6.5 14.5h-3M20.5 9.5h-3M20.5 14.5h-3" />
+    </svg>
+  );
+}
+
 export function WindowsIcon() {
   return (
     <svg className="icon icon--windows" viewBox="0 0 24 24" aria-hidden="true">

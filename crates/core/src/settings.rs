@@ -296,6 +296,84 @@ impl<'de> Deserialize<'de> for MusicShow {
     }
 }
 
+/// One value on the strip with the load of the computer, in the order they stand there; matches `VitalsItem` in
+/// packages/core.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum VitalsItem {
+    Cpu,
+    Ram,
+    Gpu,
+    /// Temperature of the graphics card.
+    Heat,
+    Vram,
+    Fps,
+    Network,
+    /// What is left of the plan of Claude Code.
+    Claude,
+    Codex,
+}
+
+impl VitalsItem {
+    const FIRST: [Self; 6] = [Self::Cpu, Self::Ram, Self::Gpu, Self::Fps, Self::Claude, Self::Codex];
+
+    /// About the computer, not about a tool.
+    pub fn is_machine(self) -> bool {
+        self < Self::Claude
+    }
+}
+
+/// How the values stand; matches `VitalsLayout` in packages/core.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum VitalsLayout {
+    #[default]
+    Line,
+    Column,
+}
+
+/// Where the strip stands; matches `VitalsPlace` in packages/core.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum VitalsPlace {
+    /// In the free room of the taskbar, where it covers nothing. Without such room it stands at the top right.
+    #[default]
+    Taskbar,
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+    /// Where the user dragged it.
+    Custom,
+}
+
+/// Background of the strip; matches `VitalsBack` in packages/core.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum VitalsBack {
+    Clear,
+    #[default]
+    Soft,
+    Solid,
+}
+
+/// An unknown value falls back to the default instead of failing the whole settings file.
+fn or_default<'de, D: serde::Deserializer<'de>, T: serde::de::DeserializeOwned + Default>(
+    deserializer: D,
+) -> Result<T, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(serde_json::from_value(value).unwrap_or_default())
+}
+
+/// Leaves out the items this version does not know.
+fn read_vitals_items<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Vec<VitalsItem>, D::Error> {
+    let values: Vec<serde_json::Value> = or_default(deserializer)?;
+    Ok(values
+        .into_iter()
+        .filter_map(|value| serde_json::from_value(value).ok())
+        .collect())
+}
+
 /// Shortcut that opens the Tasks box from any app, written as "Ctrl+Alt+K". The same rules as `readShortcut` in
 /// apps/desktop keep out keys that other apps need, such as Ctrl+C.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -475,6 +553,16 @@ pub struct Settings {
     /// Shortcut for the Tasks box while `assistant` is on; `None` is off.
     #[serde(deserialize_with = "read_quick_key")]
     pub quick_key: Option<QuickKey>,
+    /// Strip on the screen with the load of the computer and the limits of Claude Code and Codex.
+    pub vitals: bool,
+    #[serde(deserialize_with = "read_vitals_items")]
+    pub vitals_items: Vec<VitalsItem>,
+    #[serde(deserialize_with = "or_default")]
+    pub vitals_layout: VitalsLayout,
+    #[serde(deserialize_with = "or_default")]
+    pub vitals_place: VitalsPlace,
+    #[serde(deserialize_with = "or_default")]
+    pub vitals_back: VitalsBack,
     /// Ngôn ngữ chọn trong Cài đặt; mặc định theo Windows (i18n.rs).
     pub language: Language,
     /// Ngôn ngữ đang dùng, tính từ `language` lúc kẹp lại (`sanitized`) để frontend khỏi tự đoán. Chỉ để gửi
@@ -516,6 +604,11 @@ impl Default for Settings {
             assistant: true,
             open_mode: OpenMode::Fast,
             quick_key: Some(QuickKey::DEFAULT),
+            vitals: false,
+            vitals_items: VitalsItem::FIRST.to_vec(),
+            vitals_layout: VitalsLayout::default(),
+            vitals_place: VitalsPlace::default(),
+            vitals_back: VitalsBack::default(),
             language: Language::Auto,
             lang: Language::Auto.resolve(),
         }
@@ -543,6 +636,9 @@ impl Settings {
                 seen.push(id);
             }
         }
+        let mut vitals_items = self.vitals_items;
+        vitals_items.sort_unstable();
+        vitals_items.dedup();
         Self {
             size: clamp(self.size, SIZE_RANGE, default.size),
             speed: clamp(self.speed, SPEED_RANGE, default.speed),
@@ -570,6 +666,11 @@ impl Settings {
                 self.bedtime
             } else {
                 default.bedtime
+            },
+            vitals_items: if vitals_items.is_empty() {
+                default.vitals_items
+            } else {
+                vitals_items
             },
             lang: self.language.resolve(),
             ..self
@@ -601,6 +702,33 @@ mod tests {
         assert_eq!(serde_json::to_value(&auto).unwrap()["musicShow"], "auto");
         let odd: Settings = serde_json::from_str(r#"{"musicShow":"later"}"#).unwrap();
         assert_eq!(odd.music_show, MusicShow::Call);
+    }
+
+    #[test]
+    fn the_vitals_strip_starts_off_and_survives_odd_values() {
+        let old: Settings = serde_json::from_str("{}").unwrap();
+        assert!(!old.vitals);
+        assert_eq!(old.vitals_items, VitalsItem::FIRST);
+        let chosen = r#"{"vitalsItems":["codex","heat","weather",3,"cpu","codex"],"vitalsLayout":"column",
+            "vitalsPlace":"bottomLeft","vitalsBack":"clear"}"#;
+        let chosen = serde_json::from_str::<Settings>(chosen).unwrap().sanitized();
+        assert_eq!(
+            chosen.vitals_items,
+            [VitalsItem::Cpu, VitalsItem::Heat, VitalsItem::Codex],
+            "in order, once each"
+        );
+        let saved = serde_json::to_value(&chosen).unwrap();
+        assert_eq!(saved["vitalsItems"], serde_json::json!(["cpu", "heat", "codex"]));
+        assert_eq!(saved["vitalsLayout"], "column");
+        assert_eq!(saved["vitalsPlace"], "bottomLeft");
+        assert_eq!(saved["vitalsBack"], "clear");
+        let odd = r#"{"vitalsItems":[],"vitalsLayout":"circle","vitalsPlace":7,"vitalsBack":null}"#;
+        let odd = serde_json::from_str::<Settings>(odd).unwrap().sanitized();
+        assert_eq!(odd.vitals_items, VitalsItem::FIRST, "an empty strip tells nothing");
+        assert_eq!(
+            (odd.vitals_layout, odd.vitals_place, odd.vitals_back),
+            Default::default()
+        );
     }
 
     #[test]

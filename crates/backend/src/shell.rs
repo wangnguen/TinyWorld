@@ -19,12 +19,18 @@ pub fn open_link(url: &str) -> AppResult<()> {
     }
 }
 
-/// Opens something the user just asked for, on top of the window in use. Windows only lets the program with the last
-/// input bring a window to the front. The user typed into the chat, a process of its own, or has gone on working while the
-/// pet walked to the icon, so the new window would stay behind. An empty mouse event, which moves and presses nothing,
-/// makes this process the last one; what it starts then may come to the front.
+/// Opens something the user just asked for, on top of the window in use.
 #[cfg(windows)]
 pub fn open_in_front(target: &str) -> bool {
+    allow_front();
+    shell_open(target)
+}
+
+/// Lets what this process starts next come to the front. Windows only lets the program with the last input do that. The
+/// user typed into the chat, a process of its own, or has gone on working while the pet walked to the icon, so the new
+/// window would stay behind. An empty mouse event, which moves and presses nothing, makes this process the last one.
+#[cfg(windows)]
+pub fn allow_front() {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_MOUSE, SendInput};
 
     let nothing = INPUT {
@@ -34,7 +40,6 @@ pub fn open_in_front(target: &str) -> bool {
     // SAFETY: one complete event that outlives the call. Refused while an administrator window is in use: the target
     // then opens behind it.
     unsafe { SendInput(1, &nothing, size_of::<INPUT>() as i32) };
-    shell_open(target)
 }
 
 #[cfg(not(windows))]

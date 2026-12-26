@@ -36,11 +36,13 @@ mod screens;
 mod snip;
 mod sprites;
 mod stickies;
+mod strip_window;
 mod study_corner;
 mod tackle;
 mod tag;
 mod tray;
 mod view;
+mod vitals_panel;
 mod weather;
 mod window;
 

@@ -7,6 +7,7 @@
 pub mod log;
 
 pub mod activity;
+pub mod ai_limits;
 pub mod alarms;
 pub mod autostart;
 pub mod backup;
@@ -19,8 +20,10 @@ pub mod playlist;
 pub mod settings;
 pub mod shell;
 pub mod storage;
+pub mod taskbar;
 pub mod update;
 pub mod user_pets;
+pub mod vitals;
 pub mod weather;
 pub mod window_list;
 pub mod youtube;

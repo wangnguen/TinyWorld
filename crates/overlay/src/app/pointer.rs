@@ -6,7 +6,7 @@ use crate::interaction;
 use crate::pond;
 use crate::sim::Point;
 use crate::stickies;
-use crate::window::{self, Input};
+use crate::window::{self, Button, Input, Look};
 use anyhow::Result;
 use std::time::Instant;
 use windows::Win32::Foundation::POINT;
@@ -24,8 +24,11 @@ impl App {
 
     // Chuột.
 
-    /// Con nằm trên cùng có phần hình dưới `point`.
+    /// The front pet with a part of its picture below `point`. The open card of the strip lies in front of them all.
     pub(super) fn pick(&self, point: Point) -> Option<u32> {
+        if self.vitals_panel.on_card(point) {
+            return None;
+        }
         self.members
             .iter()
             .filter(|m| m.view.hit_test(point))
@@ -62,7 +65,8 @@ impl App {
         let panel = !self.paused && (self.music_drag.is_some() || self.over_music_panel());
         // The corners always let the mouse through; only their buttons take it.
         let corner = !self.paused && (self.over_music_button() || self.over_study_button());
-        let enabled = !over && !button && !pond && !sticky && !panel && !corner && !self.held;
+        let vitals = !self.paused && (self.vitals_press.is_some() || self.over_vitals());
+        let enabled = !over && !button && !pond && !sticky && !panel && !corner && !vitals && !self.held;
         if enabled != self.click_through {
             self.click_through = enabled;
             window::set_click_through(self.hwnd, enabled);
@@ -73,7 +77,14 @@ impl App {
             && !self.held
             && self.sticky_press.as_ref().is_none_or(|press| !press.moved)
             && matches!(sticky_hit, Some((_, stickies::Part::Link(_, _))));
-        window::set_link_cursor(self.hwnd, over_link || (corner && !panel && !self.held));
+        let look = if over_link || (corner && !panel && !self.held) {
+            Look::Hand
+        } else if vitals && !panel && !self.held {
+            self.vitals_look()
+        } else {
+            Look::Arrow
+        };
+        window::set_look(self.hwnd, look);
         // Lăn chuột trên tờ dán: cuộn tờ, kể cả khi Windows tắt "Scroll inactive windows".
         // Trên bảng điều khiển nhạc: lăn chuột chỉnh âm lượng.
         window::set_wheel_hook(!self.hidden && (sticky_hit.is_some() && self.sticky_press.is_none() || panel));
@@ -164,6 +175,8 @@ impl App {
                     self.toggle_music_panel();
                 } else if let Some(action) = self.actions.shown().then(|| self.actions.hit(point)).flatten() {
                     pressed = Some(action);
+                } else if self.pick(point).is_none() && self.vitals_panel.contains(point) {
+                    self.press_vitals(point);
                 } else if let Some((id, part)) = sticky {
                     self.press_sticky(id, part, point);
                 } else if self.pick(point).is_none() && self.on_pond(point) {
@@ -177,13 +190,23 @@ impl App {
             Input::Move { x, y, .. } if self.music_drag.is_some() => self.drag_music_panel(css(x, y)),
             Input::Up { .. } if self.music_drag.is_some() => self.release_music_panel(true),
             Input::Cancel if self.music_drag.is_some() => self.release_music_panel(false),
+            Input::Move { x, y, .. } if self.vitals_press.is_some() => self.drag_vitals(css(x, y))?,
+            Input::Up { .. } if self.vitals_press.is_some() => self.release_vitals(true),
+            Input::Cancel if self.vitals_press.is_some() => self.release_vitals(false),
             Input::Move { x, y, .. } if self.sticky_press.is_some() => self.drag_sticky(css(x, y)),
             Input::Up { .. } if self.sticky_press.is_some() => self.release_sticky(true),
             Input::Cancel if self.sticky_press.is_some() => self.release_sticky(false),
             Input::Move { x, y, time } => interaction.moved(self, css(x, y), f64::from(time)),
             Input::Up { time, .. } => interaction.up(self, f64::from(time)),
             Input::Cancel => interaction.cancel(self),
-            Input::Context { x, y } => self.context_menu(css(x, y))?,
+            Input::Context { x, y } => {
+                if !self.pass_below_vitals(css(x, y), || window::click(Button::Right)) {
+                    self.context_menu(css(x, y))?;
+                }
+            }
+            Input::Middle { x, y } => {
+                self.pass_below_vitals(css(x, y), || window::click(Button::Middle));
+            }
             // Lăn chuột trên tờ ghi chú dán: cuộn chữ của tờ đó.
             Input::Wheel { delta } => {
                 let point = self
@@ -194,6 +217,8 @@ impl App {
                     self.wheel_music_panel(delta);
                 } else if point.is_some_and(|point| self.stickies.scroll(point, f64::from(delta))) {
                     self.redraw_soon();
+                } else if let Some(point) = point {
+                    self.pass_below_vitals(point, || window::turn_wheel(delta));
                 }
             }
             Input::Display => self.next_watch = Instant::now(),

@@ -239,6 +239,8 @@ impl App {
             self.chat_closed();
         }
         self.update_shortcut();
+        self.tray.set_vitals(next.vitals);
+        self.watch_vitals();
         let next_settings = next.clone();
         self.with_ambience(|ambience, ctx| ambience.set_settings(ctx, next_settings));
         if next.size != self.size {

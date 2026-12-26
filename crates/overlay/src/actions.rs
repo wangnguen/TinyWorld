@@ -1,5 +1,5 @@
-//! Buttons beside a pet: resting the pointer on a pet for about half a second shows six round buttons, three on each side:
-//! focus, music and screenshot on the left, chat, notes and reminder on the right. Every button keeps its place whichever
+//! Buttons beside a pet: resting the pointer on a pet for about half a second shows round buttons on both sides: focus,
+//! music, screenshot and the load of the computer on the left, chat, notes and reminder on the right. Every button keeps its place whichever
 //! way the pet looks. They hide once the pointer leaves both the pet and the buttons. Drawn like the temperature tag
 //! (`tag.rs`): cream fill, dark purple border and a drop shadow; the button under the pointer lights up. Near a screen edge
 //! both columns stand on the free side. The bubble is above the head and the tag hides meanwhile, so nothing overlaps.
@@ -22,12 +22,13 @@ pub enum Action {
     Music,
     /// Opens the Focus tab of Settings, with the time to set or the clock that runs.
     Focus,
+    /// Shows or hides the card with the load of the computer and the limits of Claude Code and Codex.
+    Vitals,
 }
 
-const PER_SIDE: usize = 3;
 /// The buttons on each side, from top to bottom.
-const LEFT: [Action; PER_SIDE] = [Action::Focus, Action::Music, Action::Screenshot];
-const RIGHT: [Action; PER_SIDE] = [Action::Chat, Action::Notes, Action::Remind];
+const LEFT: &[Action] = &[Action::Focus, Action::Music, Action::Screenshot, Action::Vitals];
+const RIGHT: &[Action] = &[Action::Chat, Action::Notes, Action::Remind];
 /// Đường kính một nút (CSS pixel).
 const SIZE: f64 = 26.0;
 /// Khoảng giữa hai nút.
@@ -67,6 +68,10 @@ fn icon_svg(action: Action) -> &'static str {
         Action::Focus => {
             r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="9.2" r="5" fill="#ffe3a0" stroke="#2a2340" stroke-width="1.3"/><path d="M6.4 1.8h3.2M8 1.8v2.2M12.2 4.2l.9.9M8 6.4v2.8l1.8 1.3" fill="none" stroke="#2a2340" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>"##
         }
+        // Gauge with a needle.
+        Action::Vitals => {
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M2.3 12.6a6.3 6.3 0 1 1 11.4 0z" fill="#ffc9dd" stroke="#2a2340" stroke-width="1.3" stroke-linejoin="round"/><path d="M8 10.2l2.7-3.6M4.6 9.4h.9M8 5.4v.9" fill="none" stroke="#2a2340" stroke-width="1.3" stroke-linecap="round"/><circle cx="8" cy="10.3" r="1.2" fill="#2a2340"/></svg>"##
+        }
         // Đồng hồ báo thức có hai chuông.
         Action::Remind => {
             r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M2.4 5.1a2.4 2.4 0 0 1 3-3M13.6 5.1a2.4 2.4 0 0 0-3-3" fill="none" stroke="#2a2340" stroke-width="1.3" stroke-linecap="round"/><circle cx="8" cy="8.8" r="4.9" fill="#ffd0c2" stroke="#2a2340" stroke-width="1.3"/><path d="M8 6.2v2.8l1.9 1.2M4.6 13.6l-.9 1M11.4 13.6l.9 1" fill="none" stroke="#2a2340" stroke-width="1.2" stroke-linecap="round"/></svg>"##
@@ -85,15 +90,17 @@ pub struct PetActions {
 /// The buttons on one side of the pet.
 struct Column {
     layer: Layer,
-    actions: [Action; PER_SIDE],
+    actions: &'static [Action],
     /// Top left corner (CSS pixels) while the buttons show.
     origin: Option<Point>,
     /// Lần vẽ trước: nút sáng và pixel màn hình cho một CSS pixel.
     drawn: Option<(Option<Action>, f64)>,
 }
 
-/// Bề cao của một cột nút (CSS pixel).
-const HEIGHT: f64 = SIZE * PER_SIDE as f64 + SPACING * (PER_SIDE - 1) as f64;
+/// Height of a column of `buttons` (CSS pixels).
+fn height(buttons: usize) -> f64 {
+    (SIZE + SPACING) * buttons as f64 - SPACING
+}
 
 /// Top left corners of the columns `LEFT` and `RIGHT` beside `body`. At a screen edge both stand on the free side, still in
 /// this order. Centered on the body, inside `bounds`.
@@ -108,10 +115,14 @@ fn spots(body: Rect, bounds: &Bounds) -> [Point; 2] {
     } else {
         (left, right)
     };
-    let y = (body.y + (body.height - HEIGHT) / 2.0)
-        .max(bounds.top + GAP)
-        .min(bounds.floor - HEIGHT);
-    [Point { x: left, y }, Point { x: right, y }]
+    let spot = |x: f64, buttons: usize| {
+        let height = height(buttons);
+        let y = (body.y + (body.height - height) / 2.0)
+            .max(bounds.top + GAP)
+            .min(bounds.floor - height);
+        Point { x, y }
+    };
+    [spot(left, LEFT.len()), spot(right, RIGHT.len())]
 }
 
 impl PetActions {
@@ -178,8 +189,8 @@ impl PetActions {
     pub fn near(&self, point: Point) -> bool {
         self.columns
             .iter()
-            .filter_map(|column| column.origin)
-            .any(|at| within(at, point))
+            .filter_map(|column| Some((column.origin?, column.actions.len())))
+            .any(|(at, buttons)| within(at, height(buttons), point))
     }
 
     /// Đổi nút đang sáng (con trỏ nằm trên). Trả về `true` nếu có đổi (phải vẽ lại).
@@ -190,22 +201,22 @@ impl PetActions {
     }
 }
 
-/// `point` is on the column at `origin` or within `SLACK` of it.
-fn within(origin: Point, point: Point) -> bool {
+/// `point` is on the column of this height at `origin` or within `SLACK` of it.
+fn within(origin: Point, height: f64, point: Point) -> bool {
     point.x >= origin.x - SLACK
         && point.x <= origin.x + SIZE + SLACK
         && point.y >= origin.y - SLACK
-        && point.y <= origin.y + HEIGHT + SLACK
+        && point.y <= origin.y + height + SLACK
 }
 
 impl Column {
     fn hit(&self, point: Point) -> Option<Action> {
         let origin = self.origin?;
         let r = SIZE / 2.0;
-        self.actions.into_iter().enumerate().find_map(|(i, action)| {
+        self.actions.iter().enumerate().find_map(|(i, action)| {
             let cx = origin.x + r;
             let cy = origin.y + i as f64 * (SIZE + SPACING) + r;
-            ((point.x - cx).hypot(point.y - cy) <= r + 1.0).then_some(action)
+            ((point.x - cx).hypot(point.y - cy) <= r + 1.0).then_some(*action)
         })
     }
 
@@ -215,7 +226,7 @@ impl Column {
         let resized = self.layer.resize(
             gfx,
             (SIZE * px).ceil() as u32,
-            ((HEIGHT + f64::from(SHADOW)) * px).ceil() as u32,
+            ((height(self.actions.len()) + f64::from(SHADOW)) * px).ceil() as u32,
         )?;
         if resized || self.drawn != Some((hot, px)) {
             self.drawn = Some((hot, px));
@@ -241,20 +252,20 @@ impl Column {
                 radiusX: radius,
                 radiusY: radius,
             };
-            for (i, action) in self.actions.into_iter().enumerate() {
+            for (i, action) in self.actions.iter().enumerate() {
                 let cy = i as f32 * (SIZE + SPACING) as f32 + r;
                 unsafe {
                     canvas.dc.FillEllipse(&circle(r, cy + SHADOW, r), &shadow);
                     canvas.dc.FillEllipse(&circle(r, cy, r), &ink);
-                    let fill = if hot == Some(action) { &light } else { &paper };
+                    let fill = if hot == Some(*action) { &light } else { &paper };
                     canvas.dc.FillEllipse(&circle(r, cy, r - BORDER), fill);
                 }
             }
             // Hình vẽ theo pixel màn hình cho nét: bỏ phép phóng to, tính chỗ bằng tay.
             canvas.reset();
-            for (i, action) in self.actions.into_iter().enumerate() {
+            for (i, action) in self.actions.iter().enumerate() {
                 let cy = i as f32 * (SIZE + SPACING) as f32 + r;
-                canvas.svg(icon_svg(action), (r - ICON / 2.0) * k, (cy - ICON / 2.0) * k, ICON * k)?;
+                canvas.svg(icon_svg(*action), (r - ICON / 2.0) * k, (cy - ICON / 2.0) * k, ICON * k)?;
             }
             Ok(())
         })
@@ -289,7 +300,8 @@ mod tests {
     fn one_column_on_each_side_of_the_pet() {
         assert_eq!(columns(400.0), [400.0 - GAP - SIZE, 460.0 + GAP]);
         // Never below the work area.
-        assert!(spots(BODY, &bounds()).iter().all(|at| at.y + HEIGHT <= 600.0));
+        let [left, right] = spots(BODY, &bounds());
+        assert!(left.y + height(LEFT.len()) <= 600.0 && right.y + height(RIGHT.len()) <= 600.0);
     }
 
     #[test]

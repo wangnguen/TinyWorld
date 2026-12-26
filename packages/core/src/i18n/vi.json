@@ -17,6 +17,7 @@
     "fishingStop": "Thôi câu cá",
     "focus": "Tập trung",
     "focusStop": "Dừng tập trung",
+    "vitals": "Thông số máy",
     "settings": "Cài đặt…",
     "quit": "Thoát"
   },
@@ -993,6 +994,66 @@
     },
     "ends": "Bắt đầu bây giờ thì xong lúc {time}",
     "adjust": "Kéo vòng tròn, lăn chuột hoặc gõ số"
+  },
+  "vitals": {
+    "title": "Thông số máy và hạn mức AI",
+    "machine": "Thông số máy",
+    "limits": "Hạn mức AI",
+    "toggle": "Hiện thông số trên màn hình",
+    "hint": "Trỏ vào để xem chi tiết, kéo để đổi chỗ",
+    "show": "Hiện gì",
+    "items": {
+      "cpu": "CPU",
+      "ram": "RAM",
+      "gpu": "GPU",
+      "heat": "Nhiệt GPU",
+      "vram": "VRAM",
+      "fps": "FPS",
+      "network": "Mạng",
+      "claude": "Claude Code",
+      "codex": "Codex"
+    },
+    "layout": "Kiểu",
+    "layouts": {
+      "line": "Một dòng",
+      "column": "Cột dọc"
+    },
+    "place": "Vị trí",
+    "places": {
+      "taskbar": "Taskbar",
+      "topLeft": "Trên trái",
+      "topRight": "Trên phải",
+      "bottomLeft": "Dưới trái",
+      "bottomRight": "Dưới phải"
+    },
+    "back": "Nền",
+    "backs": {
+      "clear": "Trong suốt",
+      "soft": "Mờ",
+      "solid": "Đậm"
+    },
+    "network": "Mạng",
+    "heat": "Nhiệt",
+    "left": "còn lại",
+    "reading": "đang đọc…",
+    "asOf": "lúc {time}",
+    "hours": "{n} giờ",
+    "days": "{n} ngày",
+    "week": "Tuần",
+    "weekOf": "Tuần {model}",
+    "inDays": "{d} ngày",
+    "inHours": "{h}h{m}p",
+    "inMinutes": "{m} phút",
+    "signIn": "đăng nhập",
+    "signingIn": "đang đăng nhập…",
+    "retry": "Thử lại",
+    "none": "Không thấy Claude Code hay Codex",
+    "signedOut": "chưa đăng nhập",
+    "signInTo": "Đăng nhập {tool}",
+    "signInHint": "Làm tiếp trong cửa sổ vừa mở",
+    "noPlan": "dùng API key, không có hạn mức",
+    "failed": "không đọc được",
+    "resets": "đặt lại sau"
   },
   "fish": {
     "book": {

@@ -8,6 +8,7 @@ asleep if it was sleeping). Control it with the **TinyWorld** icon in the system
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Go fishing**       | A pet goes to the pond, or comes back when one is there already                                                                                                                                                                                                                    |
 | **Focus**            | Starts a focus session, or stops the one that is running (see [Focus sessions](#focus-sessions))                                                                                                                                                                                   |
+| **Computer load**    | Shows or hides the strip with the load of the computer and what is left of the limits of Claude Code and Codex (see [Computer load and AI limits](#computer-load-and-ai-limits))                                                                                                   |
 | **Hide / Show pets** | Hides the pets completely (the app stops its loop and uses no CPU)                                                                                                                                                                                                                 |
 | **Pause**            | Pets stand still and the mouse passes through them; click again to bring them back to life                                                                                                                                                                                         |
 | **Quiet**            | For 30 minutes, 1 hour or until you turn it off: pets say nothing (chit-chat and reminders are skipped, weather, event and update notices wait until Quiet ends) and walk around much less. Click the lit choice again to turn it off; it also ends on its own when the time is up |
@@ -18,7 +19,7 @@ The arrow keys, Enter and Esc work in the menu too.
 
 ## Settings
 
-- **Pets** lets you select one to three characters, import artwork, change pet size (50–200%), walking speed, motion smoothness, language and startup behavior.
+- **Pets** lets you select one to three characters, import artwork, change pet size (50–200%), walking speed, motion smoothness, language and startup behavior. It also sets up the strip with the load of the computer.
 - **World** sets the city, weather, temperature label, pet dialogue, events and ghost. Preview a weather effect, temperature or ghost here. Click an active preview again to stop it.
 - **Health** shows screen time and controls reminders.
 - **Focus** runs focus sessions and shows the decorations for the clock.
@@ -37,6 +38,15 @@ While you work, a small clock counts down at the end of the ground with a pet be
 Every finished round brings a decoration, which goes up at once: a lamp, something for the desk or a toy on top of the clock, or something bigger beside it. There are 28, each in three colors. Click one in **Settings > Focus** to put it up or away. A round that is stopped early, or during which the computer sleeps, brings nothing.
 
 The clock stands at the right end of the ground, or at the other end when the music corner or the pond is there, so you can work with music on. It lets the mouse through and fades under the cursor like the other corners. Point at it for its buttons: ✕ stops the session and, during a break, ⏭ goes on with the next round.
+
+## Computer load and AI limits
+
+The gauge button beside a pet, or **Computer load** in the tray menu, shows a small strip with the CPU, memory, graphics card, frames per second and what is left of the plans of Claude Code and Codex. It stands in the free room of the taskbar, so it covers nothing, and leaves out numbers of the computer when there is little room. Click it, or rest the pointer on it for a moment, and a card opens with the details: every graphics card with its memory and temperature, the network, and each limit with the time until it starts again. Drag the strip along the taskbar, or up onto the screen. The icons of the card read the limits again, open the settings and close the card. The gauge button and the tray menu also turn the strip off.
+
+**Settings > Pets** chooses what is on the strip and where it stands: on the taskbar or in a corner of the screen. On the screen it is one line or a column with a background of your choice, it can be dragged right away, and a plain click still reaches what lies below. With a taskbar that hides by itself or stands upright, the strip goes to the top right of the screen. It starts disabled and hides with the pets while an app is fullscreen.
+
+- Frames per second are those of the whole screen, not of one app, and close to 0 while nothing moves. Windows tells the temperature of the graphics card but not of the processor.
+- The limits need Claude Code or Codex on this computer. TinyWorld asks the installed tool every 5 minutes, without using tokens, and never reads its sign-in. A tool that is signed out has a **Sign in** button, which opens the sign-in of the tool itself in its own window. With an API key there are no limits to show, and the strip says **API**. The tools tell the percentage that is left, not a number of tokens.
 
 ## Chat and tasks
 
