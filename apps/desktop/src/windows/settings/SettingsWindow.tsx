@@ -14,6 +14,7 @@ import { FocusArea } from '@/features/focus';
 import { HealthSettings } from '@/features/health';
 import { PetPicker, PetPreview } from '@/features/pets';
 import { UpdateCard, UpdateCheck, useUpdate } from '@/features/update';
+import { VitalsSettings } from '@/features/vitals';
 import { CornerDecor, NightScene, PineDecor, WorldSettings } from '@/features/world';
 import { guessLang, LangContext, useMessages } from '@/shared/i18n';
 import { settingsApi } from '@/shared/settings/api';
@@ -64,6 +65,7 @@ export function SettingsWindow() {
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('pet');
+  const [vitalsCalls, setVitalsCalls] = useState(0);
   // The bundled packs and the imported pets. Null until those were read, or a chosen one would count as gone.
   const [packs, setPacks] = useState<PackInfo[] | null>(null);
   const updater = useUpdate();
@@ -117,7 +119,9 @@ export function SettingsWindow() {
       settingsApi
         .takeTab()
         .then((wanted) => {
-          const next = TABS.find((id) => id === wanted);
+          // A section of the first tab, opened from the card with the load of the computer.
+          if (wanted === 'vitals') setVitalsCalls((calls) => calls + 1);
+          const next = wanted === 'vitals' ? 'pet' : TABS.find((id) => id === wanted);
           if (next) setTab(next);
         })
         .catch((e: unknown) => console.warn('Could not read the tab to show:', errorMessage(e)));
@@ -246,6 +250,7 @@ export function SettingsWindow() {
                     packs={packs}
                     pets={pets}
                     autostart={autostart}
+                    vitalsCalls={vitalsCalls}
                     onChange={update}
                     onAutostart={toggleAutostart}
                   />
@@ -260,12 +265,13 @@ export function SettingsWindow() {
   );
 }
 
-/** The first tab: the pets themselves, chat, tasks and the app. */
+/** The first tab: the pets themselves, chat, tasks, the strip with the load of the computer, and the app. */
 function PetTab({
   settings,
   packs,
   pets,
   autostart,
+  vitalsCalls,
   onChange,
   onAutostart,
 }: {
@@ -273,6 +279,7 @@ function PetTab({
   packs: PackInfo[];
   pets: string[];
   autostart: boolean;
+  vitalsCalls: number;
   onChange: (patch: Partial<Settings>) => void;
   onAutostart: (enabled: boolean) => void;
 }) {
@@ -326,6 +333,7 @@ function PetTab({
         </div>
       </section>
       <AssistantSettings settings={settings} onChange={onChange} />
+      <VitalsSettings settings={settings} onChange={onChange} calls={vitalsCalls} />
       <section className="field">
         <h2 className="field__label">
           <GlobeIcon />

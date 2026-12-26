@@ -17,11 +17,12 @@ use std::fs::{self, File};
 use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
-const FILES: [&str; 11] = [
+const FILES: [&str; 12] = [
     "settings.json",
     "world.json",
     "notes.json",
     "stickies.json",
+    "vitals.json",
     "alarms.json",
     "playlist.json",
     "stats.json",

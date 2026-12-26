@@ -7,21 +7,27 @@
 
 use anyhow::{Result, bail};
 use std::cell::{Cell, RefCell};
-use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicIsize, AtomicU8, Ordering};
 use tinyworld_backend::geometry::PhysicalRect;
 use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::Graphics::Gdi::MapWindowPoints;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetCapture, INPUT, INPUT_0, INPUT_MOUSE, MOUSE_EVENT_FLAGS, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
+    MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL,
+    MOUSEINPUT, ReleaseCapture, SendInput, SetCapture,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, CreateWindowExW, DefWindowProcW, FindWindowW, GWL_EXSTYLE, GetCursorPos, GetMessageTime,
-    GetWindowLongPtrW, HHOOK, HTCLIENT, HWND_TOPMOST, IDC_ARROW, IDC_HAND, LWA_ALPHA, LoadCursorW, MA_NOACTIVATE,
-    MSLLHOOKSTRUCT, PostMessageW, PostQuitMessage, RegisterClassExW, RegisterWindowMessageW, SW_HIDE,
-    SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SYSTEM_PARAMETERS_INFO_ACTION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetCursor,
-    SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, SetWindowsHookExW, ShowWindow, SystemParametersInfoW,
-    UnhookWindowsHookEx, WH_MOUSE_LL, WM_APP, WM_CAPTURECHANGED, WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED,
-    WM_HOTKEY, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN,
-    WM_RBUTTONUP, WM_SETCURSOR, WM_SETTINGCHANGE, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
-    WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP, WindowFromPoint,
+    GetSystemMetrics, GetWindowLongPtrW, HHOOK, HTCLIENT, HWND_TOPMOST, IDC_ARROW, IDC_HAND, IDC_SIZEALL, LWA_ALPHA,
+    LoadCursorW, MA_NOACTIVATE, MSLLHOOKSTRUCT, PostMessageW, PostQuitMessage, RegisterClassExW,
+    RegisterWindowMessageW, SM_SWAPBUTTON, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SYSTEM_PARAMETERS_INFO_ACTION,
+    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetCursor, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos,
+    SetWindowsHookExW, ShowWindow, SystemParametersInfoW, UnhookWindowsHookEx, WH_MOUSE_LL, WM_APP, WM_CAPTURECHANGED,
+    WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_HOTKEY, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP,
+    WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR, WM_SETTINGCHANGE,
+    WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    WS_EX_TRANSPARENT, WS_POPUP, WindowFromPoint,
 };
 use windows::core::{PCWSTR, w};
 
@@ -59,6 +65,11 @@ pub enum Input {
         x: i32,
         y: i32,
     },
+    /// A click with the middle button.
+    Middle {
+        x: i32,
+        y: i32,
+    },
     /// Lăn chuột (`WHEEL_DELTA` = 120 mỗi nấc, dương là lăn lên) ở chỗ con trỏ đang đứng.
     Wheel {
         delta: i32,
@@ -71,16 +82,27 @@ pub enum Input {
     QuickKey,
 }
 
+/// What the pointer looks like over the overlay.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Look {
+    Arrow,
+    /// Something to click.
+    Hand,
+    /// Something to take hold of.
+    Move,
+}
+
 thread_local! {
-    static INPUT: RefCell<Vec<Input>> = const { RefCell::new(Vec::new()) };
-    static LINK_CURSOR: Cell<bool> = const { Cell::new(false) };
+    static EVENTS: RefCell<Vec<Input>> = const { RefCell::new(Vec::new()) };
 }
 
 static HWND_VALUE: AtomicIsize = AtomicIsize::new(0);
+static LOOK: AtomicU8 = AtomicU8::new(Look::Arrow as u8);
 
 /// Các sự kiện từ lần gọi trước.
 pub fn take_input() -> Vec<Input> {
-    INPUT.with(|input| std::mem::take(&mut *input.borrow_mut()))
+    EVENTS.with(|input| std::mem::take(&mut *input.borrow_mut()))
 }
 
 fn show_message() -> u32 {
@@ -182,21 +204,26 @@ pub fn set_click_through(hwnd: HWND, enabled: bool) {
     }
 }
 
-/// Đổi con trỏ ngay khi hit-test đổi kết quả; chỉ chạm vào con trỏ khi overlay đang nhận chuột.
-pub fn set_link_cursor(hwnd: HWND, over_link: bool) {
-    if LINK_CURSOR.with(|state| state.replace(over_link)) == over_link {
+/// Changes the pointer as soon as the hit test finds something else; only touches it while the overlay takes the mouse.
+pub fn set_look(hwnd: HWND, look: Look) {
+    if LOOK.swap(look as u8, Ordering::Relaxed) == look as u8 {
         return;
     }
     let mut point = POINT::default();
     unsafe {
         if GetCursorPos(&mut point).is_ok() && WindowFromPoint(point) == hwnd {
-            apply_cursor(over_link);
+            apply_look();
         }
     }
 }
 
-fn apply_cursor(over_link: bool) {
-    let icon = if over_link { IDC_HAND } else { IDC_ARROW };
+/// The pointer that `set_look` was told; for any thread.
+pub fn apply_look() {
+    let icon = match LOOK.load(Ordering::Relaxed) {
+        look if look == Look::Hand as u8 => IDC_HAND,
+        look if look == Look::Move as u8 => IDC_SIZEALL,
+        _ => IDC_ARROW,
+    };
     unsafe {
         if let Ok(cursor) = LoadCursorW(None, icon) {
             SetCursor(Some(cursor));
@@ -204,7 +231,51 @@ fn apply_cursor(over_link: bool) {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Button {
+    Left,
+    Right,
+    Middle,
+}
+
+fn send(events: &[(MOUSE_EVENT_FLAGS, i32)]) {
+    let events: Vec<INPUT> = (events.iter())
+        .map(|&(flags, data)| INPUT {
+            r#type: INPUT_MOUSE,
+            Anonymous: INPUT_0 {
+                mi: MOUSEINPUT {
+                    dwFlags: flags,
+                    mouseData: data as u32,
+                    ..Default::default()
+                },
+            },
+        })
+        .collect();
+    // SAFETY: sends the events of the list, whose size is the one Windows expects.
+    unsafe { SendInput(&events, size_of::<INPUT>() as i32) };
+}
+
+/// Clicks where the pointer is, for whatever window takes it there now.
+pub fn click(button: Button) {
+    // Events are about the buttons of the mouse, which the user may have swapped.
+    // SAFETY: only reads a setting.
+    let swapped = unsafe { GetSystemMetrics(SM_SWAPBUTTON) } != 0;
+    let (down, up) = match button {
+        Button::Middle => (MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP),
+        button if (button == Button::Right) != swapped => (MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP),
+        _ => (MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP),
+    };
+    send(&[(down, 0), (up, 0)]);
+}
+
+/// Turns the wheel there.
+pub fn turn_wheel(delta: i32) {
+    send(&[(MOUSEEVENTF_WHEEL, delta)]);
+}
+
 thread_local! {
+    /// The right or the middle button is down on the overlay, which holds the mouse for it.
+    static OTHER_HELD: Cell<bool> = const { Cell::new(false) };
     static WHEEL_HOOK: Cell<Option<HHOOK>> = const { Cell::new(None) };
 }
 
@@ -249,7 +320,7 @@ extern "system" fn wheel_hook(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRES
     if code >= 0 && wparam.0 as u32 == WM_MOUSEWHEEL {
         let info = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
         let delta = i32::from((info.mouseData >> 16) as u16 as i16);
-        INPUT.with(|input| input.borrow_mut().push(Input::Wheel { delta }));
+        EVENTS.with(|input| input.borrow_mut().push(Input::Wheel { delta }));
         return LRESULT(1);
     }
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
@@ -274,12 +345,34 @@ fn point(lparam: LPARAM) -> (i32, i32) {
     )
 }
 
+/// Passes a mouse message of `from`, a window beside the overlay, on to the overlay, with its place there.
+pub fn hand_on(from: HWND, msg: u32, lparam: LPARAM) {
+    let (x, y) = point(lparam);
+    let mut at = [POINT { x, y }];
+    let overlay = HWND(HWND_VALUE.load(Ordering::Relaxed) as _);
+    // SAFETY: `at` holds the one point; an overlay that is gone gets nothing.
+    unsafe {
+        MapWindowPoints(Some(from), Some(overlay), &mut at);
+        let packed = (at[0].y as u16 as u32) << 16 | at[0].x as u16 as u32;
+        let _ = PostMessageW(Some(overlay), msg, WPARAM(0), LPARAM(packed as isize));
+    }
+}
+
+/// The window `by` (in `lparam`) took the mouse from a window beside the overlay.
+pub fn lost_mouse(by: LPARAM) {
+    let overlay = HWND(HWND_VALUE.load(Ordering::Relaxed) as _);
+    // SAFETY: only posts a message.
+    unsafe {
+        let _ = PostMessageW(Some(overlay), WM_CAPTURECHANGED, WPARAM(0), by);
+    }
+}
+
 extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    let push = |event| INPUT.with(|input| input.borrow_mut().push(event));
+    let push = |event| EVENTS.with(|input| input.borrow_mut().push(event));
     let time = || unsafe { GetMessageTime() } as u32;
     match msg {
-        WM_SETCURSOR if lparam.0 as u16 == HTCLIENT as u16 && LINK_CURSOR.with(Cell::get) => {
-            apply_cursor(true);
+        WM_SETCURSOR if lparam.0 as u16 == HTCLIENT as u16 && LOOK.load(Ordering::Relaxed) != Look::Arrow as u8 => {
+            apply_look();
             LRESULT(1)
         }
         // Bấm vào pet không cướp focus của app đang dùng.
@@ -306,10 +399,25 @@ extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
             }
             LRESULT(0)
         }
-        WM_RBUTTONDOWN => LRESULT(0),
-        WM_RBUTTONUP => {
+        // The button comes up here too, even if the overlay lets the mouse through by then.
+        WM_RBUTTONDOWN | WM_MBUTTONDOWN => {
+            // SAFETY: this thread made the window; a drag with the left button keeps the mouse.
+            if unsafe { GetCapture() }.is_invalid() {
+                OTHER_HELD.with(|held| held.set(true));
+                capture(hwnd, true);
+            }
+            LRESULT(0)
+        }
+        WM_RBUTTONUP | WM_MBUTTONUP => {
+            if OTHER_HELD.with(|held| held.replace(false)) {
+                capture(hwnd, false);
+            }
             let (x, y) = point(lparam);
-            push(Input::Context { x, y });
+            push(if msg == WM_RBUTTONUP {
+                Input::Context { x, y }
+            } else {
+                Input::Middle { x, y }
+            });
             LRESULT(0)
         }
         // Chỉ tới được khi overlay đang nhận chuột (con trỏ trên tờ ghi chú dán, pet...); toạ độ kèm theo là của màn hình

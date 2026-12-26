@@ -66,6 +66,7 @@ impl App {
         self.hidden = !visible;
         self.tray.set_hidden(self.overlay.is_user_hidden());
         self.update_shortcut();
+        self.watch_vitals();
         if self.hidden {
             // Ẩn thì vòng lặp dừng: gỡ hook lăn chuột ngay, kẻo nó nuốt lăn chuột của cả máy tới lúc hiện lại.
             window::set_wheel_hook(false);
@@ -178,6 +179,7 @@ impl App {
         self.world.set_screen(bounds, neighbors, Some(change.remap));
         // Sang màn hình đang có app toàn màn hình (màn hình chính bị rút, overlay về màn hình đó) thì ẩn ngay.
         self.apply_fullscreen();
+        self.watch_vitals();
         // Đang giữ chuột thì `Interaction` đang nằm ngoài `self` (`input`): đổi toạ độ sau.
         self.remaps.push(change.remap);
         let px = self.px();
@@ -194,16 +196,17 @@ impl App {
     /// Mất thiết bị GPU (driver cập nhật hay khởi động lại): tạo thiết bị mới và vẽ lại mọi con ở đúng chỗ cũ. Mô
     /// phỏng không đổi gì.
     pub(super) fn recreate_graphics(&mut self) -> Result<()> {
-        // Gỡ hết visual cũ khỏi cây rồi mới bỏ: còn treo trong cây thì cả thiết bị cũ không được giải phóng.
+        // The old visuals leave the tree before they are dropped: the whole old device stays while one hangs there.
         let old: Vec<(Option<String>, u32)> = (self.members.drain(..))
             .map(|m| {
                 m.destroy(&self.gfx);
                 (m.pack.clone(), m.uid)
             })
             .collect();
+        self.vitals_panel.release();
         self.gfx.release();
-        self.gfx = Gfx::new(self.hwnd)?;
-        // Ao mới vẫn vẽ theo kiểu cần, kiểu hồ đang dùng (hay đang xem thử), như trước khi mất thiết bị.
+        let old_gfx = std::mem::replace(&mut self.gfx, Gfx::new(self.hwnd)?);
+        // The new pond keeps the rod and the pond in use, or in preview.
         let mut pond = Pond::new(self.gfx.layer(None)?)?;
         (pond.rod, pond.style, pond.force_night) = (self.pond.rod, self.pond.style, self.pond.force_night);
         self.pond = pond;
@@ -217,11 +220,12 @@ impl App {
         self.music_panel = MusicPanel::new(&self.gfx)?;
         let ghost = Ghost::new(self.gfx.layer(None)?)?;
         let tag = TemperatureTag::new(self.gfx.layer(None)?)?;
-        // Hàng nút cạnh pet cũng nằm trên thiết bị cũ (đã gỡ khỏi cây): tạo lại, `redraw` hiện lại nếu đang mở.
+        // The buttons beside a pet were on the old device too; `redraw` shows them again if they were open.
         self.actions = PetActions::new(&self.gfx)?;
-        // Tờ dán nằm dưới các pet: tạo lại trước.
+        // The notes lie below the pets, so they come first.
         self.stickies.rebuild(&self.gfx)?;
         self.sync_stickies();
+        self.vitals_panel.rebuild(&self.gfx)?;
         let packs: Vec<Option<String>> = old.iter().map(|(pack, _)| pack.clone()).collect();
         let prepared = view::prepare_all(&packs, self.size, self.px());
         for ((pack, uid), prepared) in old.into_iter().zip(prepared) {
@@ -231,6 +235,10 @@ impl App {
             self.members.push(member);
         }
         self.with_ambience(|ambience, ctx| ambience.rebuild(ctx, ghost, tag));
+        // Everything drawn on the old device is gone by now, but it only lets go of the memory (some 25 MB for each time)
+        // with one more commit. On a lost device that fails, and there is nothing left to free.
+        let _ = old_gfx.commit();
+        drop(old_gfx);
         self.last_error = None;
         self.redraw()?;
         self.wake();

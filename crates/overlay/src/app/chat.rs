@@ -121,7 +121,7 @@ impl App {
 
     /// Opens Settings on `tab`. A new window cannot hear events yet, so the tab waits in `settings_tab` and the event only
     /// tells an open page to fetch it.
-    fn open_settings_at(&mut self, tab: &'static str) {
+    pub(super) fn open_settings_at(&mut self, tab: &'static str) {
         self.settings_tab = Some(tab);
         self.open_settings();
         self.ipc.event(
@@ -271,6 +271,7 @@ impl App {
             Action::Notes => self.open_notes(),
             Action::Music => self.music_for(uid),
             Action::Focus => self.open_settings_at("focus"),
+            Action::Vitals => self.toggle_vitals(),
             Action::Screenshot => {
                 // Hide the buttons first so they do not end up in the picture.
                 self.hide_actions();

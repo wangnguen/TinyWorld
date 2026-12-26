@@ -19,6 +19,7 @@ Use Windows display scaling at **100%**. Windows SmartScreen may warn about an u
 - Choose a city in **Settings > World** for local weather and daylight. Add dates to the calendar to see pets celebrate.
 - Open **Fish book** to browse catches, sell fish and try new rods and ponds.
 - Right-click a pet for **Tasks**. Enable optional chat under **Settings > Pets**. Keep notes on the desktop or set a reminder.
+- See the load of the computer and what is left of the limits of Claude Code and Codex on the taskbar.
 - Turn on screen time, break and water reminders under **Health**. These options are off by default.
 
 <p>

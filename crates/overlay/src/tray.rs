@@ -41,6 +41,8 @@ pub enum Action {
     Fishing,
     /// Start a focus session, or end the one that is running.
     Focus,
+    /// Show or hide the card with the load of the computer.
+    Vitals,
     Toggle,
     Settings,
     Quit,
@@ -58,6 +60,8 @@ struct State {
     fishing: bool,
     /// A focus session is running, so the item ends it.
     focus: bool,
+    /// The card with the load of the computer is on.
+    vitals: bool,
     /// The user has hidden the pets, so the item shows them.
     hidden: bool,
 }
@@ -141,6 +145,7 @@ impl Tray {
             quiet: None,
             fishing: false,
             focus: false,
+            vitals: false,
             hidden: false,
         };
         let (ready_tx, ready) = mpsc::channel();
@@ -191,6 +196,11 @@ impl Tray {
     /// A focus session is running.
     pub fn set_focus(&self, focus: bool) {
         self.change(|state| state.focus = focus);
+    }
+
+    /// The card with the load of the computer is on.
+    pub fn set_vitals(&self, vitals: bool) {
+        self.change(|state| state.vitals = vitals);
     }
 
     /// The user has hidden the pets.

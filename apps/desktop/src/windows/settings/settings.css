@@ -286,6 +286,10 @@ h2 {
   stroke: none;
 }
 
+.icon--chip {
+  stroke: var(--color-sky-400);
+}
+
 .icon--windows {
   width: 34px;
   height: 34px;
@@ -1670,6 +1674,19 @@ h2 {
   flex-direction: column;
   gap: var(--space-8);
   margin-top: var(--space-10);
+}
+
+/* Rows of a name and its choices (VitalsSettings.tsx). */
+.vitals-look {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-10) var(--space-12);
+  align-items: baseline;
+}
+
+.vitals-look > span {
+  color: var(--muted);
+  font-size: var(--font-size-13);
 }
 
 .sub-field + .sub-field {
