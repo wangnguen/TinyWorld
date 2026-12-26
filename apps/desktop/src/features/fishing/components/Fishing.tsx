@@ -1,8 +1,16 @@
-import { useCallback, useEffect, useEffectEvent, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+} from 'react';
 
 import {
   fill,
-  FISH,
   LOOK_TIERS,
   lookTier,
   rarityOf,
@@ -15,12 +23,15 @@ import {
 } from '@tinyworld/core';
 
 import { Panels } from '@/components/ui/Panels';
+import { SteadyText } from '@/components/ui/SteadyText';
 import { useLang, useMessages } from '@/shared/i18n';
 
 import { fishingApi } from '../api';
+import { filterBasket, loadKeep, speciesOf, stillThere, type BasketFilter } from '../utils/basketFilter';
 import { nameOf, useRevealTop } from '../utils/fishList';
 import { lookImage } from '../utils/lookImages';
 import { useTackle } from '../utils/useTackle';
+import { BasketFilters } from './BasketFilters';
 import { FishBook, FishSprite, Pager } from './FishBook';
 import { Quests } from './Quests';
 
@@ -96,14 +107,16 @@ function Coins({ coins }: { coins: number }) {
   );
 }
 
-const speciesOf = (id: string) => FISH.find((species) => species.id === id);
-
-function Basket({ state, run }: { state: TackleState; run: Run }) {
+export function Basket({ state, run }: { state: TackleState; run: Run }) {
   const m = useMessages();
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [selling, setSelling] = useState(false);
+  const [filter, setFilter] = useState<BasketFilter>(() => ({ grades: [], species: null, keep: loadKeep() }));
   const inFlight = useRef(false);
-  const rows = [...state.basket].reverse();
+  const active = stillThere(filter, state.basket);
+  // Only fish on the list can be selected and sold, so nothing leaves the basket unseen.
+  const rows = filterBasket([...state.basket].reverse(), active);
+  const narrowed = rows.length < state.basket.length;
   const toggle = (key: number) =>
     setPicked((prev) => {
       const next = new Set(prev);
@@ -113,20 +126,21 @@ function Basket({ state, run }: { state: TackleState; run: Run }) {
   const total = (list: Kept[]) => list.reduce((sum, kept) => sum + kept.value, 0);
   const selected = rows.filter((kept) => picked.has(kept.key));
   const allPicked = selected.length === rows.length;
-  const sell = async (items: Kept[]) => {
+  const { sellAll, sellShown, sellSelected } = m.fish.basket;
+  const [offer, offerText] = selected.length > 0 ? [selected, sellSelected] : [rows, narrowed ? sellShown : sellAll];
+  const sell = (items: Kept[]) => {
     if (inFlight.current || items.length === 0) return;
     inFlight.current = true;
     setSelling(true);
-    try {
-      await run(async () => {
-        const next = await fishingApi.sellFish(items.map((kept) => kept.key));
-        setPicked(new Set());
-        return next;
-      });
-    } finally {
+    const done = () => {
       inFlight.current = false;
       setSelling(false);
-    }
+    };
+    run(async () => {
+      const next = await fishingApi.sellFish(items.map((kept) => kept.key));
+      setPicked(new Set());
+      return next;
+    }).then(done, done);
   };
 
   return (
@@ -139,32 +153,38 @@ function Basket({ state, run }: { state: TackleState; run: Run }) {
         <Coins coins={state.coins} />
       </div>
       <p className="hint">{m.fish.basket.full}</p>
-      {rows.length === 0 ? (
+      {state.basket.length === 0 ? (
         <p className="hint">{m.fish.basket.empty}</p>
       ) : (
         <>
-          <div className="basket__actions">
-            <button
-              type="button"
-              className="button button--quiet basket__pick"
-              disabled={selling}
-              onClick={() => setPicked(allPicked ? new Set() : new Set(rows.map((kept) => kept.key)))}
-            >
-              {allPicked ? m.fish.basket.clearSelection : m.fish.basket.selectAll}
-            </button>
-            <button
-              type="button"
-              className="button"
-              disabled={selling || selected.length === 0}
-              onClick={() => void sell(selected)}
-            >
-              {fill(m.fish.basket.sellSelected, { count: selected.length, coins: total(selected) })}
-            </button>
-            <button type="button" className="button button--primary" disabled={selling} onClick={() => void sell(rows)}>
-              {fill(m.fish.basket.sellAll, { coins: total(state.basket) })}
-            </button>
-          </div>
-          <BasketList rows={rows} picked={picked} toggle={toggle} disabled={selling} />
+          <BasketFilters basket={state.basket} filter={active} onChange={setFilter} />
+          {rows.length === 0 ? (
+            <p className="hint">{m.fish.basket.noMatch}</p>
+          ) : (
+            <>
+              <div className="basket__actions">
+                <button
+                  type="button"
+                  className="button button--quiet basket__pick"
+                  disabled={selling}
+                  onClick={() => setPicked(allPicked ? new Set() : new Set(rows.map((kept) => kept.key)))}
+                >
+                  <SteadyText among={[m.fish.basket.selectAll, m.fish.basket.clearSelection]}>
+                    {allPicked ? m.fish.basket.clearSelection : m.fish.basket.selectAll}
+                  </SteadyText>
+                </button>
+                <button
+                  type="button"
+                  className="button button--primary basket__sell"
+                  disabled={selling}
+                  onClick={() => sell(offer)}
+                >
+                  {fill(offerText, { count: offer.length, coins: total(offer) })}
+                </button>
+              </div>
+              <BasketList key={JSON.stringify(active)} rows={rows} picked={picked} toggle={toggle} disabled={selling} />
+            </>
+          )}
         </>
       )}
       <small className="hint">{fill(m.fish.basket.earned, { coins: state.earned })}</small>
@@ -194,13 +214,7 @@ function BasketList({
     <>
       <ul className={pages > 1 ? 'basket basket--paged' : 'basket'} ref={list}>
         {shown.map((kept) => (
-          <BasketRow
-            key={kept.key}
-            kept={kept}
-            on={picked.has(kept.key)}
-            onToggle={() => toggle(kept.key)}
-            disabled={disabled}
-          />
+          <BasketRow key={kept.key} kept={kept} on={picked.has(kept.key)} onToggle={toggle} disabled={disabled} />
         ))}
       </ul>
       {/* Luôn chừa chỗ thanh trang; danh sách luôn cao bằng một trang đầy: đổi sang trang ít con không bị kéo lên. */}
@@ -209,7 +223,8 @@ function BasketList({
   );
 }
 
-function BasketRow({
+/** Skips drawing again while nothing of its own changed, so ticking one of 20 fish draws one row. */
+const BasketRow = memo(function BasketRow({
   kept,
   on,
   onToggle,
@@ -217,7 +232,7 @@ function BasketRow({
 }: {
   kept: Kept;
   on: boolean;
-  onToggle: () => void;
+  onToggle: (key: number) => void;
   disabled: boolean;
 }) {
   const m = useMessages();
@@ -249,7 +264,7 @@ function BasketRow({
           checked={on}
           disabled={disabled}
           aria-label={m.fish.basket.select}
-          onChange={onToggle}
+          onChange={() => onToggle(kept.key)}
         />
         <span className="basket-row__art">
           {species && <FishSprite species={species} variant={kept.variant} shadow={false} cell={1} />}
@@ -285,7 +300,7 @@ function BasketRow({
       </label>
     </li>
   );
-}
+});
 
 /** Preview colors for fishing rods. */
 const ROD_COLORS: Record<string, [string, string]> = {
