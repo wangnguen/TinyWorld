@@ -24,7 +24,8 @@ use windows::Win32::Graphics::Direct2D::{
 };
 use windows::Win32::Graphics::Direct3D::{D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP};
 use windows::Win32::Graphics::Direct3D11::{
-    D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_SDK_VERSION, D3D11CreateDevice, ID3D11Device,
+    D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_CREATE_DEVICE_FLAG,
+    D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS, D3D11_SDK_VERSION, D3D11CreateDevice, ID3D11Device,
 };
 use windows::Win32::Graphics::DirectComposition::{
     DCompositionCreateDevice2, IDCompositionDesktopDevice, IDCompositionSurface, IDCompositionTarget,
@@ -415,16 +416,27 @@ impl Offscreen {
     }
 }
 
+/// The driver does its work on the thread that draws. With threads of its own it takes some 17 MB more on Intel graphics,
+/// and with a single processor core they left the pets at half their frames. The overlay draws too little to need them.
+const ONE_THREAD: D3D11_CREATE_DEVICE_FLAG = D3D11_CREATE_DEVICE_FLAG(
+    D3D11_CREATE_DEVICE_BGRA_SUPPORT.0 | D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS.0,
+);
+
 fn d3d_device() -> Result<ID3D11Device> {
-    // Không có GPU dùng được (máy ảo, driver hỏng) thì vẽ bằng CPU qua WARP.
-    for driver in [D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP] {
+    // A driver that refuses the flag goes without it. Without a usable GPU (virtual machine, broken driver) the processor
+    // draws through WARP.
+    for (driver, flags) in [
+        (D3D_DRIVER_TYPE_HARDWARE, ONE_THREAD),
+        (D3D_DRIVER_TYPE_HARDWARE, D3D11_CREATE_DEVICE_BGRA_SUPPORT),
+        (D3D_DRIVER_TYPE_WARP, D3D11_CREATE_DEVICE_BGRA_SUPPORT),
+    ] {
         let mut device = None;
         let created = unsafe {
             D3D11CreateDevice(
                 None,
                 driver,
                 HMODULE::default(),
-                D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                flags,
                 None,
                 D3D11_SDK_VERSION,
                 Some(&mut device),
