@@ -1,5 +1,6 @@
 import '@/styles/tokens.css';
 import '@/styles/scrollbar.css';
+import '@/styles/steady.css';
 import '@/styles/window-bar.css';
 
 import { StrictMode } from 'react';

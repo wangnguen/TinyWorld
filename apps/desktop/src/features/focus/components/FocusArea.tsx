@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorMessage, fill, FOCUS_RANGES, type FocusPlan, type FocusState, type FocusTimer } from '@tinyworld/core';
 
 import { useMessages } from '@/shared/i18n';
+import { settle } from '@/shared/state/settle';
 
 import { focusApi } from '../api';
 import { endOf, samePlan } from '../utils/plan';
@@ -31,7 +32,7 @@ export function FocusArea() {
   const [error, setError] = useState<string | null>(null);
 
   const show = useCallback((state: FocusState) => {
-    setLoaded({ state, at: performance.now() });
+    setLoaded((current) => ({ state: settle(current?.state ?? null, state), at: performance.now() }));
     setError(null);
   }, []);
   const run = useCallback((task: Promise<FocusState>) => task.then(show, (e) => setError(errorMessage(e))), [show]);
@@ -58,11 +59,10 @@ export function FocusArea() {
 
   return (
     <>
-      {timer ? (
-        <Running key={`${timer.round}-${timer.working}`} timer={timer} at={at} run={run} />
-      ) : (
-        <Planned plan={state.plan} run={run} />
-      )}
+      <div className="focus-stage">
+        <Planned plan={state.plan} away={timer !== null} run={run} />
+        {timer && <Running key={`${timer.round}-${timer.working}`} timer={timer} at={at} run={run} />}
+      </div>
       <dl className="focus-stats">
         <div>
           <dt>{m.focus.today}</dt>
@@ -95,7 +95,7 @@ function Running({ timer, at, run }: { timer: FocusTimer; at: number; run: Run }
   const left = Math.min(timer.total, Math.max(0, Math.ceil(timer.left - Math.max(0, now - at) / 1000)));
 
   return (
-    <section className={timer.working ? 'focus-card' : 'focus-card focus-card--rest'}>
+    <section className={`focus-card focus-card--running${timer.working ? '' : ' focus-card--rest'}`}>
       <div className="focus-card__head">
         <span>{timer.working ? m.focus.work : m.focus.rest}</span>
         <span
@@ -131,8 +131,11 @@ function Running({ timer, at, run }: { timer: FocusTimer; at: number; run: Run }
 
 const PARTS = ['work', 'rest', 'rounds'] as const;
 
-/** The plan on one dial: the row below chooses which of its three numbers the dial turns. */
-function Planned({ plan, run }: { plan: FocusPlan; run: Run }) {
+/**
+ * The plan on one dial: the row below chooses which of its three numbers the dial turns. While the clock runs it is
+ * `away`: out of sight and out of reach, but its room stays.
+ */
+function Planned({ plan, away, run }: { plan: FocusPlan; away: boolean; run: Run }) {
   const m = useMessages();
   const [draft, setDraft] = useState(plan);
   const [part, setPart] = useState<keyof FocusPlan>('work');
@@ -159,7 +162,7 @@ function Planned({ plan, run }: { plan: FocusPlan; run: Run }) {
   const end = endOf(draft, now);
 
   return (
-    <section className="focus-card focus-card--idle">
+    <section className={`focus-card focus-card--idle${away ? ' focus-card--away' : ''}`} inert={away}>
       <Dial
         key={part}
         label={names[part]}

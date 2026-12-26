@@ -71,15 +71,12 @@ export function PetPicker({ packs, value, onChange }: Props) {
         </button>
         {pages > 1 && <Pager page={page} pages={pages} onChange={go} />}
       </div>
-      {/* Tên đầy đủ của các nhân vật đang hiện, theo thứ tự chọn; dài quá thì xuống dòng, không cắt. */}
-      <ul className="chosen" aria-label={m.picker.chosen}>
-        {chosen.map((pack) => (
-          <li key={pack.id} className="chosen__name">
-            {pack.name}
-          </li>
-        ))}
-      </ul>
-      <div className="pets" role="group" aria-label={fill(m.picker.group, { max: MAX_PETS })} onWheel={onWheel}>
+      <div
+        className={pages > 1 ? 'pets pets--paged' : 'pets'}
+        role="group"
+        aria-label={fill(m.picker.group, { max: MAX_PETS })}
+        onWheel={onWheel}
+      >
         {packs.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((pack) => {
           const active = value.includes(pack.id);
           const locked = !active && full;
@@ -118,6 +115,15 @@ export function PetPicker({ packs, value, onChange }: Props) {
           );
         })}
       </div>
+      {/* The full names of the pets that are out, in the order they were chosen. Long ones wrap and are never cut. They
+          stand below the grid, which so stays under the pointer. */}
+      <ul className="chosen" aria-label={m.picker.chosen}>
+        {chosen.map((pack) => (
+          <li key={pack.id} className="chosen__name">
+            {pack.name}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

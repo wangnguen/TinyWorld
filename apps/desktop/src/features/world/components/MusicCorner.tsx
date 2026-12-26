@@ -1,3 +1,4 @@
+import { Fold } from '@/components/ui/Fold';
 import { useMessages } from '@/shared/i18n';
 
 import { MusicEffects } from './MusicEffects';
@@ -31,7 +32,9 @@ export function MusicCorner({ settings, onChange }: Props) {
           ))}
         </div>
       </div>
-      {settings.musicCorner && <MusicEffects settings={settings} onChange={onChange} />}
+      <Fold open={settings.musicCorner}>
+        <MusicEffects settings={settings} onChange={onChange} />
+      </Fold>
     </>
   );
 }

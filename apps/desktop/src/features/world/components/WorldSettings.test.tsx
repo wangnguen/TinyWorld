@@ -66,20 +66,24 @@ test('music effects combine, turn off together and remember the intensity', asyn
     expect(active('Flight rate')).toEqual(['2×']);
     await act(async () => host.querySelector<HTMLButtonElement>('.music-effects__options button:last-child')!.click());
     expect(active('Music effects')).toEqual([]);
-    expect(active('Intensity')).toEqual([]);
+    // The row stays in its place while it does nothing.
+    expect(options('Intensity').map((b) => b.disabled)).toEqual([true, true, true]);
     await act(async () => options('Music effects')[0]!.click());
     expect(active('Intensity')).toEqual(['High']);
+    expect(options('Intensity')[0]!.disabled).toBe(false);
     expect(active('Flight rate')).toEqual(['2×']);
 
     const shows = () =>
       Array.from(host.querySelectorAll<HTMLButtonElement>('[aria-label="Music corner"] [role="radio"]'));
+    const closed = () => host.querySelector('.music-effects')!.closest('.fold')!.hasAttribute('inert');
     const chosen = () => shows().map((b) => b.getAttribute('aria-checked'));
     expect(chosen()).toEqual(['true', 'false', 'false']);
     await act(async () => shows()[2]!.click());
     expect(chosen()).toEqual(['false', 'false', 'true']);
-    expect(host.querySelector('.music-effects')).toBeNull();
+    expect(closed()).toBe(true);
     await act(async () => shows()[1]!.click());
     expect(chosen()).toEqual(['false', 'true', 'false']);
+    expect(closed()).toBe(false);
     expect(active('Flight rate')).toEqual(['2×']);
   } finally {
     await act(async () => root.unmount());

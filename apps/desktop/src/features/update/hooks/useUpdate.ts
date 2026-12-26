@@ -4,27 +4,30 @@ import { errorMessage, type UpdateInfo, type UpdateProgress } from '@tinyworld/c
 
 import { updateApi } from '../api';
 
-/** Câu kết quả của nút Kiểm tra bản mới hiện chừng này ms rồi ẩn. */
+/** The answer of the check button is shown for this many milliseconds. */
 const CHECK_MESSAGE_MS = 5_000;
 
 type Phase = 'idle' | 'checking' | 'downloading' | 'restarting';
 
 export interface Update {
-  /** Bản mới (theo lần hỏi gần nhất), `null` nếu chưa thấy. */
+  /** The new version as last heard, null when there is none. */
   info: UpdateInfo | null;
+  /** Whether the first question for a new version was answered. */
+  known: boolean;
   phase: Phase;
   progress: UpdateProgress | null;
-  /** Câu báo lỗi khi hỏi hay tải. */
+  /** Why the check or the download failed. */
   message: string | null;
-  /** Vừa bấm Kiểm tra bản mới và đang dùng bản mới nhất. */
+  /** The user just checked and has the newest version. */
   upToDate: boolean;
   check: () => void;
   install: () => void;
 }
 
-/** Trạng thái cập nhật cho cửa sổ Cài đặt: nghe Rust báo có bản mới, tiến độ tải (update.rs). */
+/** Updates for the Settings window: hears of a new version and how far its download is (update.rs). */
 export function useUpdate(): Update {
   const [info, setInfo] = useState<UpdateInfo | null>(null);
+  const [known, setKnown] = useState(false);
   const [phase, setPhase] = useState<Phase>('idle');
   const [progress, setProgress] = useState<UpdateProgress | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -36,14 +39,15 @@ export function useUpdate(): Update {
     updateApi
       .getUpdate()
       .then((next) => alive && next && setInfo(next))
-      .catch((e: unknown) => console.warn('Không đọc được bản mới:', errorMessage(e)));
+      .catch((e: unknown) => console.warn('Could not read the new version:', errorMessage(e)))
+      .finally(() => alive && setKnown(true));
     return () => {
       alive = false;
       for (const promise of unlisten) promise.then((stop) => stop()).catch(() => {});
     };
   }, []);
 
-  // Câu kết quả cạnh nút Kiểm tra bản mới tự ẩn; câu lỗi trong thẻ bản mới thì giữ tới lần bấm sau.
+  // The answer beside the check button goes by itself, a failure on the card stays until the next press.
   useEffect(() => {
     if (!(message || upToDate) || phase !== 'idle' || info) return;
     const timer = window.setTimeout(() => {
@@ -73,7 +77,7 @@ export function useUpdate(): Update {
     setMessage(null);
     updateApi
       .installUpdate()
-      // Tải xong: app thoát, bộ cài chạy rồi tự mở lại TinyWorld.
+      // Downloaded: the app ends, the installer runs and opens TinyWorld again.
       .then(() => setPhase('restarting'))
       .catch((e: unknown) => {
         setPhase('idle');
@@ -81,5 +85,5 @@ export function useUpdate(): Update {
       });
   };
 
-  return { info, phase, progress, message, upToDate, check, install };
+  return { info, known, phase, progress, message, upToDate, check, install };
 }

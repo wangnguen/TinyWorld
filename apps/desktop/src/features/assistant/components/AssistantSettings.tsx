@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { errorMessage, type OpenMode, type Settings } from '@tinyworld/core';
 
+import { Fold } from '@/components/ui/Fold';
 import { TaskIcon } from '@/components/ui/icons';
 import { Toggle } from '@/components/ui/Toggle';
 import { useMessages } from '@/shared/i18n';
@@ -11,7 +12,7 @@ import { ShortcutField } from './ShortcutField';
 
 const OPEN_MODES: OpenMode[] = ['fast', 'walk'];
 
-/** Mục Giao việc trong tab Pet: bật tab Giao việc của khung chat, chọn cách mở trang web, ứng dụng. */
+/** Tasks for a pet: turns on their tab in the chat window, with its shortcut and the way pages and apps are opened. */
 export function AssistantSettings({
   settings,
   onChange,
@@ -49,12 +50,10 @@ export function AssistantSettings({
           onChange={(assistant) => onChange({ assistant })}
         />
       </div>
-      {settings.assistant && (
+      <Fold open={settings.assistant}>
         <div className="sub-field">
           <ShortcutField value={settings.quickKey} taken={taken} onChange={setQuickKey} />
         </div>
-      )}
-      {settings.assistant && (
         <div className="sub-field">
           <p className="hint">{m.assistant.openModeHint}</p>
           <div className="choices choices--compact" role="radiogroup" aria-label={m.assistant.openMode}>
@@ -72,7 +71,7 @@ export function AssistantSettings({
             ))}
           </div>
         </div>
-      )}
+      </Fold>
     </section>
   );
 }

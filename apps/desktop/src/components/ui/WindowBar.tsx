@@ -33,7 +33,34 @@ export function WindowBar({ maximize = false }: { maximize?: boolean }) {
     };
   }, [maximize]);
 
-  const button = (label: string, path: string, onClick: () => Promise<void>, close = false) => (
+  return (
+    <div className="window-bar" data-tauri-drag-region>
+      <img className="window-bar__icon" src={icon16} srcSet={`${icon16} 1x, ${icon24} 1.5x, ${icon32} 2x`} alt="" />
+      <span className="window-bar__name">TinyWorld</span>
+      <BarButton label={text.minimize} path="M0 5.5h10" onPress={appWindow.minimize} />
+      {maximize &&
+        (maximized ? (
+          <BarButton label={text.restore} path="M.5 2.5h7v7h-7zM2.5 2.5v-2h7v7h-2" onPress={appWindow.toggleMaximize} />
+        ) : (
+          <BarButton label={text.maximize} path="M.5.5h9v9h-9z" onPress={appWindow.toggleMaximize} />
+        ))}
+      <BarButton label={text.close} path="M.5.5l9 9M9.5.5l-9 9" onPress={appWindow.close} close />
+    </div>
+  );
+}
+
+function BarButton({
+  label,
+  path,
+  onPress,
+  close = false,
+}: {
+  label: string;
+  path: string;
+  onPress: () => Promise<void>;
+  close?: boolean;
+}) {
+  return (
     <button
       type="button"
       className={close ? 'window-bar__button window-bar__button--close' : 'window-bar__button'}
@@ -41,24 +68,11 @@ export function WindowBar({ maximize = false }: { maximize?: boolean }) {
       title={label}
       // The window buttons are not part of the page, so Tab starts at the content.
       tabIndex={-1}
-      onClick={() => void onClick().catch((e: unknown) => console.warn(`${label}:`, e))}
+      onClick={() => void onPress().catch((e: unknown) => console.warn(`${label}:`, e))}
     >
       <svg viewBox="0 0 10 10" aria-hidden="true">
         <path d={path} />
       </svg>
     </button>
-  );
-
-  return (
-    <div className="window-bar" data-tauri-drag-region>
-      <img className="window-bar__icon" src={icon16} srcSet={`${icon16} 1x, ${icon24} 1.5x, ${icon32} 2x`} alt="" />
-      <span className="window-bar__name">TinyWorld</span>
-      {button(text.minimize, 'M0 5.5h10', appWindow.minimize)}
-      {maximize &&
-        (maximized
-          ? button(text.restore, 'M.5 2.5h7v7h-7zM2.5 2.5v-2h7v7h-2', appWindow.toggleMaximize)
-          : button(text.maximize, 'M.5.5h9v9h-9z', appWindow.toggleMaximize))}
-      {button(text.close, 'M.5.5l9 9M9.5.5l-9 9', appWindow.close, true)}
-    </div>
   );
 }

@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { errorMessage, type TackleState } from '@tinyworld/core';
 
+import { settle } from '@/shared/state/settle';
+
 import { fishingApi } from '../api';
 
 const newest = (current: TackleState | null, next: TackleState) =>
-  current && current.revision > next.revision ? current : next;
+  current && current.revision > next.revision ? current : settle(current, next);
 
 /** The basket, wallet and quests, kept up to date. `run` performs an action that may return the new state. */
 export function useTackle() {
