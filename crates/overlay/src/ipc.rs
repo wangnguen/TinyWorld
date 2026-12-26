@@ -15,11 +15,13 @@
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
+use std::num::NonZero;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard};
 use tinyworld_backend::error::AppError;
+use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
 use windows::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow, GetForegroundWindow, GetWindowThreadProcessId,
 };
@@ -31,6 +33,8 @@ pub const SETTINGS: &str = "settings";
 pub const CHAT: &str = "chat";
 pub const IMPORT: &str = "import";
 pub const NOTES: &str = "notes";
+/// With less free memory than this no window is prepared (`can_prepare`).
+const SPARE_MEMORY: u64 = 1 << 30;
 
 /// Đầu ghi của kết nối, dùng chung giữa vòng lặp chính và các tác vụ trả lời chậm (chat, tìm thành phố).
 #[derive(Clone)]
@@ -120,8 +124,33 @@ impl Shared {
         if self.exe.is_none() || self.warm.contains(&window) {
             return;
         }
+        if !self.running() {
+            let cores = std::thread::available_parallelism().map_or(1, NonZero::get);
+            if !can_prepare(cores, free_memory()) {
+                return;
+            }
+        }
         self.send(json!({ "warm": window }), true);
         self.warm.push(window);
+    }
+}
+
+/// Whether this PC can get a window ready that may never be opened. That takes some 110 MB, and on a single core the pets
+/// freeze for about a second. Without it the window opens up to a second later.
+fn can_prepare(cores: usize, free: u64) -> bool {
+    cores > 1 && free >= SPARE_MEMORY
+}
+
+/// Bytes of memory that nothing uses right now; 0 if Windows does not tell.
+fn free_memory() -> u64 {
+    let mut status = MEMORYSTATUSEX {
+        dwLength: size_of::<MEMORYSTATUSEX>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `status` tells its size and outlives the call.
+    match unsafe { GlobalMemoryStatusEx(&mut status) } {
+        Ok(()) => status.ullAvailPhys,
+        Err(_) => 0,
     }
 }
 
@@ -206,7 +235,8 @@ impl Ipc {
         shared.child.as_ref().is_some_and(|child| child.id() == owner)
     }
 
-    /// Sắp mở `window`: dựng sẵn cửa sổ ẩn, chưa chạy tiến trình giao diện thì chạy. Đang dựng sẵn rồi thì thôi.
+    /// `window` may open soon: builds it hidden and starts the UI process if needed. Does nothing when it is already being
+    /// prepared, or on a PC too weak for it (`can_prepare`).
     pub fn warm(&mut self, window: &'static str) {
         lock(&self.0).warm(window);
     }
@@ -248,7 +278,8 @@ impl Ipc {
 pub struct Launcher(Arc<Mutex<Shared>>);
 
 impl Launcher {
-    /// Dựng sẵn cửa sổ Cài đặt (ẩn) để chọn Cài đặt… thì hiện ngay; menu đóng mà không chọn thì vòng lặp chính `cool`.
+    /// Prepares Settings hidden, so that choosing it in the menu shows it at once; if the menu closes without that, the
+    /// main loop calls `cool`. Follows the same rule as `Ipc::warm`.
     pub fn warm_settings(&self) {
         lock(&self.0).warm(SETTINGS);
     }
@@ -322,6 +353,15 @@ mod tests {
     use std::io::Read;
     use std::sync::mpsc::{self, Receiver};
     use std::time::Duration;
+
+    #[test]
+    fn a_weak_pc_prepares_no_window() {
+        assert!(can_prepare(2, 4 << 30));
+        assert!(!can_prepare(1, 4 << 30), "a single core");
+        assert!(!can_prepare(8, 600 << 20), "little memory left");
+        assert!(!can_prepare(8, 0), "Windows did not tell");
+        assert!(free_memory() > 0);
+    }
 
     const WAIT: Duration = Duration::from_secs(5);
 
