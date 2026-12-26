@@ -92,11 +92,14 @@ export function OccasionList({
             {occasions.length}/{MAX_OCCASIONS}
           </span>
         </h2>
-        {editing === null && occasions.length < MAX_OCCASIONS && (
-          <button type="button" className="button" onClick={() => setEditing(-1)}>
-            {m.world.add}
-          </button>
-        )}
+        <button
+          type="button"
+          className="button"
+          disabled={editing !== null || occasions.length >= MAX_OCCASIONS}
+          onClick={() => setEditing(-1)}
+        >
+          {m.world.add}
+        </button>
       </div>
       {editing === -1 && (
         <OccasionEditor initial={blankOccasion()} onSave={(o) => save(-1, o)} onCancel={() => setEditing(null)} />

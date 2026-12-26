@@ -1,0 +1,60 @@
+/* Parts that keep a window still while its content changes: SteadyPage.tsx, Fold.tsx and SteadyText.tsx. */
+
+/* The room of the scrollbar is always kept, or the page would get wider and narrower with its content. */
+.page-view {
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+/* Takes what the content leaves of the height, without a gap of its own. */
+.page__rest {
+  flex: 1 0 0;
+}
+
+.fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.18s ease-out,
+    opacity 0.18s ease-out;
+}
+
+.fold--open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+/* The margin lets the outline of a focused button show. */
+.fold__content {
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
+
+.steady-text {
+  display: inline-grid;
+  justify-items: center;
+}
+
+.steady-text > * {
+  grid-area: 1 / 1;
+}
+
+.steady-text__room {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.steady-text__room::after {
+  content: attr(data-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fold {
+    transition: none;
+  }
+}

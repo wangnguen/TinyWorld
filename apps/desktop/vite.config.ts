@@ -6,7 +6,8 @@ const page = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
 // https://v2.tauri.app/start/frontend/vite/
 export default defineConfig({
-  plugins: [react()],
+  // The React Compiler remembers what every component drew, so a change draws only what shows it.
+  plugins: [react({ babel: { plugins: ['babel-plugin-react-compiler'] } })],
   clearScreen: false,
   resolve: {
     alias: { '@': page('./src') },

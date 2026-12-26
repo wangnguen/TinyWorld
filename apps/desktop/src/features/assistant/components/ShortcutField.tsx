@@ -110,16 +110,12 @@ export function ShortcutField({
         </p>
       )}
       <div className="shortcut__links">
-        {value !== DEFAULT_QUICK_KEY && (
-          <button type="button" onClick={() => onChange(DEFAULT_QUICK_KEY)}>
-            {m.reset}
-          </button>
-        )}
-        {value !== null && (
-          <button type="button" onClick={() => onChange(null)}>
-            {m.off}
-          </button>
-        )}
+        <button type="button" disabled={value === DEFAULT_QUICK_KEY} onClick={() => onChange(DEFAULT_QUICK_KEY)}>
+          {m.reset}
+        </button>
+        <button type="button" disabled={value === null} onClick={() => onChange(null)}>
+          {m.off}
+        </button>
       </div>
     </div>
   );

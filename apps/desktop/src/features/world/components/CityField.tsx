@@ -43,6 +43,8 @@ export function CityField({ city, onChange }: { city: City | null; onChange: (ci
   const [report, setReport] = useState<WeatherReport | null>(null);
   const [failure, setFailure] = useState<WeatherFailure | null>(null);
   const [now, setNow] = useState(() => new Date());
+  /** Whether the focus is in the search: what it found lies over the page only that long. */
+  const [searching, setSearching] = useState(false);
   /** Reject results from superseded requests. */
   const search = useRef(0);
   function setQuery(value: string) {
@@ -90,7 +92,7 @@ export function CityField({ city, onChange }: { city: City | null; onChange: (ci
     worldApi
       .getWeather()
       .then((next) => alive && setReport(next))
-      .catch((e: unknown) => console.warn('Không lấy được thời tiết:', errorMessage(e)));
+      .catch((e: unknown) => console.warn('Could not read the weather:', errorMessage(e)));
     return () => {
       alive = false;
       for (const promise of unlisten) promise.then((stop) => stop()).catch(() => {});
@@ -121,7 +123,9 @@ export function CityField({ city, onChange }: { city: City | null; onChange: (ci
   } else if (failure) weatherText = failure.offline ? m.pet.noNetwork : m.pet.noWeather;
 
   let statusText: string | null = null;
-  if (status === 'searching') statusText = m.world.searching;
+  // The cities found so far stay until there are others.
+  if (results.length > 0) statusText = null;
+  else if (status === 'searching') statusText = m.world.searching;
   else if (status === 'none') statusText = m.world.noCity;
   else if (status === 'offline') statusText = m.pet.noNetwork;
   else if (status) statusText = status.error;
@@ -145,46 +149,56 @@ export function CityField({ city, onChange }: { city: City | null; onChange: (ci
           </button>
         </div>
       ) : (
-        <p className="hint">{m.world.cityHint}</p>
+        <p className="city city--none hint">{m.world.cityHint}</p>
       )}
-      <input
-        className="input"
-        type="search"
-        placeholder={city ? m.world.changeCity : m.world.findCity}
-        value={query}
-        maxLength={80}
-        onChange={(event) => setQuery(event.target.value)}
-      />
-      {statusText && <p className="hint">{statusText}</p>}
-      {results.length > 0 && (
-        <ul className="results">
-          {results.map((result) => (
-            <li key={`${result.latitude},${result.longitude}`}>
-              <button type="button" className="result" onClick={() => choose(result)}>
-                {result.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {/* Giấy phép CC BY 4.0 của Open-Meteo: chỗ nào hiện dữ liệu của họ thì ghi nguồn kèm link. */}
-      {(city || results.length > 0) && (
-        <p className="hint hint--small">
-          {m.world.source}{' '}
-          <a
-            className="link"
-            href="https://open-meteo.com/"
-            onClick={(event) => {
-              event.preventDefault();
-              settingsApi
-                .openLink('https://open-meteo.com/')
-                .catch((e: unknown) => console.warn('Không mở được link:', errorMessage(e)));
-            }}
-          >
-            Open-Meteo.com
-          </a>
-        </p>
-      )}
+      {/* Open-Meteo is licensed under CC BY 4.0: name the source with a link wherever its data shows. */}
+      <p className="hint hint--small">
+        {m.world.source}{' '}
+        <a
+          className="link"
+          href="https://open-meteo.com/"
+          onClick={(event) => {
+            event.preventDefault();
+            settingsApi
+              .openLink('https://open-meteo.com/')
+              .catch((e: unknown) => console.warn('Could not open the link:', errorMessage(e)));
+          }}
+        >
+          Open-Meteo.com
+        </a>
+      </p>
+      <div
+        className="city-search"
+        onFocus={() => setSearching(true)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setSearching(false);
+        }}
+      >
+        <input
+          className="input"
+          type="search"
+          placeholder={city ? m.world.changeCity : m.world.findCity}
+          value={query}
+          maxLength={80}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        {searching && (statusText || results.length > 0) && (
+          <div className="results">
+            {statusText && <p className="hint results__status">{statusText}</p>}
+            {results.length > 0 && (
+              <ul className="results__list">
+                {results.map((result) => (
+                  <li key={`${result.latitude},${result.longitude}`}>
+                    <button type="button" className="result" onClick={() => choose(result)}>
+                      {result.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

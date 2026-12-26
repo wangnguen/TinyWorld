@@ -10,18 +10,20 @@ import {
   type Settings,
 } from '@tinyworld/core';
 
+import { Fold } from '@/components/ui/Fold';
 import { BellIcon, ClockIcon } from '@/components/ui/icons';
+import { SteadyText } from '@/components/ui/SteadyText';
 import { Toggle } from '@/components/ui/Toggle';
 import { useMessages } from '@/shared/i18n';
 
 import { healthApi } from '../api';
 
-/** Đọc lại giờ ngồi máy mỗi chừng này ms lúc tab đang mở. */
+/** The time at the computer is read again this often while the tab is open. */
 const REFRESH_MS = 30_000;
 const within = (range: { min: number; max: number }) => (m: number) => m >= range.min && m <= range.max;
 const BREAK_CHOICES = [30, 45, 50, 60, 90].filter(within(BREAK_MINUTES));
 const WATER_CHOICES = [30, 45, 60, 90, 120].filter(within(WATER_MINUTES));
-/** Cột cao nhất của biểu đồ 7 ngày (CSS pixel), khớp `.days__plot` trong settings.css. */
+/** The tallest bar of the 7 days in CSS pixels, like `.days__plot` in settings.css. */
 const PLOT_HEIGHT = 96;
 const HOUR = 3_600_000;
 const MINUTE = 60_000;
@@ -41,7 +43,7 @@ function formatDuration(ms: number, m: Messages): string {
   return rest === 0 ? fill(m.health.durationHours, { h }) : fill(m.health.durationHoursMinutes, { h, m: rest });
 }
 
-/** Dạng ngắn trên đỉnh cột: "3h12", "3h", "42p" ("42m"). */
+/** The short form over a bar: "3h12", "3h", "42m". */
 function shortDuration(ms: number, m: Messages): string {
   const minutes = Math.floor(ms / MINUTE);
   const h = Math.floor(minutes / 60);
@@ -50,7 +52,7 @@ function shortDuration(ms: number, m: Messages): string {
   return rest === 0 ? fill(m.health.shortHours, { h }) : fill(m.health.shortHoursMinutes, { h, mm: pad(rest) });
 }
 
-/** Ngày "2026-10-01" lùi `back` ngày, tính theo lịch (không theo múi giờ). */
+/** The day "2026-10-01", `back` days earlier by the calendar, whatever the time zone. */
 function shiftDate(date: string, back: number): Date {
   const [y, m, d] = date.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d - back));
@@ -70,10 +72,7 @@ function minutesOf(time: string): number | null {
   return value < 24 * 60 ? value : null;
 }
 
-/**
- * Tab "Sức khoẻ": giờ ngồi máy, nhắc nghỉ, uống nước, nhắc khuya, spam Ctrl+S. Mặc định tắt hết, số liệu chỉ
- * ở máy này.
- */
+/** Tab "Health": the time at the computer and the reminders. All off at first, and the numbers stay on this computer. */
 export function HealthSettings({ settings, onChange }: Props) {
   const m = useMessages();
   return (
@@ -105,14 +104,12 @@ export function HealthSettings({ settings, onChange }: Props) {
             checked={settings.breakReminder}
             onChange={(breakReminder) => onChange({ breakReminder })}
           >
-            {settings.breakReminder && (
-              <MinuteChoices
-                label={m.health.breakChoices}
-                choices={BREAK_CHOICES}
-                value={settings.breakMinutes}
-                onChange={(breakMinutes) => onChange({ breakMinutes })}
-              />
-            )}
+            <MinuteChoices
+              label={m.health.breakChoices}
+              choices={BREAK_CHOICES}
+              value={settings.breakMinutes}
+              onChange={(breakMinutes) => onChange({ breakMinutes })}
+            />
           </Toggle>
           <Toggle
             label={m.health.water}
@@ -120,14 +117,12 @@ export function HealthSettings({ settings, onChange }: Props) {
             checked={settings.waterReminder}
             onChange={(waterReminder) => onChange({ waterReminder })}
           >
-            {settings.waterReminder && (
-              <MinuteChoices
-                label={m.health.waterChoices}
-                choices={WATER_CHOICES}
-                value={settings.waterMinutes}
-                onChange={(waterMinutes) => onChange({ waterMinutes })}
-              />
-            )}
+            <MinuteChoices
+              label={m.health.waterChoices}
+              choices={WATER_CHOICES}
+              value={settings.waterMinutes}
+              onChange={(waterMinutes) => onChange({ waterMinutes })}
+            />
           </Toggle>
           <Toggle
             label={m.health.bedtime}
@@ -135,18 +130,16 @@ export function HealthSettings({ settings, onChange }: Props) {
             checked={settings.bedtimeReminder}
             onChange={(bedtimeReminder) => onChange({ bedtimeReminder })}
           >
-            {settings.bedtimeReminder && (
-              <input
-                className="input input--time"
-                type="time"
-                aria-label={m.health.bedtimeLabel}
-                value={timeOf(settings.bedtime)}
-                onChange={(event) => {
-                  const bedtime = minutesOf(event.target.value);
-                  if (bedtime !== null) onChange({ bedtime });
-                }}
-              />
-            )}
+            <input
+              className="input input--time"
+              type="time"
+              aria-label={m.health.bedtimeLabel}
+              value={timeOf(settings.bedtime)}
+              onChange={(event) => {
+                const bedtime = minutesOf(event.target.value);
+                if (bedtime !== null) onChange({ bedtime });
+              }}
+            />
           </Toggle>
           <Toggle
             label={m.health.saveSpam}
@@ -161,7 +154,7 @@ export function HealthSettings({ settings, onChange }: Props) {
   );
 }
 
-/** Chọn số phút, hiện số không kèm chữ "phút" cho gọn (trình đọc màn hình đọc đủ). */
+/** Choices of minutes, only their numbers to keep it short. A screen reader reads the unit too. */
 function MinuteChoices({
   label,
   choices,
@@ -193,7 +186,7 @@ function MinuteChoices({
   );
 }
 
-/** Hôm nay (giờ ngồi máy, ngồi liền, lượt lâu nhất, số lần nghỉ) và 7 ngày gần nhất; xoá được. */
+/** Today (at the computer, in a row, the longest stretch, the breaks) and the last 7 days, which can be cleared. */
 function StatsPanel({ enabled }: { enabled: boolean }) {
   const m = useMessages();
   const [stats, setStats] = useState<ScreenStats | null>(null);
@@ -217,7 +210,6 @@ function StatsPanel({ enabled }: { enabled: boolean }) {
   if (error) return <p className="error">{error}</p>;
   if (!stats) return null;
   const hasData = Object.keys(stats.days).length > 0;
-  if (!enabled && !hasData) return null;
 
   const today = stats.days[stats.today];
   const week = Array.from({ length: 7 }, (_, i) => {
@@ -252,33 +244,37 @@ function StatsPanel({ enabled }: { enabled: boolean }) {
   };
 
   return (
-    <div className="stats">
-      <dl className="stats__tiles">
-        <Tile label={m.health.today} value={formatDuration(today?.activeMs ?? 0, m)} />
-        {enabled && <Tile label={m.health.session} value={formatDuration(stats.sessionMs, m)} />}
-        <Tile label={m.health.longest} value={formatDuration(today?.longestMs ?? 0, m)} />
-        <Tile
-          label={m.health.breaks}
-          value={breaks === 0 ? m.health.noBreaks : fill(m.health.breakCount, { n: breaks })}
-        />
-      </dl>
-      <div className="stats__part">
-        <span className="stats__label">{m.health.week}</span>
-        {week.some((day) => day.ms >= MINUTE) ? (
-          <WeekChart days={week} />
-        ) : (
-          <p className="stats__empty">{m.health.weekEmpty}</p>
-        )}
+    <Fold open={enabled || hasData}>
+      <div className="stats">
+        <dl className="stats__tiles">
+          <Tile label={m.health.today} value={formatDuration(today?.activeMs ?? 0, m)} />
+          <Tile label={m.health.session} value={enabled ? formatDuration(stats.sessionMs, m) : '–'} />
+          <Tile label={m.health.longest} value={formatDuration(today?.longestMs ?? 0, m)} />
+          <Tile
+            label={m.health.breaks}
+            value={breaks === 0 ? m.health.noBreaks : fill(m.health.breakCount, { n: breaks })}
+          />
+        </dl>
+        <div className="stats__part">
+          <span className="stats__label">{m.health.week}</span>
+          {week.some((day) => day.ms >= MINUTE) ? (
+            <WeekChart days={week} />
+          ) : (
+            <p className="stats__empty">{m.health.weekEmpty}</p>
+          )}
+        </div>
+        <button
+          type="button"
+          className={confirming ? 'stats__clear stats__clear--confirm' : 'stats__clear'}
+          onClick={clear}
+          onBlur={() => setConfirming(false)}
+        >
+          <SteadyText among={[m.health.clear, m.health.clearConfirm]}>
+            {confirming ? m.health.clearConfirm : m.health.clear}
+          </SteadyText>
+        </button>
       </div>
-      <button
-        type="button"
-        className={confirming ? 'stats__clear stats__clear--confirm' : 'stats__clear'}
-        onClick={clear}
-        onBlur={() => setConfirming(false)}
-      >
-        {confirming ? m.health.clearConfirm : m.health.clear}
-      </button>
-    </div>
+    </Fold>
   );
 }
 
@@ -299,9 +295,9 @@ interface WeekDay {
 }
 
 /**
- * Cột giờ ngồi máy 7 ngày, một màu: cột hôm nay ghi số trên đỉnh; rê chuột (hay Tab tới) một cột thì ô số
- * nổi ngay trên cột đó, không đẩy gì xuống. Một đường kẻ mờ ở mức giờ tròn cao nhất làm mốc; ngày không ngồi
- * máy là vạch mờ sát đáy.
+ * The hours of 7 days as bars. Today has its number on top. Pointing at a bar, or reaching it with Tab, shows its number
+ * right above it without moving anything. A faint line marks the highest full hour, and a day without the computer is a
+ * faint dash at the bottom.
  */
 function WeekChart({ days }: { days: WeekDay[] }) {
   const m = useMessages();
@@ -317,7 +313,7 @@ function WeekChart({ days }: { days: WeekDay[] }) {
           const empty = day.ms < MINUTE;
           const height = empty ? 2 : Math.max(3, Math.round((day.ms / top) * PLOT_HEIGHT));
           const today = i === days.length - 1;
-          // Cột ở hai đầu thì ô số canh theo mép cột cho khỏi tràn ra ngoài khung.
+          // The number of the outer bars lines up with their edge, or it would leave the frame.
           const align = i < 2 ? 'start' : i > days.length - 3 ? 'end' : 'center';
           return (
             <button

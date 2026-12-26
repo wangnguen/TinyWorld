@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 
-/** Một công tắc trong khối `.toggles`: tên, dòng giải thích, và điều khiển thêm hiện bên dưới khi cần. */
+import { Fold } from './Fold';
+
+/** One switch of a `.toggles` block: its name, a line about it, and more controls that open below it. */
 export function Toggle({
   label,
   hint,
@@ -14,7 +16,7 @@ export function Toggle({
   checked: boolean;
   disabled?: boolean;
   onChange: (checked: boolean) => void;
-  /** Điều khiển thêm (số phút, giờ...), chỉ truyền vào khi công tắc đang bật. */
+  /** More controls, such as minutes, in sight while the switch is on. */
   children?: ReactNode;
 }) {
   return (
@@ -32,7 +34,11 @@ export function Toggle({
           <small>{hint}</small>
         </span>
       </label>
-      {children && <div className="toggle__extra">{children}</div>}
+      {children && (
+        <Fold open={checked}>
+          <div className="toggle__extra">{children}</div>
+        </Fold>
+      )}
     </div>
   );
 }

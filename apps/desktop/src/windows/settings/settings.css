@@ -39,9 +39,11 @@ h2 {
   flex-direction: column;
   gap: var(--space-20);
   padding: 0 22px var(--space-16);
-  /* Nội dung dài hơn cửa sổ (tên nhân vật dài xuống dòng) thì cuộn, không ép các mục chồng lên nhau. */
-  overflow-x: hidden;
-  overflow-y: auto;
+}
+
+/* It adds no gap of its own. */
+.page > .page__rest {
+  margin-bottom: calc(-1 * var(--space-20));
 }
 
 .page > *,
@@ -352,13 +354,17 @@ h2 {
     center / contain no-repeat;
 }
 
-/* Lưới nhân vật: 8 cột vừa khít bề ngang, 2 hàng mỗi trang (PAGE_SIZE trong PetPicker.tsx). Hàng cố
-   định nên trang cuối ít nhân vật hơn cũng không làm cửa sổ co lại. */
+/* The grid of pets: 8 columns, 2 rows on a page (PAGE_SIZE in PetPicker.tsx). With several pages both rows are always
+   there, so the last page is as high as the others. */
 .pets {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
-  grid-template-rows: repeat(2, 46px);
+  grid-auto-rows: 46px;
   gap: var(--space-4);
+}
+
+.pets--paged {
+  grid-template-rows: repeat(2, 46px);
 }
 
 /* Lật trang nhân vật: hai nút mũi tên cùng kiểu ô nhân vật, chấm trang hiện tại là viên xanh như nút đang chọn. */
@@ -502,11 +508,14 @@ h2 {
   white-space: nowrap;
 }
 
-/* Tên các nhân vật đang hiện, dưới tiêu đề mục Nhân vật (PetPicker.tsx). */
+/* The names of the pets that are out, below the grid (PetPicker.tsx). */
 .chosen {
   display: flex;
   flex-wrap: wrap;
+  align-content: flex-start;
   gap: var(--space-6);
+  /* Two rows, so choosing another pet moves nothing below. */
+  min-height: 58px;
   margin: -4px 0 0;
   padding: 0;
   list-style: none;
@@ -646,7 +655,13 @@ h2 {
   cursor: pointer;
 }
 
-.shortcut__links button:hover {
+.shortcut__links button:disabled {
+  opacity: 0.45;
+  text-decoration: none;
+  cursor: default;
+}
+
+.shortcut__links button:hover:not(:disabled) {
   color: var(--text);
 }
 
@@ -824,7 +839,6 @@ h2 {
   display: flex;
   align-items: center;
   gap: var(--space-10);
-  margin-top: auto;
   padding-top: var(--space-14);
   border-top: 1px solid var(--line-soft);
   color: var(--muted);
@@ -993,6 +1007,11 @@ h2 {
   cursor: default;
 }
 
+/* Choices that do not count right now stay in their place. */
+.segments--off {
+  opacity: 0.4;
+}
+
 /* Dòng trạng thái xem thử: đang xem gì, còn bao lâu (vạch dưới ngắn dần), nút Dừng. */
 .preview-status {
   position: relative;
@@ -1127,10 +1146,17 @@ h2 {
   display: flex;
   align-items: center;
   gap: var(--space-12);
+  min-height: 61px;
   padding: var(--space-10) var(--space-12);
   border: 1px solid var(--line);
   border-radius: var(--radius-12);
   background: var(--color-panel);
+}
+
+/* As high as the box of a city, so choosing one moves nothing. */
+.city--none {
+  border-style: dashed;
+  background: none;
 }
 
 .city__text,
@@ -1158,16 +1184,41 @@ h2 {
   overflow-wrap: anywhere;
 }
 
-/* Kết quả tìm thành phố. */
+/* What the search for a city found lies over the page, so nothing moves while typing. */
+.city-search {
+  position: relative;
+}
+
+.city-search .input {
+  width: 100%;
+}
+
+.field:has(.results) {
+  z-index: 2;
+}
+
 .results {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
   display: flex;
   flex-direction: column;
-  margin: -6px 0 0;
   padding: var(--space-4);
-  list-style: none;
-  border: 1px solid var(--line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-10);
   background: var(--color-navy-925);
+  box-shadow: 0 14px 34px var(--color-black-a45);
+}
+
+.results__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.results__status {
+  padding: var(--space-8) var(--space-10);
 }
 
 .result {
@@ -1190,7 +1241,8 @@ h2 {
 .toggles {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  /* Unlike hidden it never scrolls, not even to a button in a closing fold. */
+  overflow: clip;
   border: 1px solid var(--line);
   border-radius: var(--radius-14);
   background: var(--color-panel);
@@ -1454,7 +1506,8 @@ h2 {
   color: var(--danger);
 }
 
-.stats__clear--confirm {
+.stats__clear--confirm,
+.stats__clear .steady-text__room {
   font-weight: 600;
 }
 
@@ -1598,12 +1651,29 @@ h2 {
   stroke: var(--color-teal-300);
 }
 
-/* Lựa chọn con dưới một công tắc (cách mở của Giao việc). */
+/* A closed fold leaves no gap in its field. */
+.field > .fold {
+  margin-top: calc(-1 * var(--space-12));
+}
+
+.field > .fold > .fold__content > :first-child {
+  margin-top: calc(var(--space-12) + var(--space-10));
+}
+
+.field > .fold > .fold__content > .stats {
+  margin-top: var(--space-12);
+}
+
+/* Choices below a switch, such as how Tasks open things. */
 .sub-field {
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
   margin-top: var(--space-10);
+}
+
+.sub-field + .sub-field {
+  margin-top: calc(var(--space-12) + var(--space-10));
 }
 
 .sub-field.music-effects {
@@ -2325,6 +2395,24 @@ h2 {
   border: 1px solid var(--line);
   border-radius: var(--radius-14);
   background: linear-gradient(150deg, #2b2c1c 0%, var(--color-slate-950) 58%);
+}
+
+/* The plan and the running clock share one place as high as the higher one, so starting and stopping moves nothing. */
+.focus-stage {
+  display: grid;
+}
+
+.focus-stage > .focus-card {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.focus-stage > .focus-card--away {
+  visibility: hidden;
+}
+
+.focus-stage > .focus-card--running {
+  justify-content: space-between;
 }
 
 .focus-card--rest {

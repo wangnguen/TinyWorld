@@ -68,24 +68,23 @@ export function MusicEffects({ settings, onChange }: Props) {
           </button>
         </div>
       </div>
-      {enabled && (
-        <div className="preview-row">
-          <span className="preview-row__label">{labels.intensity}</span>
-          <div className="segments" role="group" aria-label={labels.intensity}>
-            {(['low', 'medium', 'high'] as const).map((intensity) => (
-              <button
-                key={intensity}
-                type="button"
-                aria-pressed={effects.intensity === intensity}
-                className={effects.intensity === intensity ? 'segment segment--active' : 'segment'}
-                onClick={() => update({ intensity })}
-              >
-                {labels[intensity]}
-              </button>
-            ))}
-          </div>
+      <div className="preview-row">
+        <span className="preview-row__label">{labels.intensity}</span>
+        <div className={enabled ? 'segments' : 'segments segments--off'} role="group" aria-label={labels.intensity}>
+          {(['low', 'medium', 'high'] as const).map((intensity) => (
+            <button
+              key={intensity}
+              type="button"
+              aria-pressed={effects.intensity === intensity}
+              className={effects.intensity === intensity ? 'segment segment--active' : 'segment'}
+              disabled={!enabled}
+              onClick={() => update({ intensity })}
+            >
+              {labels[intensity]}
+            </button>
+          ))}
         </div>
-      )}
+      </div>
       <div className="preview-row">
         <span className="preview-row__label">{labels.speed}</span>
         <div className="segments" role="group" aria-label={labels.speed}>
