@@ -32,7 +32,8 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
   process that only shows those React windows. Starting it and WebView2 takes about a second, so the overlay
   starts it early with the window built but hidden: when the tray icon is clicked (dropped again if the menu
   closes without Settings…) and, with chat on, when the cursor rests on a pet for a moment (dropped after
-  15 s away from the pets). Closing a window only hides it and reloads the page, so opening it again is
+  15 s away from the pets). A PC with a single core or less than 1 GB of free memory skips this and opens the window up
+  to a second later. Closing a window only hides it and reloads the page, so opening it again is
   instant; once no window has been shown for a minute the process exits, taking WebView2 with it. Every
   command from the feature APIs or shared settings goes through one Tauri command `call` to the overlay over a local TCP
   connection (random port, a secret key passed to the child at start); events (settings changed, weather,
@@ -46,6 +47,8 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
   whose surfaces are redrawn with Direct2D only when they change: a new frame, a new line of text. Walking
   only moves a visual. Frames are uploaded to the GPU once (shrunk beforehand when the pet is drawn smaller
   than the frame, so thin lines don't break up); only the 1-bit alpha masks used for hit-testing stay in RAM.
+  The graphics driver gets no threads of its own (`ONE_THREAD` in `gfx.rs`): on PCs with one or two cores they took
+  the time the pets need. Without a usable GPU the processor draws through WARP.
   Text uses DirectWrite, the weather icon on the temperature tag is an SVG drawn by Direct2D, and a bubble
   fades in with a DirectComposition animation. Sprites are embedded in the exe at build time.
 - **Loop** (`crates/overlay/src/app.rs`): one thread handles window messages, reads the cursor about 60 times a
