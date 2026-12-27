@@ -72,6 +72,11 @@ impl App {
     /// Reads only what the strip shows, and nothing while it is off or the overlay is hidden.
     pub(super) fn watch_vitals(&mut self) {
         let (on, look) = (self.vitals_on(), look(self.settings.get()));
+        if !on {
+            // The card must not be open when the strip comes back.
+            self.vitals_peek = Default::default();
+            self.vitals_panel.peek(false, false, None);
+        }
         let geometry = self.overlay.geometry();
         let screen = (on && look.machine()).then(|| geometry.display.clone());
         // While the strip is dragged it can also be dropped there.
@@ -131,13 +136,10 @@ impl App {
         self.draw_vitals()
     }
 
-    /// The button beside a pet and the tray menu show and hide the strip. The card opens with it for a moment.
+    /// The button beside a pet and the tray menu show and hide the strip.
     pub(super) fn toggle_vitals(&mut self) {
         let mut settings = self.settings.get();
         settings.vitals = !settings.vitals;
-        if settings.vitals {
-            self.vitals_peek.hello(Instant::now());
-        }
         self.save_vitals(settings);
     }
 
@@ -283,14 +285,20 @@ impl App {
         if !press.moved && dx.hypot(dy) < DRAG_SLOP {
             return Ok(());
         }
-        press.moved = true;
-        if press.fixed {
-            return Ok(());
-        }
         let at = Point {
             x: press.origin.x + dx,
             y: press.origin.y + dy,
         };
+        let begins = !std::mem::replace(&mut press.moved, true);
+        if press.fixed {
+            return Ok(());
+        }
+        if begins {
+            // The details would come along and cover the place the strip goes to. They open again once the pointer has left
+            // the strip and comes back.
+            self.vitals_peek.close();
+            self.vitals_panel.peek(false, true, None);
+        }
         let (bounds, shelf) = (self.world.bounds(), self.readings.shelf.as_ref());
         self.vitals_panel.drag(at, point, &bounds, shelf);
         self.draw_vitals()
@@ -315,8 +323,8 @@ impl App {
                 Some(Part::Settings) => self.open_settings_at("vitals"),
                 Some(Part::SignIn(tool)) => self.readings.limits_watch.sign_in(tool),
                 Some(Part::Refresh) => self.readings.limits_watch.refresh(),
-                None if !self.vitals_panel.on_strip(press.start) => {}
-                None if self.vitals_panel.on_shelf() => self.vitals_peek.click(),
+                // On the taskbar a click does nothing: the card opens under a pointer that rests on the strip.
+                None if !self.vitals_panel.on_strip(press.start) || self.vitals_panel.on_shelf() => {}
                 None => _ = self.pass_below_vitals(press.start, || window::click(Button::Left)),
             }
         }
