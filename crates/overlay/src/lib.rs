@@ -17,6 +17,8 @@ mod clock;
 mod commands;
 mod corner_button;
 mod dizzy;
+mod drop_target;
+mod file_scene;
 mod fishbook;
 mod focus;
 mod gfx;

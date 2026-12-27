@@ -21,6 +21,7 @@ Windows SmartScreen may warn about an unfamiliar executable. Confirm you downloa
 - Right-click a pet for **Tasks**. Enable optional chat under **Settings > Pets**. Keep notes on the desktop or set a reminder.
 - See the load of the computer and what is left of the limits of Claude Code, Codex and Antigravity on the taskbar.
 - Let a pet tell you when Claude Code or Codex is done or waits for you, and click it to get there.
+- Drag files to a pet and drop them in a box to shrink, convert or trim them, cut out a picture or tidy up a folder. Files stay on your computer.
 - Turn on screen time, break and water reminders under **Health**. These options are off by default.
 
 <p>
@@ -61,4 +62,4 @@ TinyWorld is distributed under the [Apache License 2.0](LICENSE).
 
 ## Thanks and credits
 
-Thanks to the contributors to earlier versions of TinyWorld, the [Petdex](https://petdex.dev) community and the artists who share their work there. Weather data comes from [Open-Meteo](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Thanks to the contributors to earlier versions of TinyWorld, the [Petdex](https://petdex.dev) community and the artists who share their work there. Weather data comes from [Open-Meteo](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Backgrounds of pictures are removed with [U²-Net](https://github.com/xuebinqin/U-2-Net) by Xuebin Qin and others, and text on photos is found and read with models of [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) and [Tesseract](https://github.com/tesseract-ocr/tessdata_best), all under the Apache License 2.0.

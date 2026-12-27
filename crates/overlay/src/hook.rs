@@ -1,10 +1,12 @@
-//! The short runs of this program beside the app: for a hook of Claude Code or Codex (`ai_news`), and for the uninstaller.
+//! The short runs of this program beside the app: for a hook of Claude Code or Codex (`ai_news`), for files dropped on a
+//! pet (`files`), and for the uninstaller.
 
 use crate::window;
 use std::io::Read;
 use tinyworld_backend::ai_hooks;
 use tinyworld_backend::ai_limits::Tool;
 use tinyworld_backend::ai_news::{self, News};
+use tinyworld_backend::files;
 
 /// The uninstaller runs this: the hooks would go on calling a program that is gone.
 const REMOVE: &str = "--remove-ai-hooks";
@@ -20,6 +22,10 @@ pub fn run(args: &[String]) -> bool {
             if let Some(tool) = args.get(1).and_then(|id| Tool::from_id(id)) {
                 tell(tool);
             }
+            true
+        }
+        Some(files::FLAG) => {
+            files::serve();
             true
         }
         Some(REMOVE) => {

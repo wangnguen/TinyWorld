@@ -6,8 +6,8 @@
 //! and `paint_card` draw that, only when something changed.
 
 use crate::gfx::{Canvas, Color, Gfx, Layer, scale};
-use crate::sim::Point;
 use crate::sim::terrain::Bounds;
+use crate::sim::{Point, Rect};
 use crate::strip_window::StripWindow;
 use anyhow::Result;
 use jiff::Timestamp;
@@ -374,6 +374,45 @@ impl Shelf {
             None => room.1 - width,
         };
         x.min(room.1 - width).max(room.0)
+    }
+
+    /// Windows shows it in light colors.
+    pub fn light(&self) -> bool {
+        self.light
+    }
+
+    /// Room for something else of this width, as close to `middle` as it gets and beside the strip, which has `taken` its
+    /// place (left end and width). Also in pixels of the desktop.
+    pub fn spot(&self, middle: f64, width: f64, taken: Option<(f64, f64)>, px: f64) -> Option<(Rect, PhysicalRect)> {
+        let mut rooms = self.free.clone();
+        if let Some((from, to)) = taken.map(|(x, width)| (x, x + width)) {
+            rooms = (rooms.into_iter())
+                .flat_map(|(start, end)| [(start, end.min(from)), (start.max(to), end)])
+                .collect();
+        }
+        let x = (rooms.iter())
+            .map(|(start, end)| (start + SHELF_GAP, end - SHELF_GAP - width))
+            .filter(|(first, last)| last >= first)
+            .map(|(first, last)| (middle - width / 2.0).clamp(first, last))
+            .min_by(|a, b| {
+                (a + width / 2.0 - middle)
+                    .abs()
+                    .total_cmp(&(b + width / 2.0 - middle).abs())
+            })?;
+        let area = Rect {
+            x,
+            y: self.top,
+            width,
+            height: self.height,
+        };
+        let place = |css: f64| (css * px).round() as i32;
+        let on_desktop = PhysicalRect {
+            x: self.origin.0 + place(area.x),
+            y: self.origin.1 + place(area.y),
+            width: place(width) as u32,
+            height: place(self.height) as u32,
+        };
+        Some((area, on_desktop))
     }
 }
 
@@ -1174,6 +1213,11 @@ impl VitalsPanel {
 
     pub fn on_shelf(&self) -> bool {
         self.on_shelf
+    }
+
+    /// Left end and width of the strip on the taskbar.
+    pub fn on_taskbar(&self) -> Option<(f64, f64)> {
+        (self.on_shelf && self.shown).then_some((self.at.x, self.size.0))
     }
 
     pub fn on_strip(&self, point: Point) -> bool {

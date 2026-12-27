@@ -456,6 +456,8 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
         #[cfg(debug_assertions)]
         "debug_focus" => app.debug_focus(&args),
         #[cfg(debug_assertions)]
+        "debug_files" => app.debug_files(&args),
+        #[cfg(debug_assertions)]
         "debug_rebuild" => app.debug_rebuild(),
         other => Err(AppError::bad_request(format!("Không có command {other}."))),
     };

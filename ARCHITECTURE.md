@@ -80,6 +80,8 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
   Windows would then treat it as a fullscreen app: notifications would be muted, and the pets would keep
   hiding and reappearing. The simulation works in CSS pixels of the overlay (physical pixels divided by the
   DPI scale).
+  Windows now and then leaves it below other windows although it still counts as always on top; the thread
+  that looks for fullscreen apps notices and raises it again (`window::stay_on_top`).
 - **Multiple monitors**: the simulation knows the work areas of the other screens, so pets know which
   edges border another screen. When a pet is dragged, thrown or walks off an edge to a point on another
   screen, the overlay moves there and maps the old coordinates to the new ones (`Remap`). The screens are
@@ -112,6 +114,13 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
   busy. The places of the buttons come from UI Automation; once a second the thread compares what usually changes with
   them, and only reads them again when that did. Where the taskbar has no lasting room (it hides by itself, stands
   upright or is full) the strip goes to the top right of the screen.
+- **Files** (`crates/backend/src/files.rs`, `files/`): a drop starts `tinyworld.exe --files`, a worker that ends with
+  its job, so codecs, large pictures and the models for backgrounds and Vietnamese text (`assets/models/`) never stay
+  in the memory of the overlay, and a broken file cannot take the pets down. Both talk in lines of JSON over the
+  pipes; when its input ends the worker removes the passing file and stops. Windows does the pictures (WIC), the
+  videos (`MediaTranscoder`) and finds the lines of a text; `rten` runs the models on the processor, the same on any
+  version of Windows. `flate2` packs the zips and `lopdf` joins the PDFs. Results get their name once they are whole
+  and on the drive, and never replace a file. `tidied.json` holds what **Tidy up** moved, for **Undo**.
 - **AI limits** (`crates/backend/src/ai_limits.rs`): asks the installed tools themselves, `claude -p /usage`,
   `codex app-server` and `agy -p /usage` (Antigravity), every 5 minutes while the strip shows them or a pet tells about
   limits. Each is asked on a thread of its own, so one that hangs (it is ended after 40 seconds) holds up neither the
@@ -175,6 +184,7 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
     running session is not saved. The daily quests are part of `tackle.json`.
   - `ai-limits.json`: the limits of the AI tools that a pet told to be almost used up and when they start again,
     so that it tells each only once.
+  - `tidied.json`: where the files of folders that a pet tidied were before, to put them back.
   - `vitals.json`: where the user dragged the strip with the load of the computer, on the taskbar and on the screen.
   - `before-restore\`: the data a restored backup replaced. `crates/backend/src/backup.rs` writes backups as a plain zip,
     checks one completely before unpacking it to `restore.ready\`, and swaps the data at the next start, before any store
@@ -207,8 +217,11 @@ A frame change redraws the surface. Moving a pet only updates the visual offset 
 | `src/ipc.rs`, `commands.rs`                         | UI process connection and commands for Settings and chat                                                                                                                                                                                                                           |
 | `src/room.rs`, `music_corner.rs`, `study_corner.rs` | Drawing at the ends of the ground: the grid both share with the room of the music corner, and the clock of a focus session with its decorations. Who sits where is in `../sim/src/world/corners.rs`                                                                                |
 | `src/focus.rs`, `../sim/src/focus.rs`, `quests.rs`  | Focus sessions with their rewards (store and rules) and the rules of the daily fishing quests                                                                                                                                                                                      |
-| `src/strip_window.rs`                               | The window for the strip on the taskbar, which belongs to the taskbar and hands the mouse on to the overlay                                                                                                                                                                        |
+| `src/strip_window.rs`                               | The window for the strip on the taskbar and for the card of a job with files, which belongs to the taskbar and hands the mouse on to the overlay                                                                                                                                   |
 | `src/vitals_panel.rs`                               | The strip with the load of the computer and its card: what they say, where they stand and how they are drawn                                                                                                                                                                       |
+| `src/app/files.rs`, `app/files/scale.rs`            | Files for a pet, from the boxes that come up while they are held to the result, and the sizes a video can be dragged to                                                                                                                                                            |
+| `src/drop_target.rs`                                | Takes files dragged from other programs with OLE. The overlay lets the mouse through, except while files are held near a pet                                                                                                                                                       |
+| `src/file_scene.rs`, `file_scene/`                  | Drawing for files: the boxes, the sheet of paper and the card with the work. It exists only while there are files                                                                                                                                                                  |
 | `src/app/ai.rs`, `src/hook.rs`                      | News from Claude Code and Codex. Their hooks (`../backend/src/ai_hooks.rs`) run `tinyworld.exe --ai-news <tool>`, which finds the window of the tool (`ai_news.rs`) and passes the news on to the overlay with `WM_COPYDATA`; `ai_alerts.rs` decides when a limit is worth telling |
 | `src/tray.rs`, `tray/menu.rs`                       | Tray icon and its menu, a small window of its own, on their own thread                                                                                                                                                                                                             |
 | `src/gfx.rs`, `window.rs`, `screens.rs`             | Direct2D, DirectComposition, overlay windows and monitor enumeration                                                                                                                                                                                                               |

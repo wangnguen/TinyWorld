@@ -237,6 +237,7 @@ impl App {
         if next.hide_from_share != window::is_unseen() {
             window::set_unseen(self.hwnd, next.hide_from_share);
         }
+        self.set_file_drop(next.file_drop);
         // Khung chat có tab Trò chuyện (chat) và tab Giao việc (assistant): còn một trong hai là còn mở được.
         self.chat_on = next.chat || next.assistant;
         if next.assistant {

@@ -44,6 +44,13 @@ impl Readings {
             watching: (None, Vec::new(), None),
         }
     }
+
+    /// The taskbar with its free room. `None`: not read yet, `Some(None)`: there is none to stand on.
+    pub(super) fn shelf(&self) -> Option<Option<&Shelf>> {
+        self.taskbar
+            .as_ref()
+            .map(|taskbar| taskbar.as_ref().and(self.shelf.as_ref()))
+    }
 }
 
 fn look(settings: Settings) -> Look {
@@ -89,8 +96,10 @@ impl App {
         let geometry = self.overlay.geometry();
         let screen = (on && look.machine()).then(|| geometry.display.clone());
         // While the strip is dragged it can also be dropped there.
-        let on_taskbar = look.place == VitalsPlace::Taskbar || self.vitals_press.is_some();
-        let taskbar = (on && on_taskbar).then(|| geometry.display.clone());
+        let on_taskbar = on && (look.place == VitalsPlace::Taskbar || self.vitals_press.is_some());
+        // The work on files shows there too.
+        let on_taskbar = on_taskbar || !self.hidden && self.files_want_taskbar();
+        let taskbar = on_taskbar.then(|| geometry.display.clone());
         let tools: Vec<Tool> = Tool::ALL
             .into_iter()
             .map(|tool| (item_of(tool), tool))
@@ -128,6 +137,9 @@ impl App {
         if self.readings.watching.2.is_some() {
             self.readings.taskbar = Some(taskbar);
             self.find_shelf();
+            if self.files_want_taskbar() {
+                self.redraw_soon();
+            }
         }
         self.draw_vitals()
     }

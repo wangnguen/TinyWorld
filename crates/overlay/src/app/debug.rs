@@ -71,6 +71,7 @@ impl App {
                 "volume": self.music_volume.as_ref().and_then(|(_, v)| *v),
             },
             "vitals": self.vitals_panel.debug(),
+            "files": self.files_state(),
             "pets": pets,
         })
     }
@@ -226,6 +227,55 @@ impl App {
         }
         self.wake();
         Ok(self.debug_state())
+    }
+
+    /// Debug builds: files without a mouse. `{"over": 0, "paths": [...]}` holds them over a pet, `{"hold": [x, y]}` moves
+    /// the pointer with them, `{"drop": [x, y], "paths": [...], "index": 0}` lets them go and `{"over": null}` takes them
+    /// away. `{"pause": true}` pauses the pets like the tray menu. `debug_music` moves the pointer and clicks.
+    pub(crate) fn debug_files(&mut self, args: &Value) -> tinyworld_backend::error::AppResult<Value> {
+        use crate::drop_target::Event;
+        if let Some(paused) = args["pause"].as_bool() {
+            self.set_paused(paused);
+            return Ok(self.debug_state());
+        }
+        let uid = |key: &str| {
+            let index = args[key].as_u64().unwrap_or(0) as usize;
+            self.world.pets.get(index).map(|p| p.uid()).unwrap_or_default()
+        };
+        let paths = || -> Vec<std::path::PathBuf> {
+            let paths = args["paths"].as_array().into_iter().flatten();
+            paths.filter_map(Value::as_str).map(Into::into).collect()
+        };
+        let point = |key: &str| Some((args[key][0].as_f64()?, args[key][1].as_f64()?));
+        let event = if let Some((x, y)) = point("drop") {
+            let (x, y) = self.overlay.geometry().to_physical(x, y);
+            Some(Event::Drop {
+                pet: uid("index"),
+                paths: paths(),
+                at: (x as i32, y as i32),
+            })
+        } else {
+            args.get("over").map(|over| match over {
+                Value::Null => Event::Away,
+                _ => Event::Over {
+                    pet: uid("over"),
+                    paths: paths(),
+                },
+            })
+        };
+        if let Some((x, y)) = point("hold") {
+            self.cursor = Some(Cursor {
+                x,
+                y,
+                pass_through: false,
+                pressed: true,
+            });
+        }
+        if let Some(event) = event {
+            self.file_drag(event)
+                .map_err(tinyworld_backend::error::AppError::internal)?;
+        }
+        Ok(self.files_state())
     }
 
     /// Bản dev: mở cửa sổ Cài đặt (`{"window": "settings"}`) hoặc khung chat với con thứ `index`, như bấm khay hay click

@@ -2,6 +2,8 @@
 //! thế giới (địa hình, số ngẫu nhiên, các con khác) nên nằm ở `PetMut` (`world.pet(i)`), còn `Pet` chỉ giữ dữ liệu
 //! và những gì đọc được từ riêng nó. Thứ tự bốc số ngẫu nhiên giữ y như bản TS.
 
+mod files;
+
 use super::fishing::{FishEvent, Phase, Session};
 use super::lines;
 use super::math::clamp;
@@ -266,6 +268,8 @@ pub struct Pet {
     /// Đang chat (khung chat mở cạnh con này, ở phía này): đứng yên quay về phía khung chat, không ngủ, không đi
     /// theo con khác. `None` là không chat.
     pub listening: Option<Facing>,
+    /// Files are held over it, or it waits to hear what to do with them (`PetMut::take_files`).
+    pub files: bool,
     /// Đang ngồi câu cá (`World::session`): ngồi yên cầm cần, nhảy mừng xong lại ngồi xuống.
     pub fishing: bool,
     /// Đang ngồi nghe nhạc ở góc nhạc hay đang học cạnh đồng hồ (`World::corner_of`): ngồi yên, không nói chuyện.
@@ -305,6 +309,7 @@ impl Pet {
             since_meet: f64::INFINITY,
             buddy: None,
             listening: None,
+            files: false,
             fishing: false,
             music: false,
             in_bed: false,
@@ -407,11 +412,7 @@ fn neighbors(pet: &Pet, other: &Pet, reach: f64) -> bool {
 
 /// `pet` đang đi vừa tới sát `other` ở phía trước, cả hai đều rảnh: dừng lại chào được.
 fn meetable(pet: &Pet, other: &Pet) -> bool {
-    if other.since_meet < t::MEET_COOLDOWN
-        || other.crossing.is_some()
-        || other.goal.is_some()
-        || other.listening.is_some()
-    {
+    if other.since_meet < t::MEET_COOLDOWN || other.crossing.is_some() || other.goal.is_some() || other.engaged() {
         return false;
     }
     if other.music || !matches!(other.state(), PetState::Idle | PetState::Walk | PetState::Run) {
@@ -533,7 +534,7 @@ impl PetMut<'_> {
     pub fn window_moved(&mut self, id: isize, from: &Rect, to: &Rect) {
         let me = self.me();
         // Đang vắt qua mép sang màn hình khác: đi nốt, không quay đầu giữa chừng.
-        if me.mount.is_some_and(|m| m.id == id) || !calm(me.state()) || me.crossing.is_some() {
+        if me.mount.is_some_and(|m| m.id == id) || !calm(me.state()) || me.crossing.is_some() || me.files {
             return;
         }
         if (from.width - to.width).abs() >= 1.0 || (from.height - to.height).abs() >= 1.0 {
@@ -550,7 +551,7 @@ impl PetMut<'_> {
     /// Cửa sổ `id` (khung cuối cùng `rect`) vừa bị đóng: ở gần thì quay về phía đó nhảy cẫng lên ăn mừng.
     pub fn window_closed(&mut self, id: isize, rect: &Rect) {
         let me = self.me();
-        if me.mount.is_some_and(|m| m.id == id) || !calm(me.state()) {
+        if me.mount.is_some_and(|m| m.id == id) || !calm(me.state()) || me.files {
             return;
         }
         if me.since_cheer < t::CHEER_COOLDOWN || gap(me, rect) > t::CHEER_RANGE {
@@ -573,7 +574,7 @@ impl PetMut<'_> {
     /// tính là người dùng đụng vào, nên không làm cả nhóm tỉnh ngủ lâu hơn.
     pub fn startle(&mut self) {
         let me = self.me();
-        if !calm(me.state()) || !me.grounded() || me.crossing.is_some() {
+        if !calm(me.state()) || !me.grounded() || me.crossing.is_some() || me.files {
             return;
         }
         self.p().hops = 0;
@@ -652,7 +653,8 @@ impl PetMut<'_> {
         pet.since_cheer += dt;
         pet.since_turn += dt;
         pet.since_meet += dt;
-        if let Some(speech) = &mut pet.speech {
+        // With files it has something else to show; what it was about to say comes after.
+        if let Some(speech) = pet.speech.as_mut().filter(|_| !pet.files) {
             speech.left -= dt;
             if speech.left <= 0.0 {
                 pet.speech = None;
@@ -999,7 +1001,7 @@ impl PetMut<'_> {
     /// Một bước của state `state`; trả về state tiếp theo để chuyển, `None` để ở lại.
     fn update_state(&mut self, state: PetState, time: f64, dt: f64) -> Option<PetState> {
         match state {
-            PetState::Idle if self.me().music => None,
+            PetState::Idle if self.me().music || self.me().files => None,
             PetState::Idle => (time >= self.me().planned).then(|| self.next_activity()).flatten(),
             PetState::Walk => self.walk(t::WALK_SPEED, time, dt),
             PetState::Run => self.walk(t::RUN_SPEED, time, dt),
@@ -1014,6 +1016,7 @@ impl PetMut<'_> {
             PetState::Perch if (self.called() || self.called_icon() || self.called_to_corner()) && !self.seated() => {
                 Some(PetState::Idle)
             }
+            PetState::Perch if self.me().files => None,
             PetState::Perch => (time >= self.me().planned && !self.seated()).then(|| self.leave_perch()),
             PetState::Jump => self.jump(time),
         }
@@ -1089,6 +1092,7 @@ impl PetMut<'_> {
             let other = &self.w.pets[b];
             if !self.w.quiet
                 && !other.music
+                && !other.files
                 && other.state() == PetState::Idle
                 && neighbors(self.me(), other, t::MEET_REACH * 1.5)
             {
@@ -1162,7 +1166,10 @@ impl PetMut<'_> {
         let pet = self.p();
         pet.x += f64::from(pet.facing) * speed * pace * dt;
         if let Some(crossing) = pet.crossing {
-            return self.cross(crossing, time);
+            let next = self.cross(crossing, time);
+            // Followed the others to another screen: far enough.
+            let there = self.me().crossing.is_none() && self.me().files;
+            return next.or(there.then_some(PetState::Idle));
         }
         let goal = self.me().goal;
         // Đi tới sát con khác đang đứng hoặc đi trên cùng mặt đất: dừng lại chào nhau.
@@ -1955,6 +1962,9 @@ impl PetMut<'_> {
         if pet.hops > 0 {
             pet.hops -= 1;
             return Some(PetState::React);
+        }
+        if pet.files {
+            return Some(PetState::Idle);
         }
         if pet.fishing {
             return Some(PetState::Perch);

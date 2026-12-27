@@ -124,6 +124,16 @@ export function CalendarIcon() {
   );
 }
 
+/** An open box: files for a pet. */
+export function OpenBoxIcon() {
+  return (
+    <svg className="icon icon--open-box" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M5 10h14v9.5H5z" />
+      <path d="M5 10 3 5.5h6L11 10M19 10l2-4.5h-6L13 10" />
+    </svg>
+  );
+}
+
 /** Something others do not get to see. */
 export function UnseenIcon() {
   return (

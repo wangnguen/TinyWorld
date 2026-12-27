@@ -19,7 +19,7 @@ The arrow keys, Enter and Esc work in the menu too.
 
 ## Settings
 
-- **Pets** lets you select one to three characters, import artwork, change pet size (50–200%), walking speed, motion smoothness, language and startup behavior. It also sets up the strip with the load of the computer.
+- **Pets** lets you select one to three characters, import artwork, change pet size (50–200%), walking speed, motion smoothness, language and startup behavior. It also sets up the strip with the load of the computer and what a pet does with [files](#files).
 - **World** sets the city, weather, temperature label, pet dialogue, events and ghost. Preview a weather effect, temperature or ghost here. Click an active preview again to stop it.
 - **Health** shows screen time and controls reminders.
 - **Focus** runs focus sessions and shows the decorations for the clock.
@@ -57,6 +57,38 @@ The gauge button beside a pet, or **Computer load** in the tray menu, shows a sm
 - **Tell me when a limit is almost used up**: once when 10% or less of a limit is left, and once when it starts again. The strip with the load of the computer need not be on.
 
 The first switch adds hooks to `~/.claude/settings.json` and `~/.codex/hooks.json`; everything else in them stays as it is, down to the spaces. Turning it off or uninstalling TinyWorld removes them; turn it off before you delete a portable copy. Claude Code has to be version 2.1.139 or later, or the switch stays off and says so. The hook runs a short process of TinyWorld that passes on the kind of news, the name of the folder and the window, not what you or the tool wrote. Codex runs a new hook only after you allow it once: open Codex and type `/hooks`.
+
+## Files
+
+Drag a file, several files or a folder from Explorer near a pet. Boxes as tall as the pet come up from the ground beside it, one for each job that suits the files. Drop the files in a box, or anywhere near for the closest one, and it closes and sinks; a small card in the free room of the taskbar shows how far the job is and then the new file. Click the card to see the file in its folder. With no room on the taskbar the card stands on the ground beside the pet. When you drag on without dropping, the boxes go down again.
+
+Drop the files on the pet itself, or in **More** when there are too many jobs for boxes, for a list with all of them:
+
+| Files           | Jobs                                                                                                      |
+| --------------- | --------------------------------------------------------------------------------------------------------- |
+| Pictures        | Cut out the subject, shrink, stamp, rotate, change between JPG and PNG, save the words in it as text, ZIP |
+| Videos          | Shrink, trim, get the sound as MP3, ZIP                                                                   |
+| Sounds          | Turn into MP3, ZIP                                                                                        |
+| PDFs            | Join into one file, ZIP                                                                                   |
+| Folders         | Sort the files into folders by kind, after you have seen the plan; ZIP                                    |
+| Everything else | ZIP                                                                                                       |
+
+- The new file goes next to the original, which always stays as it is. Only **Tidy up** moves files: drop the same folder again and pick **Undo** to put them back.
+- **Tidy up** leaves subfolders, hidden files and kinds it does not know alone, and does not touch projects with all folders in them, the folder of a program or those of Windows. Files that are the same as another one go to **Duplicates**; nothing is deleted.
+- **Shrink** on a video lists how small it can get, with about how large and how sharp each one will be: keep it sharp, balanced, smallest, or below the limit of Discord or an email. **Choose a size** has a line to drag on for any other limit, such as 25 or 100 MB; the handle catches on common ones. It is there for one video at a time.
+- **Trim** shows the pictures of the video with a handle at each end. Drag the handles, then press **Trim**.
+- **Settings > Pets > Files for a pet** turns the boxes off and holds the words for **Stamp**, such as your name.
+- The pets deal with one drop at a time. The ✕ on the card stops it; among several files those that are done already stay.
+- Pictures with several pages or that move are only packed or read, since a JPG or PNG would lose all but the first.
+- **Rotate** shows the picture with a button for each direction. Turn it until it stands right, then press **Save a copy**.
+- **Read text** knows Vietnamese and the languages Windows has a pack for. Paper and screenshots come out best. Signs in photos work too, also when they are tilted, but fancy or narrow letters can come out wrong.
+- **Join** also takes PDFs that anyone can open but that are locked against changes. One that asks for a password to open stays closed. Fields to fill in stay; bookmarks are left out.
+- **Cut out** works best on photos with a clear subject. When several separate things stand out of a single picture, the pet shows them: click those you do not need, then press **Save a copy**. A click elsewhere, or half a minute without one, saves what is left; **Cancel** saves nothing. A picture with more than 16 megapixels comes out at that size.
+- A picture or an MP4 video whose download broke off is told about and left alone.
+- **ZIP** leaves out links to other folders inside a folder.
+- Files dragged out of an archive have to be saved to a folder first.
+- HEIC and AVIF pictures need the codecs of Windows for them, which many computers have already; others are in the Microsoft Store.
+- Everything happens on this computer; no file is uploaded.
 
 ## Chat and tasks
 

@@ -1413,6 +1413,16 @@ h2 {
   stroke: #ffb36b;
 }
 
+.icon--open-box {
+  stroke: var(--color-amber-300);
+}
+
+.stamp-field {
+  display: grid;
+  flex: 1;
+  gap: var(--space-6);
+}
+
 .icon--unseen {
   stroke: var(--color-blue-500);
 }

@@ -62,8 +62,9 @@ fn covers(outer: PhysicalRect, inner: PhysicalRect) -> bool {
     outer.x <= inner.x && outer.y <= inner.y && right(outer) >= right(inner) && bottom(outer) >= bottom(inner)
 }
 
-/// Theo dõi trong một luồng nền; tập màn hình đang toàn màn hình đổi thì gọi `changed` với tên các màn hình đó.
-pub fn spawn(mut changed: impl FnMut(Vec<String>) + Send + 'static) {
+/// Watches from a thread of its own. `changed` gets the names of the displays with a fullscreen app whenever they change,
+/// and `looked` is called each time windows may have changed their order.
+pub fn spawn(mut changed: impl FnMut(Vec<String>) + Send + 'static, mut looked: impl FnMut() + Send + 'static) {
     thread::spawn(move || {
         win32::init();
         let _hooks = win32::Hooks::install();
@@ -84,6 +85,7 @@ pub fn spawn(mut changed: impl FnMut(Vec<String>) + Send + 'static) {
             focus = next_focus;
             win32::clear_dirty();
             checked = Some(now);
+            looked();
             let busy = fullscreen_monitors(&win32::layers(), &win32::monitors());
             if busy != last {
                 last.clone_from(&busy);
@@ -110,9 +112,9 @@ mod win32 {
         CHILDID_SELF, DispatchMessageW, EVENT_OBJECT_CLOAKED, EVENT_OBJECT_CREATE, EVENT_OBJECT_DESTROY,
         EVENT_OBJECT_REORDER, EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND,
         EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND, EnumWindows, GA_ROOT, GWL_EXSTYLE, GWL_STYLE,
-        GetAncestor, GetClassNameW, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, IsIconic, IsWindowVisible,
-        IsZoomed, MSG, MsgWaitForMultipleObjects, OBJID_WINDOW, PM_REMOVE, PeekMessageW, QS_ALLINPUT,
-        WINEVENT_OUTOFCONTEXT, WS_CAPTION, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+        GetAncestor, GetClassNameW, GetDesktopWindow, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, IsIconic,
+        IsWindowVisible, IsZoomed, MSG, MsgWaitForMultipleObjects, OBJID_CLIENT, OBJID_WINDOW, PM_REMOVE, PeekMessageW,
+        QS_ALLINPUT, WINEVENT_OUTOFCONTEXT, WS_CAPTION, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
     };
     use windows_sys::core::BOOL;
 
@@ -204,6 +206,12 @@ mod win32 {
         _thread: u32,
         _time: u32,
     ) {
+        // A new order of the windows is told of the desktop, which holds them all.
+        // SAFETY: takes nothing.
+        if event == EVENT_OBJECT_REORDER && id_object == OBJID_CLIENT && hwnd == unsafe { GetDesktopWindow() } {
+            DIRTY.store(true, Ordering::Relaxed);
+            return;
+        }
         if hwnd.is_null() || id_object != OBJID_WINDOW || id_child != CHILDID_SELF as i32 {
             return;
         }

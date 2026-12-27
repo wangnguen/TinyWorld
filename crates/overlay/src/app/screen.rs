@@ -67,6 +67,7 @@ impl App {
         self.tray.set_hidden(self.overlay.is_user_hidden());
         self.update_shortcut();
         self.watch_vitals();
+        self.files_moved();
         if self.hidden {
             // Ẩn thì vòng lặp dừng: gỡ hook lăn chuột ngay, kẻo nó nuốt lăn chuột của cả máy tới lúc hiện lại.
             window::set_wheel_hook(false);
@@ -180,6 +181,7 @@ impl App {
         // Sang màn hình đang có app toàn màn hình (màn hình chính bị rút, overlay về màn hình đó) thì ẩn ngay.
         self.apply_fullscreen();
         self.watch_vitals();
+        self.files_moved();
         // Đang giữ chuột thì `Interaction` đang nằm ngoài `self` (`input`): đổi toạ độ sau.
         self.remaps.push(change.remap);
         let px = self.px();
@@ -204,6 +206,7 @@ impl App {
             })
             .collect();
         self.vitals_panel.release();
+        self.release_files();
         self.gfx.release();
         let old_gfx = std::mem::replace(&mut self.gfx, Gfx::new(self.hwnd)?);
         // The new pond keeps the rod and the pond in use, or in preview.
@@ -235,6 +238,7 @@ impl App {
             self.members.push(member);
         }
         self.with_ambience(|ambience, ctx| ambience.rebuild(ctx, ghost, tag));
+        self.rebuild_files()?;
         // Everything drawn on the old device is gone by now, but it only lets go of the memory (some 25 MB for each time)
         // with one more commit. On a lost device that fails, and there is nothing left to free.
         let _ = old_gfx.commit();
