@@ -21,6 +21,7 @@ mod fishbook;
 mod focus;
 mod gfx;
 mod ghost;
+mod hook;
 mod interaction;
 mod ipc;
 mod member;
@@ -47,5 +48,6 @@ mod weather;
 mod window;
 
 pub use app::{Config, default_data_dir, run};
+pub use hook::run as run_beside;
 pub use ipc::ENV as IPC_ENV;
 pub use pond::render_frames as render_pond_frames;

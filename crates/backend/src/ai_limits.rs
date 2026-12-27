@@ -9,6 +9,7 @@ use crate::{activity, shell};
 use jiff::civil::{Date, Time};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::ffi::OsStr;
 use std::io::{self, BufRead, BufReader, Write};
@@ -20,13 +21,16 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_TIMEOUT};
+use windows::Win32::Storage::FileSystem::{
+    GetFileVersionInfoSizeW, GetFileVersionInfoW, VS_FIXEDFILEINFO, VerQueryValueW,
+};
 use windows::Win32::System::JobObjects::{AssignProcessToJobObject, CreateJobObjectW, TerminateJobObject};
 use windows::Win32::System::Threading::{BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW, WaitForSingleObject};
 use windows::Win32::UI::Shell::{
     SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-use windows::core::PCWSTR;
+use windows::core::{PCWSTR, w};
 
 /// The tools are asked again this often, and by a click at most this often.
 const EVERY: Duration = Duration::from_secs(5 * 60);
@@ -43,13 +47,16 @@ const IDLE_MS: u64 = 10 * 60_000;
 /// A tool that has not answered by then is ended.
 const PATIENCE: Duration = Duration::from_secs(40);
 const GOODBYE: Duration = Duration::from_secs(3);
+/// The same when it only has to tell its version, for which the user waits.
+const VERSION_PATIENCE: Duration = Duration::from_secs(3);
 /// Numbers older than this are not shown when the tool stops answering (seconds).
 const STALE: i64 = 60 * 60;
 
 pub const SESSION_MINUTES: u32 = 5 * 60;
 pub const WEEK_MINUTES: u32 = 7 * 24 * 60;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Tool {
     Claude,
     Codex,
@@ -68,6 +75,18 @@ impl Tool {
             Self::Claude => "Claude",
             Self::Codex => "Codex",
         }
+    }
+
+    /// As written in settings and on the command line.
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Claude => "claude",
+            Self::Codex => "codex",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        [Self::Claude, Self::Codex].into_iter().find(|tool| tool.id() == id)
     }
 
     /// What the program of the tool wants to hear to sign in.
@@ -525,8 +544,14 @@ impl Drop for Console {
     }
 }
 
-/// The program of `tool`: on the PATH, where its installers put it, or inside its editor extension.
+/// The program of `tool` to ask.
 fn find(tool: Tool) -> Option<PathBuf> {
+    programs(tool).into_iter().next()
+}
+
+/// The programs of `tool` that may be in use: the one on the PATH or where its installers put it, then those inside its
+/// editor extensions.
+pub fn programs(tool: Tool) -> Vec<PathBuf> {
     let (names, extension, inside): (_, _, &str) = match tool {
         Tool::Claude => (
             ["claude.exe", "claude.cmd"],
@@ -544,14 +569,60 @@ fn find(tool: Tool) -> Option<PathBuf> {
     let mut folders: Vec<PathBuf> = std::env::split_paths(&path).filter(|dir| dir.is_absolute()).collect();
     folders.extend(home.iter().map(|home| home.join(".local/bin")));
     folders.extend(std::env::var_os("APPDATA").map(|dir| PathBuf::from(dir).join("npm")));
-    (folders.iter())
+    let command = (folders.iter())
         .flat_map(|dir| names.iter().map(move |name| dir.join(name)))
-        .find(|program| program.is_file())
-        .or_else(|| {
-            [".vscode", ".vscode-insiders", ".cursor", ".windsurf"]
-                .iter()
-                .find_map(|editor| in_extension(&home.as_ref()?.join(editor).join("extensions"), extension, inside))
-        })
+        .find(|program| program.is_file());
+    let in_editors = [".vscode", ".vscode-insiders", ".cursor", ".windsurf"]
+        .iter()
+        .filter_map(|editor| in_extension(&home.as_ref()?.join(editor).join("extensions"), extension, inside));
+    command.into_iter().chain(in_editors).collect()
+}
+
+/// Whether `program`, one of Claude Code, is of this version or a later one. The number in the file is read at once. Where
+/// that is no proof, such as for the scripts of npm, the program is asked, which takes a moment.
+pub fn is_at_least(program: &Path, needed: Version) -> bool {
+    version_in(program).is_some_and(|version| version >= needed)
+        || version_told(program).is_some_and(|version| version >= needed)
+}
+
+pub type Version = [u32; 3];
+
+/// The version that Windows shows in the properties of a program.
+fn version_in(program: &Path) -> Option<Version> {
+    let path: Vec<u16> = program.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    let path = PCWSTR(path.as_ptr());
+    // SAFETY: `path` ends with 0 and outlives the calls. `data` is as large as it is told to be. `about` points into `data`
+    // to a structure of the size that is checked, made of numbers only, and is read unaligned while `data` lives.
+    unsafe {
+        let size = GetFileVersionInfoSizeW(path, None);
+        let mut data = vec![0u8; size as usize];
+        GetFileVersionInfoW(path, None, size, data.as_mut_ptr().cast()).ok()?;
+        let (mut about, mut length) = (std::ptr::null_mut(), 0);
+        let found = VerQueryValueW(data.as_ptr().cast(), w!("\\"), &mut about, &mut length).as_bool();
+        if !found || about.is_null() || (length as usize) < size_of::<VS_FIXEDFILEINFO>() {
+            return None;
+        }
+        let about = about.cast::<VS_FIXEDFILEINFO>().read_unaligned();
+        let (high, low) = (about.dwFileVersionMS, about.dwFileVersionLS);
+        Some([high >> 16, high & 0xffff, low >> 16])
+    }
+}
+
+/// What the program itself says.
+fn version_told(program: &Path) -> Option<Version> {
+    let asked = Running::start(Command::new(program).arg("--version").env("DISABLE_AUTOUPDATER", "1"));
+    read_version(&asked.ok()?.lines.recv_timeout(VERSION_PATIENCE).ok()?)
+}
+
+/// Such as `2.1.353 (Claude Code)`.
+fn read_version(line: &str) -> Option<Version> {
+    let mut parts = line.split_whitespace().next()?.splitn(3, '.');
+    let mut part = || {
+        let part = parts.next()?;
+        let digits = part.find(|c: char| !c.is_ascii_digit()).unwrap_or(part.len());
+        part[..digits].parse().ok()
+    };
+    Some([part()?, part()?, part()?])
 }
 
 /// `inside` of the extension updated last whose folder starts with `prefix`; editors keep old versions for a while.
@@ -952,6 +1023,40 @@ mod tests {
         );
         assert_eq!(in_extension(&dir, "tool-", "missing.exe"), None);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn versions_are_read_from_what_a_tool_says_and_from_its_file() {
+        assert_eq!(read_version("2.1.353 (Claude Code)"), Some([2, 1, 353]));
+        assert_eq!(read_version("2.1.9-beta.2"), Some([2, 1, 9]));
+        assert_eq!(read_version("2.1"), None);
+        assert_eq!(read_version("command not found"), None);
+        assert_eq!(read_version(""), None);
+        // Every Windows has this one, with the build of Windows. A program without a manifest is told 6.2 instead of 10.0.
+        let windows = PathBuf::from(std::env::var_os("SystemRoot").unwrap());
+        let [major, minor, build] = version_in(&windows.join("System32/cmd.exe")).unwrap();
+        assert!(major >= 6 && build >= 10_240, "{major}.{minor}.{build}");
+        assert_eq!(version_in(&windows.join("win.ini")), None);
+        assert_eq!(version_in(&windows.join("gone.exe")), None);
+    }
+
+    /// The versions of the tools on this computer: run with `--ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn real_versions() {
+        for tool in [Tool::Claude, Tool::Codex] {
+            for program in programs(tool) {
+                let start = Instant::now();
+                let in_file = version_in(&program);
+                let read = start.elapsed();
+                let told = version_told(&program);
+                println!(
+                    "{} {in_file:?} {read:?}, told {told:?} {:?}",
+                    program.display(),
+                    start.elapsed()
+                );
+            }
+        }
     }
 
     /// Asks the tools on this computer: run with `--ignored --nocapture`.

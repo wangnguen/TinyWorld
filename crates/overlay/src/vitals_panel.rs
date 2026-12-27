@@ -543,7 +543,7 @@ fn whole(percent: f64) -> u8 {
 }
 
 /// Never 0 while something is left, and never 100 once something was used.
-fn whole_left(percent: f64) -> u8 {
+pub fn whole_left(percent: f64) -> u8 {
     match percent {
         left if left > 0.0 && left < 1.0 => 1,
         left if left > 99.0 && left < 100.0 => 99,
@@ -652,13 +652,18 @@ fn limit_rows(facts: &Facts, rows: &mut Vec<Row>) {
     }
 }
 
-fn limit_row(window: &Window, now: i64, lang: Lang) -> Row {
-    let label = match (&window.model, window.minutes) {
+/// Such as "5 giờ" or "Tuần".
+pub fn limit_label(window: &Window, lang: Lang) -> String {
+    match (&window.model, window.minutes) {
         (Some(model), _) => lang.tf("vitals.weekOf", &[("model", model)]),
         (None, WEEK_MINUTES) => lang.t("vitals.week"),
         (None, minutes) if minutes % (24 * 60) == 0 => lang.tf("vitals.days", &[("n", &(minutes / (24 * 60)))]),
         (None, minutes) => lang.tf("vitals.hours", &[("n", &(minutes.div_ceil(60)))]),
-    };
+    }
+}
+
+fn limit_row(window: &Window, now: i64, lang: Lang) -> Row {
+    let label = limit_label(window, lang);
     let percent = whole_left(window.left);
     let resets = window.resets.filter(|at| *at > now);
     Row::Meter {
@@ -671,7 +676,7 @@ fn limit_row(window: &Window, now: i64, lang: Lang) -> Row {
 }
 
 /// How long `seconds` are, in at most two units.
-fn wait(seconds: i64, lang: Lang) -> String {
+pub fn wait(seconds: i64, lang: Lang) -> String {
     let minutes = (seconds + 59) / 60;
     let (hours, rest) = (minutes / 60, minutes % 60);
     if hours >= 48 {

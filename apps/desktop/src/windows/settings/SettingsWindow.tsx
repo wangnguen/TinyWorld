@@ -16,6 +16,7 @@ import { Panels } from '@/components/ui/Panels';
 import { SteadyPage } from '@/components/ui/SteadyPage';
 import { Toggle } from '@/components/ui/Toggle';
 import { WindowBar } from '@/components/ui/WindowBar';
+import { AiNewsSettings } from '@/features/ai-news';
 import { AssistantSettings } from '@/features/assistant';
 import { BackupMenu } from '@/features/backup';
 import { FishArea } from '@/features/fishing';
@@ -343,6 +344,7 @@ function PetTab({
       </section>
       <AssistantSettings settings={settings} onChange={onChange} />
       <VitalsSettings settings={settings} onChange={onChange} calls={vitalsCalls} />
+      <AiNewsSettings settings={settings} onChange={onChange} />
       <section className="field">
         <h2 className="field__label">
           <UnseenIcon />

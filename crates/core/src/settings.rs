@@ -563,6 +563,10 @@ pub struct Settings {
     pub vitals_place: VitalsPlace,
     #[serde(deserialize_with = "or_default")]
     pub vitals_back: VitalsBack,
+    /// A pet tells when Claude Code or Codex is done or waits for the user. Turning it on adds hooks to their settings.
+    pub ai_news: bool,
+    /// A pet tells when a limit of Claude Code or Codex is almost used up, and when it starts again.
+    pub ai_limit_news: bool,
     /// Shared, recorded and captured pictures of the screen are without the overlay.
     pub hide_from_share: bool,
     /// Ngôn ngữ chọn trong Cài đặt; mặc định theo Windows (i18n.rs).
@@ -611,6 +615,8 @@ impl Default for Settings {
             vitals_layout: VitalsLayout::default(),
             vitals_place: VitalsPlace::default(),
             vitals_back: VitalsBack::default(),
+            ai_news: false,
+            ai_limit_news: false,
             hide_from_share: false,
             language: Language::Auto,
             lang: Language::Auto.resolve(),
@@ -710,7 +716,7 @@ mod tests {
     #[test]
     fn the_vitals_strip_starts_off_and_survives_odd_values() {
         let old: Settings = serde_json::from_str("{}").unwrap();
-        assert!(!old.vitals && !old.hide_from_share);
+        assert!(!old.vitals && !old.ai_news && !old.ai_limit_news && !old.hide_from_share);
         assert_eq!(old.vitals_items, VitalsItem::FIRST);
         let chosen = r#"{"vitalsItems":["codex","heat","weather",3,"cpu","codex"],"vitalsLayout":"column",
             "vitalsPlace":"bottomLeft","vitalsBack":"clear"}"#;

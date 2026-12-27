@@ -20,6 +20,7 @@ Windows SmartScreen may warn about an unfamiliar executable. Confirm you downloa
 - Open **Fish book** to browse catches, sell fish and try new rods and ponds.
 - Right-click a pet for **Tasks**. Enable optional chat under **Settings > Pets**. Keep notes on the desktop or set a reminder.
 - See the load of the computer and what is left of the limits of Claude Code and Codex on the taskbar.
+- Let a pet tell you when Claude Code or Codex is done or waits for you, and click it to get there.
 - Turn on screen time, break and water reminders under **Health**. These options are off by default.
 
 <p>

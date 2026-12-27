@@ -113,11 +113,12 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
   them, and only reads them again when that did. Where the taskbar has no lasting room (it hides by itself, stands
   upright or is full) the strip goes to the top right of the screen.
 - **AI limits** (`crates/backend/src/ai_limits.rs`): asks the installed tools themselves, `claude -p /usage` and
-  `codex app-server`, every 5 minutes while the strip shows them. Each is asked on a thread of its own, so one that hangs
-  (it is ended after 40 seconds) holds up neither the other nor the buttons. Both run without a window and call no model;
-  should Claude Code report a cost, it is not asked again. When Claude Code tells no limits, `claude auth status` says
-  whether it is signed out or uses an API key, which has none. The app never touches the sign-in files: signing in opens
-  `claude auth login` or `codex login` in a console window and asks again once that is closed.
+  `codex app-server`, every 5 minutes while the strip shows them or a pet tells about limits. Each is asked on a thread
+  of its own, so one that hangs (it is ended after 40 seconds) holds up neither the other nor the buttons. Both run
+  without a window and call no model; should Claude Code report a cost, it is not asked again. When Claude Code tells no
+  limits, `claude auth status` says whether it is signed out or uses an API key, which has none. The app never touches the
+  sign-in files: signing in opens `claude auth login` or `codex login` in a console window and asks again once that is
+  closed.
 - **Chat** (`crates/assistant/src/chat.rs`, `gemini.rs`, `apps/desktop/src/windows/chat/`): a React window (`chat.html`)
   in the Tauri process, built hidden ahead of time (see above) and only hidden again when it closes; the page
   reloads then, so the next chat starts fresh, and the chatting pet walks again. The chat window builds the
@@ -169,6 +170,8 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
     reopening the app doesn't say them again.
   - `focus.json`: the plan for focus sessions, the rounds and minutes done, and the decorations earned and in use. A
     running session is not saved. The daily quests are part of `tackle.json`.
+  - `ai-limits.json`: the limits of Claude Code and Codex that a pet told to be almost used up and when they start again,
+    so that it tells each only once.
   - `vitals.json`: where the user dragged the strip with the load of the computer, on the taskbar and on the screen.
   - `before-restore\`: the data a restored backup replaced. `crates/backend/src/backup.rs` writes backups as a plain zip,
     checks one completely before unpacking it to `restore.ready\`, and swaps the data at the next start, before any store
@@ -188,22 +191,23 @@ A frame change redraws the surface. Moving a pet only updates the visual offset 
 
 ### Source map relative to crates/overlay
 
-| File                                                | Responsibility                                                                                                                                                                                      |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `../sim/src/`                                       | Pet simulation ported from `packages/sim`, including fixed time steps, terrain, state machines, groups, weather, lunar dates, events and dialogue. Tests live in `../sim/src/tests/`.               |
-| `src/app.rs`                                        | Startup, main loop, messages, simulation steps, rendering, tray and `world.json` persistence                                                                                                        |
-| `src/app/`                                          | The rest of `App`, one file per area: `pets`, `pointer`, `screen`, `chat`, `notes`, `tasks`, `music`, `focus`, `fishing`, `vitals`, `previews` and `debug`                                          |
-| `src/view.rs`, `bubble.rs`, `dizzy.rs`              | Per-pet frames, window occlusion, swaying, stars, speech bubbles and hit testing                                                                                                                    |
-| `src/weather.rs`, `tag.rs`, `ghost.rs`              | Local weather effects, temperature labels and the ghost                                                                                                                                             |
-| `src/ambience.rs`                                   | Live and simulated weather, nighttime, holidays, reminders, update notifications and Preview                                                                                                        |
-| `src/interaction.rs`                                | Clicks, drags, throws and double-clicks                                                                                                                                                             |
-| `src/sprites.rs`, `assets.rs`, `build.rs`           | Manifest loading, frame extraction, masks and embedding sprites in the executable at build time                                                                                                     |
-| `src/ipc.rs`, `commands.rs`                         | UI process connection and commands for Settings and chat                                                                                                                                            |
-| `src/room.rs`, `music_corner.rs`, `study_corner.rs` | Drawing at the ends of the ground: the grid both share with the room of the music corner, and the clock of a focus session with its decorations. Who sits where is in `../sim/src/world/corners.rs` |
-| `src/focus.rs`, `../sim/src/focus.rs`, `quests.rs`  | Focus sessions with their rewards (store and rules) and the rules of the daily fishing quests                                                                                                       |
-| `src/strip_window.rs`                               | The window for the strip on the taskbar, which belongs to the taskbar and hands the mouse on to the overlay                                                                                         |
-| `src/vitals_panel.rs`                               | The strip with the load of the computer and its card: what they say, where they stand and how they are drawn                                                                                        |
-| `src/tray.rs`, `tray/menu.rs`                       | Tray icon and its menu, a small window of its own, on their own thread                                                                                                                              |
-| `src/gfx.rs`, `window.rs`, `screens.rs`             | Direct2D, DirectComposition, overlay windows and monitor enumeration                                                                                                                                |
+| File                                                | Responsibility                                                                                                                                                                                                                                                                     |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `../sim/src/`                                       | Pet simulation ported from `packages/sim`, including fixed time steps, terrain, state machines, groups, weather, lunar dates, events and dialogue. Tests live in `../sim/src/tests/`.                                                                                              |
+| `src/app.rs`                                        | Startup, main loop, messages, simulation steps, rendering, tray and `world.json` persistence                                                                                                                                                                                       |
+| `src/app/`                                          | The rest of `App`, one file per area: `pets`, `pointer`, `screen`, `chat`, `notes`, `tasks`, `music`, `focus`, `fishing`, `vitals`, `previews` and `debug`                                                                                                                         |
+| `src/view.rs`, `bubble.rs`, `dizzy.rs`              | Per-pet frames, window occlusion, swaying, stars, speech bubbles and hit testing                                                                                                                                                                                                   |
+| `src/weather.rs`, `tag.rs`, `ghost.rs`              | Local weather effects, temperature labels and the ghost                                                                                                                                                                                                                            |
+| `src/ambience.rs`                                   | Live and simulated weather, nighttime, holidays, reminders, update notifications and Preview                                                                                                                                                                                       |
+| `src/interaction.rs`                                | Clicks, drags, throws and double-clicks                                                                                                                                                                                                                                            |
+| `src/sprites.rs`, `assets.rs`, `build.rs`           | Manifest loading, frame extraction, masks and embedding sprites in the executable at build time                                                                                                                                                                                    |
+| `src/ipc.rs`, `commands.rs`                         | UI process connection and commands for Settings and chat                                                                                                                                                                                                                           |
+| `src/room.rs`, `music_corner.rs`, `study_corner.rs` | Drawing at the ends of the ground: the grid both share with the room of the music corner, and the clock of a focus session with its decorations. Who sits where is in `../sim/src/world/corners.rs`                                                                                |
+| `src/focus.rs`, `../sim/src/focus.rs`, `quests.rs`  | Focus sessions with their rewards (store and rules) and the rules of the daily fishing quests                                                                                                                                                                                      |
+| `src/strip_window.rs`                               | The window for the strip on the taskbar, which belongs to the taskbar and hands the mouse on to the overlay                                                                                                                                                                        |
+| `src/vitals_panel.rs`                               | The strip with the load of the computer and its card: what they say, where they stand and how they are drawn                                                                                                                                                                       |
+| `src/app/ai.rs`, `src/hook.rs`                      | News from Claude Code and Codex. Their hooks (`../backend/src/ai_hooks.rs`) run `tinyworld.exe --ai-news <tool>`, which finds the window of the tool (`ai_news.rs`) and passes the news on to the overlay with `WM_COPYDATA`; `ai_alerts.rs` decides when a limit is worth telling |
+| `src/tray.rs`, `tray/menu.rs`                       | Tray icon and its menu, a small window of its own, on their own thread                                                                                                                                                                                                             |
+| `src/gfx.rs`, `window.rs`, `screens.rs`             | Direct2D, DirectComposition, overlay windows and monitor enumeration                                                                                                                                                                                                               |
 
 See [Development](DEVELOPMENT.md#development-ipc) for the debug protocol.

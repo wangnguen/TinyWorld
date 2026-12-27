@@ -257,6 +257,10 @@ export interface Settings {
   vitalsLayout: VitalsLayout;
   vitalsPlace: VitalsPlace;
   vitalsBack: VitalsBack;
+  /** A pet tells when Claude Code or Codex is done or waits for the user, through hooks in their settings. */
+  aiNews: boolean;
+  /** A pet tells when a limit of Claude Code or Codex is almost used up, and when it starts again. */
+  aiLimitNews: boolean;
   /** Shared, recorded and captured pictures of the screen are without the pets, pinned notes and the strip. */
   hideFromShare: boolean;
   /** Ngôn ngữ chọn trong Cài đặt; mặc định theo Windows. */

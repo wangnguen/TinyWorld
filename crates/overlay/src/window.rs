@@ -8,9 +8,11 @@
 use anyhow::{Result, bail};
 use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU8, Ordering};
+use tinyworld_backend::ai_news::News;
 use tinyworld_backend::geometry::PhysicalRect;
 use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::MapWindowPoints;
+use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetCapture, INPUT, INPUT_0, INPUT_MOUSE, MOUSE_EVENT_FLAGS, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
@@ -21,14 +23,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, CreateWindowExW, DefWindowProcW, FindWindowW, GWL_EXSTYLE, GetCursorPos, GetMessageTime,
     GetSystemMetrics, GetWindowLongPtrW, HHOOK, HTCLIENT, HWND_TOPMOST, IDC_ARROW, IDC_HAND, IDC_SIZEALL, LWA_ALPHA,
     LoadCursorW, MA_NOACTIVATE, MSLLHOOKSTRUCT, PostMessageW, PostQuitMessage, RegisterClassExW,
-    RegisterWindowMessageW, SM_SWAPBUTTON, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SYSTEM_PARAMETERS_INFO_ACTION,
-    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetCursor, SetLayeredWindowAttributes, SetWindowDisplayAffinity,
-    SetWindowLongPtrW, SetWindowPos, SetWindowsHookExW, ShowWindow, SystemParametersInfoW, UnhookWindowsHookEx,
-    WDA_EXCLUDEFROMCAPTURE, WDA_NONE, WH_MOUSE_LL, WM_APP, WM_CAPTURECHANGED, WM_DESTROY, WM_DISPLAYCHANGE,
-    WM_DPICHANGED, WM_HOTKEY, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE,
-    WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR, WM_SETTINGCHANGE, WNDCLASSEXW,
-    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
-    WS_POPUP, WindowFromPoint,
+    RegisterWindowMessageW, SM_SWAPBUTTON, SMTO_ABORTIFHUNG, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE,
+    SYSTEM_PARAMETERS_INFO_ACTION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageTimeoutW, SetCursor,
+    SetLayeredWindowAttributes, SetWindowDisplayAffinity, SetWindowLongPtrW, SetWindowPos, SetWindowsHookExW,
+    ShowWindow, SystemParametersInfoW, UnhookWindowsHookEx, WDA_EXCLUDEFROMCAPTURE, WDA_NONE, WH_MOUSE_LL, WM_APP,
+    WM_CAPTURECHANGED, WM_COPYDATA, WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_HOTKEY, WM_LBUTTONDOWN,
+    WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN,
+    WM_RBUTTONUP, WM_SETCURSOR, WM_SETTINGCHANGE, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+    WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP, WindowFromPoint,
 };
 use windows::core::{PCWSTR, w};
 
@@ -40,6 +42,11 @@ pub const CLASS: PCWSTR = w!("TinyWorldOverlay");
 
 /// Luồng khác nhờ vòng lặp chính thức dậy (có event, có lệnh từ cửa sổ Cài đặt).
 const WM_WAKE: u32 = WM_APP + 1;
+/// Marks the `WM_COPYDATA` of `tell_running` ("TWAI"), which is small.
+const AI_NEWS: usize = 0x5457_4149;
+const AI_NEWS_MAX: usize = 4096;
+/// How long the process of a hook waits for the running app (ms).
+const TELL_TIMEOUT: u32 = 3000;
 
 /// Sự kiện chuột và hệ thống, toạ độ là pixel của cửa sổ (có thể âm hoặc vượt cửa sổ lúc đang giữ chuột).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -96,6 +103,7 @@ pub enum Look {
 
 thread_local! {
     static EVENTS: RefCell<Vec<Input>> = const { RefCell::new(Vec::new()) };
+    static NEWS: RefCell<Vec<News>> = const { RefCell::new(Vec::new()) };
 }
 
 static HWND_VALUE: AtomicIsize = AtomicIsize::new(0);
@@ -108,6 +116,11 @@ static LOOK: AtomicU8 = AtomicU8::new(Look::Arrow as u8);
 /// Các sự kiện từ lần gọi trước.
 pub fn take_input() -> Vec<Input> {
     EVENTS.with(|input| std::mem::take(&mut *input.borrow_mut()))
+}
+
+/// What Claude Code and Codex told since the last call.
+pub fn take_news() -> Vec<News> {
+    NEWS.with(|news| std::mem::take(&mut *news.borrow_mut()))
 }
 
 fn show_message() -> u32 {
@@ -135,6 +148,46 @@ pub fn signal_running() -> bool {
             _ => false,
         }
     }
+}
+
+/// Passes `news` on to the copy that is running, from the process a hook has started.
+pub fn tell_running(news: &News) -> bool {
+    let Ok(text) = serde_json::to_vec(news) else {
+        return false;
+    };
+    let data = COPYDATASTRUCT {
+        dwData: AI_NEWS,
+        cbData: text.len() as u32,
+        lpData: text.as_ptr() as *mut _,
+    };
+    // SAFETY: looks for a window by a constant name; `data` and `text` outlive the call, which waits for the answer and
+    // of which Windows copies the bytes into the other process.
+    unsafe {
+        match FindWindowW(CLASS, PCWSTR::null()) {
+            Ok(hwnd) if !hwnd.is_invalid() => {
+                let to = LPARAM(&raw const data as isize);
+                SendMessageTimeoutW(hwnd, WM_COPYDATA, WPARAM(0), to, SMTO_ABORTIFHUNG, TELL_TIMEOUT, None).0 != 0
+            }
+            _ => false,
+        }
+    }
+}
+
+/// The news in a `WM_COPYDATA`. Any program can send one: whatever does not look like news is dropped.
+///
+/// # Safety
+/// `lparam` is the one of a `WM_COPYDATA` that is being handled.
+unsafe fn read_news(lparam: LPARAM) -> Option<News> {
+    // SAFETY: Windows passes a `COPYDATASTRUCT` with its own copy of `cbData` bytes, until the message is answered.
+    let bytes = unsafe {
+        let data = (lparam.0 as *const COPYDATASTRUCT).as_ref()?;
+        let size = data.cbData as usize;
+        if data.dwData != AI_NEWS || data.lpData.is_null() || size > AI_NEWS_MAX {
+            return None;
+        }
+        std::slice::from_raw_parts(data.lpData.cast::<u8>(), size)
+    };
+    serde_json::from_slice(bytes).ok().map(News::checked)
 }
 
 /// Tạo overlay (ẩn, chuột đi xuyên sẵn) ở `rect` (pixel vật lý, toạ độ desktop).
@@ -481,6 +534,13 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpar
         WM_HOTKEY => {
             push(Input::QuickKey);
             LRESULT(0)
+        }
+        WM_COPYDATA => {
+            // SAFETY: `lparam` is the one of this message.
+            let news = unsafe { read_news(lparam) };
+            let known = news.is_some();
+            NEWS.with(|list| list.borrow_mut().extend(news));
+            LRESULT(known.into())
         }
         WM_WAKE => LRESULT(0),
         WM_DESTROY => {

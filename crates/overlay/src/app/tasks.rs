@@ -232,11 +232,11 @@ impl App {
         reply
     }
 
-    /// Tới giờ các hẹn `due`: pet nhắc từng cái, cả lúc đang Im lặng.
-    pub(super) fn alarms_due(&mut self, due: &[Alarm]) {
-        let now = jiff::Zoned::now();
+    /// The time of these reminders has come: a pet tells one after the other, in Quiet mode too.
+    pub(super) fn alarms_due(&mut self, due: Vec<Alarm>) {
+        // Each goes behind those that already wait.
         for alarm in due {
-            self.ambience.alarm(alarm::due_line(alarm, &now, self.world.lang));
+            self.ambience.alarm(alarm);
         }
         self.wake();
     }

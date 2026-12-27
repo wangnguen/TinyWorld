@@ -139,6 +139,7 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
         "set_settings" => arg(&args, "settings").and_then(|s| app.set_settings(s)).and_then(ok),
         "get_autostart" => autostart::is_enabled().and_then(ok),
         "set_autostart" => arg(&args, "enabled").and_then(autostart::set_enabled).and_then(ok),
+        "ai_tools" => ok(tinyworld_backend::ai_hooks::found()),
         "get_weather" => ok(services.weather.current(services.settings.get().city.as_ref())),
         "get_stats" => ok(services.activity.stats()),
         "clear_stats" => services.activity.clear().and_then(ok),

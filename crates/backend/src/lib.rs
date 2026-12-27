@@ -7,7 +7,10 @@
 pub mod log;
 
 pub mod activity;
+pub mod ai_alerts;
+pub mod ai_hooks;
 pub mod ai_limits;
+pub mod ai_news;
 pub mod alarm_days;
 pub mod alarms;
 pub mod autostart;
