@@ -52,6 +52,14 @@
         <circle cx="12" cy="12" r="8.5" />
         <path d="M12 7.5V12l3 2" />
       </symbol>
+      <symbol id="i-gauge" viewBox="0 0 24 24">
+        <path d="M5.6 18a8.5 8.5 0 1 1 12.8 0" />
+        <path d="M12 13.5l3.6-4.6M12 13.5h.1" />
+      </symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24">
+        <path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.5H5z" />
+        <path d="M10.3 20.5h3.4M12 3.5v2" />
+      </symbol>
       <symbol id="i-heart" viewBox="0 0 24 24">
         <path d="M12 19.5s-7.5-4.4-7.5-9.6A4.1 4.1 0 0 1 12 7.6a4.1 4.1 0 0 1 7.5 2.3c0 5.2-7.5 9.6-7.5 9.6z" />
         <path d="M7.5 12h2.2l1.2-2 2 4 1.2-2H16.5" />
@@ -142,6 +150,7 @@
         </a>
         <nav class="nav__links" aria-label="TinyWorld">
           <a href="#tinh-nang">{{t.nav.features}}</a>
+          <a href="#tha-file">{{t.nav.files}}</a>
           <a href="#thoi-tiet">{{t.nav.weather}}</a>
           <a href="#nhan-vat">{{t.nav.pets}}</a>
         </nav>
@@ -357,6 +366,35 @@
           {{raw.features}}
         </ul>
         <p class="secret">{{t.features.secret}}</p>
+      </section>
+
+      <section class="section section--split" id="tha-file">
+        <div class="section__head">
+          <h2>{{t.files.title}}</h2>
+          <p class="lede">{{t.files.lede}}</p>
+          <div class="chips" role="group" aria-label="{{t.files.kindsLabel}}" data-file-chips>{{raw.fileChips}}</div>
+          <p class="note">{{t.files.note}}</p>
+        </div>
+        <div class="demo" data-files-demo>
+          <div class="demo__stage files-demo" role="group" aria-label="{{t.files.stageLabel}}" data-files-stage>
+            <div class="demo__stars" aria-hidden="true"></div>
+            <svg
+              class="demo__hills files-demo__hills"
+              viewBox="0 0 420 80"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path d="M0 50C70 30 140 42 210 34S350 20 420 36V80H0Z" fill="#1d3550" />
+              <path d="M0 62C90 52 170 60 240 54S360 46 420 56V80H0Z" fill="#20425a" />
+            </svg>
+            <div class="files-demo__boxes" data-files-boxes></div>
+            <div class="files-demo__file" aria-hidden="true" data-files-file></div>
+            <div class="files-demo__bar">
+              <div class="files-card" aria-live="polite" data-files-card></div>
+              <span class="files-demo__apps" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            </div>
+          </div>
+        </div>
       </section>
 
       <section class="section section--split" id="thoi-tiet">

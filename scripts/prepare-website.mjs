@@ -6,6 +6,7 @@
 // - website/js/gen/*.js: module dùng chung với app (thời tiết quanh pet, câu pet nói, âm lịch, hình thời tiết),
 //   chỉ bỏ phần khai báo kiểu TypeScript
 // - website/img/, website/favicon.ico: logo, favicon, ảnh xem trước khi chia sẻ link
+// - the demo with files: texts of the app, pictures of the boxes from crates/overlay/src/file_scene/icons.rs
 // - nút chọn kiểu hồ, kiểu cần của demo câu cá: theo website/img/fishing/fishing.json (ảnh do pnpm render:ponds vẽ),
 //   tên lấy ở file chữ của app
 // Chạy lại sau khi sửa chữ, khung trang, sprite hay các module trên: pnpm prepare:website
@@ -63,6 +64,34 @@ const SKIES = ['sunny', 'clear', 'cloudy', 'rain', 'storm', 'snow', 'fog', 'peta
 /** Nút Nóng, Lạnh trong demo thời tiết (°C), như mục Xem thử trong Cài đặt. */
 const HOT = 36;
 const COLD = 8;
+
+/**
+ * Boxes of the demo with files, one row for each kind of file: the text of the box (`files.labels` of the app), of the
+ * card while it works (`files.doing`), the job whose picture the box shows (`Job` in the overlay's icons.rs), what the
+ * new file is called (`files.names`, or no addition) and how it ends.
+ */
+const FILE_JOBS = {
+  picture: [
+    { label: 'cutout', doing: 'cutout', icon: 'Cutout', name: 'cutout', end: '.png' },
+    { label: 'shrink', doing: 'shrink', icon: 'Shrink', name: 'shrink', end: '.jpg' },
+    { label: 'toPng', doing: 'toPng', icon: 'Convert', end: '.png' },
+  ],
+  video: [
+    { label: 'sizes', doing: 'light', icon: 'Shrink', name: 'light', end: '.mp4' },
+    { label: 'film', doing: 'trim', icon: 'Trim', name: 'trim', end: '.mp4' },
+    { label: 'sound', doing: 'sound', icon: 'Sound', end: '.mp3' },
+  ],
+  pdf: [
+    { label: 'join', doing: 'join', icon: 'Join', name: 'join', end: '.pdf' },
+    { label: 'zip', doing: 'zip', icon: 'Zip', end: '.zip' },
+  ],
+  folder: [
+    { label: 'plan', doing: 'tidy', icon: 'Tidy', moved: 24 },
+    { label: 'zip', doing: 'zip', icon: 'Zip', end: '.zip' },
+  ],
+};
+/** The picture of each kind of file, `Kind` in icons.rs. */
+const FILE_KINDS = { picture: 'Picture', video: 'Video', pdf: 'Pdf', folder: 'Folder' };
 
 /** Ảnh xem trước khi chia sẻ link: các con đứng trên đồi, theo thứ tự này. */
 const OG_PETS = ['c-boggo'];
@@ -284,6 +313,42 @@ function lookChips(ids, names, kind, lang) {
     .join('');
 }
 
+/** Pictures of the jobs and kinds of files, taken from the overlay so that the site shows the same ones. */
+function fileIcons() {
+  const source = readFileSync(join(ROOT, 'crates/overlay/src/file_scene/icons.rs'), 'utf8');
+  const open = /viewBox="0 0 16 16"><g [^>]*>/.exec(source)?.[0];
+  if (!open) throw new Error('icons.rs: the frame of the pictures is not where it was.');
+  return (type, name) => {
+    const inner = new RegExp(`\\b${type}::${name}\\b[^=]*=> icon!\\(\\s*r##"(.*?)"##`, 's').exec(source)?.[1];
+    if (!inner) throw new Error(`icons.rs: no picture for ${type}::${name}`);
+    return `<svg ${open}${inner}</g></svg>`;
+  };
+}
+
+/** Texts and pictures for the demo with files (js/files.js). */
+function fileDemo(words, t) {
+  const picture = fileIcons();
+  const text = (group, key) => {
+    const value = words.files[group][key];
+    if (!value) throw new Error(`The app has no text files.${group}.${key}`);
+    return value;
+  };
+  const kinds = Object.entries(FILE_JOBS).map(([kind, jobs]) => {
+    const sample = t.files.samples[kind];
+    const stem = kind === 'pdf' ? t.files.joined : sample.replace(/\.\w+$/, '');
+    const boxes = jobs.map((job) => ({
+      label: text('labels', job.label),
+      doing: text('doing', job.doing),
+      icon: picture('Job', job.icon),
+      result: job.moved
+        ? fill(words.files.tidied, { count: job.moved })
+        : `${stem}${job.name ? ` (${text('names', job.name)})` : ''}${job.end}`,
+    }));
+    return [kind, { sample, icon: picture('Kind', FILE_KINDS[kind]), boxes }];
+  });
+  return { done: words.files.done, kinds: Object.fromEntries(kinds) };
+}
+
 function preparePages(pets, { skyIconSvg }) {
   const template = readFileSync(sitePath('i18n/page.html'), 'utf8').replace(/\r\n/g, '\n');
   const site = Object.fromEntries(Object.keys(LANGS).map((lang) => [lang, readJson(sitePath(`i18n/${lang}.json`))]));
@@ -352,6 +417,12 @@ function preparePages(pets, { skyIconSvg }) {
         (sky) =>
           `<button type="button" class="chip" data-sky="${sky}" aria-pressed="false"><span class="chip__icon">${skyIconSvg(sky)}</span>${escape(t.weather.skies[sky])}</button>`,
       ).join(''),
+      fileChips: Object.keys(FILE_JOBS)
+        .map(
+          (kind, i) =>
+            `<button type="button" class="chip" data-file-kind="${kind}" aria-pressed="${i === 0}">${escape(t.files.kinds[kind])}</button>`,
+        )
+        .join(''),
       pondChips: lookChips(fishing.ponds, words.fish.pondStyles, 'pond', lang),
       rodChips: lookChips(fishing.rods, words.fish.rods, 'rod', lang),
       warmthChips: [
@@ -395,6 +466,7 @@ function preparePages(pets, { skyIconSvg }) {
           lightNowDusk: t.fishing.lightNowDusk,
           lightNowNight: t.fishing.lightNowNight,
         },
+        files: fileDemo(words, t),
         pets: { onScreen: t.pets.onScreen },
         download: { meta: t.download.meta },
         assets,

@@ -1,7 +1,8 @@
 // Trang giới thiệu TinyWorld: trời sao ở đầu trang, màn hình thu nhỏ có pet (desk.js), demo thời tiết
-// (demo.js), demo câu cá (fishing.js), bảng nhân vật, nút tải bản mới nhất trên GitHub, gợi ý đổi ngôn ngữ.
+// (demo.js), the demo with files (files.js), demo câu cá (fishing.js), bảng nhân vật, nút tải bản mới nhất trên GitHub, gợi ý đổi ngôn ngữ.
 import { WeatherDemo } from './demo.js';
 import { Desk } from './desk.js';
+import { FilesDemo } from './files.js';
 import { FishingDemo } from './fishing.js';
 import { stripStyle } from './sprite.js';
 
@@ -135,11 +136,13 @@ async function start() {
   const demoRoot = document.querySelector('[data-demo]');
   const first = defs.find((def) => def.id === START_PETS[0]) ?? defs[0];
   const demo = demoRoot ? new WeatherDemo(demoRoot, first) : null;
+  const filesRoot = document.querySelector('[data-files-demo]');
+  const files = filesRoot ? new FilesDemo(filesRoot, first, text.files) : null;
   const fishRoot = document.querySelector('[data-fish-demo]');
   const fishVersion = assets.fishing ? `?v=${assets.fishing}` : '';
   const fishInfo = fishRoot ? await fetch(`/img/fishing/fishing.json${fishVersion}`).then((r) => r.json()) : null;
   const fishing = fishInfo ? new FishingDemo(fishRoot, first, fishInfo, text.fishing, fishVersion) : null;
-  setUpRoster(desk, [demo, fishing].filter(Boolean), defs);
+  setUpRoster(desk, [demo, files, fishing].filter(Boolean), defs);
   desk.populate(START_PETS.filter((id) => defs.some((def) => def.id === id)));
 }
 
