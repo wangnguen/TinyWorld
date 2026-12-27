@@ -21,7 +21,7 @@ use std::process::{Child, Command};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard};
 use tinyworld_backend::error::AppError;
-use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+use tinyworld_backend::vitals;
 use windows::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow, GetForegroundWindow, GetWindowThreadProcessId,
 };
@@ -126,7 +126,8 @@ impl Shared {
         }
         if !self.running() {
             let cores = std::thread::available_parallelism().map_or(1, NonZero::get);
-            if !can_prepare(cores, free_memory()) {
+            let (used, total) = vitals::memory();
+            if !can_prepare(cores, total.saturating_sub(used)) {
                 return;
             }
         }
@@ -139,19 +140,6 @@ impl Shared {
 /// freeze for about a second. Without it the window opens up to a second later.
 fn can_prepare(cores: usize, free: u64) -> bool {
     cores > 1 && free >= SPARE_MEMORY
-}
-
-/// Bytes of memory that nothing uses right now; 0 if Windows does not tell.
-fn free_memory() -> u64 {
-    let mut status = MEMORYSTATUSEX {
-        dwLength: size_of::<MEMORYSTATUSEX>() as u32,
-        ..Default::default()
-    };
-    // SAFETY: `status` tells its size and outlives the call.
-    match unsafe { GlobalMemoryStatusEx(&mut status) } {
-        Ok(()) => status.ullAvailPhys,
-        Err(_) => 0,
-    }
 }
 
 fn lock(shared: &Mutex<Shared>) -> MutexGuard<'_, Shared> {
@@ -360,7 +348,6 @@ mod tests {
         assert!(!can_prepare(1, 4 << 30), "a single core");
         assert!(!can_prepare(8, 600 << 20), "little memory left");
         assert!(!can_prepare(8, 0), "Windows did not tell");
-        assert!(free_memory() > 0);
     }
 
     const WAIT: Duration = Duration::from_secs(5);
