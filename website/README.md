@@ -4,23 +4,24 @@ The static site serves Vietnamese at `/` and English at `/en/`. It uses plain HT
 The checked-in pages are ready to serve.
 
 The miniature desktop at the top uses the app's actual pets. Click, drag, drop or throw a pet,
-double-click to see the time, or move and close windows. Below it are a weather demo, a fishing
-section, a character gallery and a download button that checks GitHub Releases when the page loads.
+double-click to see the time, or move and close windows. Below it are a demo with files, a weather
+demo, a fishing section, a character gallery and a download button that checks GitHub Releases when the page loads.
 
 ## Files
 
-| Path                                                                  | Purpose                                                                                                | Edit directly? |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------- |
-| `i18n/vi.json`, `i18n/en.json`                                        | Website copy. Keep the keys identical in both languages.                                               | Yes            |
-| `i18n/page.html`                                                      | Shared template with `{{t.key}}` placeholders                                                          | Yes            |
-| `style.css`, `js/main.js`, `js/desk.js`, `js/demo.js`, `js/sprite.js` | Layout, styling and interactions                                                                       | Yes            |
-| `src/weather.ts`                                                      | TypeScript version of `crates/overlay/src/weather.rs` for the demo. Keep both implementations in sync. | Yes            |
-| `_headers`                                                            | Cloudflare HTTP headers, including image caching                                                       | Yes            |
-| `index.html`, `en/index.html`                                         | Generated localized pages                                                                              | No             |
-| `pets/`, `img/`, `favicon.ico`, `js/gen/`                             | Generated sprites, images and shared modules for weather, dialogue and the lunar calendar              | No             |
+| Path                                                       | Purpose                                                                                                | Edit directly? |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------- |
+| `i18n/vi.json`, `i18n/en.json`                             | Website copy. Keep the keys identical in both languages.                                               | Yes            |
+| `i18n/page.html`                                           | Shared template with `{{t.key}}` placeholders                                                          | Yes            |
+| `style.css`, `js/*.js` such as `js/desk.js`, `js/files.js` | Layout, styling and interactions                                                                       | Yes            |
+| `src/weather.ts`                                           | TypeScript version of `crates/overlay/src/weather.rs` for the demo. Keep both implementations in sync. | Yes            |
+| `_headers`                                                 | Cloudflare HTTP headers, including image caching                                                       | Yes            |
+| `index.html`, `en/index.html`                              | Generated localized pages                                                                              | No             |
+| `pets/`, `img/`, `favicon.ico`, `js/gen/`                  | Generated sprites, images and shared modules for weather, dialogue and the lunar calendar              | No             |
 
 The site reads character names, personalities and dialogue from the app's translations in
-`packages/core/src/i18n/`.
+`packages/core/src/i18n/`. The demo with files also takes the pictures on its boxes from
+`crates/overlay/src/file_scene/icons.rs`.
 
 ## Edit and preview
 

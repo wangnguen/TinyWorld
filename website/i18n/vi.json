@@ -1,11 +1,12 @@
 {
   "meta": {
     "title": "TinyWorld · Pet nhỏ sống trên desktop Windows",
-    "description": "Vài bé pet tí hon đi dạo trên taskbar, leo lên mép cửa sổ, ngủ khi bạn bận, nhắc bạn nghỉ ngơi. Miễn phí cho Windows 10 và 11.",
+    "description": "Vài bé pet tí hon đi dạo trên taskbar, leo lên mép cửa sổ, ngủ khi bạn bận, nhắc bạn nghỉ ngơi và nén, cắt, đổi đuôi file bạn thả vào. Miễn phí cho Windows 10 và 11.",
     "ogDescription": "Pet tí hon sống ngay trên desktop của bạn: leo cửa sổ, ngủ trên taskbar, thời tiết thật quanh pet. Miễn phí cho Windows."
   },
   "nav": {
     "features": "Tính năng",
+    "files": "Thả file",
     "weather": "Thời tiết",
     "pets": "Nhân vật",
     "download": "Tải về",
@@ -45,7 +46,7 @@
   },
   "features": {
     "title": "Pet làm gì cả ngày?",
-    "lede": "Không chỉ số, không nhiệm vụ. Chỉ là vài người bạn nhỏ sống cạnh những cửa sổ bạn đang mở.",
+    "lede": "Không phải cho ăn, không phải chăm. Chỉ là vài người bạn nhỏ sống cạnh những cửa sổ bạn đang mở, tiện thì đỡ bạn vài việc.",
     "items": [
       {
         "icon": "window",
@@ -85,12 +86,12 @@
       {
         "icon": "chat",
         "title": "Hỏi nhanh, đáp gọn",
-        "text": "Bấm chuột phải vào pet để hỏi tỉ giá, giá vàng, tin tức, đổi đơn vị hay nhờ viết lời chúc, khỏi phải mở trình duyệt. Không cần tài khoản."
+        "text": "Bấm chuột phải vào pet để hỏi tỉ giá, giá vàng, tin tức, đổi đơn vị hay nhờ viết lời chúc, khỏi phải mở trình duyệt. Không cần tài khoản. Mặc định tắt, bật trong Cài đặt."
       },
       {
         "icon": "tasks",
         "title": "Giao việc cho pet",
-        "text": "Tab Giao việc trong khung chat: gõ / để xem lệnh. Nhờ pet mở trang web, mở ứng dụng (pet chạy tới icon rồi bấm mở), tìm YouTube, Google, chỉnh âm lượng, chụp màn hình, khoá máy, hay hẹn giờ kiểu /hen 15p uống nước."
+        "text": "Nhấn Alt + Space ở bất cứ đâu hoặc bấm chuột phải vào pet. Nhờ pet mở trang web, mở ứng dụng (pet chạy tới icon rồi bấm mở), tìm YouTube, Google, tính nhanh 15% * 230, chụp màn hình, hay hẹn giờ hằng tuần kiểu /hen 9:00 T2-T6 họp nhóm."
       },
       {
         "icon": "note",
@@ -100,15 +101,50 @@
       {
         "icon": "fish",
         "title": "Góc câu cá",
-        "text": "Góc dưới bên trái có một cái ao nhỏ. Chọn Đi câu cá ở khay là pet ra ngồi câu, thấy dấu “!” hiện lên thì bấm vào pet để giật cần. Bắt được cá thì cho vào giỏ, đem bán lấy xu."
+        "text": "Góc dưới bên trái có một cái ao nhỏ. Chọn Đi câu cá ở khay là pet ra ngồi câu, thấy dấu “!” hiện lên thì bấm vào pet để giật cần. Cá bán lấy xu, mỗi ngày có ba nhiệm vụ nhỏ cho ai thích."
       },
       {
         "icon": "music",
         "title": "Góc nghe nhạc",
-        "text": "Mở nhạc trên máy (YouTube, Spotify...) chừng 20 giây là một pet ra căn phòng nhỏ ở mép màn hình đứng nghe, nốt nhạc, trái tim, đèn disco bay quanh. Rê chuột vào góc để tua, chuyển bài, chỉnh âm lượng hay thêm link YouTube vào danh sách nhạc."
+        "text": "Đang mở nhạc trên máy (YouTube, Spotify...) thì bấm nút nốt nhạc cạnh pet: pet ra căn phòng nhỏ ở mép màn hình đứng nghe, nốt nhạc, trái tim, đèn disco bay quanh. Bấm ♪ trong góc để chỉnh âm lượng, đổi bài hay thêm link YouTube vào danh sách nhạc."
+      },
+      {
+        "icon": "clock",
+        "title": "Tập trung cùng pet",
+        "text": "Chọn giờ làm, giờ nghỉ và số phiên. Đồng hồ nhỏ đếm ngược ở góc màn hình, pet đứng học cùng bạn và cả nhóm giữ im lặng, hết giờ thì gọi bạn nghỉ. Mỗi phiên xong được một món đồ trang trí."
+      },
+      {
+        "icon": "gauge",
+        "title": "Thông số máy trên taskbar",
+        "text": "Dải nhỏ hiện CPU, RAM, card màn hình, FPS và hạn mức còn lại của Claude Code, Codex, Antigravity. Trỏ vào để xem chi tiết, kéo để đổi chỗ. Mặc định tắt, bật bằng nút đồng hồ đo cạnh pet."
+      },
+      {
+        "icon": "bell",
+        "title": "AI làm xong thì báo",
+        "text": "Claude Code hay Codex làm xong, chờ bạn cho phép hoặc có câu hỏi thì pet nhảy lên gọi. Bấm vào pet là cửa sổ đó hiện ra trước mặt. Mặc định tắt, bật trong Cài đặt."
       }
     ],
     "secret": "Psst... thử thức tới 2 giờ sáng xem có gì bay qua màn hình nhé"
+  },
+  "files": {
+    "title": "Thả file cho pet",
+    "lede": "Kéo file từ Explorer tới gần pet là mấy cái thùng nhô lên, mỗi thùng một việc hợp với file đó. Thả vào thùng, file mới nằm ngay cạnh file gốc. Chọn một loại rồi kéo file vào thùng, hoặc bấm thùng:",
+    "kindsLabel": "Loại file",
+    "kinds": {
+      "picture": "Ảnh",
+      "video": "Video",
+      "pdf": "PDF",
+      "folder": "Thư mục"
+    },
+    "samples": {
+      "picture": "mèo.jpg",
+      "video": "đi biển.mp4",
+      "pdf": "2 file PDF",
+      "folder": "Tải về"
+    },
+    "joined": "hợp đồng",
+    "note": "Còn đóng dấu, xoay ảnh, lưu chữ trong ảnh, nén video cho vừa Discord hay email. File gốc giữ nguyên, chỉ dọn thư mục mới chuyển chỗ file và thả lại là hoàn tác được. Mọi thứ chạy trên máy bạn, không gửi file đi đâu. Ở đây chỉ là mô phỏng.",
+    "stageLabel": "Pet đứng cạnh mấy cái thùng, mỗi thùng một việc làm với file"
   },
   "weather": {
     "title": "Mưa nắng ngay cạnh pet",
@@ -166,13 +202,36 @@
   "tips": {
     "title": "Cách chơi với pet",
     "items": [
-      { "keys": ["Bấm"], "text": "Pet nhảy lên; đang ngủ thì thức dậy, đang leo thì tuột tay" },
-      { "keys": ["Bấm đúp"], "text": "Pet nói giờ, ngày âm lịch và thời tiết" },
-      { "keys": ["Kéo", "thả"], "then": true, "text": "Rơi xuống mép cửa sổ hoặc taskbar" },
-      { "keys": ["Vung", "buông"], "then": true, "text": "Pet bay theo đà, đập tường thì bật lại" },
-      { "keys": ["Chuột phải"], "text": "Mở khung chat cạnh pet: trò chuyện hoặc giao việc" },
-      { "keys": ["Rê chuột"], "text": "Hiện nút chat, ghi chú, hẹn giờ, nghe nhạc cạnh pet" },
-      { "keys": ["Ctrl", "bấm"], "text": "Bấm xuyên qua pet xuống app bên dưới" },
+      {
+        "keys": ["Bấm"],
+        "text": "Pet nhảy lên; đang ngủ thì thức dậy, đang leo thì tuột tay"
+      },
+      {
+        "keys": ["Bấm đúp"],
+        "text": "Pet nói giờ, ngày âm lịch và thời tiết"
+      },
+      {
+        "keys": ["Kéo", "thả"],
+        "then": true,
+        "text": "Rơi xuống mép cửa sổ hoặc taskbar"
+      },
+      {
+        "keys": ["Vung", "buông"],
+        "then": true,
+        "text": "Pet bay theo đà, đập tường thì bật lại"
+      },
+      {
+        "keys": ["Chuột phải"],
+        "text": "Mở khung Giao việc cạnh pet, thêm Trò chuyện nếu bạn bật"
+      },
+      {
+        "keys": ["Rê chuột"],
+        "text": "Hiện nút giao việc, ghi chú, hẹn giờ, nghe nhạc, thông số máy cạnh pet"
+      },
+      {
+        "keys": ["Ctrl", "bấm"],
+        "text": "Bấm xuyên qua pet xuống app bên dưới"
+      },
       {
         "keys": ["Khay hệ thống"],
         "text": "Icon TinyWorld cạnh đồng hồ: tạm dừng, im lặng, ẩn hiện pet, đi câu cá, mở Cài đặt"
@@ -200,14 +259,18 @@
       {
         "icon": "lock",
         "title": "Giữ riêng tư",
-        "text": "Không đọc tiêu đề hay nội dung cửa sổ, không ghi lại phím bạn gõ. Ghi chú và số liệu giờ ngồi máy chỉ nằm trên máy bạn."
+        "text": "Không đọc nội dung cửa sổ, không ghi lại phím bạn gõ. Tên cửa sổ chỉ được xem khi bạn bật tin từ Claude Code, để mở đúng cửa sổ. Ghi chú, giờ ngồi máy và file bạn thả cho pet chỉ nằm trên máy bạn."
       },
       {
         "icon": "globe",
         "title": "Tiếng Việt và tiếng Anh",
         "text": "App tự theo ngôn ngữ của Windows, đổi lúc nào cũng được trong Cài đặt."
       },
-      { "icon": "refresh", "title": "Tự cập nhật", "text": "Có bản mới thì pet báo, bấm một nút là xong." }
+      {
+        "icon": "refresh",
+        "title": "Tự cập nhật",
+        "text": "Có bản mới thì pet báo, bấm một nút là xong."
+      }
     ]
   },
   "download": {

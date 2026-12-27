@@ -1011,18 +1011,21 @@ button.tb {
 
 .feature--hand .feature__icon,
 .feature--heart .feature__icon,
-.feature--music .feature__icon {
+.feature--music .feature__icon,
+.feature--bell .feature__icon {
   background: rgba(255, 159, 189, 0.14);
   color: var(--pink);
 }
 
 .feature--moon .feature__icon,
+.feature--clock .feature__icon,
 .feature--note .feature__icon {
   background: rgba(255, 204, 98, 0.14);
   color: var(--warm);
 }
 
 .feature--calendar .feature__icon,
+.feature--gauge .feature__icon,
 .feature--group .feature__icon,
 .feature--tasks .feature__icon {
   background: rgba(134, 200, 164, 0.15);
@@ -1218,6 +1221,282 @@ button.tb {
 
 .demo .bubble {
   z-index: 5;
+}
+
+/* Demo with files (js/files.js): boxes as tall as the pet come up from the taskbar, a card in it tells how it goes. */
+.files-demo .demo__stars {
+  opacity: 0.8;
+}
+
+.files-demo__hills {
+  bottom: 52px;
+}
+
+.files-demo__boxes {
+  position: absolute;
+  right: var(--boxes-right, 130px);
+  bottom: 56px;
+  display: flex;
+  gap: 8px;
+  /* Room above for a box that is lit, none below: what sinks goes behind the taskbar. */
+  padding-top: 12px;
+  overflow: hidden;
+}
+
+.files-box {
+  position: relative;
+  width: var(--box-width, 96px);
+  height: var(--box-height, 104px);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #2a2340;
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.32s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+
+.files-box:focus-visible {
+  outline-offset: -3px;
+}
+
+.files-box--down {
+  visibility: hidden;
+  transform: translateY(104%);
+  transition:
+    transform 0.28s ease-in,
+    visibility 0s 0.28s;
+}
+
+.files-box > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke: #2a2340;
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.files-box__in {
+  fill: #8a5a36;
+}
+
+.files-box__flap {
+  fill: #d9a264;
+}
+
+.files-box__front {
+  fill: #e9c18a;
+}
+
+.files-box__tape {
+  fill: #f7e6c0;
+  stroke: none;
+}
+
+.files-box__lid,
+.files-box--closed .files-box__open {
+  visibility: hidden;
+}
+
+.files-box--closed .files-box__lid {
+  visibility: visible;
+}
+
+.files-box:hover .files-box__front,
+.files-box--aim .files-box__front,
+.files-box--closed .files-box__front {
+  fill: #ffe08f;
+}
+
+.files-box--down .files-box__lid {
+  visibility: hidden;
+}
+
+.files-box__face {
+  position: absolute;
+  inset: 24% 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.files-box__face svg {
+  width: 30%;
+}
+
+.files-box__label {
+  font-size: var(--box-text, 13px);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.files-demo__file {
+  position: absolute;
+  top: 44px;
+  left: 50%;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 8px 9px;
+  margin-left: -60px;
+  border: 1px solid #c9d6f2;
+  border-radius: 10px;
+  background: #f7f9ff;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  color: #22304f;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transition:
+    translate 0.3s ease-in-out,
+    scale 0.3s ease-in,
+    opacity 0.15s 0.18s;
+}
+
+.files-demo__file svg {
+  width: 22px;
+}
+
+.files-demo__file--held {
+  cursor: grabbing;
+  transition: none;
+}
+
+.files-demo__file--in {
+  opacity: 0;
+  scale: 0.35;
+  pointer-events: none;
+}
+
+.files-demo__bar {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 56px;
+  padding: 0 10px;
+  background: #182238;
+  border-top: 1px solid #33456f;
+}
+
+.files-demo__apps {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.files-demo__apps i {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: #33456f;
+}
+
+/* Always there, so that nothing moves when it shows. */
+.files-card {
+  display: flex;
+  flex: 0 1 250px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px 0 9px;
+  border-radius: 9px;
+  background: #263453;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.files-card--on {
+  opacity: 1;
+}
+
+.files-card__icon {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 3px;
+  border-radius: 6px;
+  background: #f7f9ff;
+}
+
+.files-card__icon--done::after {
+  content: '✓';
+  position: absolute;
+  right: -6px;
+  bottom: -5px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #8fdcae;
+  color: #17352a;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+}
+
+.files-card__words {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.files-card__title,
+.files-card__result {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.files-card__title {
+  font-weight: 600;
+}
+
+.files-card__result {
+  color: var(--text-2);
+}
+
+.files-card__line {
+  height: 5px;
+  margin: 6px 0 2px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #43547f;
+}
+
+.files-card__line i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: #b69cff;
+  animation: files-line 1.8s ease-out both;
+}
+
+@keyframes files-line {
+  from {
+    width: 0;
+  }
+
+  to {
+    width: 100%;
+  }
 }
 
 /* Demo câu cá: ảnh ao, cần của app (pixel) phóng nguyên lần, pet ngồi trên tấm ván; trời ban ngày như ảnh. */
@@ -1713,17 +1992,20 @@ kbd {
   }
 }
 
-@media (max-width: 720px) {
-  :root {
-    --gutter: 16px;
-  }
-
+/* The links would break into two lines. */
+@media (max-width: 860px) {
   .nav__links {
     display: none;
   }
 
   .nav__lang {
     margin-left: auto;
+  }
+}
+
+@media (max-width: 720px) {
+  :root {
+    --gutter: 16px;
   }
 
   .hero {
@@ -1781,6 +2063,14 @@ kbd {
     height: 260px;
   }
 
+  .files-demo {
+    height: 280px;
+  }
+
+  .files-demo__apps i:nth-child(n + 3) {
+    display: none;
+  }
+
   .fish-picks {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1808,7 +2098,14 @@ kbd {
   }
 
   .btn,
-  .pet-card {
+  .pet-card,
+  .files-box,
+  .files-demo__file,
+  .files-card {
     transition: none;
+  }
+
+  .files-card__line i {
+    animation: none;
   }
 }

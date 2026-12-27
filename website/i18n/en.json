@@ -1,11 +1,12 @@
 {
   "meta": {
     "title": "TinyWorld · Tiny pets living on your Windows desktop",
-    "description": "A few tiny pets stroll along your taskbar, climb onto window edges, nap while you're busy and remind you to take breaks. Free for Windows 10 and 11.",
+    "description": "A few tiny pets stroll along your taskbar, climb onto window edges, nap while you're busy, remind you to take breaks and shrink, trim or convert the files you drop on them. Free for Windows 10 and 11.",
     "ogDescription": "Tiny pets living right on your desktop: climbing windows, napping on the taskbar, real weather around them. Free for Windows."
   },
   "nav": {
     "features": "Features",
+    "files": "Files",
     "weather": "Weather",
     "pets": "Pets",
     "download": "Download",
@@ -45,7 +46,7 @@
   },
   "features": {
     "title": "What do pets do all day?",
-    "lede": "No stats, no quests. Just a few little friends living next to the windows you have open.",
+    "lede": "No feeding, no fuss. Just a few little friends living next to the windows you have open, who lend a hand now and then.",
     "items": [
       {
         "icon": "window",
@@ -85,12 +86,12 @@
       {
         "icon": "chat",
         "title": "Quick questions, short answers",
-        "text": "Right-click a pet to ask about exchange rates, gold prices, the news, unit conversions or get help writing a wish, without opening a browser. No account needed."
+        "text": "Right-click a pet to ask about exchange rates, gold prices, the news, unit conversions or get help writing a wish, without opening a browser. No account needed. Off by default, turn it on in Settings."
       },
       {
         "icon": "tasks",
         "title": "Tasks for your pets",
-        "text": "In the Tasks tab of the chat, type / to see the commands. Ask a pet to open a website or an app (it runs to the icon and clicks it), search YouTube or Google, change the volume, take a screenshot, lock your PC, or set a reminder like /remind 15m drink water."
+        "text": "Press Alt + Space anywhere or right-click a pet. Ask it to open a website or an app (it runs to the icon and clicks it), search YouTube or Google, work out 15% * 230, take a screenshot, or remind you every week with /remind 9:00 Mon-Fri standup."
       },
       {
         "icon": "note",
@@ -100,15 +101,50 @@
       {
         "icon": "fish",
         "title": "Fishing corner",
-        "text": "There's a little pond in the bottom-left corner. Pick Go fishing in the tray and a pet sits down to fish; when a \"!\" pops up, click the pet to reel in. Catches go in a basket, and you can sell them for coins."
+        "text": "There's a little pond in the bottom-left corner. Pick Go fishing in the tray and a pet sits down to fish; when a \"!\" pops up, click the pet to reel in. Sell your catch for coins, with three small quests a day if you like."
       },
       {
         "icon": "music",
         "title": "Music corner",
-        "text": "Play music on your PC (YouTube, Spotify...) for about 20 seconds and a pet heads to a little room at the edge of the screen to listen, with notes, hearts and disco lights floating around. Hover over the corner to seek, skip, change the volume or add YouTube links to your music list."
+        "text": "While music plays on your PC (YouTube, Spotify...), click the note button beside a pet: it heads to a little room at the edge of the screen to listen, with notes, hearts and disco lights floating around. Click ♪ in the corner to change the volume or the song, or to add YouTube links to your music list."
+      },
+      {
+        "icon": "clock",
+        "title": "Focus with a pet",
+        "text": "Pick your focus time, break and rounds. A small clock counts down in the corner of the screen, a pet studies beside you and the whole group stays quiet, then calls you for a break. Every finished round brings a decoration."
+      },
+      {
+        "icon": "gauge",
+        "title": "Computer load on the taskbar",
+        "text": "A small strip shows CPU, memory, graphics card, FPS and what is left of the limits of Claude Code, Codex and Antigravity. Point at it for details, drag it to move it. Off by default, turn it on with the gauge button beside a pet."
+      },
+      {
+        "icon": "bell",
+        "title": "Tells you when your AI is done",
+        "text": "When Claude Code or Codex is done, waits for your permission or has a question, a pet hops up. Click the pet to bring that window to the front. Off by default, turn it on in Settings."
       }
     ],
     "secret": "Psst... stay up until 2 a.m. and see what flies across your screen"
+  },
+  "files": {
+    "title": "Drop your files on a pet",
+    "lede": "Drag files from Explorer near a pet and boxes come up, one for each job that suits them. Drop the files in a box and the new file lands next to the original. Pick a kind, then drag the file into a box, or click a box:",
+    "kindsLabel": "Kind of file",
+    "kinds": {
+      "picture": "Picture",
+      "video": "Video",
+      "pdf": "PDF",
+      "folder": "Folder"
+    },
+    "samples": {
+      "picture": "cat.jpg",
+      "video": "beach.mp4",
+      "pdf": "2 PDF files",
+      "folder": "Downloads"
+    },
+    "joined": "contract",
+    "note": "Also stamps and rotates pictures, saves the words in them, and shrinks videos to fit Discord or an email. Originals stay as they are; only tidying up a folder moves files, and dropping it again undoes that. Everything runs on your computer and no file is uploaded. This one is only a demo.",
+    "stageLabel": "A pet beside boxes, one for each thing it can do with a file"
   },
   "weather": {
     "title": "Sun and rain right next to your pets",
@@ -166,13 +202,36 @@
   "tips": {
     "title": "How to play with your pets",
     "items": [
-      { "keys": ["Click"], "text": "The pet hops; a sleeping pet wakes up, a climbing pet lets go" },
-      { "keys": ["Double-click"], "text": "The pet tells you the time, the lunar date and the weather" },
-      { "keys": ["Drag", "drop"], "then": true, "text": "It falls onto a window edge or the taskbar" },
-      { "keys": ["Fling", "release"], "then": true, "text": "It flies with the momentum and bounces off the walls" },
-      { "keys": ["Right-click"], "text": "Opens a chat next to the pet: talk, or hand out tasks" },
-      { "keys": ["Hover"], "text": "Shows chat, notes, reminder and music buttons beside the pet" },
-      { "keys": ["Ctrl", "click"], "text": "Clicks through the pet to the app underneath" },
+      {
+        "keys": ["Click"],
+        "text": "The pet hops; a sleeping pet wakes up, a climbing pet lets go"
+      },
+      {
+        "keys": ["Double-click"],
+        "text": "The pet tells you the time, the lunar date and the weather"
+      },
+      {
+        "keys": ["Drag", "drop"],
+        "then": true,
+        "text": "It falls onto a window edge or the taskbar"
+      },
+      {
+        "keys": ["Fling", "release"],
+        "then": true,
+        "text": "It flies with the momentum and bounces off the walls"
+      },
+      {
+        "keys": ["Right-click"],
+        "text": "Opens Tasks next to the pet, and Chat if you turned it on"
+      },
+      {
+        "keys": ["Hover"],
+        "text": "Shows tasks, notes, reminder, music and computer load buttons beside the pet"
+      },
+      {
+        "keys": ["Ctrl", "click"],
+        "text": "Clicks through the pet to the app underneath"
+      },
       {
         "keys": ["System tray"],
         "text": "The TinyWorld icon next to the clock: pause, quiet, show or hide pets, go fishing, open Settings"
@@ -200,7 +259,7 @@
       {
         "icon": "lock",
         "title": "Private",
-        "text": "Never reads window titles or contents, never records your keystrokes. Your notes and screen time data stay on your computer."
+        "text": "Never reads what is in your windows, never records your keystrokes. It looks at window titles only while news from Claude Code is on, to open the right one. Your notes, screen time and the files you drop on a pet stay on your computer."
       },
       {
         "icon": "globe",
