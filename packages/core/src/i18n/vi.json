@@ -1041,7 +1041,8 @@
       "fps": "FPS",
       "network": "Mạng",
       "claude": "Claude Code",
-      "codex": "Codex"
+      "codex": "Codex",
+      "antigravity": "Antigravity"
     },
     "layout": "Kiểu",
     "layouts": {
@@ -1077,7 +1078,7 @@
     "signIn": "đăng nhập",
     "signingIn": "đang đăng nhập…",
     "retry": "Thử lại",
-    "none": "Không thấy Claude Code hay Codex",
+    "none": "Không thấy công cụ AI nào",
     "signedOut": "chưa đăng nhập",
     "signInTo": "Đăng nhập {tool}",
     "signInHint": "Làm tiếp trong cửa sổ vừa mở",
@@ -1086,14 +1087,14 @@
     "resets": "đặt lại sau"
   },
   "aiNews": {
-    "title": "Claude Code và Codex",
+    "title": "Claude Code, Codex và Antigravity",
     "news": "Báo khi làm xong hoặc chờ bạn",
-    "newsHint": "Thêm hook vào cài đặt của chúng, tắt thì gỡ ra",
+    "newsHint": "Thêm hook vào Claude Code và Codex, tắt thì gỡ ra",
     "codex": "Codex cần bạn cho phép một lần: mở Codex, gõ /hooks",
     "limits": "Báo khi sắp hết hạn mức",
     "limitsHint": "Khi còn 10% trở xuống, và khi có lại",
     "none": "Không thấy Claude Code hay Codex trên máy này",
-    "noProgram": "Cần cài Claude Code hoặc Codex để đọc hạn mức",
+    "noProgram": "Cần cài Claude Code, Codex hoặc Antigravity",
     "week": "tuần"
   },
   "fish": {

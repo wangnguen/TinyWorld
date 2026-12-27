@@ -65,3 +65,17 @@ test('without the tools there is nothing to turn on, but what is on can be turne
   await act(async () => root.unmount());
   vi.unstubAllGlobals();
 });
+
+test('with Antigravity alone only its limits can be told', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  Object.assign(found, { news: false, limits: true, codexHooks: false });
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  await act(async () =>
+    root.render(<AiNewsSettings settings={{ aiNews: false, aiLimitNews: false } as Settings} onChange={vi.fn()} />),
+  );
+  expect([...host.querySelectorAll('input')].map((input) => input.disabled)).toEqual([true, false]);
+
+  await act(async () => root.unmount());
+  vi.unstubAllGlobals();
+});

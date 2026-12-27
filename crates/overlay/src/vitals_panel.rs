@@ -1,4 +1,4 @@
-//! The load of the computer (`tinyworld_backend::vitals`) and what is left of the plans of Claude Code and Codex
+//! The load of the computer (`tinyworld_backend::vitals`) and what is left of the plans of the AI tools
 //! (`tinyworld_backend::ai_limits`): a strip, and a card with the details that opens while the pointer rests on the strip
 //! (`Peek`) and hangs on it. The strip stands in the free room of the taskbar (`Shelf`), where it covers nothing, in a
 //! small window of its own (`ShelfStrip`). Or it stands on the screen, in a corner or where the user dragged it; there a
@@ -236,6 +236,8 @@ enum Row {
         label: String,
         part: Part,
     },
+    /// The models that the limits below count.
+    Group(String),
     Note(String),
     Divider,
 }
@@ -272,6 +274,7 @@ impl Row {
                 about: About::Columns(value, more),
             } => format!("{name} | {value} | {more}"),
             Self::Button { label, .. } => format!("[{label}]"),
+            Self::Group(name) => format!("{name}:"),
             Self::Note(text) => text.clone(),
             Self::Divider => "-".into(),
         }
@@ -465,7 +468,7 @@ fn machine_bits(item: VitalsItem, vitals: &Vitals, lang: Lang, bits: &mut Vec<Bi
             add(DOWN.into(), speed(vitals.down, lang), "00.0 MB/s", Tone::Plain);
             add("↑".into(), speed(vitals.up, lang), "00.0 MB/s", Tone::Plain);
         }
-        VitalsItem::Claude | VitalsItem::Codex => {}
+        VitalsItem::Claude | VitalsItem::Codex | VitalsItem::Antigravity => {}
     }
 }
 
@@ -486,9 +489,7 @@ fn keep_room(full: &mut Vec<String>, bits: &mut [Bit]) {
 fn limit_bit(limits: &Limits, now: i64, lang: Lang) -> Bit {
     let (value, room, tone, sign_in) = match &limits.state {
         State::Ready { windows, .. } => {
-            // One that counts a single model only stops that model.
-            let all = windows.iter().filter(|window| window.model.is_none());
-            let least = all.min_by(|a, b| a.left.total_cmp(&b.left));
+            let least = main_limits(windows).min_by(|a, b| a.left.total_cmp(&b.left));
             let left = least.map_or(100.0, |window| window.left);
             // With nothing left it matters when there is something again.
             let resets = least
@@ -512,6 +513,15 @@ fn limit_bit(limits: &Limits, now: i64, lang: Lang) -> Bit {
         tone,
         sign_in,
     }
+}
+
+/// The limits that matter for the tool as a whole: one that counts a single model only stops that model. Where each counts
+/// a group of models, those of the first group.
+fn main_limits(windows: &[Window]) -> impl Iterator<Item = &Window> {
+    let main = windows.iter().find(|window| window.model.is_none()).or(windows.first());
+    windows
+        .iter()
+        .filter(move |window| main.is_some_and(|main| main.model == window.model))
 }
 
 /// The rows of the card.
@@ -646,19 +656,42 @@ fn limit_rows(facts: &Facts, rows: &mut Vec<Row>) {
             }),
             _ => {}
         }
-        if let State::Ready { windows, .. } = &limits.state {
-            rows.extend(windows.iter().map(|window| limit_row(window, facts.now, lang)));
+        let State::Ready { windows, .. } = &limits.state else {
+            continue;
+        };
+        // Where each counts a group of models, the groups stand below each other. A single one needs no name.
+        let grouped = windows.iter().all(|window| window.model.is_some());
+        let several = windows.iter().any(|window| window.model != windows[0].model);
+        let mut group = None;
+        for window in windows {
+            if !grouped {
+                rows.push(limit_row(window, facts.now, lang));
+                continue;
+            }
+            if several && group != window.model.as_ref() {
+                group = window.model.as_ref();
+                rows.push(Row::Group(group.cloned().unwrap_or_default()));
+            }
+            let window = Window {
+                model: None,
+                ..window.clone()
+            };
+            rows.push(limit_row(&window, facts.now, lang));
         }
     }
 }
 
-/// Such as "5 giờ" or "Tuần".
+/// Such as "5 giờ", "Tuần" or "Tuần Opus".
 pub fn limit_label(window: &Window, lang: Lang) -> String {
-    match (&window.model, window.minutes) {
-        (Some(model), _) => lang.tf("vitals.weekOf", &[("model", model)]),
-        (None, WEEK_MINUTES) => lang.t("vitals.week"),
-        (None, minutes) if minutes % (24 * 60) == 0 => lang.tf("vitals.days", &[("n", &(minutes / (24 * 60)))]),
-        (None, minutes) => lang.tf("vitals.hours", &[("n", &(minutes.div_ceil(60)))]),
+    let length = match (&window.model, window.minutes) {
+        (Some(model), WEEK_MINUTES) => return lang.tf("vitals.weekOf", &[("model", model)]),
+        (None, WEEK_MINUTES) => return lang.t("vitals.week"),
+        (_, minutes) if minutes % (24 * 60) == 0 => lang.tf("vitals.days", &[("n", &(minutes / (24 * 60)))]),
+        (_, minutes) => lang.tf("vitals.hours", &[("n", &(minutes.div_ceil(60)))]),
+    };
+    match &window.model {
+        Some(model) => format!("{length} {model}"),
+        None => length,
     }
 }
 
@@ -1654,6 +1687,7 @@ fn paint_card(canvas: &Canvas, gfx: &Gfx, rows: &[Row], hot: Option<Part>, k: f3
                 canvas.fill_rounded(&rounded(left, y, right - left, tall, 7.0), &fill);
                 write(label, true, TEXT, At::Middle(width / 2.0), right - left, y + tall / 2.0)?;
             }
+            Row::Group(name) => _ = write(name, false, TEXT, At::Start(left), right - left, middle)?,
             Row::Note(text) => _ = write(text, false, SOFT, At::Start(left), right - left, middle)?,
             Row::Divider => {
                 let y = ((top + DIVIDER as f32 / 2.0) * k).round() / k;
@@ -1756,7 +1790,35 @@ mod tests {
         ]
     }
 
-    use VitalsItem::{Claude, Codex, Cpu, Fps, Gpu as Card, Heat, Network, Ram, Vram};
+    /// Antigravity with a large plan: two groups of models, each with two limits.
+    fn groups() -> Limits {
+        let of = |model: &str, minutes, left, resets| Window {
+            model: Some(model.into()),
+            ..window(minutes, left, resets)
+        };
+        let windows = vec![
+            of("Gemini", SESSION_MINUTES, 62.0, Some(NOW + 50 * 60)),
+            of("Gemini", WEEK_MINUTES, 51.0, Some(NOW + 6 * 86_400 + 3600)),
+            of("Claude/GPT", SESSION_MINUTES, 0.0, Some(NOW + 3 * 3600)),
+            of("Claude/GPT", WEEK_MINUTES, 100.0, None),
+        ];
+        Limits {
+            tool: Tool::Antigravity,
+            state: State::Ready { windows, at: NOW },
+            busy: false,
+        }
+    }
+
+    /// Antigravity with a small plan: only a week.
+    fn one_group() -> Limits {
+        let mut limits = groups();
+        if let State::Ready { windows, .. } = &mut limits.state {
+            *windows = vec![windows[1].clone()];
+        }
+        limits
+    }
+
+    use VitalsItem::{Antigravity, Claude, Codex, Cpu, Fps, Gpu as Card, Heat, Network, Ram, Vram};
 
     const BOTH: &[VitalsItem] = &[Cpu, Ram, Card, Fps, Claude, Codex];
     const MACHINE: &[VitalsItem] = &[Cpu];
@@ -1831,7 +1893,7 @@ mod tests {
         assert_eq!(strip(LIMITS, None, Some(&limits)), ["|", "Claude sign in", "Codex ?"]);
         // Without the tools the strip is about the computer alone, unless there is nothing else to tell.
         assert_eq!(strip(BOTH, None, Some(&[])), ["reading…", "|"]);
-        assert_eq!(strip(LIMITS, None, Some(&[])), ["|", "No Claude Code or Codex found"]);
+        assert_eq!(strip(LIMITS, None, Some(&[])), ["|", "No AI tool found"]);
         assert_eq!(strip(LIMITS, None, None), ["|", "reading…"]);
         // The rest that can be chosen. The first graphics card tells neither its temperature nor its memory.
         assert_eq!(
@@ -1929,6 +1991,49 @@ mod tests {
     }
 
     #[test]
+    fn a_plan_shows_the_limits_it_has() {
+        let of = |limits: Limits| said(&[Antigravity], None, Some(&[limits]), Lang::Vi)[1..].to_vec();
+        assert_eq!(
+            of(groups()),
+            [
+                "Antigravity | còn lại | đặt lại sau",
+                "Gemini:",
+                "5 giờ: 62% 50 phút",
+                "Tuần: 51% 6 ngày",
+                "Claude/GPT:",
+                "5 giờ: 0% 3h00p",
+                "Tuần: 100%",
+            ]
+        );
+        assert_eq!(
+            of(one_group()),
+            ["Antigravity | còn lại | đặt lại sau", "Tuần: 51% 6 ngày"]
+        );
+        // The strip tells about its own models, whatever is left for the others.
+        for limits in [groups(), one_group()] {
+            assert_eq!(strip(&[Antigravity], None, Some(&[limits])), ["|", "Antigravity 51%"]);
+        }
+        // A tool with limits for all models names the one that counts a single model.
+        let opus = Window {
+            model: Some("Opus".into()),
+            ..window(WEEK_MINUTES, 3.0, None)
+        };
+        let windows = vec![window(SESSION_MINUTES, 94.0, None), opus.clone()];
+        let claude = Limits {
+            tool: Tool::Claude,
+            state: State::Ready { windows, at: NOW },
+            busy: false,
+        };
+        assert_eq!(of(claude.clone())[1..], ["5 giờ: 94%", "Tuần Opus: 3%"]);
+        assert_eq!(strip(&[Claude], None, Some(&[claude])), ["|", "Claude 94%"]);
+        let short = Window {
+            minutes: SESSION_MINUTES,
+            ..opus
+        };
+        assert_eq!(limit_label(&short, Lang::Vi), "5 giờ Opus");
+    }
+
+    #[test]
     fn a_single_gpu_needs_no_name() {
         let mut vitals = vitals();
         vitals.gpus.remove(0);
@@ -1940,7 +2045,7 @@ mod tests {
     fn tells_why_there_are_no_numbers() {
         let of = |limits: Tools| said(LIMITS, None, limits, Lang::En)[1..].to_vec();
         assert_eq!(of(None), ["reading…"]);
-        assert_eq!(of(Some(&[])), ["No Claude Code or Codex found"]);
+        assert_eq!(of(Some(&[])), ["No AI tool found"]);
         let with = |state, busy| {
             of(Some(&[Limits {
                 tool: Tool::Codex,
@@ -2305,6 +2410,8 @@ mod tests {
         let (vitals, limits) = (vitals(), limits());
         let mut signed_out = limits.clone();
         signed_out[1].state = State::SignedOut;
+        let with = |more: Limits| [limits.clone(), vec![more]].concat();
+        let (large, small) = (with(groups()), with(one_group()));
         let sign_in = Some(Part::SignIn(Tool::Codex));
         let column = |items, back| Look {
             layout: VitalsLayout::Column,
@@ -2315,12 +2422,16 @@ mod tests {
             place: VitalsPlace::Taskbar,
             ..look(items)
         };
-        let all = &[Cpu, Ram, Card, Heat, Vram, Fps, Network, Claude, Codex];
+        let all = &[Cpu, Ram, Card, Heat, Vram, Fps, Network, Claude, Codex, Antigravity];
+        let tools = &[Claude, Codex, Antigravity];
         for (name, look, limits, lang, hot, k) in [
             ("vi-100", look(BOTH), &limits, Lang::Vi, None, 1.0),
             ("out-125", look(BOTH), &signed_out, Lang::Vi, sign_in, 1.25),
             ("en-150", look(BOTH), &limits, Lang::En, Some(Part::Close), 1.5),
             ("limits-200", look(LIMITS), &signed_out, Lang::Vi, None, 2.0),
+            ("large-200", look(tools), &large, Lang::Vi, None, 2.0),
+            ("small-200", look(tools), &small, Lang::En, None, 2.0),
+            ("shelf-three-150", on_taskbar(all), &large, Lang::Vi, None, 1.5),
             (
                 "column-100",
                 column(all, VitalsBack::Soft),

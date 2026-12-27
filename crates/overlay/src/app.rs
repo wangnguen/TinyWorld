@@ -331,7 +331,7 @@ pub struct App {
     vitals_peek: Peek,
     readings: vitals::Readings,
     vitals_press: Option<vitals::VitalsPress>,
-    /// Which limits of Claude Code and Codex a pet has told about.
+    /// Which limits of the AI tools a pet has told about.
     ai_alerts: Alerts,
     /// Ghi chú cửa sổ Ghi chú cần mở (bấm vào tờ dán), trang lấy bằng `take_notes_focus`.
     notes_focus: Option<String>,

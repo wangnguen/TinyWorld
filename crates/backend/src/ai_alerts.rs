@@ -1,4 +1,4 @@
-//! When a pet tells about the limits of Claude Code and Codex: once when one is almost used up, and once when that one
+//! When a pet tells about the limits of the AI tools: once when one is almost used up, and once when that one
 //! starts again. What was told is kept in `ai-limits.json`, so that restarting the app does not repeat it.
 
 use crate::ai_limits::{Limits, State, Tool, Window};

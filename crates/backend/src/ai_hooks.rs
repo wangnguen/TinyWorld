@@ -303,6 +303,8 @@ fn events(tool: Tool) -> &'static [(&'static str, Option<&'static str>)] {
             ),
         ],
         Tool::Codex => &[("Stop", None), ("PermissionRequest", None)],
+        // Only its limits are read.
+        Tool::Antigravity => &[],
     }
 }
 
@@ -342,6 +344,7 @@ fn hook(tool: Tool, exe: &str) -> Json {
             ),
             timeout,
         ]),
+        Tool::Antigravity => Json::object([]),
     }
 }
 
@@ -490,7 +493,7 @@ impl Place {
             Tool::Claude => (self.programs.iter().map(PathBuf::as_path))
                 .find(|program| !ai_limits::is_at_least(program, CLAUDE_NEEDED)),
             // Its file holds hooks only, and an old version does not read it.
-            Tool::Codex => None,
+            Tool::Codex | Tool::Antigravity => None,
         }
     }
 }
@@ -670,9 +673,9 @@ pub fn renew(on: bool) {
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Found {
-    /// One of the tools is on this computer, so that there can be news.
+    /// One of the tools with hooks is on this computer, so that there can be news.
     news: bool,
-    /// One of them has a program that can be asked for its limits.
+    /// One of them, or Antigravity, has a program that can be asked for its limits.
     limits: bool,
     /// Codex has the hooks, which the user has to allow there.
     codex_hooks: bool,
@@ -681,7 +684,8 @@ pub struct Found {
 pub fn found() -> Found {
     let places = places();
     Found {
-        limits: places.iter().any(|place| !place.programs.is_empty()),
+        limits: places.iter().any(|place| !place.programs.is_empty())
+            || !ai_limits::programs(Tool::Antigravity).is_empty(),
         ..found_in(&places)
     }
 }

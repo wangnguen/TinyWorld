@@ -4,19 +4,19 @@ Track individual proposals and bugs in [GitHub Issues](https://github.com/wangng
 
 ## Available
 
-| Area         | What works today                                                           |
-| ------------ | -------------------------------------------------------------------------- |
-| Desktop pets | Up to three pets, dragging, throwing, climbing, perching and tray controls |
-| World        | Local weather, day and night, solar and lunar events, dialogue             |
-| Fishing      | Collections, pond weather, mutations, basket, shop and previews            |
-| Health       | Optional screen time, break, water and bedtime reminders                   |
-| Focus        | Focus sessions with a clock and decorations                                |
-| Computer     | Load of the computer, limits of and news from Claude Code and Codex        |
-| Assistant    | Chat, task shortcuts, reminders, screenshots and a calculator              |
-| Notes        | Editing, images, pinned notes and Markdown export                          |
-| Characters   | Bundled characters, Petdex and local imports, animation editor             |
-| Music        | Desktop music corner and visual effects                                    |
-| Distribution | Windows setup, portable build, update checks and backups                   |
+| Area         | What works today                                                                            |
+| ------------ | ------------------------------------------------------------------------------------------- |
+| Desktop pets | Up to three pets, dragging, throwing, climbing, perching and tray controls                  |
+| World        | Local weather, day and night, solar and lunar events, dialogue                              |
+| Fishing      | Collections, pond weather, mutations, basket, shop and previews                             |
+| Health       | Optional screen time, break, water and bedtime reminders                                    |
+| Focus        | Focus sessions with a clock and decorations                                                 |
+| Computer     | Load of the computer, limits of Claude Code, Codex and Antigravity, news from the first two |
+| Assistant    | Chat, task shortcuts, reminders, screenshots and a calculator                               |
+| Notes        | Editing, images, pinned notes and Markdown export                                           |
+| Characters   | Bundled characters, Petdex and local imports, animation editor                              |
+| Music        | Desktop music corner and visual effects                                                     |
+| Distribution | Windows setup, portable build, update checks and backups                                    |
 
 ## In progress
 

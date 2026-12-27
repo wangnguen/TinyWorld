@@ -178,7 +178,8 @@ export type MusicSide = 'auto' | 'left' | 'right';
 export type MusicShow = 'call' | 'auto';
 
 /** A value on the strip with the load of the computer, in the order they stand there. */
-export type VitalsItem = 'cpu' | 'ram' | 'gpu' | 'heat' | 'vram' | 'fps' | 'network' | 'claude' | 'codex';
+export type VitalsItem =
+  'cpu' | 'ram' | 'gpu' | 'heat' | 'vram' | 'fps' | 'network' | 'claude' | 'codex' | 'antigravity';
 export type VitalsLayout = 'line' | 'column';
 /** The free room of the taskbar, a corner of the screen, or where the user dragged the strip. */
 export type VitalsPlace = 'taskbar' | 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight' | 'custom';
@@ -251,7 +252,7 @@ export interface Settings {
   openMode: OpenMode;
   /** Shortcut that opens the Tasks box from any app while `assistant` is on, such as "Ctrl+Alt+K". Null turns it off. */
   quickKey: string | null;
-  /** Strip on the screen with the load of the computer and the limits of Claude Code and Codex. */
+  /** Strip on the screen with the load of the computer and the limits of Claude Code, Codex and Antigravity. */
   vitals: boolean;
   vitalsItems: VitalsItem[];
   vitalsLayout: VitalsLayout;
@@ -259,7 +260,7 @@ export interface Settings {
   vitalsBack: VitalsBack;
   /** A pet tells when Claude Code or Codex is done or waits for the user, through hooks in their settings. */
   aiNews: boolean;
-  /** A pet tells when a limit of Claude Code or Codex is almost used up, and when it starts again. */
+  /** A pet tells when a limit of Claude Code, Codex or Antigravity is almost used up, and when it starts again. */
   aiLimitNews: boolean;
   /** Shared, recorded and captured pictures of the screen are without the pets, pinned notes and the strip. */
   hideFromShare: boolean;

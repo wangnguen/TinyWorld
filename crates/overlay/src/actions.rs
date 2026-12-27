@@ -21,7 +21,7 @@ pub enum Action {
     Music,
     /// Opens the Focus tab of Settings, with the time to set or the clock that runs.
     Focus,
-    /// Shows or hides the card with the load of the computer and the limits of Claude Code and Codex.
+    /// Shows or hides the card with the load of the computer and the limits of the AI tools.
     Vitals,
 }
 

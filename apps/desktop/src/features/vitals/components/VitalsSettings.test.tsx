@@ -54,6 +54,9 @@ test('the choices open once the strip is on, and something always stays on it', 
 
   await click('GPU temperature');
   expect(saved.vitalsItems).toEqual(['cpu', 'heat', 'codex']);
+  await click('Antigravity');
+  expect(saved.vitalsItems).toEqual(['cpu', 'heat', 'codex', 'antigravity']);
+  await click('Antigravity');
   await click('CPU');
   await click('Codex');
   expect(saved.vitalsItems).toEqual(['heat']);

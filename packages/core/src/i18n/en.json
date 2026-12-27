@@ -1048,7 +1048,8 @@
       "fps": "FPS",
       "network": "Network",
       "claude": "Claude Code",
-      "codex": "Codex"
+      "codex": "Codex",
+      "antigravity": "Antigravity"
     },
     "layout": "Layout",
     "layouts": {
@@ -1084,7 +1085,7 @@
     "signIn": "sign in",
     "signingIn": "signing in…",
     "retry": "Try again",
-    "none": "No Claude Code or Codex found",
+    "none": "No AI tool found",
     "signedOut": "signed out",
     "signInTo": "Sign in to {tool}",
     "signInHint": "Continue in the window that opened",
@@ -1093,14 +1094,14 @@
     "resets": "resets in"
   },
   "aiNews": {
-    "title": "Claude Code and Codex",
+    "title": "Claude Code, Codex and Antigravity",
     "news": "Tell me when they are done or wait for me",
-    "newsHint": "Adds hooks to their settings, off removes them",
+    "newsHint": "Adds hooks to Claude Code and Codex, off removes them",
     "codex": "Codex needs your approval once: open Codex and type /hooks",
     "limits": "Tell me when a limit is almost used up",
     "limitsHint": "At 10% or less, and when it starts again",
     "none": "No Claude Code or Codex on this computer",
-    "noProgram": "Install Claude Code or Codex to read the limits",
+    "noProgram": "Needs Claude Code, Codex or Antigravity",
     "week": "weekly"
   },
   "fish": {

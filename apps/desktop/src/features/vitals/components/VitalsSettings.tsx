@@ -7,12 +7,12 @@ import { ChipIcon } from '@/components/ui/icons';
 import { Toggle } from '@/components/ui/Toggle';
 import { useMessages } from '@/shared/i18n';
 
-const ITEMS: VitalsItem[] = ['cpu', 'ram', 'gpu', 'heat', 'vram', 'fps', 'network', 'claude', 'codex'];
+const ITEMS: VitalsItem[] = ['cpu', 'ram', 'gpu', 'heat', 'vram', 'fps', 'network', 'claude', 'codex', 'antigravity'];
 const LAYOUTS = ['line', 'column'] as const;
 const PLACES = ['taskbar', 'topLeft', 'topRight', 'bottomLeft', 'bottomRight'] as const;
 const BACKS = ['clear', 'soft', 'solid'] as const;
 
-/** Turns on the strip with the load of the computer and the limits of Claude Code and Codex, and sets what it shows. */
+/** Turns on the strip with the load of the computer and the limits of the AI tools, and sets what it shows. */
 export function VitalsSettings({
   settings,
   onChange,
