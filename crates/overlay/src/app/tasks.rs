@@ -9,7 +9,8 @@ use crate::{alarm, snip};
 use serde_json::json;
 use tinyworld_assistant::assistant::{self, CommandOutcome, IconSpot, LaunchTarget, Resolved, SysAction, TaskOption};
 use tinyworld_assistant::system;
-use tinyworld_backend::alarms::{Alarm, AlarmCommand};
+use tinyworld_backend::alarm_days::Which;
+use tinyworld_backend::alarms::{Alarm, AlarmCommand, When};
 use tinyworld_backend::settings::OpenMode;
 use tinyworld_backend::youtube;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx};
@@ -119,18 +120,26 @@ impl App {
         let now = jiff::Zoned::now();
         let reply = match command {
             AlarmCommand::Add { when, text } => {
-                let Some(at) = alarm::due_at(when, &now) else {
+                let times = alarm::due_at(when, &now);
+                if times.is_empty() {
                     outcome.failed = true;
-                    return lang.t("assistant.replies.alarmHelp");
+                    return lang.t("assistant.replies.alarmPassed");
+                }
+                let repeat = match when {
+                    When::On {
+                        which: Which::Every,
+                        on,
+                    } => Some(on),
+                    _ => None,
                 };
-                let (alarm, new) = match self.alarms.add(at, &text) {
+                let (alarms, new) = match self.alarms.add(&times, &text, repeat) {
                     Ok(added) => added,
                     Err(e) => {
                         outcome.failed = true;
                         return e.message;
                     }
                 };
-                let clock = alarm::clock_label(alarm.at, &now, lang);
+                let clock = alarm::when_label(&alarms, &now, lang);
                 if !new {
                     outcome.failed = true;
                     lang.tf("assistant.replies.alarmDuplicate", &[("clock", &clock)])
@@ -184,7 +193,11 @@ impl App {
                         },
                         command: lang.tf("assistant.replies.alarmCancelCommand", &[("id", &a.id)]),
                         clock: Some(alarm::clock_label(a.at, &now, lang)),
-                        detail: Some(alarm::left_label(a.at - now_ms, lang)),
+                        detail: Some({
+                            let left = alarm::left_label(a.at - now_ms, lang);
+                            a.repeat
+                                .map_or(left.clone(), |on| format!("{} · {left}", on.days.label(lang)))
+                        }),
                     })
                     .collect();
                 if list.len() > 1 {
@@ -203,7 +216,7 @@ impl App {
                 match self.alarms.cancel(id.as_deref()) {
                     Ok(gone) if gone.is_empty() => lang.t("assistant.replies.alarmMissing"),
                     Ok(gone) if id.is_some() => {
-                        let clock = alarm::clock_label(gone[0].at, &now, lang);
+                        let clock = alarm::when_label(&gone[..1], &now, lang);
                         lang.tf("assistant.replies.alarmCanceled", &[("clock", &clock)])
                     }
                     Ok(gone) => lang.tf("assistant.replies.alarmCanceledAll", &[("count", &gone.len())]),

@@ -199,7 +199,24 @@ test('cancelling a reminder keeps the rest of the list', async () => {
   expect(api.closeChat).not.toHaveBeenCalled();
 });
 
-test('the reminder form sends a clock time and the text', async () => {
+test('a calculation shows its result and Enter copies it', async () => {
+  const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+  await openTasks();
+  await type('15% * 230');
+  expect(document.querySelector('.tasks__row--active')!.textContent).toBe('34.5Enter to copy');
+  await press('Enter');
+  expect(write).toHaveBeenCalledWith('34.5');
+  expect(api.answerCopied).toHaveBeenCalledWith('34.5');
+  expect(api.closeChat).toHaveBeenCalledTimes(1);
+  expect(api.runCommand).not.toHaveBeenCalled();
+  write.mockRejectedValueOnce(new Error('denied'));
+  await enter('5 inch cm');
+  expect(document.querySelector('.tasks__result')!.textContent).toBe("Couldn't copy");
+  expect(api.closeChat).toHaveBeenCalledTimes(1);
+  write.mockRestore();
+});
+
+test('the reminder form sends a clock time, the days and the text', async () => {
   vi.useFakeTimers({ now: new Date(2026, 11, 23, 15, 25), toFake: ['Date'] });
   try {
     await openTasks();
@@ -220,8 +237,13 @@ test('the reminder form sends a clock time and the text', async () => {
       note!.dispatchEvent(new Event('input', { bubbles: true }));
     });
     api.runCommand.mockResolvedValueOnce(done);
+    const day = (index: number) => document.querySelectorAll<HTMLButtonElement>('.reminder__day')[index]!;
+    for (const index of [0, 1, 2]) await act(async () => day(index).click());
+    expect(day(0).getAttribute('aria-pressed')).toBe('true');
+    // The clock says Wednesday.
+    expect(document.querySelector('.reminder__when')!.textContent).toBe('07:31 Mon–Wed, next in 4 days 16 h');
     await act(async () => button('.reminder__set').click());
-    expect(api.runCommand).toHaveBeenLastCalledWith('/remind 07:31 meeting');
+    expect(api.runCommand).toHaveBeenLastCalledWith('/remind 07:31 Mon–Wed: meeting');
     expect(api.closeChat).toHaveBeenCalledTimes(1);
     await type('/remind 17');
     expect(form()).toBeNull();
