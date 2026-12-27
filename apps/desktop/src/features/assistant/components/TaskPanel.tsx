@@ -212,8 +212,23 @@ export function TaskPanel({
     }
   };
 
+  const copyAnswer = async (text: string) => {
+    const started = session.current;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (e) {
+      console.warn('Could not copy the result:', errorMessage(e));
+      if (started === session.current) setResult({ text: m.tasks.copyFailed });
+      return;
+    }
+    assistantApi.answerCopied(text).catch((e: unknown) => console.warn('The pet could not say it:', errorMessage(e)));
+    if (started === session.current) close();
+  };
+
   const pick = (row: TaskRow) => {
-    if (row.fill !== undefined) {
+    if (row.copy !== undefined) {
+      void copyAnswer(row.copy);
+    } else if (row.fill !== undefined) {
       edit(row.fill);
       focusEnd(row.fill);
     } else if (row.run) {

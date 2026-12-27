@@ -17,6 +17,7 @@ const api = vi.hoisted(() => {
     taskTargets: async () => ({ apps: ['Zalo'], sites: ['YouTube'], ready: true }),
     understandsTask: vi.fn(async () => false),
     closeChat: vi.fn(async () => {}),
+    answerCopied: vi.fn(async () => {}),
     onChatTarget: listen,
     onSettingsChanged: listen,
     onChatPrefill: listen,

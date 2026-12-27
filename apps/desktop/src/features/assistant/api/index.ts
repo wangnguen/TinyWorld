@@ -25,6 +25,8 @@ export const assistantApi = {
   runCommand: (text: string) => call<CommandOutcome>('run_command', { text }),
   /** Whether a pet can do this text as typed. */
   understandsTask: (text: string) => call<boolean>('understands_task', { text }),
+  /** The result of a calculation is on the clipboard: the pet says so. */
+  answerCopied: (text: string) => call<void>('answer_copied', { text }),
   /** Hide the chat window. */
   closeChat: () => call<void>('close_chat'),
   /** Apps and sites a task can open. */

@@ -8,6 +8,8 @@ import {
   type TaskTargets,
 } from '@tinyworld/core';
 
+import { calculate } from './calculator';
+
 /** Most app, website and command matches shown at once. */
 const MATCHES_MAX = 6;
 /** Longer queries also match in the middle of a name. */
@@ -22,6 +24,8 @@ export interface TaskRow {
   detail: string;
   run?: string;
   fill?: string;
+  /** Result of a calculation: picking the row copies it. */
+  copy?: string;
   /** Name of the command, app or website, for Tab to finish. Rows made from the typed text have none. */
   name?: string;
 }
@@ -147,6 +151,9 @@ export function taskRows(input: string, context: RowContext): TaskRow[] {
   if (text.startsWith('/')) return slashRows(input.trimStart(), context);
   const { lang, name, m, understood } = context;
   const rows: TaskRow[] = [];
+  const answer = calculate(text, lang);
+  const result = answer && { key: 'answer', label: answer.text, detail: m.tasks.copyAnswer, copy: answer.text };
+  if (result && answer.sure) rows.push(result);
   if (WEB_ADDRESS.test(text)) {
     rows.push({ key: 'address', label: text, detail: m.tasks.commands.web.title, run: `/web ${text}` });
   }
@@ -172,6 +179,7 @@ export function taskRows(input: string, context: RowContext): TaskRow[] {
   if (command?.id !== 'yt') {
     rows.push({ key: 'youtube', label: text, detail: m.tasks.youtube, run: `/yt ${text}` });
   }
+  if (result && !answer.sure) rows.push(result);
   return rows.filter((row, i) => rows.findIndex((other) => other.key === row.key) === i);
 }
 
