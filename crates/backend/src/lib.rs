@@ -16,6 +16,7 @@ pub mod alarms;
 pub mod autostart;
 pub mod backup;
 pub mod events;
+pub mod files;
 pub mod fullscreen;
 pub mod media;
 pub mod notes;

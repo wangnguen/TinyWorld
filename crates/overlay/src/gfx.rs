@@ -9,8 +9,9 @@ use std::collections::HashMap;
 use std::mem::ManuallyDrop;
 use windows::Win32::Foundation::{HMODULE, HWND, POINT};
 use windows::Win32::Graphics::Direct2D::Common::{
-    D2D_RECT_F, D2D_SIZE_F, D2D_SIZE_U, D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_FIGURE_BEGIN_HOLLOW,
-    D2D1_FIGURE_END_OPEN, D2D1_GRADIENT_STOP, D2D1_PIXEL_FORMAT,
+    D2D_RECT_F, D2D_SIZE_F, D2D_SIZE_U, D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_FIGURE_BEGIN,
+    D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_BEGIN_HOLLOW, D2D1_FIGURE_END, D2D1_FIGURE_END_CLOSED, D2D1_FIGURE_END_OPEN,
+    D2D1_GRADIENT_STOP, D2D1_PIXEL_FORMAT,
 };
 use windows::Win32::Graphics::Direct2D::{
     D2D1_ANTIALIAS_MODE_ALIASED, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
@@ -161,16 +162,25 @@ impl Gfx {
 
     /// Đường gấp khúc qua `points`.
     pub fn polyline(&self, points: &[(f32, f32)]) -> Result<ID2D1PathGeometry> {
+        self.path(points, D2D1_FIGURE_BEGIN_HOLLOW, D2D1_FIGURE_END_OPEN)
+    }
+
+    /// The area inside `points`.
+    pub fn polygon(&self, points: &[(f32, f32)]) -> Result<ID2D1PathGeometry> {
+        self.path(points, D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_END_CLOSED)
+    }
+
+    fn path(&self, points: &[(f32, f32)], begin: D2D1_FIGURE_BEGIN, end: D2D1_FIGURE_END) -> Result<ID2D1PathGeometry> {
         // SAFETY: the sink belongs to the path just made and is closed once, after its only figure.
         unsafe {
             let path = self.factory.CreatePathGeometry()?;
             let sink = path.Open()?;
             if let Some((&(x, y), rest)) = points.split_first() {
-                sink.BeginFigure(point(x, y), D2D1_FIGURE_BEGIN_HOLLOW);
+                sink.BeginFigure(point(x, y), begin);
                 for &(x, y) in rest {
                     sink.AddLine(point(x, y));
                 }
-                sink.EndFigure(D2D1_FIGURE_END_OPEN);
+                sink.EndFigure(end);
             }
             sink.Close()?;
             Ok(path.cast()?)
@@ -787,6 +797,11 @@ impl Canvas {
         unsafe { self.dc.DrawGeometry(path, brush, width, stroke) };
     }
 
+    pub fn fill(&self, path: &ID2D1PathGeometry, brush: &ID2D1Brush) {
+        // SAFETY: draws with a path and a brush that outlive the call.
+        unsafe { self.dc.FillGeometry(path, brush, None) };
+    }
+
     /// Hình tròn tâm (`cx`, `cy`) bán kính `r`.
     pub fn fill_circle(&self, cx: f32, cy: f32, r: f32, brush: &ID2D1Brush) {
         let ellipse = D2D1_ELLIPSE {
@@ -832,8 +847,13 @@ impl Canvas {
 
     /// The whole of `bitmap`, stretched to fill `to`.
     pub fn image(&self, bitmap: &ID2D1Bitmap1, to: &D2D_RECT_F, mode: D2D1_INTERPOLATION_MODE) {
+        self.faded_image(bitmap, to, mode, 1.0);
+    }
+
+    /// The same, showing only this much of it (0 to 1).
+    pub fn faded_image(&self, bitmap: &ID2D1Bitmap1, to: &D2D_RECT_F, mode: D2D1_INTERPOLATION_MODE, part: f32) {
         // SAFETY: draws a bitmap of this device to a place that outlives the call.
-        unsafe { self.dc.DrawBitmap(bitmap, Some(to), 1.0, mode, None, None) };
+        unsafe { self.dc.DrawBitmap(bitmap, Some(to), part, mode, None, None) };
     }
 
     pub fn text(&self, layout: &IDWriteTextLayout, x: f32, y: f32, brush: &ID2D1Brush) {

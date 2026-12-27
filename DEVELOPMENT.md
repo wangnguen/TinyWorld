@@ -80,6 +80,7 @@ Alongside all Settings commands, the debug connection supports these calls.
 
 - `debug_open` also accepts `{"window":"settings"}`.
 - `debug_rebuild` rebuilds the overlay graphics resources.
+- `debug_files` stands in for files dragged from Explorer. `{"over":0,"paths":[...]}` holds files over the pet at that index and `{"over":null}` takes them away, `{"hold":[x,y]}` moves them and `{"drop":[x,y],"paths":[...],"index":0}` drops them. `{"pause":true}` pauses the pets like the tray menu. It returns the boxes, the sheet and the card with their places.
 
 Use a loopback connection to the reported port. Send the handshake first, then newline-delimited JSON such as `{"id":1,"call":"debug_state","args":{}}`. Keep the token and profile data out of logs, screenshots and commits.
 

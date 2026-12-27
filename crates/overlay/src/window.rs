@@ -20,17 +20,18 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     MOUSEINPUT, ReleaseCapture, SendInput, SetCapture,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, CreateWindowExW, DefWindowProcW, FindWindowW, GWL_EXSTYLE, GetCursorPos, GetMessageTime,
-    GetSystemMetrics, GetWindowLongPtrW, HHOOK, HTCLIENT, HWND_TOPMOST, IDC_ARROW, IDC_HAND, IDC_SIZEALL, LWA_ALPHA,
-    LoadCursorW, MA_NOACTIVATE, MSLLHOOKSTRUCT, PostMessageW, PostQuitMessage, RegisterClassExW,
-    RegisterWindowMessageW, SM_SWAPBUTTON, SMTO_ABORTIFHUNG, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE,
-    SYSTEM_PARAMETERS_INFO_ACTION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageTimeoutW, SetCursor,
-    SetLayeredWindowAttributes, SetWindowDisplayAffinity, SetWindowLongPtrW, SetWindowPos, SetWindowsHookExW,
-    ShowWindow, SystemParametersInfoW, UnhookWindowsHookEx, WDA_EXCLUDEFROMCAPTURE, WDA_NONE, WH_MOUSE_LL, WM_APP,
-    WM_CAPTURECHANGED, WM_COPYDATA, WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_HOTKEY, WM_LBUTTONDOWN,
-    WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN,
-    WM_RBUTTONUP, WM_SETCURSOR, WM_SETTINGCHANGE, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
-    WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP, WindowFromPoint,
+    CallNextHookEx, CreateWindowExW, DefWindowProcW, FindWindowW, GW_HWNDPREV, GWL_EXSTYLE, GetClassNameW,
+    GetCursorPos, GetMessageTime, GetSystemMetrics, GetWindow, GetWindowLongPtrW, HHOOK, HTCLIENT, HWND_TOPMOST,
+    IDC_ARROW, IDC_HAND, IDC_SIZEALL, IsWindowVisible, LWA_ALPHA, LoadCursorW, MA_NOACTIVATE, MSLLHOOKSTRUCT,
+    PostMessageW, PostQuitMessage, RegisterClassExW, RegisterWindowMessageW, SM_SWAPBUTTON, SMTO_ABORTIFHUNG, SW_HIDE,
+    SW_SHOWNOACTIVATE, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SYSTEM_PARAMETERS_INFO_ACTION,
+    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageTimeoutW, SetCursor, SetLayeredWindowAttributes,
+    SetWindowDisplayAffinity, SetWindowLongPtrW, SetWindowPos, SetWindowsHookExW, ShowWindow, SystemParametersInfoW,
+    UnhookWindowsHookEx, WDA_EXCLUDEFROMCAPTURE, WDA_NONE, WH_MOUSE_LL, WM_APP, WM_CAPTURECHANGED, WM_COPYDATA,
+    WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_HOTKEY, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP,
+    WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR, WM_SETTINGCHANGE,
+    WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    WS_EX_TRANSPARENT, WS_POPUP, WindowFromPoint,
 };
 use windows::core::{PCWSTR, w};
 
@@ -247,6 +248,32 @@ pub fn place(hwnd: HWND, rect: PhysicalRect) {
             rect.height as i32,
             SWP_NOACTIVATE,
         );
+    }
+}
+
+/// Brings the overlay back above all plain windows. Windows can leave it below them while it is still marked to stay on
+/// top, and some of its own windows with it. Files let go over a pet would then end up in the window in front. Any thread
+/// may call this.
+pub fn stay_on_top() {
+    const MOST: usize = 2000;
+    let hwnd = HWND(HWND_VALUE.load(Ordering::Relaxed) as _);
+    // SAFETY: only asks about windows, one that is gone by now is refused, and moves our own without waiting for its thread.
+    unsafe {
+        if hwnd.is_invalid() || !IsWindowVisible(hwnd).as_bool() {
+            return;
+        }
+        let above = std::iter::successors(GetWindow(hwnd, GW_HWNDPREV).ok(), |&w| GetWindow(w, GW_HWNDPREV).ok());
+        let is_plain = |w: &HWND| {
+            IsWindowVisible(*w).as_bool() && GetWindowLongPtrW(*w, GWL_EXSTYLE) & WS_EX_TOPMOST.0 as isize == 0
+        };
+        let Some(plain) = above.take(MOST).find(is_plain) else {
+            return;
+        };
+        let mut class = [0; 64];
+        let length = usize::try_from(GetClassNameW(plain, &mut class)).unwrap_or(0);
+        log!("The overlay was below {}", String::from_utf16_lossy(&class[..length]));
+        let flags = SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS;
+        let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, flags);
     }
 }
 

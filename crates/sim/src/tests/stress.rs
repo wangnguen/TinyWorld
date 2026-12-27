@@ -20,7 +20,7 @@ fn act(world: &mut World, n: u64, a: f64, b: f64) {
     let bounds = world.bounds();
     let (x, y) = (a * bounds.right, b * bounds.floor);
     let i = (a * 7919.0) as usize % world.pets.len();
-    match n % 20 {
+    match n % 22 {
         0 => drop_at(world, i, x, y, (b - 0.5) * 4000.0, (a - 0.5) * 4000.0),
         1 => world.pet(i).grab(),
         2 if world.pets[i].state() == PetState::Dragged => world.pet(i).drag_to(x, y),
@@ -78,6 +78,10 @@ fn act(world: &mut World, n: u64, a: f64, b: f64) {
         18 => {
             world.wake_all();
         }
+        // Files dropped on a pet.
+        19 if world.pets[i].can_take_files() => world.pet(i).take_files(),
+        20 => world.pet(i).tell_of_files(b < 0.5),
+        21 => world.pet(i).let_files_go(),
         _ => world.move_cursor(x, y),
     }
 }
@@ -91,6 +95,15 @@ fn check(world: &World, what: &str) {
             pet.y
         );
         assert!(!(pet.music && pet.fishing), "{what}: fishing in the corner");
+        assert!(!pet.files || !pet.music, "{what}: files in the corner");
+        assert!(
+            !pet.files
+                || pet.crossing.is_some()
+                || !matches!(pet.state(), PetState::Walk | PetState::Run | PetState::Sleep),
+            "{what}: went off with the files: {:?} {:?}",
+            pet.state(),
+            pet.goal
+        );
         let holds = [world.listener(), world.student()].contains(&Some(pet.uid()));
         assert!(!pet.music || holds, "{what}: seated in nobody's corner");
     }
@@ -122,10 +135,10 @@ fn any_order_of_actions_keeps_the_world_sound() {
             let n = hash(seed, round);
             let part = |salt: u64| (hash(n, salt) % 10_000) as f64 / 10_000.0;
             act(&mut world, n, part(1), part(2));
-            check(&world, &format!("seed {seed} round {round} action {}", n % 20));
+            check(&world, &format!("seed {seed} round {round} action {}", n % 22));
             for _ in 0..n % 45 {
                 world.step(DT);
-                let what = format!("seed {seed} round {round} after {}", n % 20);
+                let what = format!("seed {seed} round {round} after {}", n % 22);
                 check(&world, &what);
                 // The world notices a closed corner with its next step.
                 let open = world.music_open && world.music_on || world.study.is_some();

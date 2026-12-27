@@ -264,6 +264,10 @@ export interface Settings {
   aiLimitNews: boolean;
   /** Shared, recorded and captured pictures of the screen are without the pets, pinned notes and the strip. */
   hideFromShare: boolean;
+  /** Files held near a pet bring up boxes with what it can do with them. */
+  fileDrop: boolean;
+  /** What a pet writes on a picture when asked to. */
+  stamp: string;
   /** Ngôn ngữ chọn trong Cài đặt; mặc định theo Windows. */
   language: Language;
   /** Ngôn ngữ đang dùng, Rust tính từ `language` (và ngôn ngữ Windows); gửi lại Rust thì bị bỏ qua. */

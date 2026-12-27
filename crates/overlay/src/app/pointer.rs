@@ -66,7 +66,15 @@ impl App {
         // The corners always let the mouse through; only their buttons take it.
         let corner = !self.paused && (self.over_music_button() || self.over_study_button());
         let vitals = !self.paused && (self.vitals_press.is_some() || self.over_vitals());
-        let enabled = !over && !button && !pond && !sticky && !panel && !corner && !vitals && !self.held;
+        // The sheet and the card of the files a pet got, and the room around a pet for files that are held over it.
+        // The card works while the pets are paused too: so does what it stands for.
+        let free = self.cursor.filter(|c| !c.pass_through);
+        let files = self.holds_slide() || free.is_some_and(|c| self.hit_files(Point { x: c.x, y: c.y }).is_some());
+        let aim = self.aim_files();
+        let aimed = aim.is_some();
+        crate::drop_target::aim(aim);
+        let enabled =
+            !over && !button && !pond && !sticky && !panel && !corner && !vitals && !files && !aimed && !self.held;
         if enabled != self.click_through {
             self.click_through = enabled;
             window::set_click_through(self.hwnd, enabled);
@@ -77,7 +85,7 @@ impl App {
             && !self.held
             && self.sticky_press.as_ref().is_none_or(|press| !press.moved)
             && matches!(sticky_hit, Some((_, stickies::Part::Link(_, _))));
-        let look = if over_link || (corner && !panel && !self.held) {
+        let look = if over_link || (corner && !panel && !self.held) || (files && self.files_clickable()) {
             Look::Hand
         } else if vitals && !panel && !self.held {
             self.vitals_look()
@@ -135,6 +143,7 @@ impl App {
             if self.world.wake_all() {
                 self.wake();
             }
+            self.press_beside_files(Point { x, y });
         }
         self.cursor = Some(info);
         // Con đứng yên thì quay đầu nhìn theo con trỏ. Con đang ngủ không để ý con trỏ.
@@ -164,7 +173,7 @@ impl App {
                 } else {
                     None
                 };
-                if self.paused || self.hidden {
+                if self.hidden || self.press_files(point) || self.paused {
                 } else if self.music_panel.shown() && self.music_panel.contains(point) {
                     self.press_music_panel(point);
                 } else if self.music_exit.hit(point) {
@@ -192,6 +201,8 @@ impl App {
             Input::Move { x, y, .. } if self.music_drag.is_some() => self.drag_music_panel(css(x, y)),
             Input::Up { .. } if self.music_drag.is_some() => self.release_music_panel(true),
             Input::Cancel if self.music_drag.is_some() => self.release_music_panel(false),
+            Input::Move { x, y, .. } if self.holds_slide() => self.drag_slide(css(x, y)),
+            Input::Up { .. } | Input::Cancel if self.holds_slide() => self.release_slide(),
             Input::Move { x, y, .. } if self.vitals_press.is_some() => self.drag_vitals(css(x, y))?,
             Input::Up { .. } if self.vitals_press.is_some() => self.release_vitals(true),
             Input::Cancel if self.vitals_press.is_some() => self.release_vitals(false),

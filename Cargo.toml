@@ -14,16 +14,23 @@ publish = false
 [workspace.dependencies]
 anyhow = "1"
 base64 = "0.22"
+flate2 = "1"
 image = { version = "0.25", default-features = false }
 jiff = { version = "0.2", features = ["serde"] }
+lopdf = { version = "0.48", default-features = false }
 pulldown-cmark = { version = "0.13", default-features = false }
 reqwest = { version = "0.12", default-features = false }
+rten = { version = "0.28", default-features = false, features = ["onnx_format"] }
+rten-tensor = "0.28"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 sha2 = "0.10"
 tokio = "1"
 tray-icon = { version = "0.25", default-features = false }
 windows = "0.62"
+windows-collections = "0.3"
+windows-core = "0.62"
+windows-future = "0.3"
 windows-numerics = "0.3"
 windows-sys = "0.61"
 tauri = "2"
@@ -56,4 +63,42 @@ strip = true
 opt-level = 3
 
 [profile.dev.package.image]
+opt-level = 3
+
+# The models (backend/src/files/model.rs) take twenty times as long for the smallest program, and minutes without any
+# optimization.
+[profile.release.package.rten]
+opt-level = 3
+
+[profile.release.package.rten-base]
+opt-level = 3
+
+[profile.release.package.rten-gemm]
+opt-level = 3
+
+[profile.release.package.rten-simd]
+opt-level = 3
+
+[profile.release.package.rten-tensor]
+opt-level = 3
+
+[profile.release.package.rten-vecmath]
+opt-level = 3
+
+[profile.dev.package.rten]
+opt-level = 3
+
+[profile.dev.package.rten-base]
+opt-level = 3
+
+[profile.dev.package.rten-gemm]
+opt-level = 3
+
+[profile.dev.package.rten-simd]
+opt-level = 3
+
+[profile.dev.package.rten-tensor]
+opt-level = 3
+
+[profile.dev.package.rten-vecmath]
 opt-level = 3

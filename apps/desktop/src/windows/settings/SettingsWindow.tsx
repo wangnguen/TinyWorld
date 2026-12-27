@@ -19,6 +19,7 @@ import { WindowBar } from '@/components/ui/WindowBar';
 import { AiNewsSettings } from '@/features/ai-news';
 import { AssistantSettings } from '@/features/assistant';
 import { BackupMenu } from '@/features/backup';
+import { FilesSettings } from '@/features/files';
 import { FishArea } from '@/features/fishing';
 import { FocusArea } from '@/features/focus';
 import { HealthSettings } from '@/features/health';
@@ -76,6 +77,7 @@ export function SettingsWindow() {
   const [version, setVersion] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('pet');
   const [vitalsCalls, setVitalsCalls] = useState(0);
+  const [filesCalls, setFilesCalls] = useState(0);
   // The bundled packs and the imported pets. Null until those were read, or a chosen one would count as gone.
   const [packs, setPacks] = useState<PackInfo[] | null>(null);
   const updater = useUpdate();
@@ -129,9 +131,10 @@ export function SettingsWindow() {
       settingsApi
         .takeTab()
         .then((wanted) => {
-          // A section of the first tab, opened from the card with the load of the computer.
+          // Sections of the first tab: from the card with the load of the computer, and for the words of the stamp.
           if (wanted === 'vitals') setVitalsCalls((calls) => calls + 1);
-          const next = wanted === 'vitals' ? 'pet' : TABS.find((id) => id === wanted);
+          if (wanted === 'files') setFilesCalls((calls) => calls + 1);
+          const next = wanted === 'vitals' || wanted === 'files' ? 'pet' : TABS.find((id) => id === wanted);
           if (next) setTab(next);
         })
         .catch((e: unknown) => console.warn('Could not read the tab to show:', errorMessage(e)));
@@ -261,6 +264,7 @@ export function SettingsWindow() {
                     pets={pets}
                     autostart={autostart}
                     vitalsCalls={vitalsCalls}
+                    filesCalls={filesCalls}
                     onChange={update}
                     onAutostart={toggleAutostart}
                   />
@@ -282,6 +286,7 @@ function PetTab({
   pets,
   autostart,
   vitalsCalls,
+  filesCalls,
   onChange,
   onAutostart,
 }: {
@@ -290,6 +295,7 @@ function PetTab({
   pets: string[];
   autostart: boolean;
   vitalsCalls: number;
+  filesCalls: number;
   onChange: (patch: Partial<Settings>) => void;
   onAutostart: (enabled: boolean) => void;
 }) {
@@ -345,6 +351,7 @@ function PetTab({
       <AssistantSettings settings={settings} onChange={onChange} />
       <VitalsSettings settings={settings} onChange={onChange} calls={vitalsCalls} />
       <AiNewsSettings settings={settings} onChange={onChange} />
+      <FilesSettings settings={settings} onChange={onChange} calls={filesCalls} />
       <section className="field">
         <h2 className="field__label">
           <UnseenIcon />

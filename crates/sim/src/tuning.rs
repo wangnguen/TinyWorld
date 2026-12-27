@@ -4,6 +4,8 @@ pub const WALK_SPEED: f64 = 30.0;
 pub const RUN_SPEED: f64 = 110.0;
 /// Thời lượng ngẫu nhiên [min, max] của mỗi lượt đứng / đi / chạy.
 pub const IDLE_TIME: (f64, f64) = (2.0, 5.0);
+/// How long a pet still stands and waits once files are not on their way to it any more.
+pub const FILES_WAIT: f64 = 1.0;
 pub const WALK_TIME: (f64, f64) = (2.0, 6.0);
 pub const RUN_TIME: (f64, f64) = (1.0, 2.5);
 /// Xác suất đổi hướng khi bắt đầu đi hoặc chạy.

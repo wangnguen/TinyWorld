@@ -174,7 +174,7 @@ impl App {
             .cursor
             .filter(|c| !c.pass_through)
             .map(|c| Point { x: c.x, y: c.y });
-        let blocked = self.paused || self.hidden || self.held || !self.overlay.is_visible();
+        let blocked = self.paused || self.hidden || self.held || self.offer.is_some() || !self.overlay.is_visible();
         let under = cursor.and_then(|point| self.pick(point));
         match self.actions_pet {
             Some(uid) => {
@@ -226,7 +226,7 @@ impl App {
             pet.state(),
             PetState::Idle | PetState::Walk | PetState::Run | PetState::Perch
         );
-        if !free || self.world.fisher() == Some(uid) || self.world.on_icon_task(uid) {
+        if !free || pet.files || self.world.fisher() == Some(uid) || self.world.on_icon_task(uid) {
             return;
         }
         // The listener sits right under the open music panel: no buttons on top of it.
@@ -244,7 +244,7 @@ impl App {
         self.redraw_soon();
     }
 
-    fn hide_actions(&mut self) {
+    pub(super) fn hide_actions(&mut self) {
         let Some(uid) = self.actions_pet.take() else {
             return;
         };

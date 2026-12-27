@@ -15,6 +15,7 @@ const CITY_NAME_MAX_LEN: usize = 120;
 const TIMEZONE_MAX_LEN: usize = 64;
 /// Tối đa chừng này sự kiện trong lịch; tên, câu nói dài tối đa chừng này ký tự; kéo dài 1–10 ngày.
 const MAX_OCCASIONS: usize = 30;
+const STAMP_MAX_LEN: usize = 60;
 const OCCASION_NAME_MAX_LEN: usize = 40;
 const OCCASION_MESSAGE_MAX_LEN: usize = 80;
 const OCCASION_DAYS: (u8, u8) = (1, 10);
@@ -578,6 +579,10 @@ pub struct Settings {
     pub ai_limit_news: bool,
     /// Shared, recorded and captured pictures of the screen are without the overlay.
     pub hide_from_share: bool,
+    /// Files held near a pet bring up boxes with what it can do with them.
+    pub file_drop: bool,
+    /// What a pet writes on pictures (`Job::Stamp` of the files).
+    pub stamp: String,
     /// Ngôn ngữ chọn trong Cài đặt; mặc định theo Windows (i18n.rs).
     pub language: Language,
     /// Ngôn ngữ đang dùng, tính từ `language` lúc kẹp lại (`sanitized`) để frontend khỏi tự đoán. Chỉ để gửi
@@ -627,6 +632,8 @@ impl Default for Settings {
             ai_news: false,
             ai_limit_news: false,
             hide_from_share: false,
+            file_drop: true,
+            stamp: String::new(),
             language: Language::Auto,
             lang: Language::Auto.resolve(),
         }
@@ -678,6 +685,7 @@ impl Settings {
                 .filter_map(Occasion::sanitized)
                 .take(MAX_OCCASIONS)
                 .collect(),
+            stamp: self.stamp.chars().take(STAMP_MAX_LEN).collect(),
             break_minutes: self.break_minutes.clamp(BREAK_MINUTES.0, BREAK_MINUTES.1),
             water_minutes: self.water_minutes.clamp(WATER_MINUTES.0, WATER_MINUTES.1),
             bedtime: if self.bedtime < MINUTES_PER_DAY {
@@ -725,7 +733,7 @@ mod tests {
     #[test]
     fn the_vitals_strip_starts_off_and_survives_odd_values() {
         let old: Settings = serde_json::from_str("{}").unwrap();
-        assert!(!old.vitals && !old.ai_news && !old.ai_limit_news && !old.hide_from_share);
+        assert!(!old.vitals && !old.ai_news && !old.ai_limit_news && !old.hide_from_share && old.file_drop);
         assert_eq!(old.vitals_items, VitalsItem::FIRST);
         let chosen = r#"{"vitalsItems":["codex","heat","weather",3,"cpu","codex"],"vitalsLayout":"column",
             "vitalsPlace":"bottomLeft","vitalsBack":"clear"}"#;

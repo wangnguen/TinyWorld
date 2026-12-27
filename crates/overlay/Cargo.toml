@@ -27,6 +27,8 @@ sha2.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 # Icon khay, cùng phiên bản Tauri đang dùng.
 tray-icon.workspace = true
+# What `#[implement]` expands to, for the drop target of files (drop_target.rs).
+windows-core.workspace = true
 windows-numerics.workspace = true
 tinyworld-assistant.workspace = true
 tinyworld-backend.workspace = true
@@ -51,6 +53,8 @@ features = [
     "Win32_System_DataExchange",
     "Win32_System_LibraryLoader",
     "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_SystemServices",
     "Win32_System_Threading",
     "Win32_UI_Controls",
     "Win32_UI_HiDpi",

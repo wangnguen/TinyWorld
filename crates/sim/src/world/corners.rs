@@ -343,6 +343,7 @@ impl World {
             .filter_map(|(i, p)| {
                 let rank = match p.state() {
                     PetState::Dragged => return None,
+                    _ if p.files => return None,
                     _ if p.fishing || p.in_bed || busy.contains(&Some(p.uid())) => return None,
                     _ if elsewhere == Some(p.uid()) => match corner {
                         Corner::Music => return None,

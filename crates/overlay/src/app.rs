@@ -11,6 +11,7 @@ mod bed;
 mod chat;
 #[cfg(debug_assertions)]
 mod debug;
+mod files;
 mod fishing;
 mod focus;
 mod music;
@@ -28,6 +29,8 @@ use crate::actions::PetActions;
 use crate::ambience::{self, Ambience};
 use crate::clock::now_ms;
 use crate::corner_button::CornerButton;
+use crate::drop_target::{self, DropTarget};
+use crate::file_scene::FileScene;
 use crate::focus::Focus;
 use crate::gfx::Gfx;
 use crate::ghost::Ghost;
@@ -71,6 +74,7 @@ use tinyworld_backend::ai_alerts::{self, Alerts};
 use tinyworld_backend::ai_limits::{self, Limits};
 use tinyworld_backend::alarms::{Alarm, AlarmsStore};
 use tinyworld_backend::events::{Event, Host};
+use tinyworld_backend::files::Told;
 use tinyworld_backend::geometry::{Geometry, Overlay, ScreenInfo};
 use tinyworld_backend::media::{self, Meter, NowPlaying};
 use tinyworld_backend::notes::NotesStore;
@@ -204,6 +208,8 @@ pub enum Message {
     Taskbar(Option<Taskbar>),
     /// Đọc xong âm lượng của app (`music_panel::Remote`): `None` là app không phát tiếng.
     MusicVolume(String, Option<f32>),
+    /// From the worker of the errand with this number (`App::files_told`).
+    Files(u64, Told),
     /// Tải xong bộ cài bản mới: thoát để chạy nó.
     Quit,
     /// A backup is ready to be restored: quit and start again.
@@ -390,6 +396,13 @@ pub struct App {
     actions_pet: Option<u32>,
     actions_left: Option<Instant>,
     actions_hold: bool,
+    /// Files for a pet: what takes them from other apps, the boxes while they are held over it, the work on those it got,
+    /// how all of that looks, and how many times there were some.
+    drop_target: Option<DropTarget>,
+    offer: Option<files::Offer>,
+    errand: Option<files::Errand>,
+    file_scene: Option<FileScene>,
+    errands: u64,
     /// Chữ gõ sẵn cho khung chat (nút hẹn giờ cạnh pet), trang chat lấy bằng `take_chat_prefill`.
     chat_prefill: Option<Value>,
     paused: bool,
@@ -508,10 +521,11 @@ impl App {
         let (tx, rx) = mpsc::channel();
         let host: Arc<dyn Host> = Arc::new(NativeHost(tx.clone()));
         let fullscreen_tx = tx.clone();
-        fullscreen::spawn(move |busy| {
+        let told = move |busy| {
             let _ = fullscreen_tx.send(Message::Fullscreen(busy));
             window::wake();
-        });
+        };
+        fullscreen::spawn(told, window::stay_on_top);
         window_list::spawn(overlay.clone(), windows.clone(), hwnd.0 as isize, host.clone());
         weather::spawn(&handle, weather.clone(), settings.clone(), host.clone());
         activity::spawn(activity.clone(), host.clone());
@@ -703,6 +717,11 @@ impl App {
             actions_pet: None,
             actions_left: None,
             actions_hold: false,
+            drop_target: None,
+            offer: None,
+            errand: None,
+            file_scene: None,
+            errands: 0,
             chat_prefill: None,
             paused: false,
             hidden: false,
@@ -777,6 +796,7 @@ impl App {
         app.update_shortcut();
         app.tray.set_vitals(current_settings.vitals);
         app.watch_vitals();
+        app.set_file_drop(current_settings.file_drop);
         Ok(app)
     }
 
@@ -842,6 +862,9 @@ impl App {
         for news in window::take_news() {
             self.ai_told(news);
         }
+        for event in drop_target::take_events() {
+            self.file_drag(event)?;
+        }
         for action in self.tray.take_events() {
             self.tray_action(action)?;
         }
@@ -857,6 +880,7 @@ impl App {
             self.poll_cursor()?;
             self.next_poll = now + if self.overlay.is_visible() { POLL } else { HIDDEN_POLL };
             self.prepare_chat(now);
+            self.step_files(now);
             self.update_actions(now);
             self.update_music_panel(now);
             self.update_study_buttons();
@@ -944,6 +968,7 @@ impl App {
         self.ambience.flying()
             || self.world.session.is_some()
             || self.showcase.is_some()
+            || self.files_move()
             || (self.world.pets.iter())
                 .any(|p| !matches!(p.state(), PetState::Idle | PetState::Perch | PetState::Sleep))
     }
@@ -1002,6 +1027,7 @@ impl App {
                     self.redraw_soon();
                 }
             }
+            Message::Files(number, told) => self.files_told(number, told),
             Message::Quit => self.request_quit(),
             Message::Restart => {
                 self.restart = true;
@@ -1172,6 +1198,9 @@ impl App {
             let fading = self.study.fade < 1.0 || (0.01..0.99).contains(&self.study.hover);
             wait = wait.min(if fading { MUSIC_FRAME } else { STUDY_FRAME });
         }
+        if self.errand.as_ref().is_some_and(files::Errand::works) {
+            wait = wait.min(files::PACE);
+        }
         let pace = self.world.pace();
         for member in &self.members {
             let Some(i) = self.world.index_of(member.uid) else {
@@ -1257,7 +1286,7 @@ impl App {
             weather,
         };
         self.pond.update(&self.gfx, session, ms / 1000.0, sky, self.px())?;
-        self.ambience.untagged = self.actions_pet;
+        self.ambience.untagged = self.actions_pet.or(self.files_pet());
         self.with_ambience(|ambience, ctx| ambience.place(ctx, ms))?;
         let actions_at = self.actions_pet.and_then(|uid| {
             self.world.index_of(uid)?;
@@ -1267,6 +1296,7 @@ impl App {
         self.stickies.place(&self.gfx, &bounds, px)?;
         self.place_vitals()?;
         self.actions.place(&self.gfx, actions_at, &bounds, px)?;
+        self.place_files()?;
         self.gfx.commit()?;
         self.refresh_click_through();
         Ok(())
@@ -1320,6 +1350,7 @@ impl App {
         self.paused = paused;
         if paused {
             self.cancel_interaction();
+            self.shut_boxes(None);
         }
         self.refresh_click_through();
         if !paused {

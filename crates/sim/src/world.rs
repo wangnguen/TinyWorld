@@ -450,7 +450,7 @@ impl World {
             .filter_map(|(i, p)| {
                 let rank = match p.state() {
                     PetState::Dragged => return None,
-                    _ if p.listening.is_some() => return None,
+                    _ if p.listening.is_some() || p.files => return None,
                     _ if self.student() == Some(p.uid()) => 4,
                     PetState::Sleep => 3,
                     _ if p.mount.is_some() => 2,
@@ -653,6 +653,8 @@ impl World {
                     _ if p.fishing => 4,
                     _ if p.music => 3,
                     _ if p.listening.is_some() => 3,
+                    // Goes once the files are done.
+                    _ if p.files => 5,
                     PetState::Sleep => 2,
                     _ if p.mount.is_some() => 1,
                     PetState::Idle | PetState::Walk | PetState::Run => 0,
