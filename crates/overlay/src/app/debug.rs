@@ -278,7 +278,8 @@ impl App {
         };
         let num = |key: &str| args[key].as_f64().unwrap_or(0.0);
         match args["action"].as_str().unwrap_or_default() {
-            "poke" => self.world.pet(index).poke(),
+            // Like a click of the user.
+            "poke" => crate::interaction::Host::poke(self, self.world.pets[index].uid()),
             "grab" => self.world.pet(index).grab(),
             "drag" => self.world.pet(index).drag_to(num("x"), num("y")),
             "release" => self.world.pet(index).release(num("vx"), num("vy")),

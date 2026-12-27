@@ -10,10 +10,14 @@ mod pick_file;
 mod ui;
 
 /// Không tham số: overlay (pet, khay, các luồng nền), xem `tinyworld_overlay`. `--ui`: cửa sổ Cài đặt và khung chat,
-/// do overlay chạy lúc cần.
+/// do overlay chạy lúc cần. Hooks of Claude Code and Codex and the uninstaller: `tinyworld_overlay::run_beside`.
 fn main() {
-    if std::env::args().nth(1).as_deref() == Some("--ui") {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("--ui") {
         ui::run();
+        return;
+    }
+    if tinyworld_overlay::run_beside(&args) {
         return;
     }
     let Some(data_dir) = tinyworld_overlay::default_data_dir() else {

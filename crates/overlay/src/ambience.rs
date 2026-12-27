@@ -19,11 +19,14 @@ use crate::sim::world::World;
 use crate::sim::{Point, Sky};
 use crate::tag::TemperatureTag;
 use anyhow::Result;
-use jiff::Timestamp;
 use jiff::civil::DateTime;
+use jiff::{Timestamp, Zoned};
 use std::collections::{HashSet, VecDeque};
 use std::time::{Duration, Instant};
 use tinyworld_backend::activity::Reminder;
+use tinyworld_backend::ai_alerts::Alert;
+use tinyworld_backend::ai_news::News;
+use tinyworld_backend::alarms::Alarm;
 use tinyworld_backend::preview::{MUTATION_PREVIEW_SECONDS, PREVIEW_SECONDS, PreviewState, WeatherPreview};
 use tinyworld_backend::settings::{City, Settings};
 use tinyworld_backend::weather::{Failure, Report};
@@ -49,6 +52,10 @@ const INFO_SECONDS: f64 = 6.0;
 const NOTICE_SECONDS: f64 = 5.0;
 /// Nhắc nghỉ, nhắc khuya hiện chừng này giây, bấm vào pet thì tắt sớm.
 const REMINDER_SECONDS: f64 = 30.0;
+/// News of Claude Code and Codex that no pet could tell for so long, such as during a fullscreen game, is dropped.
+const AI_NEWS_WAIT: Duration = Duration::from_secs(10 * 60);
+/// About a limit there is nothing new to tell after this long, whatever became of it.
+const AI_LIMIT_WAIT: Duration = Duration::from_secs(60 * 60);
 /// Tính lại thời tiết, ban đêm, dịp lễ, con ma, đột biến mỗi phút, ngay sau mốc phút tròn (trễ chừng này ms cho chắc
 /// đã qua mốc): đột biến, quãng trời của ao bắt đầu, hết đúng phút như lịch trong Cài đặt.
 const REFRESH_SLACK_MS: i64 = 50;
@@ -84,10 +91,16 @@ struct Notice {
     urgent: bool,
     /// Bản mới vừa báo (lưu lại lúc đã nói thật, không phải lúc xếp hàng).
     update: Option<String>,
-    /// A reminder set by the user (`/remind`): said even in Quiet mode.
+    /// What the user waits for (`/remind`, news of Claude Code and Codex): said even in Quiet mode.
     alarm: bool,
     /// Bedtime: whoever says it goes to bed with the others. Dropped after this moment.
     bed_until: Option<Instant>,
+    /// What Claude Code or Codex told, and when it is dropped.
+    ai: Option<(News, Instant)>,
+    /// A limit, and when it is dropped. It is put into words when it is said: the time that is left goes on.
+    limit: Option<(Alert, Instant)>,
+    /// The reminder that is due. Told late, the pet names its time.
+    due: Option<Alarm>,
 }
 
 impl Notice {
@@ -100,8 +113,69 @@ impl Notice {
             update: None,
             alarm: false,
             bed_until: None,
+            ai: None,
+            limit: None,
+            due: None,
         }
     }
+
+    /// Whether it is still worth saying. The overlay can be hidden for long (a fullscreen game), and in Quiet mode most of
+    /// them wait: it can be too late for bed, the user may have seen what Claude Code or Codex did, and a limit that is
+    /// almost used up starts again.
+    fn is_current(&self) -> bool {
+        let now = Instant::now();
+        self.bed_until.is_none_or(|until| now < until)
+            && (self.ai.as_ref()).is_none_or(|(news, until)| now < *until && !news.is_over())
+            && self.limit.as_ref().is_none_or(|(alert, until)| {
+                let over = matches!(alert, Alert::Low(_, window)
+                    if window.resets.is_some_and(|at| at <= Timestamp::now().as_second()));
+                now < *until && !over
+            })
+    }
+}
+
+/// Reminders come first, then news of Claude Code and Codex, then everything else.
+fn put_first(notices: &mut VecDeque<Notice>, notice: Notice) {
+    let ahead = |n: &&Notice| n.due.is_some() || n.alarm && notice.due.is_none();
+    let at = notices.iter().take_while(ahead).count();
+    notices.insert(at, notice);
+}
+
+/// The first one that can be said now. Only an urgent one wakes a pet, so the others let it pass while all are asleep.
+fn next_notice(notices: &VecDeque<Notice>, quiet: bool, awake: bool) -> Option<usize> {
+    (notices.iter()).position(|n| (n.alarm || !quiet) && (n.urgent || awake))
+}
+
+/// Newer news from the same window takes the place of what was not said yet.
+fn put_news(notices: &mut VecDeque<Notice>, text: String, news: News) {
+    notices.retain(|n| {
+        n.ai.as_ref()
+            .is_none_or(|(old, _)| (old.tool, old.window, &old.folder) != (news.tool, news.window, &news.folder))
+    });
+    let notice = Notice {
+        seconds: REMINDER_SECONDS,
+        urgent: true,
+        alarm: true,
+        ai: Some((news, Instant::now() + AI_NEWS_WAIT)),
+        ..Notice::new(text)
+    };
+    put_first(notices, notice);
+}
+
+/// Only the latest about each limit is told.
+fn put_limit(notices: &mut VecDeque<Notice>, alert: Alert) {
+    let key = |alert: &Alert| {
+        let (Alert::Low(tool, window) | Alert::Again(tool, window)) = alert;
+        (*tool, window.minutes, window.model.clone())
+    };
+    notices.retain(|n| n.limit.as_ref().is_none_or(|(old, _)| key(old) != key(&alert)));
+    notices.push_back(Notice {
+        seconds: REMINDER_SECONDS,
+        // The user asked to be told, and the pets fall asleep while the user works.
+        urgent: true,
+        limit: Some((alert, Instant::now() + AI_LIMIT_WAIT)),
+        ..Notice::new(String::new())
+    });
 }
 
 /// Mấy việc cần ở overlay (pet đang hiện, chạy lại vòng lặp vẽ).
@@ -134,6 +208,8 @@ pub struct Ambience {
     /// Khoá đã xếp hàng, để mỗi phút tính lại không xếp thêm lần nữa.
     queued: HashSet<String>,
     said: Said,
+    /// The pet that tells news of Claude Code or Codex right now, and what it says.
+    door: Option<(u32, String, News)>,
     next_thunder: f64,
     pub ghost: Ghost,
     /// Các con (`uid`) đã bị con ma đang bay làm giật mình.
@@ -177,6 +253,7 @@ impl Ambience {
             notices: VecDeque::new(),
             queued: HashSet::new(),
             said,
+            door: None,
             next_thunder: 0.0,
             ghost,
             scared: HashSet::new(),
@@ -517,22 +594,16 @@ impl Ambience {
             self.sky_line = None;
         }
 
-        // The overlay was hidden the whole time (a fullscreen game): too late for bed.
-        self.notices
-            .retain(|n| n.bed_until.is_none_or(|until| Instant::now() < until));
+        self.notices.retain(Notice::is_current);
+        self.close_door(ctx.world);
         let speaking = ctx.world.pets.iter().any(|p| p.speech.is_some());
-        // Đang Im lặng thì chỉ hẹn giờ của người dùng được nói (hẹn xếp trước mọi câu khác, `alarm`).
-        if self.notices.front().is_some_and(|n| !ctx.world.quiet || n.alarm) && !speaking {
-            let urgent = self.notices[0].urgent;
-            let speaker = pick_awake(ctx).or_else(|| {
-                urgent
-                    .then(|| ctx.members.first().and_then(|m| ctx.world.index_of(m.uid)))
-                    .flatten()
-            });
-            if let Some(i) = speaker {
-                let notice = self.notices.pop_front().expect("có câu chờ");
+        let awake = pick_awake(ctx);
+        let next = next_notice(&self.notices, ctx.world.quiet, awake.is_some()).filter(|_| !speaking);
+        if let Some(next) = next {
+            let speaker = awake.or_else(|| ctx.members.first().and_then(|m| ctx.world.index_of(m.uid)));
+            if let Some((i, notice)) = speaker.zip(speaker.and_then(|_| self.notices.remove(next))) {
                 if notice.urgent {
-                    // Đang ngủ thì giật mình dậy, đang rảnh thì nhảy lên.
+                    // Asleep it wakes with a start, idle it jumps.
                     if ctx.world.pets[i].state() == PetState::Sleep {
                         ctx.world.pet(i).wake();
                     } else {
@@ -542,9 +613,16 @@ impl Ambience {
                 let text = if notice.bed_until.is_some() {
                     ctx.world.go_to_bed();
                     lines::bedtime_line(ctx.world.lang, &clock_text())
+                } else if let Some((alert, _)) = &notice.limit {
+                    crate::app::alert_line(alert, Timestamp::now().as_second(), ctx.world.lang)
+                } else if let Some(alarm) = &notice.due {
+                    crate::alarm::due_line(alarm, &Zoned::now(), ctx.world.lang)
                 } else {
                     notice.text
                 };
+                if let Some((news, _)) = notice.ai {
+                    self.door = Some((ctx.world.pets[i].uid(), text.clone(), news));
+                }
                 ctx.world.pets[i].say(text, notice.seconds);
                 if let Some((day, key)) = &notice.day {
                     self.said.add(day, key);
@@ -760,19 +838,60 @@ impl Ambience {
         self.wake = true;
     }
 
-    /// Tới giờ hẹn của `/hen`: con thức đầu tiên (cả nhóm ngủ thì đánh thức một con) nhảy lên nói `text`, nói cả lúc
-    /// đang Im lặng; xếp trước các câu đang chờ khác.
-    pub fn alarm(&mut self, text: String) {
-        let at = self.notices.iter().take_while(|n| n.alarm).count();
-        self.notices.insert(
-            at,
-            Notice {
-                seconds: REMINDER_SECONDS,
-                urgent: true,
-                alarm: true,
-                ..Notice::new(text)
-            },
-        );
+    /// A reminder of the user (`/remind`) is due: said even in Quiet mode, before everything else.
+    pub fn alarm(&mut self, alarm: Alarm) {
+        let notice = Notice {
+            seconds: REMINDER_SECONDS,
+            urgent: true,
+            alarm: true,
+            due: Some(alarm),
+            ..Notice::new(String::new())
+        };
+        put_first(&mut self.notices, notice);
+        self.wake = true;
+    }
+
+    /// Claude Code or Codex is done or waits for the user: said like a reminder of the user, during a focus session too.
+    pub fn ai_news(&mut self, text: String, news: News) {
+        put_news(&mut self.notices, text, news);
+        self.wake = true;
+    }
+
+    /// The user turned Quiet on: what Claude Code and Codex told until then stays unsaid as well.
+    pub fn drop_ai_news(&mut self) {
+        self.notices.retain(|n| n.ai.is_none());
+    }
+
+    /// The user does not want to hear about limits any more.
+    pub fn drop_ai_limits(&mut self) {
+        self.notices.retain(|n| n.limit.is_none());
+    }
+
+    /// The window to show for a click on the pet `uid`, while it still tells the news about it.
+    pub fn take_door(&mut self, world: &World, uid: u32) -> Option<isize> {
+        let speech = world.index_of(uid).and_then(|i| world.pets[i].speech.as_ref());
+        let (_, _, news) = self
+            .door
+            .take_if(|(pet, text, _)| *pet == uid && speech.is_some_and(|speech| speech.text == *text))?;
+        news.window
+    }
+
+    /// The user went to that window without a click on the pet, or closed it: the pet need not go on telling about it.
+    fn close_door(&mut self, world: &mut World) {
+        let Some((uid, text, news)) = &self.door else { return };
+        let speaker = (world.index_of(*uid))
+            .filter(|i| (world.pets[*i].speech.as_ref()).is_some_and(|speech| speech.text == *text));
+        match speaker {
+            Some(i) if news.is_over() => world.pets[i].speech = None,
+            Some(_) => return,
+            None => {}
+        }
+        self.door = None;
+    }
+
+    /// A limit of Claude Code or Codex is almost used up or has started again. No hurry: nobody is woken up for it.
+    pub fn ai_limit(&mut self, alert: Alert) {
+        put_limit(&mut self.notices, alert);
         self.wake = true;
     }
 
@@ -1030,6 +1149,98 @@ fn epoch_ms() -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tinyworld_backend::ai_limits::{Tool, Window};
+    use tinyworld_backend::ai_news::Kind;
+
+    fn news(tool: Tool, window: isize) -> News {
+        let folder = "TinyWorld".into();
+        let kind = Kind::Done;
+        let window = Some(window);
+        News {
+            tool,
+            kind,
+            folder,
+            window,
+        }
+    }
+
+    fn limit(resets: i64) -> Window {
+        let resets = Some(Timestamp::now().as_second() + resets);
+        Window {
+            minutes: 300,
+            model: None,
+            left: 8.0,
+            resets,
+        }
+    }
+
+    #[test]
+    fn what_the_user_waits_for_comes_before_what_can_wait() {
+        let mut line = VecDeque::from([Notice::new("a new version".into())]);
+        put_limit(&mut line, Alert::Low(Tool::Codex, limit(60)));
+        put_news(&mut line, "done".into(), news(Tool::Claude, 1));
+        let reminder = |text: &str| Notice {
+            alarm: true,
+            urgent: true,
+            due: Some(Alarm {
+                id: String::new(),
+                at: 0,
+                text: text.into(),
+                created: 0,
+                repeat: None,
+                day: None,
+            }),
+            ..Notice::new(text.into())
+        };
+        put_first(&mut line, reminder("meeting"));
+        put_news(&mut line, "done again".into(), news(Tool::Claude, 1));
+        put_news(&mut line, "the other".into(), news(Tool::Claude, 2));
+        put_first(&mut line, reminder("tea"));
+        let texts: Vec<&str> = line.iter().map(|n| n.text.as_str()).collect();
+        assert_eq!(
+            texts,
+            ["meeting", "tea", "done again", "the other", "a new version", ""]
+        );
+        // In a focus session nothing else speaks.
+        line.drain(..4);
+        assert_eq!(next_notice(&line, true, true), None);
+        assert_eq!(next_notice(&line, false, true), Some(0));
+    }
+
+    #[test]
+    fn what_can_wait_for_a_pet_to_wake_up_holds_up_nothing() {
+        let mut line = VecDeque::from([Notice::new("a new version".into())]);
+        assert_eq!(next_notice(&line, false, false), None);
+        put_limit(&mut line, Alert::Low(Tool::Codex, limit(60)));
+        assert_eq!(next_notice(&line, false, false), Some(1), "a limit wakes a pet");
+        line.pop_back();
+        line.push_back(Notice {
+            urgent: true,
+            ..Notice::new("take a break".into())
+        });
+        assert_eq!(next_notice(&line, false, false), Some(1));
+        assert_eq!(next_notice(&line, false, true), Some(0));
+        assert_eq!(next_notice(&line, true, true), None);
+    }
+
+    #[test]
+    fn a_limit_is_told_once_and_not_when_it_is_over() {
+        let mut line = VecDeque::new();
+        put_limit(&mut line, Alert::Low(Tool::Codex, limit(60)));
+        put_limit(&mut line, Alert::Low(Tool::Claude, limit(-1)));
+        assert_eq!(line.iter().map(Notice::is_current).collect::<Vec<_>>(), [true, false]);
+        put_limit(&mut line, Alert::Again(Tool::Codex, limit(18_000)));
+        let left: Vec<bool> = (line.iter())
+            .map(|n| matches!(n.limit, Some((Alert::Again(..), _))))
+            .collect();
+        assert_eq!(
+            left,
+            [false, true],
+            "the newer one about Codex takes the place of the older one"
+        );
+        line[1].limit.as_mut().unwrap().1 = Instant::now();
+        assert!(!line[1].is_current());
+    }
 
     #[test]
     fn tinh_lai_ngay_sau_phut_tron() {

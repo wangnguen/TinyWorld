@@ -28,6 +28,8 @@
     "minutes": "{n} phút"
   },
   "errors": {
+    "aiHooks": "Không sửa được {file} nên mọi thứ vẫn như cũ. Kiểm tra lại file rồi thử lần nữa.",
+    "aiOld": "Cần Claude Code {version} trở lên. Cập nhật rồi bật lại mục này: {program}",
     "alarmsFull": "Đang có {max} hẹn rồi, huỷ bớt rồi hẹn tiếp nha.",
     "notesExport": "Không lưu được file ghi chú.",
     "noteImage": "Không dán được ảnh này. Thử ảnh nhỏ hơn hoặc kiểm tra ghi chú còn chỗ.",
@@ -154,6 +156,20 @@
       "stop": ["Ok, dừng ở đây nhé", "Thôi nghỉ, lúc khác học tiếp"],
       "slept": ["Máy ngủ mất nên tui dừng phiên học rồi"],
       "busy": ["Đang tập trung mà, lát nghỉ đi"]
+    },
+    "ai": {
+      "open": "{line}, bấm mình để xem",
+      "done": "{tool} làm xong rồi",
+      "doneIn": "{tool} làm xong {folder} rồi",
+      "permission": "{tool} đang chờ cậu cho phép",
+      "permissionIn": "{tool} đang chờ cậu cho phép ở {folder}",
+      "question": "{tool} đang hỏi cậu kìa",
+      "questionIn": "{tool} đang hỏi cậu ở {folder} kìa",
+      "failed": "{tool} dừng vì lỗi rồi",
+      "failedIn": "{tool} dừng vì lỗi ở {folder} rồi",
+      "low": "{tool} chỉ còn {left}% hạn mức {limit}",
+      "lowUntil": "{tool} chỉ còn {left}% hạn mức {limit}, {time} nữa có lại",
+      "again": "Hạn mức {limit} của {tool} có lại rồi"
     },
     "break": "Ngồi liền {minutes} phút rồi, đứng dậy nghỉ mắt chút đi",
     "water": "Uống ngụm nước đi nè",
@@ -1068,6 +1084,17 @@
     "noPlan": "dùng API key, không có hạn mức",
     "failed": "không đọc được",
     "resets": "đặt lại sau"
+  },
+  "aiNews": {
+    "title": "Claude Code và Codex",
+    "news": "Báo khi làm xong hoặc chờ bạn",
+    "newsHint": "Thêm hook vào cài đặt của chúng, tắt thì gỡ ra",
+    "codex": "Codex cần bạn cho phép một lần: mở Codex, gõ /hooks",
+    "limits": "Báo khi sắp hết hạn mức",
+    "limitsHint": "Khi còn 10% trở xuống, và khi có lại",
+    "none": "Không thấy Claude Code hay Codex trên máy này",
+    "noProgram": "Cần cài Claude Code hoặc Codex để đọc hạn mức",
+    "week": "tuần"
   },
   "fish": {
     "book": {

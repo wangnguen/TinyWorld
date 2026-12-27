@@ -86,8 +86,12 @@ FunctionEnd
   !insertmacro TINYWORLD_CLOSE_RUNNING
 !macroend
 
+; Claude Code and Codex would go on calling a program that is gone (ai_hooks.rs). An update keeps the hooks.
 !macro NSIS_HOOK_PREUNINSTALL
   !insertmacro TINYWORLD_CLOSE_RUNNING
+  ${If} $UpdateMode <> 1
+    ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --remove-ai-hooks'
+  ${EndIf}
 !macroend
 
 ; "Chạy cùng Windows" đang bật (autostart.rs ghi giá trị "TinyWorld" trong Run) thì trỏ về bản vừa

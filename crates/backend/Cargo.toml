@@ -26,7 +26,7 @@ tokio = { workspace = true, features = ["time", "sync", "macros", "rt"] }
 
 [target.'cfg(windows)'.dependencies]
 # Music that is playing, its volume and browser tabs (media.rs); load of the computer (vitals.rs); the job that ends
-# Claude Code and Codex with everything they started (ai_limits.rs).
+# Claude Code and Codex with everything they started, and their version (ai_limits.rs).
 windows = { workspace = true, features = [
     "Foundation",
     "Media_Control",
@@ -41,8 +41,11 @@ windows = { workspace = true, features = [
     "Win32_NetworkManagement_Ndis",
     "Win32_Networking_WinSock",
     "Win32_Security",
+    "Win32_Storage_FileSystem",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
+    "Win32_System_Console",
+    "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_JobObjects",
     "Win32_System_Performance",
     "Win32_System_Registry",

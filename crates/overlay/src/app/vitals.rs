@@ -55,6 +55,13 @@ fn look(settings: Settings) -> Look {
     }
 }
 
+fn item_of(tool: Tool) -> VitalsItem {
+    match tool {
+        Tool::Claude => VitalsItem::Claude,
+        Tool::Codex => VitalsItem::Codex,
+    }
+}
+
 /// The mouse button is down on the strip or its card.
 pub(super) struct VitalsPress {
     start: Point,
@@ -69,7 +76,8 @@ impl App {
         !self.hidden && self.settings.get().vitals
     }
 
-    /// Reads only what the strip shows, and nothing while it is off or the overlay is hidden.
+    /// Reads only what the strip shows, and nothing for it while it is off or the overlay is hidden. The limits are also
+    /// read for the pets that tell about them.
     pub(super) fn watch_vitals(&mut self) {
         let (on, look) = (self.vitals_on(), look(self.settings.get()));
         if !on {
@@ -82,10 +90,10 @@ impl App {
         // While the strip is dragged it can also be dropped there.
         let on_taskbar = look.place == VitalsPlace::Taskbar || self.vitals_press.is_some();
         let taskbar = (on && on_taskbar).then(|| geometry.display.clone());
-        let tools = [(VitalsItem::Claude, Tool::Claude), (VitalsItem::Codex, Tool::Codex)];
-        let tools: Vec<Tool> = tools
+        let tools: Vec<Tool> = [Tool::Claude, Tool::Codex]
             .into_iter()
-            .filter(|(item, _)| on && look.items.contains(item))
+            .map(|tool| (item_of(tool), tool))
+            .filter(|(item, _)| on && look.items.contains(item) || self.settings.get().ai_limit_news)
             .map(|(_, tool)| tool)
             .collect();
         if screen != self.readings.watching.0 {
@@ -132,6 +140,7 @@ impl App {
     }
 
     pub(super) fn limits_read(&mut self, limits: Vec<Limits>) -> Result<()> {
+        self.ai_limits_told(&limits);
         self.readings.limits = Some(limits);
         self.draw_vitals()
     }
@@ -154,12 +163,19 @@ impl App {
         let look = look(self.settings.get());
         // Not in a corner first when the taskbar may have room.
         let known = look.place != VitalsPlace::Taskbar || self.readings.taskbar.is_some();
+        // The tools may only be asked for `ai_limits_told`.
+        let limits: Option<Vec<Limits>> = self.readings.limits.as_ref().map(|limits| {
+            (limits.iter())
+                .filter(|limits| look.items.contains(&item_of(limits.tool)))
+                .cloned()
+                .collect()
+        });
         let facts = (self.vitals_on() && known).then(|| Facts {
             lang: self.world.lang,
             look: &look,
             shelf: self.readings.shelf.as_ref(),
             vitals: self.readings.vitals.as_ref(),
-            limits: self.readings.limits.as_deref(),
+            limits: limits.as_deref(),
             now: jiff::Timestamp::now().as_second(),
         });
         let (bounds, px) = (self.world.bounds(), self.px());

@@ -197,7 +197,11 @@ impl App {
     /// ngôn ngữ thì đổi luôn chữ trong menu khay và tiêu đề khung chat.
     pub fn set_settings(&mut self, settings: Settings) -> tinyworld_backend::error::AppResult<Settings> {
         let before = self.settings.get();
+        self.switch_ai_hooks(before.ai_news, settings.ai_news)?;
         let settings = self.settings.set(settings)?;
+        if !settings.ai_limit_news {
+            self.ambience.drop_ai_limits();
+        }
         self.activity.configure(&settings);
         if settings.lang != before.lang {
             i18n::set(settings.lang);

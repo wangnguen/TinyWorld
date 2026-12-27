@@ -4,6 +4,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if tinyworld_overlay::run_beside(&args) {
+        return;
+    }
     let Some(data_dir) = tinyworld_overlay::default_data_dir() else {
         eprintln!("tinyworld-overlay: không có thư mục APPDATA");
         std::process::exit(1);

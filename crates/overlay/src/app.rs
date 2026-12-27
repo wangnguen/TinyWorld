@@ -6,6 +6,7 @@
 //! xuyên nên không tự nhận sự kiện chuột), bước mô phỏng 30 lần mỗi giây và vẽ lúc có gì đổi. Cả nhóm đứng yên thì chỉ
 //! thức dậy lúc có con đổi frame; cả nhóm ngủ thì không vẽ gì, chỉ còn đọc con trỏ.
 
+mod ai;
 mod bed;
 mod chat;
 #[cfg(debug_assertions)]
@@ -20,6 +21,8 @@ mod previews;
 mod screen;
 mod tasks;
 mod vitals;
+
+pub(crate) use ai::alert_line;
 
 use crate::actions::PetActions;
 use crate::ambience::{self, Ambience};
@@ -64,6 +67,7 @@ use std::time::{Duration, Instant};
 use tinyworld_assistant::assistant::{AppIndex, CommandOutcome, IconSpot, LaunchTarget, SysAction};
 use tinyworld_assistant::chat::Chat;
 use tinyworld_backend::activity::{self, Activity};
+use tinyworld_backend::ai_alerts::{self, Alerts};
 use tinyworld_backend::ai_limits::{self, Limits};
 use tinyworld_backend::alarms::{Alarm, AlarmsStore};
 use tinyworld_backend::events::{Event, Host};
@@ -327,6 +331,8 @@ pub struct App {
     vitals_peek: Peek,
     readings: vitals::Readings,
     vitals_press: Option<vitals::VitalsPress>,
+    /// Which limits of Claude Code and Codex a pet has told about.
+    ai_alerts: Alerts,
     /// Ghi chú cửa sổ Ghi chú cần mở (bấm vào tờ dán), trang lấy bằng `take_notes_focus`.
     notes_focus: Option<String>,
     /// Pet nhập cửa sổ Nhập pet mở để sửa lần gần nhất (`open_import`).
@@ -619,6 +625,8 @@ impl App {
             window::wake();
         });
         let ambience = Ambience::new(current_settings.clone(), said, tag, ghost);
+        let ai_alerts = Alerts::load(data_dir.join(ai_alerts::FILE));
+        ai::renew_hooks(current_settings.ai_news);
         // SAFETY: takes plain values and no name.
         let timer = unsafe {
             CreateWaitableTimerExW(
@@ -659,6 +667,7 @@ impl App {
             vitals_peek: Peek::default(),
             readings,
             vitals_press: None,
+            ai_alerts,
             notes_focus: None,
             import_target: None,
             data_dir,
@@ -830,6 +839,9 @@ impl App {
         for input in window::take_input() {
             self.input(input)?;
         }
+        for news in window::take_news() {
+            self.ai_told(news);
+        }
         for action in self.tray.take_events() {
             self.tray_action(action)?;
         }
@@ -983,7 +995,7 @@ impl App {
                 }
             }
             Message::Screenshot(shot) => self.screenshot_saved(shot),
-            Message::AlarmsDue(due) => self.alarms_due(&due),
+            Message::AlarmsDue(due) => self.alarms_due(due),
             Message::NotesSaved => self.sync_stickies(),
             Message::StickyImage { reference, image } => {
                 if self.stickies.image_loaded(reference, image) {
@@ -1318,6 +1330,9 @@ impl App {
     /// Im lặng theo lựa chọn `choice` (`None` là tắt): đánh dấu menu, báo ambience, hẹn giờ tự tắt.
     fn set_quiet(&mut self, choice: Option<usize>) {
         self.quiet = choice;
+        if choice.is_some() {
+            self.ambience.drop_ai_news();
+        }
         self.quiet_until = choice.and_then(|i| tray::QUIET[i].1).map(|d| Instant::now() + d);
         self.tray.set_quiet(choice);
         self.apply_quiet();

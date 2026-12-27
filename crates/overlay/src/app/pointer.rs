@@ -317,6 +317,9 @@ impl interaction::Host for App {
     }
 
     fn poke(&mut self, pet: u32) {
+        if self.open_ai_door(pet) {
+            return;
+        }
         if let Some(i) = self.world.index_of(pet) {
             // Con đang câu: cá đang cắn thì giật cần, cá đang bơi lại thì làm cá sợ.
             if !self.world.fish_click(i) {

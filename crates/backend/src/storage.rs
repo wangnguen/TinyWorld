@@ -42,8 +42,12 @@ impl Storage {
 /// Ghi ra file tạm rồi đổi tên, để tắt máy ngang lúc đang ghi cũng không hỏng file cũ.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> AppResult<()> {
     let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, bytes)?;
-    fs::rename(&tmp, path)?;
+    fs::write(&tmp, bytes)
+        .and_then(|()| fs::rename(&tmp, path))
+        .inspect_err(|_| {
+            // No half-written copy of what may be private.
+            let _ = fs::remove_file(&tmp);
+        })?;
     Ok(())
 }
 

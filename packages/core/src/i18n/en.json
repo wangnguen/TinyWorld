@@ -28,6 +28,8 @@
     "minutes": "{n} minutes"
   },
   "errors": {
+    "aiHooks": "Could not change {file}, so everything stays as it was. Check the file and try again.",
+    "aiOld": "This needs Claude Code {version} or later. Update it and turn this on again: {program}",
     "alarmsFull": "You already have {max} reminders. Cancel some first.",
     "notesExport": "Couldn't save the notes file.",
     "noteImage": "Couldn't paste this image. Try a smaller image or check how much space is left in the note.",
@@ -161,6 +163,20 @@
       "stop": ["Okay, stopping here", "Enough for now, more another time"],
       "slept": ["The computer fell asleep, so I stopped the session"],
       "busy": ["We're focusing, wait for the break"]
+    },
+    "ai": {
+      "open": "{line}. Click me to look",
+      "done": "{tool} is done",
+      "doneIn": "{tool} is done with {folder}",
+      "permission": "{tool} is waiting for your permission",
+      "permissionIn": "{tool} is waiting for your permission in {folder}",
+      "question": "{tool} has a question for you",
+      "questionIn": "{tool} has a question for you in {folder}",
+      "failed": "{tool} stopped with an error",
+      "failedIn": "{tool} stopped with an error in {folder}",
+      "low": "{tool} has only {left}% of its {limit} limit left",
+      "lowUntil": "{tool} has only {left}% of its {limit} limit left, it resets in {time}",
+      "again": "The {limit} limit of {tool} has started again"
     },
     "break": "You've been sitting for {minutes} minutes, get up and rest your eyes",
     "water": "Time for a sip of water",
@@ -1075,6 +1091,17 @@
     "noPlan": "API key, no limits",
     "failed": "could not read",
     "resets": "resets in"
+  },
+  "aiNews": {
+    "title": "Claude Code and Codex",
+    "news": "Tell me when they are done or wait for me",
+    "newsHint": "Adds hooks to their settings, off removes them",
+    "codex": "Codex needs your approval once: open Codex and type /hooks",
+    "limits": "Tell me when a limit is almost used up",
+    "limitsHint": "At 10% or less, and when it starts again",
+    "none": "No Claude Code or Codex on this computer",
+    "noProgram": "Install Claude Code or Codex to read the limits",
+    "week": "weekly"
   },
   "fish": {
     "book": {
