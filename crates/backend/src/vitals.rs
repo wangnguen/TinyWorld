@@ -441,7 +441,8 @@ fn cpu_load(before: (u64, u64), now: (u64, u64)) -> f64 {
     (100.0 * (1.0 - idle as f64 / total as f64)).clamp(0.0, 100.0)
 }
 
-fn memory() -> (u64, u64) {
+/// Bytes of memory in use and in total; zeros if Windows does not tell.
+pub fn memory() -> (u64, u64) {
     let mut status = MEMORYSTATUSEX {
         dwLength: size_of::<MEMORYSTATUSEX>() as u32,
         ..Default::default()
