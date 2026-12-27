@@ -4,7 +4,7 @@ import { call } from '@/shared/tauri';
 export interface AiTools {
   /** Claude Code or Codex is here, so that there can be news. */
   news: boolean;
-  /** One of them can be asked for its limits. */
+  /** One of them, or Antigravity, can be asked for its limits. */
   limits: boolean;
   /** Codex has the hooks, which the user has to allow there once. */
   codexHooks: boolean;

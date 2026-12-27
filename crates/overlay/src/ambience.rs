@@ -889,7 +889,7 @@ impl Ambience {
         self.door = None;
     }
 
-    /// A limit of Claude Code or Codex is almost used up or has started again. No hurry: nobody is woken up for it.
+    /// A limit of an AI tool is almost used up or has started again. No hurry: nobody is woken up for it.
     pub fn ai_limit(&mut self, alert: Alert) {
         put_limit(&mut self.notices, alert);
         self.wake = true;

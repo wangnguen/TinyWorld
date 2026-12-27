@@ -10,7 +10,7 @@ import { useMessages } from '@/shared/i18n';
 import { aiNewsApi, type AiTools } from '../api';
 import { lastTools, rememberTools } from '../utils/lastTools';
 
-/** What a pet tells about Claude Code and Codex: done, waiting for the user, almost out of a limit. */
+/** What a pet tells about the AI tools: done, waiting for the user (not Antigravity), almost out of a limit. */
 export function AiNewsSettings({
   settings,
   onChange,
@@ -53,7 +53,7 @@ export function AiNewsSettings({
         />
         <Toggle
           label={m.limits}
-          hint={tools.limits ? m.limitsHint : tools.news ? m.noProgram : m.none}
+          hint={tools.limits ? m.limitsHint : m.noProgram}
           checked={aiLimitNews}
           disabled={!tools.limits && !aiLimitNews}
           onChange={(on) => onChange({ aiLimitNews: on })}

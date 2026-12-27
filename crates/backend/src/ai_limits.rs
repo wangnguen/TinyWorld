@@ -1,9 +1,9 @@
-//! How much of the plan limits of Claude Code and Codex is left, for the tools that are installed.
+//! How much of the plan limits of Claude Code, Codex and Antigravity is left, for the tools that are installed.
 //!
-//! The tools are asked themselves, `claude -p /usage` and `codex app-server`, so the app never touches their sign-in.
-//! Both answer without calling a model, which costs no tokens; should Claude Code ever report a cost for it, it is not
-//! asked again (`Answer::Costly`). Nothing runs unless somebody watches (`Watch::set`). Signing in is up to the tool as
-//! well: `Watch::sign_in` opens its own command in a console window.
+//! The tools are asked themselves, `claude -p /usage`, `codex app-server` and `agy -p /usage`, so the app never touches
+//! their sign-in. They answer without calling a model, which costs no tokens; should Claude Code or Antigravity ever
+//! report a cost for it, it is not asked again (`Answer::Costly`). Nothing runs unless somebody watches (`Watch::set`).
+//! Signing in is up to the tool as well: `Watch::sign_in` opens its own command in a console window.
 
 use crate::{activity, shell};
 use jiff::civil::{Date, Time};
@@ -60,13 +60,17 @@ pub const WEEK_MINUTES: u32 = 7 * 24 * 60;
 pub enum Tool {
     Claude,
     Codex,
+    Antigravity,
 }
 
 impl Tool {
+    pub const ALL: [Self; 3] = [Self::Claude, Self::Codex, Self::Antigravity];
+
     pub fn name(self) -> &'static str {
         match self {
             Self::Claude => "Claude Code",
             Self::Codex => "Codex",
+            Self::Antigravity => "Antigravity",
         }
     }
 
@@ -74,6 +78,7 @@ impl Tool {
         match self {
             Self::Claude => "Claude",
             Self::Codex => "Codex",
+            Self::Antigravity => "Antigravity",
         }
     }
 
@@ -82,18 +87,19 @@ impl Tool {
         match self {
             Self::Claude => "claude",
             Self::Codex => "codex",
+            Self::Antigravity => "antigravity",
         }
     }
 
     pub fn from_id(id: &str) -> Option<Self> {
-        [Self::Claude, Self::Codex].into_iter().find(|tool| tool.id() == id)
+        Self::ALL.into_iter().find(|tool| tool.id() == id)
     }
 
     /// What the program of the tool wants to hear to sign in.
     fn sign_in(self) -> &'static str {
         match self {
             Self::Claude => "auth login",
-            Self::Codex => "login",
+            Self::Codex | Self::Antigravity => "login",
         }
     }
 }
@@ -103,7 +109,7 @@ impl Tool {
 pub struct Window {
     /// How long it lasts.
     pub minutes: u32,
-    /// Only counts this model.
+    /// Only counts this model, or this group of models.
     pub model: Option<String>,
     /// Percent.
     pub left: f64,
@@ -175,7 +181,7 @@ pub fn spawn(send: impl Fn(Vec<Limits>) + Send + 'static) -> Watch {
 /// Never waits for a tool, so that one that hangs holds up neither the other nor a click.
 fn watch(orders: &Receiver<Order>, answers: &Sender<Order>, send: &impl Fn(Vec<Limits>)) {
     let mut chosen: Vec<Tool> = Vec::new();
-    let mut tools = [Tool::Claude, Tool::Codex].map(Known::new);
+    let mut tools = Tool::ALL.map(Known::new);
     let mut told = None;
     loop {
         let signing_in = tools.iter().any(|known| known.console.is_some());
@@ -399,6 +405,28 @@ fn ask(tool: Tool, program: &Path) -> io::Result<Answer> {
                 }
             }
         }
+        Tool::Antigravity => {
+            let agy = |args: &[&str]| {
+                let mut command = Command::new(program);
+                command.args(args).env("AGY_CLI_DISABLE_AUTO_UPDATE", "true");
+                command
+            };
+            // Signed out, `/usage` would open the page to sign in and wait for it, every time. This only looks, and asks
+            // the server whether the sign-in still counts. Versions before 1.5.28 do not know it and are not asked.
+            let (signed_in, said) = Running::outcome(&mut agy(&["login", "--status"]), until)?;
+            if !signed_in || is_api_key(&said) {
+                return Ok(read_sign_in(signed_in, &said));
+            }
+            // It would keep a log file of every question.
+            let usage = ["-p", "/usage", "--output-format", "json", "--log-file", "NUL"];
+            let mut running = Running::start(&mut agy(&usage))?;
+            drop(running.input.take());
+            while let Some(message) = running.next(until) {
+                if message["status"].is_string() {
+                    return Ok(read_antigravity(&message));
+                }
+            }
+        }
     }
     Err(io::Error::new(io::ErrorKind::TimedOut, "no answer"))
 }
@@ -413,11 +441,32 @@ struct Running {
 
 impl Running {
     fn start(command: &mut Command) -> io::Result<Self> {
+        Self::start_with(command, Stdio::null())
+    }
+
+    /// Runs `command` to its end. Whether it did what it should, and everything it said, errors included.
+    fn outcome(command: &mut Command, until: Instant) -> io::Result<(bool, String)> {
+        let mut running = Self::start_with(command, Stdio::piped())?;
+        drop(running.input.take());
+        let late = || io::Error::new(io::ErrorKind::TimedOut, "no answer");
+        let said = running.text(until).ok_or_else(late)?;
+        loop {
+            if let Some(status) = running.child.try_wait()? {
+                return Ok((status.success(), said));
+            }
+            if Instant::now() >= until {
+                return Err(late());
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    fn start_with(command: &mut Command, errors: Stdio) -> io::Result<Self> {
         let mut child = command
             .current_dir(std::env::temp_dir())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            .stderr(errors)
             .creation_flags(CREATE_NO_WINDOW.0 | BELOW_NORMAL_PRIORITY_CLASS.0)
             .spawn()?;
         // SAFETY: the handle of the child is valid while `child` lives; the job is closed in `Drop`.
@@ -429,14 +478,11 @@ impl Running {
             job
         };
         let (tx, lines) = mpsc::channel();
+        if let Some(errors) = child.stderr.take() {
+            pass_on(errors, tx.clone());
+        }
         if let Some(output) = child.stdout.take() {
-            std::thread::spawn(move || {
-                for line in BufReader::new(output).lines() {
-                    if line.is_err() || line.is_ok_and(|line| tx.send(line).is_err()) {
-                        break;
-                    }
-                }
-            });
+            pass_on(output, tx);
         }
         Ok(Self {
             input: child.stdin.take(),
@@ -467,15 +513,31 @@ impl Running {
 
     /// Everything the tool says until it ends, as one JSON value.
     fn whole(&self, until: Instant) -> Option<Value> {
+        serde_json::from_str(&self.text(until)?).ok()
+    }
+
+    /// The same as it stands; `None` once the time is over.
+    fn text(&self, until: Instant) -> Option<String> {
         let mut text = String::new();
         loop {
             match (self.lines).recv_timeout(until.saturating_duration_since(Instant::now())) {
                 Ok(line) => text.extend([line.as_str(), "\n"]),
-                Err(RecvTimeoutError::Disconnected) => return serde_json::from_str(&text).ok(),
+                Err(RecvTimeoutError::Disconnected) => return Some(text),
                 Err(RecvTimeoutError::Timeout) => return None,
             }
         }
     }
+}
+
+/// Sends the lines of `output` on a thread of its own, until one of both ends is gone.
+fn pass_on(output: impl io::Read + Send + 'static, lines: Sender<String>) {
+    std::thread::spawn(move || {
+        for line in BufReader::new(output).lines() {
+            if line.is_err() || line.is_ok_and(|line| lines.send(line).is_err()) {
+                break;
+            }
+        }
+    });
 }
 
 impl Drop for Running {
@@ -552,29 +614,34 @@ fn find(tool: Tool) -> Option<PathBuf> {
 /// The programs of `tool` that may be in use: the one on the PATH or where its installers put it, then those inside its
 /// editor extensions.
 pub fn programs(tool: Tool) -> Vec<PathBuf> {
-    let (names, extension, inside): (_, _, &str) = match tool {
+    let (names, extension): (&[&str], _) = match tool {
         Tool::Claude => (
-            ["claude.exe", "claude.cmd"],
-            "anthropic.claude-code-",
-            "resources/native-binary/claude.exe",
+            &["claude.exe", "claude.cmd"],
+            Some(("anthropic.claude-code-", "resources/native-binary/claude.exe")),
         ),
         Tool::Codex => (
-            ["codex.exe", "codex.cmd"],
-            "openai.chatgpt-",
-            "bin/windows-x86_64/codex.exe",
+            &["codex.exe", "codex.cmd"],
+            Some(("openai.chatgpt-", "bin/windows-x86_64/codex.exe")),
         ),
+        // The editor puts it into `.gemini`, its own installer into `agy`.
+        Tool::Antigravity => (&["agy.exe"], None),
     };
     let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
     let path = std::env::var_os("PATH").unwrap_or_default();
     let mut folders: Vec<PathBuf> = std::env::split_paths(&path).filter(|dir| dir.is_absolute()).collect();
     folders.extend(home.iter().map(|home| home.join(".local/bin")));
     folders.extend(std::env::var_os("APPDATA").map(|dir| PathBuf::from(dir).join("npm")));
+    folders.extend(std::env::var_os("LOCALAPPDATA").map(|dir| PathBuf::from(dir).join("agy/bin")));
+    folders.extend(home.iter().map(|home| home.join(".gemini/bin")));
     let command = (folders.iter())
         .flat_map(|dir| names.iter().map(move |name| dir.join(name)))
         .find(|program| program.is_file());
     let in_editors = [".vscode", ".vscode-insiders", ".cursor", ".windsurf"]
         .iter()
-        .filter_map(|editor| in_extension(&home.as_ref()?.join(editor).join("extensions"), extension, inside));
+        .filter_map(|editor| {
+            let (prefix, inside) = extension?;
+            in_extension(&home.as_ref()?.join(editor).join("extensions"), prefix, inside)
+        });
     command.into_iter().chain(in_editors).collect()
 }
 
@@ -780,6 +847,85 @@ fn read_codex(message: &Value) -> Answer {
     }
 }
 
+/// The answer to `agy login --status`, unless there are limits to ask for.
+fn read_sign_in(signed_in: bool, said: &str) -> Answer {
+    if signed_in && is_api_key(said) {
+        return Answer::NoPlan;
+    }
+    // `invalid_grant`: the server ended the session.
+    if said.contains("not signed in") || said.contains("invalid_grant") {
+        return Answer::SignedOut;
+    }
+    // Such as without internet. What it says may hold the address of the user, so only its kind is told.
+    let kind = if said.contains("could not verify") {
+        "the sign-in could not be checked"
+    } else {
+        "it may be older than 1.5.28"
+    };
+    log!("Antigravity could not tell its limits: {kind}");
+    Answer::Failed
+}
+
+fn is_api_key(said: &str) -> bool {
+    said.to_lowercase().contains("api key")
+}
+
+/// The answer of Antigravity to `/usage`. Its limits count groups of models, all of them a week and, depending on the
+/// plan, five hours as well. Its own models come first.
+fn read_antigravity(message: &Value) -> Answer {
+    let costly = |count: &Value| count.as_f64().is_some_and(|n| n > 0.0);
+    if costly(&message["num_turns"]) || costly(&message["usage"]["total_tokens"]) {
+        return Answer::Costly;
+    }
+    let name = |group: &Value| group["name"].as_str().unwrap_or_default().trim().to_owned();
+    let mut groups: Vec<&Value> = (message["command"]["data"]["groups"].as_array().into_iter())
+        .flatten()
+        .collect();
+    groups.sort_by_key(|group| !name(group).starts_with("Gemini"));
+    let mut windows = Vec::new();
+    for group in groups {
+        // "Claude and GPT models" is long for a card.
+        let name = name(group);
+        let short = name.strip_suffix(" models").or(name.strip_suffix(" Models"));
+        let model = short.unwrap_or(&name).replace(" and ", "/");
+        let mut limits: Vec<Window> = (group["buckets"].as_array().into_iter().flatten())
+            .filter(|bucket| bucket["disabled"] != true)
+            .filter_map(|bucket| antigravity_window(bucket, &model))
+            .collect();
+        limits.sort_by_key(|window| window.minutes);
+        windows.append(&mut limits);
+    }
+    if !windows.is_empty() {
+        Answer::Windows(windows)
+    } else if message["error"].as_str().is_some_and(is_api_key) {
+        Answer::NoPlan
+    } else {
+        Answer::Failed
+    }
+}
+
+fn antigravity_window(bucket: &Value, model: &str) -> Option<Window> {
+    let minutes = match bucket["window"].as_str()? {
+        "5h" => SESSION_MINUTES,
+        "weekly" => WEEK_MINUTES,
+        other => {
+            log!("Antigravity has a limit of an unknown length: {other}");
+            return None;
+        }
+    };
+    Some(Window {
+        minutes,
+        model: Some(model.to_owned()),
+        // Left out while the server does not tell it, which does not mean that nothing is left.
+        left: (bucket["remaining_fraction"].as_f64()? * 100.0).clamp(0.0, 100.0),
+        // 1970 for a limit that was not used yet.
+        resets: (bucket["reset_time"].as_str())
+            .and_then(|at| at.parse::<Timestamp>().ok())
+            .map(Timestamp::as_second)
+            .filter(|at| *at > 0),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -908,6 +1054,107 @@ mod tests {
         // An API key has no plan.
         let none = json!({ "id": 2, "result": { "rateLimits": { "primary": null, "secondary": null } } });
         assert_eq!(read_codex(&none), Answer::Failed);
+    }
+
+    /// What 1.5.14 and 1.6.4 print, shortened.
+    fn antigravity(groups: Value) -> Value {
+        json!({ "conversation_id": "", "status": "SUCCESS", "num_turns": 0, "usage": { "total_tokens": 0 },
+            "command": { "name": "usage", "data": { "groups": groups } } })
+    }
+
+    #[test]
+    fn antigravity_without_a_large_plan_only_has_a_week() {
+        let message = antigravity(json!([{ "name": "Gemini Models", "buckets": [{
+            "id": "gemini-weekly", "name": "Weekly Limit Remaining", "window": "weekly",
+            "remaining_fraction": 0.96875, "reset_time": "2027-01-03T15:36:12Z"
+        }] }]));
+        assert_eq!(
+            read_antigravity(&message),
+            Answer::Windows(vec![window(
+                WEEK_MINUTES,
+                Some("Gemini"),
+                96.875,
+                Some("2027-01-03T15:36:12Z")
+            )])
+        );
+    }
+
+    #[test]
+    fn antigravity_with_a_large_plan_has_five_hours_and_a_week_for_each_group() {
+        let bucket = |window: &str, left: f64, reset: &str| json!({ "window": window, "remaining_fraction": left, "reset_time": reset });
+        let unused = "1970-01-01T00:00:00Z";
+        // The groups may come in any order.
+        let message = antigravity(json!([
+            { "name": "Claude and GPT models", "buckets": [bucket("weekly", 1.0, unused), bucket("5h", 0.0, "2026-12-27T18:00:00Z")] },
+            { "name": "Gemini Models", "buckets": [
+                bucket("weekly", 0.5, "2027-01-01T00:00:00Z"),
+                bucket("5h", 0.25, "2026-12-27T17:00:00Z"),
+                { "window": "5h", "disabled": true, "remaining_fraction": 0.1 },
+                { "window": "daily", "remaining_fraction": 0.1 },
+                { "window": "weekly", "reset_time": "2027-01-01T00:00:00Z" },
+            ] },
+        ]));
+        assert_eq!(
+            read_antigravity(&message),
+            Answer::Windows(vec![
+                window(SESSION_MINUTES, Some("Gemini"), 25.0, Some("2026-12-27T17:00:00Z")),
+                window(WEEK_MINUTES, Some("Gemini"), 50.0, Some("2027-01-01T00:00:00Z")),
+                window(SESSION_MINUTES, Some("Claude/GPT"), 0.0, Some("2026-12-27T18:00:00Z")),
+                window(WEEK_MINUTES, Some("Claude/GPT"), 100.0, None),
+            ])
+        );
+    }
+
+    #[test]
+    fn antigravity_that_called_a_model_is_noticed() {
+        // What it printed when `/usage` reached it as a question.
+        let asked = json!({ "status": "SUCCESS", "response": "", "num_turns": 1, "usage": { "total_tokens": 11944 } });
+        assert_eq!(read_antigravity(&asked), Answer::Costly);
+        let none = antigravity(json!([]));
+        assert_eq!(read_antigravity(&none), Answer::Failed);
+        let error = json!({ "status": "ERROR", "error": "not available with an API key", "num_turns": 0 });
+        assert_eq!(read_antigravity(&error), Answer::NoPlan);
+    }
+
+    #[test]
+    fn antigravity_is_only_asked_for_limits_while_signed_in() {
+        for (signed_in, said, answer) in [
+            (
+                false,
+                "Error: not signed in; run 'agy.exe login' to sign in",
+                Answer::SignedOut,
+            ),
+            (
+                false,
+                "Error: could not verify saved credentials: oauth2: \"invalid_grant\"",
+                Answer::SignedOut,
+            ),
+            // Without internet.
+            (
+                false,
+                "Error: could not verify saved credentials: Post \"https://oauth2.googleapis.com/token\": dial tcp",
+                Answer::Failed,
+            ),
+            // Before 1.5.28.
+            (false, "Error: unexpected argument \"login\".", Answer::Failed),
+            (true, "Signed in with a Gemini API key.", Answer::NoPlan),
+        ] {
+            assert_eq!(read_sign_in(signed_in, said), answer, "{said}");
+        }
+        assert!(!is_api_key("Signed in as an@example.com (Google OAuth)."));
+    }
+
+    #[test]
+    fn a_program_is_heard_to_its_end() {
+        let shell = |line: &str| {
+            let mut command = Command::new("cmd.exe");
+            command.args(["/d", "/c", line]);
+            Running::outcome(&mut command, Instant::now() + Duration::from_secs(20)).unwrap()
+        };
+        let (done, said) = shell("echo fine");
+        assert!(done && said.trim() == "fine", "{said}");
+        let (done, said) = shell("echo wrong 1>&2 & exit 1");
+        assert!(!done && said.trim() == "wrong", "{said}");
     }
 
     #[test]
@@ -1044,7 +1291,7 @@ mod tests {
     #[test]
     #[ignore]
     fn real_versions() {
-        for tool in [Tool::Claude, Tool::Codex] {
+        for tool in Tool::ALL {
             for program in programs(tool) {
                 let start = Instant::now();
                 let in_file = version_in(&program);
@@ -1061,9 +1308,9 @@ mod tests {
 
     /// Asks the tools on this computer: run with `--ignored --nocapture`.
     #[test]
-    #[ignore = "needs Claude Code or Codex, signed in"]
+    #[ignore = "needs Claude Code, Codex or Antigravity, signed in"]
     fn asks_the_installed_tools() {
-        for tool in [Tool::Claude, Tool::Codex] {
+        for tool in Tool::ALL {
             let started = Instant::now();
             let program = find(tool);
             let answer = program.as_ref().map(|program| ask(tool, program));

@@ -1,5 +1,5 @@
-//! The strip with the load of the computer and the limits of Claude Code and Codex: when it is read, drawn, opened and
-//! dragged. What it says and the drawing are in `crate::vitals_panel`.
+//! The strip with the load of the computer and the limits of Claude Code, Codex and Antigravity: when it is read, drawn,
+//! opened and dragged. What it says and the drawing are in `crate::vitals_panel`.
 
 use super::App;
 use crate::sim::Point;
@@ -59,6 +59,7 @@ fn item_of(tool: Tool) -> VitalsItem {
     match tool {
         Tool::Claude => VitalsItem::Claude,
         Tool::Codex => VitalsItem::Codex,
+        Tool::Antigravity => VitalsItem::Antigravity,
     }
 }
 
@@ -90,7 +91,7 @@ impl App {
         // While the strip is dragged it can also be dropped there.
         let on_taskbar = look.place == VitalsPlace::Taskbar || self.vitals_press.is_some();
         let taskbar = (on && on_taskbar).then(|| geometry.display.clone());
-        let tools: Vec<Tool> = [Tool::Claude, Tool::Codex]
+        let tools: Vec<Tool> = Tool::ALL
             .into_iter()
             .map(|tool| (item_of(tool), tool))
             .filter(|(item, _)| on && look.items.contains(item) || self.settings.get().ai_limit_news)

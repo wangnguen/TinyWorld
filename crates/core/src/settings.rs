@@ -312,10 +312,19 @@ pub enum VitalsItem {
     /// What is left of the plan of Claude Code.
     Claude,
     Codex,
+    Antigravity,
 }
 
 impl VitalsItem {
-    const FIRST: [Self; 6] = [Self::Cpu, Self::Ram, Self::Gpu, Self::Fps, Self::Claude, Self::Codex];
+    const FIRST: [Self; 7] = [
+        Self::Cpu,
+        Self::Ram,
+        Self::Gpu,
+        Self::Fps,
+        Self::Claude,
+        Self::Codex,
+        Self::Antigravity,
+    ];
 
     /// About the computer, not about a tool.
     pub fn is_machine(self) -> bool {
@@ -553,7 +562,7 @@ pub struct Settings {
     /// Shortcut for the Tasks box while `assistant` is on; `None` is off.
     #[serde(deserialize_with = "read_quick_key")]
     pub quick_key: Option<QuickKey>,
-    /// Strip on the screen with the load of the computer and the limits of Claude Code and Codex.
+    /// Strip on the screen with the load of the computer and the limits of the AI tools.
     pub vitals: bool,
     #[serde(deserialize_with = "read_vitals_items")]
     pub vitals_items: Vec<VitalsItem>,
@@ -565,7 +574,7 @@ pub struct Settings {
     pub vitals_back: VitalsBack,
     /// A pet tells when Claude Code or Codex is done or waits for the user. Turning it on adds hooks to their settings.
     pub ai_news: bool,
-    /// A pet tells when a limit of Claude Code or Codex is almost used up, and when it starts again.
+    /// A pet tells when a limit of an AI tool is almost used up, and when it starts again.
     pub ai_limit_news: bool,
     /// Shared, recorded and captured pictures of the screen are without the overlay.
     pub hide_from_share: bool,

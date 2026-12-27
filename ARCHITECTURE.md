@@ -112,13 +112,16 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
   busy. The places of the buttons come from UI Automation; once a second the thread compares what usually changes with
   them, and only reads them again when that did. Where the taskbar has no lasting room (it hides by itself, stands
   upright or is full) the strip goes to the top right of the screen.
-- **AI limits** (`crates/backend/src/ai_limits.rs`): asks the installed tools themselves, `claude -p /usage` and
-  `codex app-server`, every 5 minutes while the strip shows them or a pet tells about limits. Each is asked on a thread
-  of its own, so one that hangs (it is ended after 40 seconds) holds up neither the other nor the buttons. Both run
-  without a window and call no model; should Claude Code report a cost, it is not asked again. When Claude Code tells no
-  limits, `claude auth status` says whether it is signed out or uses an API key, which has none. The app never touches the
-  sign-in files: signing in opens `claude auth login` or `codex login` in a console window and asks again once that is
-  closed.
+- **AI limits** (`crates/backend/src/ai_limits.rs`): asks the installed tools themselves, `claude -p /usage`,
+  `codex app-server` and `agy -p /usage` (Antigravity), every 5 minutes while the strip shows them or a pet tells about
+  limits. Each is asked on a thread of its own, so one that hangs (it is ended after 40 seconds) holds up neither the
+  others nor the buttons. They run without a window and call no model; should Claude Code or Antigravity report a cost, it
+  is not asked again. When Claude Code tells no limits, `claude auth status` says whether it is signed out or uses an API
+  key, which has none. Antigravity is asked `agy login --status` first: signed out, `/usage` would open the page to sign
+  in and wait for it. The app never touches the sign-in files: signing in opens `claude auth login`, `codex login` or
+  `agy login` in a console window and asks again once that is closed. A limit is shown when the tool tells it, so what a
+  plan has is not written down here: Antigravity has a week for each group of models and, with a larger plan, also five
+  hours. The strip shows the group of its own models.
 - **Chat** (`crates/assistant/src/chat.rs`, `gemini.rs`, `apps/desktop/src/windows/chat/`): a React window (`chat.html`)
   in the Tauri process, built hidden ahead of time (see above) and only hidden again when it closes; the page
   reloads then, so the next chat starts fresh, and the chatting pet walks again. The chat window builds the
@@ -170,7 +173,7 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
     reopening the app doesn't say them again.
   - `focus.json`: the plan for focus sessions, the rounds and minutes done, and the decorations earned and in use. A
     running session is not saved. The daily quests are part of `tackle.json`.
-  - `ai-limits.json`: the limits of Claude Code and Codex that a pet told to be almost used up and when they start again,
+  - `ai-limits.json`: the limits of the AI tools that a pet told to be almost used up and when they start again,
     so that it tells each only once.
   - `vitals.json`: where the user dragged the strip with the load of the computer, on the taskbar and on the screen.
   - `before-restore\`: the data a restored backup replaced. `crates/backend/src/backup.rs` writes backups as a plain zip,
