@@ -58,6 +58,10 @@ const SHELF_COLUMN_GAP: f64 = 14.0;
 const SHELF_GAP: f64 = 6.0;
 const SHELF_LEAST: f64 = 96.0;
 const SHELF_PULL: f64 = 40.0;
+/// The button to sign in: its height at most, the air around its words, and more air before it in a line.
+const PILL: f64 = 18.0;
+const PILL_PAD: f64 = 7.0;
+const PILL_GAP: f64 = 2.0;
 
 const WIDTH: f64 = 262.0;
 const RADIUS: f32 = 9.0;
@@ -87,6 +91,9 @@ const HOT: Color = Color::hex(0xffffff, 0.2);
 /// The same on a light taskbar, and the background below the pointer on a dark and on a light one.
 const SHADE: Color = Color::hex(0x000000, 0.16);
 const SHELF_LIT: (Color, Color) = (Color::hex(0xffffff, 0.08), Color::hex(0xffffff, 0.6));
+/// The button to sign in and the same below the pointer, on a dark and on a light background.
+const PILL_DARK: (Color, Color) = (Color::hex(0x7ea8ff, 0.22), Color::hex(0x7ea8ff, 0.42));
+const PILL_LIGHT: (Color, Color) = (Color::hex(0x1f5fd0, 0.12), Color::hex(0x1f5fd0, 0.24));
 /// Around words without a background.
 const OUTLINE: Color = Color::hex(0x0a1226, 0.6);
 const TEXT: Color = Color::hex(0xf2f5ff, 1.0);
@@ -179,7 +186,7 @@ impl Tone {
             Self::Low => Color::hex(0xffcf73, 1.0),
             Self::Out => Color::hex(0xff9aa8, 1.0),
             Self::Quiet => SOFT,
-            Self::Link => Color::hex(0x9cc0ff, 1.0),
+            Self::Link => Color::hex(0xc4d8ff, 1.0),
         }
     }
 }
@@ -1365,6 +1372,8 @@ struct Laid {
     /// Name and value of each bit, and where they begin in screen pixels.
     words: Vec<[(IDWriteTextLayout, f32, f32); 2]>,
     rooms: Vec<Room>,
+    /// Behind the value of a bit that is a button.
+    pills: Vec<Option<Room>>,
     /// The thin line between the computer and the tools: left, top, width and height.
     line: Option<(f64, f64, f64, f64)>,
     size: (f64, f64),
@@ -1376,8 +1385,19 @@ struct Measured {
     label_width: f64,
     value: IDWriteTextLayout,
     value_width: f64,
-    /// For the value: at least its width.
+    /// The air on both sides of the words of a button, 0 for others.
+    pad: f64,
+    /// For the value: at least its width with that air.
     room: f64,
+}
+
+impl Measured {
+    /// The button behind a value whose room ends at `end`, in a row from `y` on. `air`: what the row leaves of `tall`.
+    fn pill(&self, end: f64, y: f64, tall: f64, air: f64) -> Option<Room> {
+        let height = PILL.min(tall - air);
+        let (left, top) = (end - self.value_width - 2.0 * self.pad, y + (tall - height) / 2.0);
+        (self.pad > 0.0).then_some((left, top, end, top + height))
+    }
 }
 
 fn measure(gfx: &Gfx, bits: &[Bit], k: f32) -> Result<Vec<Measured>> {
@@ -1389,12 +1409,14 @@ fn measure(gfx: &Gfx, bits: &[Bit], k: f32) -> Result<Vec<Measured>> {
             let (label, label_width, _) = gfx.layout(&bit.label, &plain, f32::MAX)?;
             let (value, value_width, _) = gfx.layout(&bit.value, &strong, f32::MAX)?;
             let (_, room, _) = gfx.layout(bit.room, &strong, f32::MAX)?;
+            let pad = if bit.sign_in.is_some() { PILL_PAD } else { 0.0 };
             Ok(Measured {
                 label,
                 label_width: css(label_width),
                 value,
                 value_width: css(value_width),
-                room: css(value_width.max(room)),
+                pad,
+                room: css(value_width.max(room)) + 2.0 * pad,
             })
         })
         .collect()
@@ -1440,7 +1462,8 @@ fn lay_on_shelf(gfx: &Gfx, strip: &mut DrawnStrip, shelf: OnShelf) -> Result<Lai
         strip.bits.drain(last.clone());
         measured.drain(last);
     };
-    let (mut words, mut rooms, mut line, mut x) = (Vec::new(), Vec::new(), None, STRIP_PAD);
+    let (mut words, mut rooms, mut pills) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut line, mut x) = (None, STRIP_PAD);
     let mut measured = measured.into_iter();
     for (column, (label, value)) in columns.iter().zip(widths) {
         if column.start > 0 {
@@ -1458,9 +1481,14 @@ fn lay_on_shelf(gfx: &Gfx, strip: &mut DrawnStrip, shelf: OnShelf) -> Result<Lai
         let mut y = (shelf.height - SHELF_ROW * column.len() as f64) / 2.0;
         for bit in measured.by_ref().take(column.len()) {
             let top = pixel(y + (SHELF_ROW - f64::from(LINE)) / 2.0);
+            // Two buttons below each other keep apart. One alone may be taller than its row.
+            pills.push(match column.len() {
+                1 => bit.pill(end, y - 1.0, SHELF_ROW + 2.0, 0.0),
+                _ => bit.pill(end, y, SHELF_ROW, 1.0),
+            });
             words.push([
                 (bit.label, pixel(x), top),
-                (bit.value, pixel(end - bit.value_width), top),
+                (bit.value, pixel(end - bit.pad - bit.value_width), top),
             ]);
             rooms.push((x, y, end, y + SHELF_ROW));
             y += SHELF_ROW;
@@ -1470,6 +1498,7 @@ fn lay_on_shelf(gfx: &Gfx, strip: &mut DrawnStrip, shelf: OnShelf) -> Result<Lai
     Ok(Laid {
         words,
         rooms,
+        pills,
         line,
         size: ((x + STRIP_PAD).ceil(), shelf.height),
     })
@@ -1487,11 +1516,10 @@ fn lay_strip(gfx: &Gfx, strip: &mut DrawnStrip) -> Result<Laid> {
     let measured = measure(gfx, &strip.bits, k)?;
     let widest = |of: fn(&Measured) -> f64| measured.iter().map(of).fold(0.0, f64::max);
     let inner = widest(|bit| bit.label_width) + COLUMN_GAP + widest(|bit| bit.room);
-    let (mut words, mut rooms, mut line) = (Vec::new(), Vec::new(), None);
+    let (mut words, mut rooms, mut pills, mut line) = (Vec::new(), Vec::new(), Vec::new(), None);
     let (mut x, mut y) = (STRIP_PAD, if column { COLUMN_PAD } else { 0.0 });
     let tall = if column { COLUMN_ROW } else { STRIP_HEIGHT };
     for (i, bit) in measured.into_iter().enumerate() {
-        let (label, value, room) = (bit.label, bit.value, bit.room);
         let new_group = i > 0 && i == strip.machine;
         let top = pixel(y + (tall - f64::from(LINE)) / 2.0 + if column && new_group { COLUMN_PAD } else { 0.0 });
         if column {
@@ -1499,8 +1527,13 @@ fn lay_strip(gfx: &Gfx, strip: &mut DrawnStrip) -> Result<Laid> {
                 line = Some((x, y + COLUMN_PAD / 2.0, inner, 1.0));
                 y += COLUMN_PAD;
             }
-            words.push([(label, pixel(x), top), (value, pixel(x + inner - bit.value_width), top)]);
-            rooms.push((x, y, x + inner, y + tall));
+            let end = x + inner;
+            pills.push(bit.pill(end, y, tall, 1.0));
+            words.push([
+                (bit.label, pixel(x), top),
+                (bit.value, pixel(end - bit.pad - bit.value_width), top),
+            ]);
+            rooms.push((x, y, end, y + tall));
             y += tall;
             continue;
         }
@@ -1510,9 +1543,15 @@ fn lay_strip(gfx: &Gfx, strip: &mut DrawnStrip) -> Result<Laid> {
         if i > 0 {
             x += if new_group { GROUP_GAP } else { BIT_GAP };
         }
-        let gap = if room > 0.0 { VALUE_GAP } else { 0.0 };
-        words.push([(label, pixel(x), top), (value, pixel(x + bit.label_width + gap), top)]);
-        let end = x + bit.label_width + gap + room;
+        let gap = match bit.room {
+            0.0 => 0.0,
+            _ if bit.pad > 0.0 => VALUE_GAP + PILL_GAP,
+            _ => VALUE_GAP,
+        };
+        let from = x + bit.label_width + gap;
+        let end = from + bit.room;
+        pills.push(bit.pill(end, 0.0, STRIP_HEIGHT, 4.0));
+        words.push([(bit.label, pixel(x), top), (bit.value, pixel(from + bit.pad), top)]);
         rooms.push((x, 0.0, end, STRIP_HEIGHT));
         x = end;
     }
@@ -1524,6 +1563,7 @@ fn lay_strip(gfx: &Gfx, strip: &mut DrawnStrip) -> Result<Laid> {
     Ok(Laid {
         words,
         rooms,
+        pills,
         line,
         size: (size.0.ceil(), size.1.ceil()),
     })
@@ -1572,17 +1612,25 @@ fn paint_strip(canvas: &Canvas, laid: &Laid, strip: &DrawnStrip) -> Result<()> {
         VitalsBack::Soft => plate(canvas, (width, height), radius, Color::hex(0x0f1930, 0.72))?,
         VitalsBack::Solid => plate(canvas, (width, height), radius, Color::hex(0x0f1930, 0.96))?,
     }
+    let snap = |css: f64| (css as f32 * k).round() / k;
     if let Some((x, y, width, height)) = laid.line {
-        let snap = |css: f64| (css as f32 * k).round() / k;
         let thin = |css: f64| (css as f32 * k).round().max(1.0) / k;
         canvas.fill_rect(snap(x), snap(y), thin(width), thin(height), &mark);
     }
-    for (bit, room) in strip.bits.iter().zip(&laid.rooms) {
-        if strip.hot.is_some() && strip.hot == bit.sign_in.map(Part::SignIn) {
-            let (x, y) = (room.0 as f32 - 5.0, room.1 as f32 + 1.0);
-            let size = ((room.2 - room.0) as f32 + 10.0, (room.3 - room.1) as f32 - 2.0);
-            canvas.fill_rounded(&rounded(x, y, size.0, size.1, 7.0), &mark);
+    for (bit, pill) in strip.bits.iter().zip(&laid.pills) {
+        let Some((left, top, right, bottom)) = *pill else {
+            continue;
+        };
+        let (x, y) = (snap(left), snap(top));
+        let (width, height) = (snap(right) - x, snap(bottom) - y);
+        let pill = rounded(x, y, width, height, height / 2.0);
+        // Without a background of the strip any picture can lie below.
+        if strip.back == VitalsBack::Clear && strip.shelf.is_none() && !strip.over {
+            canvas.fill_rounded(&pill, &*canvas.brush(Color::hex(0x0f1930, 0.72))?);
         }
+        let (rest, lit) = if light_taskbar { PILL_LIGHT } else { PILL_DARK };
+        let hot = strip.hot.is_some() && strip.hot == bit.sign_in.map(Part::SignIn);
+        canvas.fill_rounded(&pill, &*canvas.brush(if hot { lit } else { rest })?);
     }
     // Words go on whole screen pixels so that they stay sharp.
     canvas.reset();
@@ -1890,7 +1938,7 @@ mod tests {
         assert_eq!(used_up, ["|", "Claude ↻ 4h38m", "Codex 8%"], "when it is back");
         limits[0].state = State::SignedOut;
         limits[1].state = State::Failed;
-        assert_eq!(strip(LIMITS, None, Some(&limits)), ["|", "Claude sign in", "Codex ?"]);
+        assert_eq!(strip(LIMITS, None, Some(&limits)), ["|", "Claude Sign in", "Codex ?"]);
         // Without the tools the strip is about the computer alone, unless there is nothing else to tell.
         assert_eq!(strip(BOTH, None, Some(&[])), ["reading…", "|"]);
         assert_eq!(strip(LIMITS, None, Some(&[])), ["|", "No AI tool found"]);
@@ -2397,6 +2445,60 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    fn a_sign_in_is_a_button_in_its_own_room() -> Result<()> {
+        use windows::Win32::UI::WindowsAndMessaging::DestroyWindow;
+
+        let hwnd = window_for_graphics()?;
+        let gfx = Gfx::new(hwnd)?;
+        let mut limits = [limits(), vec![groups()]].concat();
+        limits[0].state = State::SignedOut;
+        limits[1].state = State::SignedOut;
+        let look = look(&[Claude, Codex, Antigravity]);
+        let shelf = |height| OnShelf {
+            height,
+            room: 600.0,
+            light: false,
+        };
+        for (layout, shelf) in [
+            (VitalsLayout::Line, None),
+            (VitalsLayout::Column, None),
+            (VitalsLayout::Line, Some(shelf(48.0))),
+            (VitalsLayout::Line, Some(shelf(30.0))),
+        ] {
+            for lang in [Lang::Vi, Lang::En] {
+                let (bits, machine) = bits(&facts(&look, None, Some(&limits), lang));
+                let mut drawn = DrawnStrip {
+                    bits,
+                    machine,
+                    layout,
+                    back: VitalsBack::Soft,
+                    hot: None,
+                    over: false,
+                    shelf,
+                    px: 1.0,
+                };
+                let laid = lay_strip(&gfx, &mut drawn)?;
+                let [Some(first), Some(second), None] = laid.pills[..] else {
+                    panic!("{:?}", laid.pills);
+                };
+                assert!(first.2 <= second.0 || first.3 < second.1, "apart: {first:?} {second:?}");
+                for (i, pill) in [first, second].into_iter().enumerate() {
+                    let (room, [name, words]) = (laid.rooms[i], &laid.words[i]);
+                    let end = f64::from(words.1) + PILL_PAD;
+                    assert!(pill.0 >= room.0 && pill.2 <= room.2 + 0.01, "{pill:?} in {room:?}");
+                    assert!(pill.1 >= 0.0 && pill.3 <= laid.size.1 && pill.2 <= laid.size.0);
+                    assert!((pill.0 + PILL_PAD - f64::from(words.1)).abs() <= 1.0 && end < pill.2);
+                    assert!(f64::from(name.1) < pill.0, "beside the name");
+                }
+            }
+        }
+        drop(gfx);
+        // SAFETY: this thread made the window, and it is not used again.
+        unsafe { DestroyWindow(hwnd)? };
+        Ok(())
+    }
+
     /// Draws both into PNG files to look at: set TINYWORLD_PREVIEW to a folder and run with `--ignored`.
     #[test]
     #[ignore = "writes pictures"]
@@ -2412,6 +2514,9 @@ mod tests {
         signed_out[1].state = State::SignedOut;
         let with = |more: Limits| [limits.clone(), vec![more]].concat();
         let (large, small) = (with(groups()), with(one_group()));
+        let mut nobody = large.clone();
+        nobody.iter_mut().for_each(|limits| limits.state = State::SignedOut);
+        let only = vec![nobody[2].clone()];
         let sign_in = Some(Part::SignIn(Tool::Codex));
         let column = |items, back| Look {
             layout: VitalsLayout::Column,
@@ -2463,6 +2568,25 @@ mod tests {
             ("shelf-tight-150", on_taskbar(all), &limits, Lang::Vi, None, 1.5),
             ("shelf-light-150", on_taskbar(all), &signed_out, Lang::Vi, sign_in, 1.5),
             ("shelf-low-150", on_taskbar(BOTH), &limits, Lang::Vi, None, 1.5),
+            ("shelf-only-150", on_taskbar(&[Antigravity]), &only, Lang::Vi, None, 1.5),
+            ("shelf-nobody-150", on_taskbar(tools), &nobody, Lang::Vi, sign_in, 1.5),
+            (
+                "shelf-light-nobody-150",
+                on_taskbar(tools),
+                &nobody,
+                Lang::En,
+                sign_in,
+                1.5,
+            ),
+            ("nobody-150", look(tools), &nobody, Lang::Vi, sign_in, 1.5),
+            (
+                "clear-nobody-150",
+                column(tools, VitalsBack::Clear),
+                &nobody,
+                Lang::Vi,
+                None,
+                1.5,
+            ),
         ] {
             let facts = facts(&look, Some(&vitals), Some(limits), lang);
             let (bits, machine) = bits(&facts);
