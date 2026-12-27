@@ -90,7 +90,7 @@ If you change the resolution, DPI scale, taskbar position or size, or plug in or
 app is running, the overlay readjusts within about a second: pets stand on the new ground, a pet standing
 on a window stays on that window's edge, and if the monitor a pet is on gets unplugged, the pet moves to
 the main screen. With an auto-hiding taskbar, pets stand on top of it when it slides up and drop to the
-bottom of the screen when it slides away. The app only supports 100% scaling.
+bottom of the screen when it slides away. Pets, notes and windows follow the display scaling of Windows.
 
 Clicking a pet doesn't take focus away from the app you're using. When an app goes fullscreen (videos,
 games, presentations: a window covering the entire screen, not counting maximized windows), the pets hide

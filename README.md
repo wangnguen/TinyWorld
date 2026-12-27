@@ -11,7 +11,7 @@ Open [Releases](https://github.com/wangnguen/TinyWorld/releases) and choose a Wi
 - **Setup** installs TinyWorld and adds shortcuts. Look for the tray icon after launch.
 - **Portable** runs directly. Both versions use WebView2 for the interface. Using the in-app updater from a portable copy installs the app.
 
-Use Windows display scaling at **100%**. Windows SmartScreen may warn about an unfamiliar executable. Confirm you downloaded the file from this project and compare its SHA-256 with `SHA256SUMS.txt` before running it.
+Windows SmartScreen may warn about an unfamiliar executable. Confirm you downloaded the file from this project and compare its SHA-256 with `SHA256SUMS.txt` before running it.
 
 ## Features
 

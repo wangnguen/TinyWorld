@@ -16,6 +16,16 @@ fn physical(r: RECT) -> PhysicalRect {
     }
 }
 
+/// Development builds: `TINYWORLD_SCALE=1.25` draws as on a screen with that display scaling, to check one without changing
+/// the settings of Windows. Where the taskbar has room is still read at the real scaling.
+fn pretended_scale() -> Option<f64> {
+    if !cfg!(debug_assertions) {
+        return None;
+    }
+    let scale: f64 = std::env::var("TINYWORLD_SCALE").ok()?.parse().ok()?;
+    (0.5..=4.0).contains(&scale).then_some(scale)
+}
+
 /// Mọi màn hình, màn hình chính đứng đầu.
 pub fn displays() -> Vec<Display> {
     unsafe extern "system" fn each(monitor: HMONITOR, _: HDC, _: *mut RECT, data: LPARAM) -> BOOL {
@@ -37,7 +47,7 @@ pub fn displays() -> Vec<Display> {
             name,
             monitor: physical(info.monitorInfo.rcMonitor),
             work_area: physical(info.monitorInfo.rcWork),
-            scale_factor: f64::from(dpi_x.max(1)) / 96.0,
+            scale_factor: pretended_scale().unwrap_or(f64::from(dpi_x.max(1)) / 96.0),
         };
         list.push((display, info.monitorInfo.dwFlags & MONITORINFOF_PRIMARY != 0));
         true.into()
