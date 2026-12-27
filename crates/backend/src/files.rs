@@ -304,6 +304,22 @@ impl From<Job> for Order {
     }
 }
 
+/// The name Windows has for `path`, without links and short names.
+pub fn real_name(path: &Path) -> Option<PathBuf> {
+    let real = std::fs::canonicalize(path).ok()?;
+    Some(match real.to_string_lossy().strip_prefix(r"\\?\") {
+        Some(short) if !short.starts_with("UNC") => PathBuf::from(short),
+        _ => real,
+    })
+}
+
+/// `path` as it is written and by its real name. Windows writes the folder for temporary files with a short name when that
+/// of the user is long, such as `C:\Users\RUNNER~1`, while what is dropped comes with the long one.
+pub fn spellings(path: PathBuf) -> impl Iterator<Item = PathBuf> {
+    let real = real_name(&path);
+    std::iter::once(path).chain(real)
+}
+
 /// A limit in the MB that apps tell theirs in: "25 MB", "8,5 MB".
 pub fn megabytes(bytes: u64, lang: Lang) -> String {
     let tenths = (bytes as f64 / 100_000.0).round() as u64;

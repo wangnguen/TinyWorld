@@ -6,7 +6,7 @@
 
 use super::output::{move_to_free, rename_new};
 use super::worker::note;
-use super::{Group, Kind, Outcome, Reason, Saved, Trouble, extension, kind_of_name};
+use super::{Group, Kind, Outcome, Reason, Saved, Trouble, extension, kind_of_name, real_name, spellings};
 use crate::i18n::Lang;
 use crate::storage::write_atomic;
 use serde::{Deserialize, Serialize};
@@ -160,39 +160,44 @@ pub(super) fn can_undo(data_dir: &Path, folder: &Path) -> bool {
     load(data_dir).iter().any(|tidied| same(&tidied.folder, folder))
 }
 
+/// The folder an environment variable names.
+fn places(name: &str) -> impl Iterator<Item = PathBuf> {
+    std::env::var_os(name)
+        .map(PathBuf::from)
+        .into_iter()
+        .flat_map(spellings)
+}
+
+fn is(name: &str, folder: &Path) -> bool {
+    places(name).any(|place| same(&place, folder))
+}
+
+fn is_below(name: &str, folder: &Path) -> bool {
+    let folder = PathBuf::from(plain(folder));
+    places(name).any(|place| folder.starts_with(plain(&place)))
+}
+
 /// Folders that must stay as they are: drives, those of Windows and of programs, the home of the user, projects.
 fn must_stay(folder: &Path) -> bool {
     // By its real name too: a link may lead to it.
-    let real = fs::canonicalize(folder).map(|real| match real.to_string_lossy().strip_prefix(r"\\?\") {
-        Some(short) if !short.starts_with("UNC") => PathBuf::from(short),
-        _ => real,
-    });
-    stays(folder) || real.is_ok_and(|real| !same(&real, folder) && stays(&real))
+    stays(folder) || real_name(folder).is_some_and(|real| !same(&real, folder) && stays(&real))
 }
 
 fn stays(folder: &Path) -> bool {
-    let below = |name: &str| {
-        std::env::var_os(name).is_some_and(|root| {
-            let (root, folder) = (PathBuf::from(root), folder.to_string_lossy().to_lowercase());
-            Path::new(&folder).starts_with(root.to_string_lossy().to_lowercase())
-        })
-    };
-    let is = |name: &str| std::env::var_os(name).is_some_and(|root| same(Path::new(&root), folder));
     // What the user keeps in the folder for temporary files is theirs, though it lies below LOCALAPPDATA.
     let program = ["WINDIR", "ProgramFiles", "ProgramFiles(x86)", "ProgramData", "APPDATA"]
         .into_iter()
-        .any(below)
-        || below("LOCALAPPDATA") && !below("TEMP");
+        .any(|name| is_below(name, folder))
+        || is_below("LOCALAPPDATA", folder) && !is_below("TEMP", folder);
     // A folder inside a project belongs to it. What lies in the home of the user or on the drive itself says nothing about
     // the folders there.
     let mut around = folder.ancestors().take_while(|folder| !is_top(folder));
-    folder.parent().is_none() || is("USERPROFILE") || is("PUBLIC") || program || around.any(is_project)
+    folder.parent().is_none() || is("USERPROFILE", folder) || is("PUBLIC", folder) || program || around.any(is_project)
 }
 
 /// The home of the user, the folder for temporary files or a drive.
 fn is_top(folder: &Path) -> bool {
-    let is = |name: &str| std::env::var_os(name).is_some_and(|top| same(Path::new(&top), folder));
-    folder.parent().is_none() || is("USERPROFILE") || is("TEMP")
+    folder.parent().is_none() || is("USERPROFILE", folder) || is("TEMP", folder)
 }
 
 fn is_project(folder: &Path) -> bool {
@@ -206,7 +211,6 @@ fn is_project(folder: &Path) -> bool {
 
 /// Downloads, Desktop and the like, where anything comes together.
 fn is_pile(folder: &Path) -> bool {
-    let is = |name: &str, folder: &Path| std::env::var_os(name).is_some_and(|root| same(Path::new(&root), folder));
     folder
         .parent()
         .is_some_and(|above| is("USERPROFILE", above) || is("OneDrive", above))
@@ -639,6 +643,19 @@ mod tests {
             preview(&folder.0.join("empty"), Lang::En).unwrap_err().reason,
             Reason::Empty
         );
+    }
+
+    #[test]
+    fn a_folder_is_known_by_its_real_name_too() {
+        let folder = Folder::new("spelling");
+        folder.write("inside/a.txt", b"a");
+        let real = real_name(&folder.0).unwrap();
+        let mut other = spellings(folder.0.join("inside").join(".."));
+        assert!(!same(&other.next().unwrap(), &real));
+        assert!(same(&other.next().unwrap(), &real));
+        // However TEMP is written, what lies in it can be tidied.
+        assert!(is_below("TEMP", &real) && !must_stay(&real));
+        assert_eq!(spellings(folder.0.join("not there")).count(), 1);
     }
 
     #[test]
