@@ -2,15 +2,16 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type RefO
 
 import { useMessages } from '@/shared/i18n';
 
-import { clockText, firstClock, ringText } from '../utils/reminder';
+import { dayName, firstClock, hasDay, NO_DAYS, reminderText, ringText, toggleDay } from '../utils/reminder';
 import { ClockWheel } from './ClockWheel';
 
 /** Matches `MAX_TEXT` in alarms.rs. */
 const TEXT_MAX = 200;
 /** Refresh the "in 2 h 5 min" line this often, in milliseconds. */
 const TICK_MS = 5000;
+const WEEK = [0, 1, 2, 3, 4, 5, 6];
 
-/** Time picker for one reminder. `onSet` gets the text of the reminder command, such as "17:30 meeting". */
+/** Time picker for one reminder. `onSet` gets the text of the reminder command, such as "09:00 Mon–Fri standup". */
 export function ReminderForm({
   hourField,
   disabled,
@@ -27,6 +28,7 @@ export function ReminderForm({
   const [now, setNow] = useState(() => new Date());
   const [first] = useState(() => firstClock(now));
   const [clock, setClock] = useState(first);
+  const [days, setDays] = useState(NO_DAYS);
   const [note, setNote] = useState('');
   const minuteField = useRef<HTMLDivElement>(null);
   const noteField = useRef<HTMLInputElement>(null);
@@ -39,7 +41,7 @@ export function ReminderForm({
   }, []);
 
   const set = () => {
-    if (!disabled) onSet(`${clockText(clock)} ${note.trim()}`.trim());
+    if (!disabled) onSet(reminderText(clock, days, note, m));
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.nativeEvent.isComposing) return;
@@ -82,6 +84,20 @@ export function ReminderForm({
           onFull={() => noteField.current?.focus()}
         />
       </div>
+      <div className="reminder__days" role="group" aria-label={text.days}>
+        <span>{text.days}</span>
+        {WEEK.map((day) => (
+          <button
+            key={day}
+            type="button"
+            className="reminder__day"
+            aria-pressed={hasDay(days, day)}
+            onClick={() => setDays((old) => toggleDay(old, day))}
+          >
+            {dayName(day, m)}
+          </button>
+        ))}
+      </div>
       <label className="reminder__note">
         <span>{text.text}</span>
         <input
@@ -95,7 +111,7 @@ export function ReminderForm({
         />
       </label>
       <p className="reminder__when" aria-live="polite">
-        {ringText(clock, now, m)}
+        {ringText(clock, now, m, days)}
       </p>
       <button type="submit" className="reminder__set" disabled={disabled}>
         {text.set}

@@ -777,6 +777,50 @@ body {
   background: var(--color-blue-300);
 }
 
+.reminder__days {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: 40px;
+  padding: 0 var(--space-6) 0 var(--space-12);
+  border-radius: var(--radius-10);
+  background: var(--color-white-a08);
+  color: var(--text);
+  font-size: var(--font-size-14);
+}
+
+.reminder__days span {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.reminder__day {
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-8);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--font-size-12);
+  cursor: pointer;
+}
+
+.reminder__day:hover {
+  background: var(--color-white-a08);
+}
+
+.reminder__day[aria-pressed='true'] {
+  background: var(--color-blue-500);
+  color: var(--color-white);
+}
+
+.reminder__day:focus-visible {
+  outline: 2px solid var(--color-blue-200);
+  outline-offset: 1px;
+}
+
 .reminder__note {
   display: flex;
   align-items: center;
@@ -840,6 +884,23 @@ body {
 .reminder__set:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+/* Beside the tabs there is less room: the wheels show a little less, so that the form still needs no scrollbar. */
+.chat__tabs ~ .chat__pane .reminder {
+  gap: var(--space-4);
+}
+
+.chat__tabs ~ .chat__pane .reminder__wheels {
+  height: 96px;
+}
+
+.chat__tabs ~ .chat__pane :is(.reminder__days, .reminder__note) {
+  height: 34px;
+}
+
+.chat__tabs ~ .chat__pane .reminder__set {
+  height: 32px;
 }
 
 /* Danh sách hẹn của `/hen` (OptionList trong TaskPanel.tsx): mỗi hẹn một hàng, giờ đậm, còn bao lâu, nút ✕. */

@@ -8,6 +8,7 @@ pub mod log;
 
 pub mod activity;
 pub mod ai_limits;
+pub mod alarm_days;
 pub mod alarms;
 pub mod autostart;
 pub mod backup;
