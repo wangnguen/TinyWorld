@@ -269,6 +269,9 @@
       "vi": "Tiếng Việt",
       "en": "English"
     },
+    "share": "Chia sẻ màn hình",
+    "shareToggle": "Ẩn với người xem",
+    "shareHint": "Pet, ghi chú dán và thanh thông số không có trong màn hình được chia sẻ, quay hay chụp",
     "startup": "Chạy cùng Windows",
     "startupHint": "Tự mở TinyWorld khi đăng nhập Windows"
   },

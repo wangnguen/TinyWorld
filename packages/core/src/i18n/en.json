@@ -276,6 +276,9 @@
       "vi": "Tiếng Việt",
       "en": "English"
     },
+    "share": "Screen sharing",
+    "shareToggle": "Hide from viewers",
+    "shareHint": "Pets, pinned notes and the strip are left out when the screen is shared, recorded or captured",
     "startup": "Start with Windows",
     "startupHint": "Open TinyWorld when you sign in to Windows"
   },

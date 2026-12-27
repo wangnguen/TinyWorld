@@ -1,4 +1,4 @@
-//! Opens links, files and folders with the default Windows app.
+//! Opens links, files and folders with the default Windows app, and tells which Windows this is.
 
 use crate::error::{AppError, AppResult};
 use crate::i18n;
@@ -17,6 +17,22 @@ pub fn open_link(url: &str) -> AppResult<()> {
     } else {
         Err(AppError::internal(i18n::t("errors.browser")))
     }
+}
+
+/// The build number of Windows, such as 19041 for Windows 10 version 2004; 0 when it is not told.
+#[cfg(windows)]
+pub fn windows_build() -> u32 {
+    use windows_sys::Wdk::System::SystemServices::RtlGetVersion;
+    use windows_sys::Win32::System::SystemInformation::OSVERSIONINFOW;
+
+    let mut info = OSVERSIONINFOW {
+        dwOSVersionInfoSize: size_of::<OSVERSIONINFOW>() as u32,
+        // SAFETY: made of numbers only, for which zero is a value.
+        ..unsafe { std::mem::zeroed() }
+    };
+    // SAFETY: `info` has the size it tells and outlives the call.
+    unsafe { RtlGetVersion(&mut info) };
+    info.dwBuildNumber
 }
 
 /// Opens something the user just asked for, on top of the window in use.

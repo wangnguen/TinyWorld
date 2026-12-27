@@ -7,7 +7,7 @@
 
 use anyhow::{Result, bail};
 use std::cell::{Cell, RefCell};
-use std::sync::atomic::{AtomicIsize, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU8, Ordering};
 use tinyworld_backend::geometry::PhysicalRect;
 use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::MapWindowPoints;
@@ -22,12 +22,13 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetSystemMetrics, GetWindowLongPtrW, HHOOK, HTCLIENT, HWND_TOPMOST, IDC_ARROW, IDC_HAND, IDC_SIZEALL, LWA_ALPHA,
     LoadCursorW, MA_NOACTIVATE, MSLLHOOKSTRUCT, PostMessageW, PostQuitMessage, RegisterClassExW,
     RegisterWindowMessageW, SM_SWAPBUTTON, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SYSTEM_PARAMETERS_INFO_ACTION,
-    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetCursor, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos,
-    SetWindowsHookExW, ShowWindow, SystemParametersInfoW, UnhookWindowsHookEx, WH_MOUSE_LL, WM_APP, WM_CAPTURECHANGED,
-    WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_HOTKEY, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP,
-    WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR, WM_SETTINGCHANGE,
-    WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-    WS_EX_TRANSPARENT, WS_POPUP, WindowFromPoint,
+    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetCursor, SetLayeredWindowAttributes, SetWindowDisplayAffinity,
+    SetWindowLongPtrW, SetWindowPos, SetWindowsHookExW, ShowWindow, SystemParametersInfoW, UnhookWindowsHookEx,
+    WDA_EXCLUDEFROMCAPTURE, WDA_NONE, WH_MOUSE_LL, WM_APP, WM_CAPTURECHANGED, WM_DESTROY, WM_DISPLAYCHANGE,
+    WM_DPICHANGED, WM_HOTKEY, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE,
+    WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR, WM_SETTINGCHANGE, WNDCLASSEXW,
+    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
+    WS_POPUP, WindowFromPoint,
 };
 use windows::core::{PCWSTR, w};
 
@@ -98,6 +99,10 @@ thread_local! {
 }
 
 static HWND_VALUE: AtomicIsize = AtomicIsize::new(0);
+/// The windows of the overlay are left out of shared, recorded and captured pictures of the screen (`set_unseen`).
+static UNSEEN: AtomicBool = AtomicBool::new(false);
+/// Windows 10, version 2004. Older ones would show others a blank area instead, as large as the overlay.
+const UNSEEN_BUILD: u32 = 19041;
 static LOOK: AtomicU8 = AtomicU8::new(Look::Arrow as u8);
 
 /// Các sự kiện từ lần gọi trước.
@@ -196,6 +201,30 @@ pub fn set_visible(hwnd: HWND, visible: bool) {
     // SAFETY: only shows or hides a window; Windows checks the handle.
     unsafe {
         let _ = ShowWindow(hwnd, if visible { SW_SHOWNOACTIVATE } else { SW_HIDE });
+    }
+}
+
+/// Leaves the overlay out of what others get to see of the screen, such as in a meeting. The user still sees it. Windows
+/// can do so since `UNSEEN_BUILD`; before that the overlay stays as it is.
+pub fn set_unseen(hwnd: HWND, unseen: bool) {
+    UNSEEN.store(unseen, Ordering::Relaxed);
+    keep_unseen(hwnd);
+}
+
+pub fn is_unseen() -> bool {
+    UNSEEN.load(Ordering::Relaxed)
+}
+
+/// Makes `hwnd`, a window of this program, follow `set_unseen`.
+pub fn keep_unseen(hwnd: HWND) {
+    if is_unseen() && tinyworld_backend::shell::windows_build() < UNSEEN_BUILD {
+        log!("This version of Windows cannot hide the overlay from others");
+        return;
+    }
+    let affinity = if is_unseen() { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE };
+    // SAFETY: only changes how our own window is captured.
+    if let Err(e) = unsafe { SetWindowDisplayAffinity(hwnd, affinity) } {
+        log!("Could not change whether others see the overlay: {e}");
     }
 }
 

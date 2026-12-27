@@ -563,6 +563,8 @@ pub struct Settings {
     pub vitals_place: VitalsPlace,
     #[serde(deserialize_with = "or_default")]
     pub vitals_back: VitalsBack,
+    /// Shared, recorded and captured pictures of the screen are without the overlay.
+    pub hide_from_share: bool,
     /// Ngôn ngữ chọn trong Cài đặt; mặc định theo Windows (i18n.rs).
     pub language: Language,
     /// Ngôn ngữ đang dùng, tính từ `language` lúc kẹp lại (`sanitized`) để frontend khỏi tự đoán. Chỉ để gửi
@@ -609,6 +611,7 @@ impl Default for Settings {
             vitals_layout: VitalsLayout::default(),
             vitals_place: VitalsPlace::default(),
             vitals_back: VitalsBack::default(),
+            hide_from_share: false,
             language: Language::Auto,
             lang: Language::Auto.resolve(),
         }
@@ -707,7 +710,7 @@ mod tests {
     #[test]
     fn the_vitals_strip_starts_off_and_survives_odd_values() {
         let old: Settings = serde_json::from_str("{}").unwrap();
-        assert!(!old.vitals);
+        assert!(!old.vitals && !old.hide_from_share);
         assert_eq!(old.vitals_items, VitalsItem::FIRST);
         let chosen = r#"{"vitalsItems":["codex","heat","weather",3,"cpu","codex"],"vitalsLayout":"column",
             "vitalsPlace":"bottomLeft","vitalsBack":"clear"}"#;

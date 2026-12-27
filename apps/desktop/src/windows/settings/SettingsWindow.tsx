@@ -2,7 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { errorMessage, fill, messages, type Language, type Messages, type Settings } from '@tinyworld/core';
 
-import { ChatIcon, CubeIcon, GaugeIcon, GlobeIcon, InfoIcon, RunnerIcon, WindowsIcon } from '@/components/ui/icons';
+import {
+  ChatIcon,
+  CubeIcon,
+  GaugeIcon,
+  GlobeIcon,
+  InfoIcon,
+  RunnerIcon,
+  UnseenIcon,
+  WindowsIcon,
+} from '@/components/ui/icons';
 import { Panels } from '@/components/ui/Panels';
 import { SteadyPage } from '@/components/ui/SteadyPage';
 import { Toggle } from '@/components/ui/Toggle';
@@ -334,6 +343,20 @@ function PetTab({
       </section>
       <AssistantSettings settings={settings} onChange={onChange} />
       <VitalsSettings settings={settings} onChange={onChange} calls={vitalsCalls} />
+      <section className="field">
+        <h2 className="field__label">
+          <UnseenIcon />
+          {m.settings.share}
+        </h2>
+        <div className="toggles">
+          <Toggle
+            label={m.settings.shareToggle}
+            hint={m.settings.shareHint}
+            checked={settings.hideFromShare}
+            onChange={(hideFromShare) => onChange({ hideFromShare })}
+          />
+        </div>
+      </section>
       <section className="field">
         <h2 className="field__label">
           <GlobeIcon />
