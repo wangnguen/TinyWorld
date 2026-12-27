@@ -10,7 +10,7 @@ Track individual proposals and bugs in [GitHub Issues](https://github.com/wangng
 | World        | Local weather, day and night, solar and lunar events, dialogue             |
 | Fishing      | Collections, pond weather, mutations, basket, shop and previews            |
 | Health       | Optional screen time, break, water and bedtime reminders                   |
-| Assistant    | Chat, task shortcuts, reminders and screenshots                            |
+| Assistant    | Chat, task shortcuts, reminders, screenshots and a calculator              |
 | Notes        | Editing, images, pinned notes and Markdown export                          |
 | Characters   | Bundled characters, Petdex and local imports, animation editor             |
 | Music        | Desktop music corner and visual effects                                    |

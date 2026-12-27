@@ -27,6 +27,12 @@ test('other text goes to the pet, else it is searched on the web', () => {
   expect(runs('github.com')[0]).toBe('/web github.com');
 });
 
+test('a result comes first unless the text can be a year, a date or a telephone number', () => {
+  const copies = (input: string) => taskRows(input, context).map((row) => row.copy ?? row.run);
+  expect(copies('15% * 230')).toEqual(['34,5', '/gg 15% * 230', '/yt 15% * 230']);
+  expect(copies('30/4')).toEqual(['/gg 30/4', '/yt 30/4', '7,5']);
+});
+
 test('a command name works without the slash', () => {
   expect(runs('yt lofi')).toEqual(['/yt lofi', '/gg yt lofi']);
   expect(runs('/yt lofi')).toEqual(['/yt lofi']);

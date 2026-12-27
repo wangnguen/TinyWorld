@@ -190,6 +190,9 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
         }
         "task_targets" => ok(app.task_targets()),
         "understands_task" => arg::<String>(&args, "text").and_then(|text| ok(app.understands_task(&text))),
+        "answer_copied" => arg::<String>(&args, "text")
+            .map(|text| app.answer_copied(&text))
+            .and_then(ok),
         "close_chat" => {
             app.close_chat();
             ok(())

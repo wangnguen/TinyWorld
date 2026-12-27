@@ -104,6 +104,15 @@ impl App {
         TaskRun::Done(outcome)
     }
 
+    /// The Tasks box copied the result of a calculation.
+    pub fn answer_copied(&mut self, text: &str) {
+        /// A result is shorter than this.
+        const MAX: usize = 60;
+        let text: String = text.chars().take(MAX).collect();
+        let reply = self.world.lang.tf("assistant.replies.answerCopied", &[("text", &text)]);
+        self.say_and_hop(&reply);
+    }
+
     /// `/hen`: hẹn mới, xem các hẹn đang chờ (kèm nút huỷ từng cái), huỷ hẹn. Trả về câu pet nói.
     fn alarm_command(&mut self, command: AlarmCommand, outcome: &mut CommandOutcome) -> String {
         let lang = self.world.lang;
