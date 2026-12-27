@@ -106,8 +106,6 @@ pub const REST: Duration = Duration::from_millis(350);
 pub const LONG_REST: Duration = Duration::from_millis(700);
 pub const SHORT_REST: Duration = Duration::from_millis(100);
 const LEAVE: Duration = Duration::from_millis(300);
-/// The card shows by itself this long after the user turned the strip on.
-const HELLO: Duration = Duration::from_secs(4);
 
 /// How often to look whether the taskbar covers the strip.
 const LOOK_AGAIN: Duration = Duration::from_millis(250);
@@ -710,7 +708,7 @@ fn speed(bytes: f64, lang: Lang) -> String {
     }
 }
 
-/// When the card is open.
+/// When the card is open: only under a pointer that rests on the strip.
 #[derive(Default)]
 pub struct Peek {
     open: bool,
@@ -723,23 +721,6 @@ pub struct Peek {
 }
 
 impl Peek {
-    /// The user turned the strip on: tell what it is about.
-    pub fn hello(&mut self, now: Instant) {
-        *self = Self {
-            open: true,
-            since: Some(now + HELLO),
-            ..Self::default()
-        };
-    }
-
-    /// The user clicked the strip, which takes clicks on the taskbar.
-    pub fn click(&mut self) {
-        *self = Self {
-            open: true,
-            ..Self::default()
-        };
-    }
-
     /// The user closed the card or moved the strip. It stays closed until the pointer has left the strip.
     pub fn close(&mut self) {
         *self = Self {
@@ -1894,18 +1875,17 @@ mod tests {
         // "Sign in" opens sooner.
         assert!(!peek.update(Some(SHORT_REST), false, false, at(6000)));
         assert!(peek.update(Some(SHORT_REST), false, false, at(6100)));
-        // Turned on by the user.
-        peek.hello(at(10_000));
-        assert!(peek.update(None, false, false, at(13_900)));
-        assert!(!peek.update(None, false, false, at(14_400)));
-        // Clicked, on the taskbar.
-        assert!(!peek.update(Some(REST), false, false, at(15_000)));
-        peek.click();
-        assert!(peek.update(Some(REST), true, true, at(15_020)));
         // The click went on to what lies below: so does everything else until the pointer has left.
         peek.let_through();
         assert!(!peek.update(Some(REST), true, false, at(16_000)) && peek.lets_through());
         assert!(!peek.update(None, false, false, at(16_010)) && !peek.lets_through());
+        // Open, then taken hold of and dragged: closed the whole way, also when it is let go below the pointer.
+        assert!(!peek.update(Some(SHORT_REST), false, false, at(16_020)));
+        assert!(peek.update(Some(SHORT_REST), false, false, at(16_120)));
+        peek.close();
+        for ms in [16_130, 16_500, 16_900] {
+            assert!(!peek.update(None, true, true, at(ms)));
+        }
         // Closed with its button.
         peek.close();
         assert!(!peek.update(Some(REST), false, false, at(17_000)));
