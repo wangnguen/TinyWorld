@@ -348,8 +348,13 @@ mod tests {
     use super::super::output::tests::Folder;
     use super::*;
 
+    fn run(command: &mut std::process::Command) {
+        let run = command.output().unwrap();
+        assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    }
+
     #[test]
-    fn a_folder_is_packed_whole_and_tar_reads_it() {
+    fn a_folder_is_packed_whole_and_windows_reads_it() {
         let folder = Folder::new("zip");
         folder.write("Ảnh/một.txt", &b"abc ".repeat(20_000));
         folder.write("Ảnh/sâu/hai.jpg", b"not really a picture");
@@ -359,21 +364,38 @@ mod tests {
         assert_eq!((saved.count, last), (2, 1.0));
         assert_eq!(saved.path.file_name().unwrap(), "Ảnh.zip");
         assert!(saved.after < saved.before / 10, "{} of {}", saved.after, saved.before);
-        // The tar of Windows checks the CRC of everything it unpacks.
+        // Not the tar of Windows: it knows only the letters of the language Windows is set to.
         let out = folder.0.join("out");
-        fs::create_dir_all(&out).unwrap();
-        let tar = std::env::var("WINDIR").unwrap() + "\\System32\\tar.exe";
-        let run = std::process::Command::new(tar)
-            .args(["-xf"])
-            .arg(&saved.path)
-            .arg("-C")
-            .arg(&out)
-            .output()
-            .unwrap();
-        assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+        run(std::process::Command::new("powershell")
+            .args(["-NoProfile", "-Command"])
+            .arg(
+                "$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; \
+                 [IO.Compression.ZipFile]::ExtractToDirectory($env:PACKED, $env:UNPACKED)",
+            )
+            .env("PACKED", &saved.path)
+            .env("UNPACKED", &out));
         assert_eq!(fs::read(out.join("Ảnh/một.txt")).unwrap(), b"abc ".repeat(20_000));
         assert_eq!(fs::read(out.join("Ảnh/sâu/hai.jpg")).unwrap(), b"not really a picture");
         assert!(out.join("Ảnh/trống").is_dir());
+    }
+
+    #[test]
+    fn tar_finds_no_mistake_in_a_zip() {
+        let folder = Folder::new("tar");
+        folder.write("d/long.txt", &b"abc ".repeat(20_000));
+        folder.write("d/e/short.jpg", b"not really a picture");
+        let saved = pack(&[folder.0.join("d")], &mut |_| {}).unwrap();
+        let out = folder.0.join("out");
+        fs::create_dir_all(&out).unwrap();
+        // It checks the CRC of everything it unpacks.
+        let tar = std::env::var("WINDIR").unwrap() + "\\System32\\tar.exe";
+        run(std::process::Command::new(tar)
+            .arg("-xf")
+            .arg(&saved.path)
+            .arg("-C")
+            .arg(&out));
+        assert_eq!(fs::read(out.join("d/long.txt")).unwrap(), b"abc ".repeat(20_000));
+        assert_eq!(fs::read(out.join("d/e/short.jpg")).unwrap(), b"not really a picture");
     }
 
     #[test]

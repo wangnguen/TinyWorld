@@ -6,8 +6,9 @@
 
 use anyhow::Result;
 use std::cell::{Cell, RefCell};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
+use tinyworld_backend::files::spellings;
 use windows::Win32::Foundation::{HWND, POINT, POINTL};
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, CoCreateInstance, DVASPECT_CONTENT, FORMATETC, IDataObject, STGMEDIUM, STGMEDIUM_0,
@@ -211,10 +212,7 @@ impl IDropTarget_Impl for Target_Impl {
         // SAFETY: OLE passes a pointer to the effects that are allowed, which takes the answer.
         let effect = unsafe { &mut *effect };
         let listed = data.as_ref().is_some_and(has_files);
-        let known = listed
-            && !data
-                .as_ref()
-                .is_some_and(|data| files(data).iter().any(|path| is_passing(path)));
+        let known = listed && !data.as_ref().is_some_and(|data| are_passing(&files(data)));
         self.foreign
             .set(!known && (listed || data.as_ref().is_some_and(could_be_files)));
         HELD.set(if known || self.foreign.get() {
@@ -326,13 +324,17 @@ fn could_be_files(data: &IDataObject) -> bool {
         .any(|name| unsafe { data.QueryGetData(&format(RegisterClipboardFormatW(*name) as u16)) }.is_ok())
 }
 
-/// It lies in a folder that a program for archives removes again.
-fn is_passing(path: &Path) -> bool {
-    let inside = path.strip_prefix(std::env::temp_dir()).ok();
-    let folder = inside.and_then(|path| path.components().next());
-    folder.is_some_and(|folder| {
-        let name = folder.as_os_str().to_string_lossy().to_lowercase();
-        PASSING.iter().any(|start| name.starts_with(start))
+/// Whether one of `paths` lies in a folder that a program for archives removes again. Only the folder for temporary files
+/// is looked up on the disk, since thousands of files can hang on the pointer.
+fn are_passing(paths: &[PathBuf]) -> bool {
+    let temps: Vec<PathBuf> = spellings(std::env::temp_dir()).collect();
+    paths.iter().any(|path| {
+        let inside = temps.iter().find_map(|temp| path.strip_prefix(temp).ok());
+        let folder = inside.and_then(|path| path.components().next());
+        folder.is_some_and(|folder| {
+            let name = folder.as_os_str().to_string_lossy().to_lowercase();
+            PASSING.iter().any(|start| name.starts_with(start))
+        })
     })
 }
 
@@ -403,6 +405,7 @@ fn describe(data: &IDataObject, text: Option<&str>, takes: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tinyworld_backend::files::real_name;
     use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
     use windows::Win32::UI::Shell::{BHID_DataObject, IShellItem, SHCreateItemFromParsingName};
     use windows::core::HSTRING;
@@ -410,16 +413,20 @@ mod tests {
     #[test]
     fn files_out_of_an_archive_are_no_files_yet() {
         let temp = std::env::temp_dir();
+        // The build machine has a short name in TEMP, and Explorer tells the long one.
+        let real = real_name(&temp).unwrap();
         for path in [r"7zE4F2A1B\a.jpg", r"Rar$DRa12.345\a.jpg", r"BNZ.65a\x\a.jpg"] {
-            assert!(is_passing(&temp.join(path)), "{path}");
+            assert!(are_passing(&[temp.join("a.jpg"), temp.join(path)]), "{path}");
+            assert!(are_passing(&[real.join(path)]), "{path}");
         }
-        assert!(!is_passing(&temp.join("a.jpg")) && !is_passing(Path::new(r"C:\7zE4F2A1B\a.jpg")));
+        assert!(!are_passing(&[temp.join("a.jpg"), r"C:\7zE4F2A1B\a.jpg".into()]));
     }
 
     #[test]
     fn files_of_explorer_reach_the_pet_as_a_copy() {
         let path = std::env::temp_dir().join(format!("tinyworld bánh {}.txt", std::process::id()));
         std::fs::write(&path, "x").unwrap();
+        let path = real_name(&path).unwrap();
         // SAFETY: COM is ready on this thread; everything outlives its calls.
         unsafe {
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
