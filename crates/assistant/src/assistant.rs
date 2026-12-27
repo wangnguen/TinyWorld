@@ -1975,6 +1975,7 @@ fn scan_apps_folder() -> Vec<AppEntry> {
         SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING,
     };
 
+    // SAFETY: the text ends in 0 and is ours: it is copied first and then freed once.
     let text = |item: &IShellItem, kind: SIGDN| unsafe {
         let raw = item.GetDisplayName(kind).ok()?;
         let value = raw.to_string().ok();
@@ -1982,6 +1983,8 @@ fn scan_apps_folder() -> Vec<AppEntry> {
         value
     };
     let mut out = Vec::new();
+    // SAFETY: every call gets an object that was just given back, with a counted reference. `batch` has room for the
+    // one item asked for, and `fetched` for the count.
     unsafe {
         // Luồng đã có COM (kiểu khác) thì lỗi `RPC_E_CHANGED_MODE` nhưng vẫn dùng được.
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
@@ -2105,10 +2108,12 @@ pub fn execute_system_os(action: SysAction) -> bool {
         SysAction::LockScreen => {
             #[link(name = "user32")]
             unsafe extern "system" {
-                fn LockWorkStation() -> i32;
+                // Takes nothing and only asks Windows to lock the screen, so any call is fine.
+                safe fn LockWorkStation() -> i32;
             }
-            unsafe { LockWorkStation() != 0 }
+            LockWorkStation() != 0
         }
+        // SAFETY: `class` ends in 0 and outlives the call; the message carries plain numbers.
         SysAction::ShowDesktop => unsafe {
             let class: Vec<u16> = "Shell_TrayWnd\0".encode_utf16().collect();
             let tray = FindWindowW(class.as_ptr(), std::ptr::null());
@@ -2188,6 +2193,8 @@ fn query_screen_icons(hints: &[String], geometry: &Geometry, windows: &[WindowIn
     use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx};
     use windows::Win32::UI::Accessibility::{CUIAutomation, IUIAutomation, TreeScope_Children};
 
+    // SAFETY: every call gets an object that was just given back, with a counted reference; a window that is gone
+    // meanwhile only gives an error.
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         let uia: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok()?;
@@ -2258,7 +2265,9 @@ fn query_screen_icons(hints: &[String], geometry: &Geometry, windows: &[WindowIn
 }
 
 #[cfg(windows)]
-unsafe fn find_desktop_listview() -> Option<windows::Win32::Foundation::HWND> {
+fn find_desktop_listview() -> Option<windows::Win32::Foundation::HWND> {
+    // SAFETY: only looks for windows, by constant names that end in 0. `found` outlives `EnumWindows`, which is the
+    // only one to call `enum_worker`.
     unsafe {
         use windows::Win32::Foundation::{HWND, LPARAM};
         use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, FindWindowExW, FindWindowW};
@@ -2281,7 +2290,9 @@ unsafe fn find_desktop_listview() -> Option<windows::Win32::Foundation::HWND> {
         }
 
         let mut found: Option<HWND> = None;
-        extern "system" fn enum_worker(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        unsafe extern "system" fn enum_worker(hwnd: HWND, lparam: LPARAM) -> BOOL {
+            // SAFETY: `lparam` points to `found`, which nothing else uses while `EnumWindows` runs. The rest only looks
+            // for windows, by constant names that end in 0.
             unsafe {
                 let out = &mut *(lparam.0 as *mut Option<HWND>);
                 if let Ok(defview) = windows::Win32::UI::WindowsAndMessaging::FindWindowExW(
@@ -2310,11 +2321,13 @@ unsafe fn find_desktop_listview() -> Option<windows::Win32::Foundation::HWND> {
 }
 
 #[cfg(windows)]
-unsafe fn find_taskbar_icon(
+fn find_taskbar_icon(
     uia: &windows::Win32::UI::Accessibility::IUIAutomation,
     hints: &[String],
     geometry: &Geometry,
 ) -> Option<(u32, IconSpot)> {
+    // SAFETY: only looks for a window by a constant name; then every call gets an object that was just given back, with
+    // a counted reference.
     unsafe {
         use windows::Win32::UI::Accessibility::{TreeScope_Descendants, UIA_ButtonControlTypeId};
         use windows::Win32::UI::WindowsAndMessaging::FindWindowW;

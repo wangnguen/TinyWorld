@@ -28,6 +28,7 @@ pub fn in_background(action: SysAction) -> bool {
 /// Làm việc `action` (một trong các việc của `in_background`), trả về câu pet nói.
 pub fn run(action: SysAction, lang: Lang) -> String {
     #[cfg(windows)]
+    // SAFETY: passes no pointers, and nothing here ends COM again.
     unsafe {
         // Luồng của tokio đã có COM thì lỗi `RPC_E_CHANGED_MODE` nhưng vẫn dùng được.
         let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED);
@@ -68,6 +69,7 @@ fn volume(lang: Lang, change: Volume) -> String {
     use windows::Win32::Media::Audio::{IMMDeviceEnumerator, MMDeviceEnumerator, eConsole, eRender};
     use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance};
 
+    // SAFETY: every call gets an object that was just given back, with a counted reference; there may be no context.
     let result = unsafe {
         (|| -> windows::core::Result<(f32, bool)> {
             let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;

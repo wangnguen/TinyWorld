@@ -486,6 +486,7 @@ impl PetView {
         let (cw, ch) = (self.canvas.0 as f32, self.canvas.1 as f32);
         let x0 = js_round(self.pad * self.density) as f32;
         let (w, h) = if self.prescaled {
+            // SAFETY: takes nothing and gives back a size.
             let size = unsafe { bitmap.GetPixelSize() };
             (size.width as f32, size.height as f32)
         } else {
@@ -523,11 +524,7 @@ impl PetView {
                 } else {
                     Matrix3x2::translation(x, 0.0)
                 });
-                unsafe {
-                    canvas
-                        .dc
-                        .DrawBitmap(bitmap, Some(&rect(0.0, 0.0, w, h)), 1.0, mode, None, None)
-                };
+                canvas.image(bitmap, &rect(0.0, 0.0, w, h), mode);
             };
             if rows.is_empty() {
                 paint(0.0);

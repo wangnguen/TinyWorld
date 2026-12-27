@@ -171,16 +171,12 @@ impl TemperatureTag {
             let ink = canvas.brush(INK)?;
             let paper = canvas.brush(PAPER)?;
             let shadow = canvas.brush(Color::rgba(42, 35, 64, 0.35))?;
-            unsafe {
-                canvas
-                    .dc
-                    .FillRoundedRectangle(&rounded(0.0, 2.0, w, h, RADIUS), &shadow);
-                canvas.dc.FillRoundedRectangle(&rounded(0.0, 0.0, w, h, RADIUS), &ink);
-                canvas.dc.FillRoundedRectangle(
-                    &rounded(BORDER, BORDER, w - 2.0 * BORDER, h - 2.0 * BORDER, RADIUS - BORDER),
-                    &paper,
-                );
-            }
+            canvas.fill_rounded(&rounded(0.0, 2.0, w, h, RADIUS), &shadow);
+            canvas.fill_rounded(&rounded(0.0, 0.0, w, h, RADIUS), &ink);
+            canvas.fill_rounded(
+                &rounded(BORDER, BORDER, w - 2.0 * BORDER, h - 2.0 * BORDER, RADIUS - BORDER),
+                &paper,
+            );
             let mut x = BORDER + PAD_LEFT;
             if let Some(sky) = sky {
                 // Hình vẽ theo pixel màn hình cho nét: bỏ phép phóng to, tính chỗ bằng tay.

@@ -16,9 +16,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tinyworld_backend::notes::{NotesState, check_item, is_note_image_reference, read_note_image};
-use windows::Win32::Graphics::Direct2D::{
-    D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT, D2D1_INTERPOLATION_MODE_LINEAR, D2D1_ROUNDED_RECT, ID2D1Bitmap1,
-};
+use windows::Win32::Graphics::Direct2D::{D2D1_INTERPOLATION_MODE_LINEAR, D2D1_ROUNDED_RECT, ID2D1Bitmap1};
 use windows::Win32::Graphics::DirectWrite::{
     DWRITE_FONT_STYLE_ITALIC, DWRITE_FONT_WEIGHT_BOLD, DWRITE_HIT_TEST_METRICS, DWRITE_TEXT_RANGE, DWRITE_TRIMMING,
     DWRITE_TRIMMING_GRANULARITY_CHARACTER, IDWriteTextFormat, IDWriteTextLayout,
@@ -401,6 +399,8 @@ impl Inline {
                 startPosition: span.start,
                 length: span.end - span.start,
             };
+            // SAFETY: takes plain values and a constant name that ends in 0; a range past the end of the text only
+            // styles what is there.
             unsafe {
                 match span.style {
                     Style::Bold => layout.SetFontWeight(DWRITE_FONT_WEIGHT_BOLD, range)?,
@@ -451,6 +451,7 @@ impl Row {
             measured_height(&layout)?
         };
         for link in &text.links {
+            // SAFETY: takes plain values.
             unsafe { layout.SetUnderline(true, link.range())? };
         }
         Ok(Self {
@@ -467,6 +468,7 @@ impl Row {
 /// Chiều cao (pixel màn hình) của `layout` sau khi đổi kiểu chữ.
 fn measured_height(layout: &IDWriteTextLayout) -> Result<f32> {
     let mut metrics = windows::Win32::Graphics::DirectWrite::DWRITE_TEXT_METRICS::default();
+    // SAFETY: `metrics` has room for the answer.
     unsafe { layout.GetMetrics(&mut metrics)? };
     Ok(metrics.height)
 }
@@ -920,6 +922,7 @@ impl Card {
             None
         } else {
             let (layout, _, _) = gfx.layout(&self.look.title, &head, (title_width * px) as f32)?;
+            // SAFETY: `trimming` is copied, and the layout keeps its own reference to the sign.
             unsafe {
                 layout.SetWordWrapping(windows::Win32::Graphics::DirectWrite::DWRITE_WORD_WRAPPING_NO_WRAP)?;
                 let trimming = DWRITE_TRIMMING {
@@ -988,6 +991,7 @@ impl Card {
                     let width = Self::content_width() - BOX - BOX_GAP - beside_buttons(y);
                     let row = Row::text(gfx, text, &body, x, y, width, px)?;
                     if let Some(layout) = row.layout.as_ref().filter(|_| *done) {
+                        // SAFETY: takes plain values; the range covers the text.
                         unsafe {
                             layout.SetStrikethrough(
                                 true,
@@ -1175,6 +1179,7 @@ impl Card {
                 let mut trailing = BOOL::default();
                 let mut inside = BOOL::default();
                 let mut metrics = DWRITE_HIT_TEST_METRICS::default();
+                // SAFETY: the three variables have room for the answers.
                 let result = unsafe {
                     layout.HitTestPoint(
                         ((x - row.x) * px) as f32,
@@ -1225,24 +1230,18 @@ impl Card {
                 radiusX: s(radius),
                 radiusY: s(radius),
             };
-            unsafe {
-                canvas
-                    .dc
-                    .FillRoundedRectangle(&rounded(0.0, SHADOW, w, h, RADIUS), &shadow);
-                canvas.dc.FillRoundedRectangle(&rounded(0.0, 0.0, w, h, RADIUS), &ink);
-                canvas.dc.FillRoundedRectangle(
-                    &rounded(BORDER, BORDER, w - 2.0 * BORDER, h - 2.0 * BORDER, RADIUS - BORDER),
-                    &paper,
-                );
-            }
+            canvas.fill_rounded(&rounded(0.0, SHADOW, w, h, RADIUS), &shadow);
+            canvas.fill_rounded(&rounded(0.0, 0.0, w, h, RADIUS), &ink);
+            canvas.fill_rounded(
+                &rounded(BORDER, BORDER, w - 2.0 * BORDER, h - 2.0 * BORDER, RADIUS - BORDER),
+                &paper,
+            );
             // Dải màu nhóm: bo theo góc trên, phần dưới vuông.
             canvas.push_clip(s(BORDER), s(BORDER), s(w - 2.0 * BORDER), s(STRIP));
-            unsafe {
-                canvas.dc.FillRoundedRectangle(
-                    &rounded(BORDER, BORDER, w - 2.0 * BORDER, STRIP * 3.0, RADIUS - BORDER),
-                    &strip,
-                );
-            }
+            canvas.fill_rounded(
+                &rounded(BORDER, BORDER, w - 2.0 * BORDER, STRIP * 3.0, RADIUS - BORDER),
+                &strip,
+            );
             canvas.pop_clip();
             let header_y = BORDER + STRIP + 4.0;
             if let Some(title) = &self.title {
@@ -1261,8 +1260,9 @@ impl Card {
             if let Some((label, label_width)) = self.delete_label.as_ref().filter(|_| self.confirm_delete) {
                 // Đã bấm thùng rác một lần: nút đỏ "Xoá?", bấm lần nữa là xoá.
                 let red = canvas.brush(TRASH_CONFIRM)?;
-                unsafe { canvas.dc.FillRoundedRectangle(&rounded(tx, ty, tw, th, th / 2.0), &red) };
+                canvas.fill_rounded(&rounded(tx, ty, tw, th, th / 2.0), &red);
                 let mut metrics = windows::Win32::Graphics::DirectWrite::DWRITE_TEXT_METRICS::default();
+                // SAFETY: `metrics` has room for the answer.
                 unsafe { label.GetMetrics(&mut metrics)? };
                 let text_y = ty + (th - f64::from(metrics.height) / px) / 2.0;
                 canvas.text(label, s(tx + (tw - label_width) / 2.0), s(text_y), &paper);
@@ -1313,45 +1313,28 @@ impl Card {
                         line((x, row.y), (x, bottom), 0.8 * k);
                     }
                     for (x, layout) in &row.cells {
-                        unsafe {
-                            canvas.dc.DrawTextLayout(
-                                crate::gfx::point(s(*x), s(row.y + CELL_PAD_Y)),
-                                layout,
-                                &ink,
-                                D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
-                            );
-                        }
+                        canvas.color_text(layout, s(*x), s(row.y + CELL_PAD_Y), &ink);
                     }
                     continue;
                 }
                 if let Some((bitmap, width, height)) = &row.image {
-                    unsafe {
-                        canvas.dc.DrawBitmap(
-                            bitmap,
-                            Some(&rect(s(row.x), s(row.y), s(*width), s(*height))),
-                            1.0,
-                            D2D1_INTERPOLATION_MODE_LINEAR,
-                            None,
-                            None,
-                        );
-                    }
+                    let to = rect(s(row.x), s(row.y), s(*width), s(*height));
+                    canvas.image(bitmap, &to, D2D1_INTERPOLATION_MODE_LINEAR);
                 }
                 let Some(layout) = &row.layout else { continue };
                 if let Some((source, checked)) = row.check {
                     if hot == Some(Part::Check(source)) {
                         let lit = rounded(BORDER + 3.0, row.y - 1.0, w - 2.0 * BORDER - 6.0, row.height + 2.0, 4.0);
-                        unsafe { canvas.dc.FillRoundedRectangle(&lit, &light) };
+                        canvas.fill_rounded(&lit, &light);
                     }
                     let (bx, by) = (Self::content_x(), row.y + (f64::from(LINE) - BOX) / 2.0);
                     let frame = rounded(bx, by, BOX, BOX, 3.0);
-                    unsafe {
-                        if checked {
-                            canvas.dc.FillRoundedRectangle(&frame, &done);
-                        } else {
-                            canvas.dc.FillRoundedRectangle(&frame, &paper);
-                        }
-                        canvas.dc.DrawRoundedRectangle(&frame, &ink, 1.4 * k, None);
+                    if checked {
+                        canvas.fill_rounded(&frame, &done);
+                    } else {
+                        canvas.fill_rounded(&frame, &paper);
                     }
+                    canvas.stroke_rounded(&frame, &ink, 1.4 * k);
                     if checked {
                         canvas.line((s(bx + 2.8), s(by + 6.2)), (s(bx + 5.0), s(by + 8.6)), &paper, 1.8 * k);
                         canvas.line((s(bx + 5.0), s(by + 8.6)), (s(bx + 9.4), s(by + 3.4)), &paper, 1.8 * k);
@@ -1364,27 +1347,18 @@ impl Card {
                     } else {
                         &link
                     };
+                    // SAFETY: the effect is a brush, which is what Direct2D takes it for, and the layout keeps its own
+                    // reference to it.
                     unsafe { layout.SetDrawingEffect(effect, span.range())? };
                 }
-                unsafe {
-                    canvas.dc.DrawTextLayout(
-                        crate::gfx::point(s(row.x), s(row.y)),
-                        layout,
-                        brush,
-                        D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
-                    );
-                }
+                canvas.color_text(layout, s(row.x), s(row.y), brush);
             }
             canvas.reset();
             canvas.pop_clip();
             // Thanh cuộn: chữ dài hơn tờ giấy, lăn chuột để xem tiếp.
             if let Some((x, y, width, height)) = self.scrollbar() {
                 let thumb = canvas.brush(Color::rgba(42, 35, 64, 0.35))?;
-                unsafe {
-                    canvas
-                        .dc
-                        .FillRoundedRectangle(&rounded(x, y, width, height, width / 2.0), &thumb)
-                };
+                canvas.fill_rounded(&rounded(x, y, width, height, width / 2.0), &thumb);
             }
             Ok(())
         })
@@ -1542,6 +1516,7 @@ mod tests {
         use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WINDOW_EX_STYLE, WS_POPUP};
         use windows::core::{PCWSTR, w};
 
+        // SAFETY: a hidden window of a class that comes with Windows; there is no name.
         let hwnd = unsafe {
             CreateWindowExW(
                 WINDOW_EX_STYLE::default(),
@@ -1675,6 +1650,7 @@ mod tests {
             gfx.commit()?;
             Ok(())
         })();
+        // SAFETY: this thread made the window, and it is not used again.
         unsafe { DestroyWindow(hwnd)? };
         let _ = std::fs::remove_dir_all(dir);
         result

@@ -4,11 +4,10 @@
 //! button ends a rest early (`study_corner::button_spots`). All but the note show only while the cursor is there. Fixed
 //! size, drawn like the buttons beside a pet (`actions.rs`).
 
-use crate::gfx::{Color, Gfx, Group, Layer, point, scale};
+use crate::gfx::{Color, Gfx, Group, Layer, scale};
 use crate::sim::music::Area;
 use crate::sim::{Point, js_round};
 use anyhow::Result;
-use windows::Win32::Graphics::Direct2D::D2D1_ELLIPSE;
 
 /// Radius (CSS pixels).
 const R: f64 = 11.0;
@@ -150,11 +149,6 @@ impl CornerButton {
         let (k, r, icon) = (px as f32, self.radius as f32, self.icon_size);
         self.layer.draw(|canvas| {
             canvas.transform(&scale(k, k));
-            let circle = |cy: f32, radius: f32| D2D1_ELLIPSE {
-                point: point(r, cy),
-                radiusX: radius,
-                radiusY: radius,
-            };
             let shadow = canvas.brush(Color::rgba(42, 35, 64, 0.35))?;
             let ink = canvas.brush(INK)?;
             let fill = canvas.brush(if hot {
@@ -164,11 +158,9 @@ impl CornerButton {
             } else {
                 PAPER
             })?;
-            unsafe {
-                canvas.dc.FillEllipse(&circle(r + SHADOW, r), &shadow);
-                canvas.dc.FillEllipse(&circle(r, r), &ink);
-                canvas.dc.FillEllipse(&circle(r, r - BORDER), &fill);
-            }
+            canvas.fill_circle(r, r + SHADOW, r, &shadow);
+            canvas.fill_circle(r, r, r, &ink);
+            canvas.fill_circle(r, r, r - BORDER, &fill);
             // The icon is placed in screen pixels to stay sharp.
             canvas.reset();
             canvas.svg(self.icon, (r - icon / 2.0) * k, (r - icon / 2.0) * k, icon * k)

@@ -249,6 +249,7 @@ struct Cursor {
 
 /// Chạy overlay tới khi thoát. Đã có một bản đang chạy thì nhờ nó hiện lại pet rồi thoát luôn.
 pub fn run(config: Config) -> Result<()> {
+    // SAFETY: takes a plain value.
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
@@ -262,7 +263,9 @@ pub fn run(config: Config) -> Result<()> {
     )
     .encode_utf16()
     .collect();
+    // SAFETY: `mutex_name` ends in 0 and outlives the call.
     let mutex = unsafe { CreateMutexW(None, true, PCWSTR(mutex_name.as_ptr()))? };
+    // SAFETY: only reads the error code of this thread.
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
         window::signal_running();
         return Ok(());
@@ -616,6 +619,7 @@ impl App {
             window::wake();
         });
         let ambience = Ambience::new(current_settings.clone(), said, tag, ghost);
+        // SAFETY: takes plain values and no name.
         let timer = unsafe {
             CreateWaitableTimerExW(
                 None,
@@ -804,6 +808,7 @@ impl App {
                 self.next_frame = Instant::now() + FRAME;
             }
             if self.quitting {
+                // SAFETY: this thread made the window; `WM_DESTROY` ends the loop, so it is not destroyed again.
                 unsafe {
                     let _ = DestroyWindow(self.hwnd);
                 }
@@ -876,6 +881,7 @@ impl App {
         // thì pet đi lại hơi giật, bị ném nhanh thì nhảy cóc từng đoạn dài.
         if self.running && (self.fps == 0 || f64::from(self.fps) > FPS) && self.fast() {
             let start = Instant::now();
+            // SAFETY: takes nothing and only waits.
             let flushed = unsafe { DwmFlush() }.is_ok();
             let now = Instant::now();
             if flushed && now - start >= FLUSH_MIN {
@@ -909,6 +915,7 @@ impl App {
             return;
         }
         let ticks = -((wait.as_nanos() / 100).max(1) as i64);
+        // SAFETY: `ticks` outlives the call, there is no function to call back, and the timer is never closed.
         unsafe {
             if SetWaitableTimer(self.timer, &ticks, 0, None, None, false).is_ok() {
                 MsgWaitForMultipleObjects(Some(&[self.timer]), false, INFINITE, QS_ALLINPUT);
@@ -1404,6 +1411,7 @@ fn bounds_of(screen: &ScreenInfo, taskbar_top: Option<f64>) -> Bounds {
 /// Xử lý hết message đang chờ. `false` khi app phải thoát.
 fn pump(app: &mut App) -> bool {
     let mut msg = MSG::default();
+    // SAFETY: the message loop of this thread; `msg` has room for one message and is filled in before it is used.
     unsafe {
         while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
             if msg.message == WM_QUIT {

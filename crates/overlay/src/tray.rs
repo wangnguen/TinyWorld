@@ -82,6 +82,7 @@ const ICON_RESOURCE: u16 = 32512;
 /// Cỡ icon nhỏ của hệ thống: 16 px ở 100%, 24 px ở 150%... icon.ico có bản 16/24/32 px vẽ tay theo lưới pixel.
 fn small_size() -> u32 {
     use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSMICON};
+    // SAFETY: takes a plain value and gives back a number.
     match unsafe { GetSystemMetrics(SM_CXSMICON) } {
         n if n > 0 => n as u32,
         _ => 16,
@@ -223,6 +224,7 @@ impl Tray {
 
     fn send(&self, message: Message) {
         let _ = self.messages.send(message);
+        // SAFETY: only posts a message; a window that is gone does not get it.
         unsafe {
             let _ = PostMessageW(Some(HWND(self.hwnd as _)), WM_NULL, WPARAM(0), LPARAM(0));
         }
@@ -252,7 +254,9 @@ fn serve(mut state: State, messages: &Receiver<Message>, on_open: &impl Fn(), se
     let mut ignore_release = false;
     let mut msg = MSG::default();
     // GetMessageW trả 0 lúc gặp WM_QUIT, -1 lúc lỗi.
+    // SAFETY: `msg` has room for one message.
     while unsafe { GetMessageW(&mut msg, None, 0, 0) }.0 > 0 {
+        // SAFETY: `GetMessageW` has just filled in `msg`.
         unsafe { DispatchMessageW(&msg) };
         for input in menu::take_input() {
             let Some(shown) = &mut open else { continue };

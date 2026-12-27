@@ -32,7 +32,7 @@ Choose a scope when appropriate from `overlay`, `sim`, `backend`, `settings`, `c
 - For a bug fix, add a regression test that fails before the fix whenever practical.
 - For UI, sprites and pixel art, include before and after images at 1:1 scale. Use GIFs to show motion.
   Follow the [sprite guide](docs/sprites.md). Do not use AI to draw or edit pet frames.
-- Explain the safety invariants of new Rust `unsafe` blocks in a `// SAFETY:` comment.
+- Explain in a `// SAFETY:` comment why each Rust `unsafe` block is sound. Clippy refuses a block without one.
 - Update both `vi.json` and `en.json` for user-facing text.
 - For Windows behavior, record the tested Windows build, monitor count and display scaling.
 - Explain why each new dependency is needed.

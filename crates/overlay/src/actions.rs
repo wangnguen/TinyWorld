@@ -4,11 +4,10 @@
 //! (`tag.rs`): cream fill, dark purple border and a drop shadow; the button under the pointer lights up. Near a screen edge
 //! both columns stand on the free side. The bubble is above the head and the tag hides meanwhile, so nothing overlaps.
 
-use crate::gfx::{Color, Gfx, Group, Layer, point, scale};
+use crate::gfx::{Color, Gfx, Group, Layer, scale};
 use crate::sim::terrain::Bounds;
 use crate::sim::{Point, Rect, js_round};
 use anyhow::Result;
-use windows::Win32::Graphics::Direct2D::D2D1_ELLIPSE;
 
 /// Việc của một nút.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -247,19 +246,12 @@ impl Column {
             let paper = canvas.brush(PAPER)?;
             let light = canvas.brush(HOT)?;
             let shadow = canvas.brush(Color::rgba(42, 35, 64, 0.35))?;
-            let circle = |cx: f32, cy: f32, radius: f32| D2D1_ELLIPSE {
-                point: point(cx, cy),
-                radiusX: radius,
-                radiusY: radius,
-            };
             for (i, action) in self.actions.iter().enumerate() {
                 let cy = i as f32 * (SIZE + SPACING) as f32 + r;
-                unsafe {
-                    canvas.dc.FillEllipse(&circle(r, cy + SHADOW, r), &shadow);
-                    canvas.dc.FillEllipse(&circle(r, cy, r), &ink);
-                    let fill = if hot == Some(*action) { &light } else { &paper };
-                    canvas.dc.FillEllipse(&circle(r, cy, r - BORDER), fill);
-                }
+                canvas.fill_circle(r, cy + SHADOW, r, &shadow);
+                canvas.fill_circle(r, cy, r, &ink);
+                let fill = if hot == Some(*action) { &light } else { &paper };
+                canvas.fill_circle(r, cy, r - BORDER, fill);
             }
             // Hình vẽ theo pixel màn hình cho nét: bỏ phép phóng to, tính chỗ bằng tay.
             canvas.reset();
