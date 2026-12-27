@@ -14,7 +14,7 @@ Track individual proposals and bugs in [GitHub Issues](https://github.com/wangng
 | Notes        | Editing, images, pinned notes and Markdown export                          |
 | Characters   | Bundled characters, Petdex and local imports, animation editor             |
 | Music        | Desktop music corner and visual effects                                    |
-| Distribution | Windows setup, portable build and update checks                            |
+| Distribution | Windows setup, portable build, update checks and backups                   |
 
 ## In progress
 
@@ -24,11 +24,9 @@ The fish variant colors and pond weather illustrations have passed visual review
 
 ## Next
 
-1. Document the safety invariants of unsafe blocks, then enforce `clippy::undocumented_unsafe_blocks`.
-2. Upgrade Vite and Vitest to major versions 8 and 5 respectively.
-3. Revisit Dependabot, Tailwind and shadcn if needed.
+1. Upgrade Vite and Vitest to major versions 8 and 5 respectively.
+2. Revisit Dependabot, Tailwind and shadcn if needed.
 
 ## Out of scope
 
 - Browser extensions, Spotify integration and opening extra tabs for the music corner.
-- Display scaling other than 100%.

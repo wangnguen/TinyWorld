@@ -83,6 +83,10 @@ Alongside all Settings commands, the debug connection supports these calls.
 
 Use a loopback connection to the reported port. Send the handshake first, then newline-delimited JSON such as `{"id":1,"call":"debug_state","args":{}}`. Keep the token and profile data out of logs, screenshots and commits.
 
+## Try another display scaling
+
+Development builds of the overlay read `TINYWORLD_SCALE`, from `0.5` to `4`, and draw as if Windows used that scaling: `$env:TINYWORLD_SCALE = '1.5'` for 150%. It does not change the Tauri windows, so check those with the real setting of Windows.
+
 ## Capture a WebView2 window
 
 In a dedicated PowerShell session, set `$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9223'` before `pnpm dev:desktop`. Open the window from the tray or through development IPC. Inspect `http://127.0.0.1:9223/json/list` and connect to the page's `webSocketDebuggerUrl`. Wait for fonts and content, then call `Page.captureScreenshot` with `{"format":"png"}`. Compare each tab at 100% scaling using matching data, time, focus and animation frames. Close the test app and shell when finished.
