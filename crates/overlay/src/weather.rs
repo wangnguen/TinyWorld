@@ -949,6 +949,7 @@ impl WeatherEffect {
             }
             let place = scale(r as f32, r as f32) * Matrix3x2::translation(v.x as f32, v.y as f32);
             canvas.transform(&(place * *base));
+            // SAFETY: takes a plain value.
             unsafe { puff.SetOpacity(alpha as f32) };
             canvas.fill_circle(0.0, 0.0, 1.0, &puff);
         }

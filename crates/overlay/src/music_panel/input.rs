@@ -25,6 +25,8 @@ pub struct LinkInput {
 impl LinkInput {
     pub fn show(&mut self, owner: HWND, origin: Point, px: f64) -> Result<()> {
         self.close();
+        // SAFETY: the class comes with Windows, and `hint` ends in 0 and outlives the message, which waits for its
+        // answer.
         unsafe {
             let hwnd = CreateWindowExW(
                 WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
@@ -59,6 +61,8 @@ impl LinkInput {
     pub fn place(&mut self, origin: Point, px: f64) {
         if let Some(hwnd) = self.hwnd {
             let scale = |v: f64| (v * px).round() as i32;
+            // SAFETY: the font name is a constant that ends in 0. The old font is deleted once, after the field got the
+            // new one.
             unsafe {
                 // EDIT một dòng vẽ sát đỉnh. Căn giữa cả cửa sổ trong nền bo góc của thẻ.
                 let size = scale(12.0);
@@ -102,11 +106,13 @@ impl LinkInput {
     }
 
     pub fn focused(&self) -> bool {
+        // SAFETY: only asks which window has the focus.
         self.hwnd.is_some_and(|hwnd| unsafe { GetFocus() == hwnd })
     }
 
     pub fn close(&mut self) {
         if let Some(hwnd) = self.hwnd.take() {
+            // SAFETY: this thread made the window, and the font is deleted once, after the window that used it.
             unsafe {
                 let _ = DestroyWindow(hwnd);
                 if let Some((font, _)) = self.font.take() {
@@ -121,6 +127,7 @@ impl LinkInput {
         if self.hwnd != Some(msg.hwnd) {
             return None;
         }
+        // SAFETY: `msg` is one of this window, and `buf` knows its own length, which `n` stays within.
         unsafe {
             if msg.message == WM_KEYDOWN {
                 match msg.wParam.0 as u16 {
@@ -159,6 +166,7 @@ mod tests {
         assert!(input.focused());
         let hwnd = input.hwnd.unwrap();
         let url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL0123456789abcdefghijklmnopqrstuvwxyz&index=15";
+        // SAFETY: the text ends in 0 and outlives the call.
         unsafe {
             SetWindowTextW(hwnd, &HSTRING::from(url))?;
         }
@@ -171,6 +179,7 @@ mod tests {
         assert_eq!(input.handle(&msg).as_deref(), Some(url));
         msg.wParam = WPARAM(VK_ESCAPE.0 as usize);
         assert_eq!(input.handle(&msg), None);
+        // SAFETY: only asks about a handle.
         assert!(!unsafe { IsWindow(Some(hwnd)).as_bool() });
         Ok(())
     }

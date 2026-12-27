@@ -12,7 +12,7 @@ use std::sync::Once;
 use tinyworld_backend::geometry::PhysicalRect;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Direct2D::Common::D2D_RECT_F;
-use windows::Win32::Graphics::Direct2D::{D2D1_ELLIPSE, D2D1_ROUNDED_RECT};
+use windows::Win32::Graphics::Direct2D::D2D1_ROUNDED_RECT;
 use windows::Win32::Graphics::DirectWrite::IDWriteTextLayout;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
@@ -376,18 +376,14 @@ fn paint(canvas: &Canvas, words: &Words, state: &State, hot: Option<Action>, k: 
     )?;
     // A line of whole screen pixels stays sharp at 125% and 150%.
     let line = k.round().max(1.0) / k;
-    unsafe {
-        for ring in 1..=8 {
-            let by = ring as f32 * 1.5;
-            let mut area = card.grown(by);
-            area.y += 2.0;
-            canvas.dc.FillRoundedRectangle(&area.rounded(RADIUS + by), &shade);
-        }
-        canvas.dc.FillRoundedRectangle(&card.rounded(RADIUS), &edge);
-        canvas
-            .dc
-            .FillRoundedRectangle(&card.grown(-line).rounded(RADIUS - line), &body);
+    for ring in 1..=8 {
+        let by = ring as f32 * 1.5;
+        let mut area = card.grown(by);
+        area.y += 2.0;
+        canvas.fill_rounded(&area.rounded(RADIUS + by), &shade);
     }
+    canvas.fill_rounded(&card.rounded(RADIUS), &edge);
+    canvas.fill_rounded(&card.grown(-line).rounded(RADIUS - line), &body);
 
     // From here on (0, 0) is the corner of the card.
     canvas.transform(&zoom(MARGIN * k, MARGIN * k));
@@ -408,24 +404,20 @@ fn paint(canvas: &Canvas, words: &Words, state: &State, hot: Option<Action>, k: 
     }
     for (action, area) in &areas {
         let is_hot = hot == Some(*action);
-        unsafe {
-            if let Action::Quiet(i) = action {
-                let radius = CHIP / 2.0;
-                let fill = if state.quiet == Some(*i) { &accent } else { &chip_fill };
-                canvas.dc.FillRoundedRectangle(
-                    &area.rounded(radius),
-                    if is_hot || state.quiet == Some(*i) {
-                        &accent
-                    } else {
-                        &edge
-                    },
-                );
-                canvas
-                    .dc
-                    .FillRoundedRectangle(&area.grown(-line).rounded(radius - line), fill);
-            } else if is_hot {
-                canvas.dc.FillRoundedRectangle(&area.rounded(ROW_RADIUS), &hot_fill);
-            }
+        if let Action::Quiet(i) = action {
+            let radius = CHIP / 2.0;
+            let fill = if state.quiet == Some(*i) { &accent } else { &chip_fill };
+            canvas.fill_rounded(
+                &area.rounded(radius),
+                if is_hot || state.quiet == Some(*i) {
+                    &accent
+                } else {
+                    &edge
+                },
+            );
+            canvas.fill_rounded(&area.grown(-line).rounded(radius - line), fill);
+        } else if is_hot {
+            canvas.fill_rounded(&area.rounded(ROW_RADIUS), &hot_fill);
         }
         let switch = match action {
             Action::Pause => Some(state.paused),
@@ -441,17 +433,9 @@ fn paint(canvas: &Canvas, words: &Words, state: &State, hot: Option<Action>, k: 
                 height,
             };
             let r = height / 2.0;
-            let knob = D2D1_ELLIPSE {
-                point: crate::gfx::point(if on { track.x + width - r } else { track.x + r }, track.y + r),
-                radiusX: r - 2.5,
-                radiusY: r - 2.5,
-            };
-            unsafe {
-                canvas
-                    .dc
-                    .FillRoundedRectangle(&track.rounded(r), if on { &accent } else { &off });
-                canvas.dc.FillEllipse(&knob, &text);
-            }
+            canvas.fill_rounded(&track.rounded(r), if on { &accent } else { &off });
+            let x = if on { track.x + width - r } else { track.x + r };
+            canvas.fill_circle(x, track.y + r, r - 2.5, &text);
         }
     }
 
@@ -517,6 +501,7 @@ struct Window(HWND);
 
 impl Drop for Window {
     fn drop(&mut self) {
+        // SAFETY: the thread of the menu made the window, and only this destroys it.
         unsafe {
             let _ = DestroyWindow(self.0);
         }
@@ -553,6 +538,7 @@ impl Menu {
         menu.gfx.fade_in(&menu.layer, FADE_SECONDS)?;
         menu.gfx.commit()?;
         take_input();
+        // SAFETY: only shows our own window and sets a timer without a function to call back.
         unsafe {
             let _ = ShowWindow(menu.window.0, SW_SHOW);
             let _ = SetForegroundWindow(menu.window.0);
@@ -642,6 +628,8 @@ impl Menu {
 
 fn create(corner: (i32, i32), size: (i32, i32)) -> Result<HWND> {
     static REGISTER: Once = Once::new();
+    // SAFETY: the class is copied, its name is a constant that ends in 0, and `window_proc` is there as long as the
+    // program.
     unsafe {
         let instance = GetModuleHandleW(None)?;
         let cursor = LoadCursorW(None, IDC_ARROW)?;
@@ -708,12 +696,14 @@ unsafe extern "system" fn window_proc(hwnd: HWND, message: u32, wparam: WPARAM, 
             }
         }
         // Without the focus there is no WM_ACTIVATE when the user clicks elsewhere, so look for that click.
+        // SAFETY: only asks about the keys and the window in use.
         WM_TIMER => unsafe {
             let pressed = |key: u16| GetAsyncKeyState(i32::from(key)) < 0;
             if GetForegroundWindow() != hwnd && (pressed(VK_LBUTTON.0) || pressed(VK_RBUTTON.0)) {
                 note(Input::Away);
             }
         },
+        // SAFETY: passes on what Windows gave to this procedure.
         _ => return unsafe { DefWindowProcW(hwnd, message, wparam, lparam) },
     }
     LRESULT(0)

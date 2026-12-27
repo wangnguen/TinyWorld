@@ -160,10 +160,16 @@ mod imp {
         Changed,
     }
 
+    /// Readies this thread for COM. One that already uses it in another way keeps that way, which does as well.
+    fn init_com() {
+        // SAFETY: passes no pointers. Nothing in the app ends COM on a thread, so what was made there stays usable.
+        let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+    }
+
     /// Theo dõi bài đang phát ở luồng riêng; mỗi lần đổi gọi `on_change` (`None`: không có gì đang phát).
     pub fn spawn(on_change: impl Fn(Option<NowPlaying>) + Send + 'static) {
-        std::thread::spawn(move || unsafe {
-            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        std::thread::spawn(move || {
+            init_com();
             loop {
                 if let Err(e) = watch(&on_change) {
                     log!("Không theo dõi được nhạc đang phát: {e}");
@@ -399,6 +405,7 @@ mod imp {
             }
             if meters
                 .iter()
+                // SAFETY: takes nothing and gives back a number.
                 .any(|m| unsafe { m.GetPeakValue() }.is_ok_and(|peak| peak > SILENCE))
             {
                 return (true, false);
@@ -407,6 +414,7 @@ mod imp {
         let muted = sessions
             .first()
             .and_then(|s| s.cast::<ISimpleAudioVolume>().ok())
+            // SAFETY: takes nothing and gives back a number.
             .and_then(|v| unsafe { v.GetMasterVolume() }.ok())
             .is_some_and(|level| level <= 0.01);
         (false, muted)
@@ -460,9 +468,7 @@ mod imp {
     /// Waits for COM and WinRT: call it on a background thread.
     pub fn control(app: Option<&str>, control: Control) -> Result<NowPlaying, ControlError> {
         let none = || ControlError::NoPlayer;
-        unsafe {
-            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-        }
+        init_com();
         let manager = answer!(Sessions::RequestAsync()).map_err(|_| none())?;
         let followed = followed();
         let wanted = app.or(followed.as_ref().map(|(app, _)| app.as_str()));
@@ -524,6 +530,7 @@ mod imp {
         volumes(app)
             .ok()?
             .first()
+            // SAFETY: takes nothing and gives back a number.
             .and_then(|v| unsafe { v.GetMasterVolume() }.ok())
     }
 
@@ -533,6 +540,7 @@ mod imp {
         let level = level.clamp(0.0, 1.0);
         let mut done = false;
         for volume in list {
+            // SAFETY: takes a level from 0 to 1; there may be no context.
             done |= unsafe { volume.SetMasterVolume(level, std::ptr::null()) }.is_ok();
         }
         done
@@ -548,8 +556,10 @@ mod imp {
     /// Audio sessions of `app` on every output in use (Windows can send one app to the headphones and the rest to the
     /// speakers), the ones making sound first. A browser can have several.
     fn sessions_of(app: &str) -> windows::core::Result<Vec<IAudioSessionControl2>> {
+        init_com();
+        // SAFETY: this thread is ready for COM (`init_com`), and every call gets an object that was just given back,
+        // with a counted reference.
         unsafe {
-            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
             let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
             let outputs = devices.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
             let mut found = Vec::new();
@@ -585,8 +595,8 @@ mod imp {
         const METER_TICK: Duration = Duration::from_millis(50);
         const METER_IDLE: Duration = Duration::from_millis(300);
         const METER_REFRESH: Duration = Duration::from_secs(2);
-        std::thread::spawn(move || unsafe {
-            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        std::thread::spawn(move || {
+            init_com();
             let mut watching: Option<String> = None;
             let mut meters: Vec<IAudioMeterInformation> = Vec::new();
             let mut refreshed = std::time::Instant::now();
@@ -611,7 +621,8 @@ mod imp {
                 }
                 let peak = meters
                     .iter()
-                    .filter_map(|m| m.GetPeakValue().ok())
+                    // SAFETY: takes nothing and gives back a number.
+                    .filter_map(|m| unsafe { m.GetPeakValue() }.ok())
                     .fold(0.0f32, f32::max);
                 meter.set_level(peak);
                 std::thread::sleep(METER_TICK);
@@ -625,8 +636,10 @@ mod imp {
         use windows::Win32::System::Com::CLSCTX_INPROC_SERVER;
         use windows::Win32::UI::Accessibility::{CUIAutomation, IUIAutomation, TreeScope_Children};
         let mut tabs = Vec::new();
+        init_com();
+        // SAFETY: this thread is ready for COM (`init_com`), and every call gets an object that was just given back,
+        // with a counted reference.
         unsafe {
-            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
             let Ok(uia) = CoCreateInstance::<_, IUIAutomation>(&CUIAutomation, None, CLSCTX_INPROC_SERVER) else {
                 return tabs;
             };
@@ -657,7 +670,7 @@ mod imp {
     }
 
     /// Tên các `TabItem` dưới `parent` (tối đa `TAB_DEPTH` tầng).
-    unsafe fn collect_tabs(
+    fn collect_tabs(
         walker: &windows::Win32::UI::Accessibility::IUIAutomationTreeWalker,
         parent: &windows::Win32::UI::Accessibility::IUIAutomationElement,
         depth: u32,
@@ -668,6 +681,7 @@ mod imp {
         if depth > TAB_DEPTH {
             return;
         }
+        // SAFETY: `walker`, `parent` and each child are counted references that outlive the calls.
         unsafe {
             let mut child = walker.GetFirstChildElement(parent).ok();
             while let Some(element) = child {
@@ -690,6 +704,8 @@ mod imp {
         use windows_sys::Win32::System::Threading::{
             OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
         };
+        // SAFETY: `buffer` has room for `len` characters, and `len` comes back no longer than that. The handle is ours
+        // and is closed once.
         unsafe {
             let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
             if process.is_null() {

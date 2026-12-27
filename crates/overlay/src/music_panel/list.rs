@@ -265,6 +265,7 @@ impl ListCard {
         let plain = gfx.text_format(FONT * k, 400, LINE * k)?;
         let one_line = |text: &str, format, width: f32| -> Result<IDWriteTextLayout> {
             let (layout, _, _) = gfx.layout(text, format, width * k)?;
+            // SAFETY: `trimming` is copied, and the layout keeps its own reference to the sign.
             unsafe {
                 layout.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
                 let trimming = DWRITE_TRIMMING {
@@ -337,75 +338,56 @@ impl ListCard {
             let hot = canvas.brush(HOT)?;
             let muted = canvas.brush(MUTED)?;
             let shadow = canvas.brush(Color::rgba(42, 35, 64, 0.35))?;
-            unsafe {
-                canvas
-                    .dc
-                    .FillRoundedRectangle(&rounded(0.0, SHADOW, w, h, RADIUS), &shadow);
-                canvas.dc.FillRoundedRectangle(&rounded(0.0, 0.0, w, h, RADIUS), &ink);
-                canvas.dc.FillRoundedRectangle(
-                    &rounded(BORDER, BORDER, w - 2.0 * BORDER, h - 2.0 * BORDER, RADIUS - BORDER),
-                    &paper,
-                );
-                let x = w - ACTION / 2.0 - 2.0;
-                let cy = BORDER + HEADER / 2.0 - 1.0;
-                if drawn.hot == Some(Part::Add) {
-                    canvas
-                        .dc
-                        .FillRoundedRectangle(&rounded(x - 9.0, cy - 9.0, 18.0, 18.0, 5.0), &hot);
-                }
-                let auto_x = x - ACTION;
-                if drawn.hot == Some(Part::Auto) || drawn.autoplay {
-                    let fill = if drawn.hot == Some(Part::Auto) { &hot } else { &track };
-                    canvas
-                        .dc
-                        .FillRoundedRectangle(&rounded(auto_x - 9.0, cy - 9.0, 18.0, 18.0, 5.0), fill);
-                }
-                let pen = ink.clone().into();
-                if drawn.editing {
-                    canvas.line((x - 4.0, cy - 4.0), (x + 4.0, cy + 4.0), &pen, 1.6);
-                    canvas.line((x - 4.0, cy + 4.0), (x + 4.0, cy - 4.0), &pen, 1.6);
-                    let field = rounded(PAD, BORDER + HEADER, inner, FIELD, 6.0);
-                    canvas
-                        .dc
-                        .FillRoundedRectangle(&field, &canvas.brush(Color::hex(0xffffff, 1.0))?);
-                    canvas
-                        .dc
-                        .DrawRoundedRectangle(&field, &canvas.brush(super::FILL)?, 1.2, None);
+            canvas.fill_rounded(&rounded(0.0, SHADOW, w, h, RADIUS), &shadow);
+            canvas.fill_rounded(&rounded(0.0, 0.0, w, h, RADIUS), &ink);
+            canvas.fill_rounded(
+                &rounded(BORDER, BORDER, w - 2.0 * BORDER, h - 2.0 * BORDER, RADIUS - BORDER),
+                &paper,
+            );
+            let x = w - ACTION / 2.0 - 2.0;
+            let cy = BORDER + HEADER / 2.0 - 1.0;
+            if drawn.hot == Some(Part::Add) {
+                canvas.fill_rounded(&rounded(x - 9.0, cy - 9.0, 18.0, 18.0, 5.0), &hot);
+            }
+            let auto_x = x - ACTION;
+            if drawn.hot == Some(Part::Auto) || drawn.autoplay {
+                let fill = if drawn.hot == Some(Part::Auto) { &hot } else { &track };
+                canvas.fill_rounded(&rounded(auto_x - 9.0, cy - 9.0, 18.0, 18.0, 5.0), fill);
+            }
+            let pen = ink.clone().into();
+            if drawn.editing {
+                canvas.line((x - 4.0, cy - 4.0), (x + 4.0, cy + 4.0), &pen, 1.6);
+                canvas.line((x - 4.0, cy + 4.0), (x + 4.0, cy - 4.0), &pen, 1.6);
+                let field = rounded(PAD, BORDER + HEADER, inner, FIELD, 6.0);
+                canvas.fill_rounded(&field, &*canvas.brush(Color::hex(0xffffff, 1.0))?);
+                canvas.stroke_rounded(&field, &*canvas.brush(super::FILL)?, 1.2);
+            } else {
+                canvas.line((x - 5.0, cy), (x + 5.0, cy), &pen, 1.8);
+                canvas.line((x, cy - 5.0), (x, cy + 5.0), &pen, 1.8);
+                canvas.fill_rect(PAD, BORDER + HEADER - 2.0, w - 2.0 * PAD, 1.0, &track);
+            }
+            for (n, row) in drawn.rows.iter().skip(drawn.scroll).take(ROWS).enumerate() {
+                let i = drawn.scroll + n;
+                let y = top + n as f32 * ROW;
+                let remove = drawn.hot == Some(Part::Remove(i));
+                let hover = remove || drawn.hot == Some(Part::Row(i));
+                let fill = if hover {
+                    Some(&hot)
+                } else if row.current {
+                    Some(&track)
                 } else {
-                    canvas.line((x - 5.0, cy), (x + 5.0, cy), &pen, 1.8);
-                    canvas.line((x, cy - 5.0), (x, cy + 5.0), &pen, 1.8);
-                    canvas.dc.FillRectangle(
-                        &crate::gfx::rect(PAD, BORDER + HEADER - 2.0, w - 2.0 * PAD, 1.0),
-                        &track,
-                    );
+                    None
+                };
+                if let Some(fill) = fill {
+                    canvas.fill_rounded(&rounded(PAD / 2.0, y + 1.0, w - PAD, ROW - 2.0, 5.0), fill);
                 }
-                for (n, row) in drawn.rows.iter().skip(drawn.scroll).take(ROWS).enumerate() {
-                    let i = drawn.scroll + n;
-                    let y = top + n as f32 * ROW;
-                    let remove = drawn.hot == Some(Part::Remove(i));
-                    let hover = remove || drawn.hot == Some(Part::Row(i));
-                    let fill = if hover {
-                        Some(&hot)
-                    } else if row.current {
-                        Some(&track)
-                    } else {
-                        None
-                    };
-                    if let Some(fill) = fill {
-                        canvas
-                            .dc
-                            .FillRoundedRectangle(&rounded(PAD / 2.0, y + 1.0, w - PAD, ROW - 2.0, 5.0), fill);
+                if hover {
+                    let cy = y + ROW / 2.0;
+                    if remove {
+                        canvas.fill_rounded(&rounded(x - 8.0, cy - 8.0, 16.0, 16.0, 4.0), &paper);
                     }
-                    if hover {
-                        let cy = y + ROW / 2.0;
-                        if remove {
-                            canvas
-                                .dc
-                                .FillRoundedRectangle(&rounded(x - 8.0, cy - 8.0, 16.0, 16.0, 4.0), &paper);
-                        }
-                        canvas.line((x - 4.0, cy - 4.0), (x + 4.0, cy + 4.0), &pen, 1.7);
-                        canvas.line((x - 4.0, cy + 4.0), (x + 4.0, cy - 4.0), &pen, 1.7);
-                    }
+                    canvas.line((x - 4.0, cy - 4.0), (x + 4.0, cy + 4.0), &pen, 1.7);
+                    canvas.line((x - 4.0, cy + 4.0), (x + 4.0, cy - 4.0), &pen, 1.7);
                 }
             }
             // Còn bài phía trên, phía dưới: chấm nhỏ ở mép phải.

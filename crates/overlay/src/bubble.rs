@@ -88,6 +88,7 @@ impl Bubble {
         let format = gfx.text_format(FONT_SIZE * px, 600, LINE * px)?;
         let (layout, width, height) = gfx.layout(&pre_line(text), &format, MAX_WIDTH * px)?;
         // Co khung lại vừa dòng dài nhất (câu dài bị xuống dòng thì khung vẫn rộng bằng max-width).
+        // SAFETY: takes a plain value.
         unsafe { layout.SetMaxWidth((width / px).ceil() * px + 0.5)? };
         (self.width, self.height) = outer(width / px, height / px);
         self.layout = Some(layout);
@@ -134,17 +135,13 @@ impl Bubble {
                     radiusX: r,
                     radiusY: r,
                 };
-                unsafe {
-                    canvas
-                        .dc
-                        .FillRoundedRectangle(&rounded(0.0, SHADOW, w, h, RADIUS), &shadow);
-                    canvas.dc.FillRoundedRectangle(&rounded(0.0, 0.0, w, h, RADIUS), &ink);
-                    let inner = RADIUS - BORDER;
-                    canvas.dc.FillRoundedRectangle(
-                        &rounded(BORDER, BORDER, w - 2.0 * BORDER, h - 2.0 * BORDER, inner),
-                        &paper,
-                    );
-                }
+                canvas.fill_rounded(&rounded(0.0, SHADOW, w, h, RADIUS), &shadow);
+                canvas.fill_rounded(&rounded(0.0, 0.0, w, h, RADIUS), &ink);
+                let inner = RADIUS - BORDER;
+                canvas.fill_rounded(
+                    &rounded(BORDER, BORDER, w - 2.0 * BORDER, h - 2.0 * BORDER, inner),
+                    &paper,
+                );
                 // Đuôi: vuông nền kem có viền phải và dưới, xoay 45 độ quanh tâm.
                 let (cx, cy) = (BORDER + tail, h - BORDER + 1.0);
                 canvas.transform(&(rotation(std::f32::consts::FRAC_PI_4, cx, cy) * scale));
@@ -162,16 +159,12 @@ impl Bubble {
                     let fill = canvas.brush(BADGE_FILL)?;
                     let white = canvas.brush(BADGE_TEXT)?;
                     canvas.transform(&crate::gfx::scale(k, k));
-                    unsafe {
-                        canvas
-                            .dc
-                            .FillRoundedRectangle(&rounded(left, 0.0, bw, BADGE_HEIGHT, radius), &ink);
-                        let (inner_w, inner_h) = (bw - 2.0 * BADGE_EDGE, BADGE_HEIGHT - 2.0 * BADGE_EDGE);
-                        canvas.dc.FillRoundedRectangle(
-                            &rounded(left + BADGE_EDGE, BADGE_EDGE, inner_w, inner_h, radius - BADGE_EDGE),
-                            &fill,
-                        );
-                    }
+                    canvas.fill_rounded(&rounded(left, 0.0, bw, BADGE_HEIGHT, radius), &ink);
+                    let (inner_w, inner_h) = (bw - 2.0 * BADGE_EDGE, BADGE_HEIGHT - 2.0 * BADGE_EDGE);
+                    canvas.fill_rounded(
+                        &rounded(left + BADGE_EDGE, BADGE_EDGE, inner_w, inner_h, radius - BADGE_EDGE),
+                        &fill,
+                    );
                     canvas.reset();
                     canvas.text(&text, (left + BADGE_PAD) * k, 0.0, &white);
                 }

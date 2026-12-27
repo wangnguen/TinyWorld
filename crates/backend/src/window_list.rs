@@ -401,6 +401,7 @@ mod win32 {
                 }
                 // SAFETY: chỉ đọc thông tin của cửa sổ, handle hỏng thì trả về 0/lỗi.
                 if unsafe { IsWindowVisible(after) } != 0 {
+                    // SAFETY: only reads the frame of a window; Windows checks the handle.
                     found.extend(unsafe { frame(after) });
                 }
             }

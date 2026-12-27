@@ -8,13 +8,13 @@
 //! Commands for the app (`media::control`, `media::set_app_volume`) run on a background thread (`Remote`): changing the
 //! song can wait a few seconds for the app to report the new one.
 
-use crate::gfx::{Color, Gfx, Group, Layer, point, scale};
+use crate::gfx::{Color, Gfx, Group, Layer, scale};
 use crate::sim::terrain::Bounds;
 use crate::sim::{Point, js_round};
 use anyhow::Result;
 use std::sync::mpsc::{self, Sender};
 use tinyworld_backend::media::{self, Control};
-use windows::Win32::Graphics::Direct2D::{D2D1_ELLIPSE, D2D1_ROUNDED_RECT};
+use windows::Win32::Graphics::Direct2D::D2D1_ROUNDED_RECT;
 use windows::Win32::Graphics::DirectWrite::{DWRITE_WORD_WRAPPING_NO_WRAP, IDWriteTextLayout};
 
 mod input;
@@ -440,6 +440,7 @@ impl MusicPanel {
         if self.title.as_ref().is_none_or(|t| t.text != text || t.px != px) {
             // Chữ dàn theo pixel màn hình cho nét, một dòng không xuống hàng.
             let format = gfx.text_format(TITLE_SIZE * k, 700, TITLE_LINE * k)?;
+            // SAFETY: takes a plain value.
             unsafe { format.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)? };
             let (layout, width, _) = gfx.layout(text, &format, f32::MAX)?;
             let since = self.title.as_ref().filter(|t| t.text == text).map_or(now, |t| t.since);
@@ -501,11 +502,6 @@ impl MusicPanel {
                 radiusX: r,
                 radiusY: r,
             };
-            let circle = |cx: f32, cy: f32, r: f32| D2D1_ELLIPSE {
-                point: point(cx, cy),
-                radiusX: r,
-                radiusY: r,
-            };
             let ink = canvas.brush(INK)?;
             let paper = canvas.brush(PAPER)?;
             let light = canvas.brush(HOT)?;
@@ -514,31 +510,23 @@ impl MusicPanel {
             let muted = canvas.brush(MUTED)?;
             let shadow = canvas.brush(Color::rgba(42, 35, 64, 0.35))?;
             // Thanh ngang từ `left` tới `right` ở `y`, phần đã qua tới `at` (0–1), núm ở đó (`None`: thanh tắt).
-            let bar = |left: f32, right: f32, y: f32, at: Option<f32>| unsafe {
-                canvas
-                    .dc
-                    .FillRoundedRectangle(&rounded(left, y - BAR / 2.0, right - left, BAR, BAR / 2.0), &track);
+            let bar = |left: f32, right: f32, y: f32, at: Option<f32>| {
+                canvas.fill_rounded(&rounded(left, y - BAR / 2.0, right - left, BAR, BAR / 2.0), &track);
                 if let Some(at) = at {
                     let x = left + (right - left) * at;
                     if at > 0.0 {
-                        canvas
-                            .dc
-                            .FillRoundedRectangle(&rounded(left, y - BAR / 2.0, x - left, BAR, BAR / 2.0), &fill);
+                        canvas.fill_rounded(&rounded(left, y - BAR / 2.0, x - left, BAR, BAR / 2.0), &fill);
                     }
-                    canvas.dc.FillEllipse(&circle(x, y, KNOB), &ink);
-                    canvas.dc.FillEllipse(&circle(x, y, KNOB - 1.5), &paper);
+                    canvas.fill_circle(x, y, KNOB, &ink);
+                    canvas.fill_circle(x, y, KNOB - 1.5, &paper);
                 }
             };
-            unsafe {
-                canvas
-                    .dc
-                    .FillRoundedRectangle(&rounded(0.0, SHADOW, w, h, RADIUS), &shadow);
-                canvas.dc.FillRoundedRectangle(&rounded(0.0, 0.0, w, h, RADIUS), &ink);
-                canvas.dc.FillRoundedRectangle(
-                    &rounded(BORDER, BORDER, w - 2.0 * BORDER, h - 2.0 * BORDER, RADIUS - BORDER),
-                    &paper,
-                );
-            }
+            canvas.fill_rounded(&rounded(0.0, SHADOW, w, h, RADIUS), &shadow);
+            canvas.fill_rounded(&rounded(0.0, 0.0, w, h, RADIUS), &ink);
+            canvas.fill_rounded(
+                &rounded(BORDER, BORDER, w - 2.0 * BORDER, h - 2.0 * BORDER, RADIUS - BORDER),
+                &paper,
+            );
             let can_seek = seekable && state.can_seek;
             if seekable {
                 let at = (state.position / state.duration).clamp(0.0, 1.0) as f32;
@@ -547,17 +535,13 @@ impl MusicPanel {
             bar(VOLUME_LEFT, VOLUME_RIGHT, CONTROLS_Y, state.volume);
             for (part, cx, r) in BUTTONS {
                 let fill = if hot == Some(part) { &light } else { &paper };
-                unsafe {
-                    canvas
-                        .dc
-                        .FillEllipse(&circle(cx, CONTROLS_Y + SHADOW / 2.0, r), &shadow);
-                    canvas.dc.FillEllipse(&circle(cx, CONTROLS_Y, r), &ink);
-                    canvas.dc.FillEllipse(&circle(cx, CONTROLS_Y, r - BORDER), fill);
-                }
+                canvas.fill_circle(cx, CONTROLS_Y + SHADOW / 2.0, r, &shadow);
+                canvas.fill_circle(cx, CONTROLS_Y, r, &ink);
+                canvas.fill_circle(cx, CONTROLS_Y, r - BORDER, fill);
             }
             for (part, cx) in CORNER_BUTTONS {
                 if hot == Some(part) {
-                    unsafe { canvas.dc.FillEllipse(&circle(cx, CORNER_Y, CORNER_R), &light) };
+                    canvas.fill_circle(cx, CORNER_Y, CORNER_R, &light);
                 }
             }
             // Chữ, hình vẽ theo pixel màn hình cho nét: bỏ phép phóng to, tính chỗ bằng tay.
@@ -585,25 +569,16 @@ impl MusicPanel {
                     CORNER_ICON * k,
                 )?;
             }
-            unsafe {
-                canvas.dc.FillEllipse(
-                    &circle(LIST_X * k, (CONTROLS_Y + SHADOW / 2.0) * k, LIST_R * k),
-                    &shadow,
-                );
-                canvas
-                    .dc
-                    .FillEllipse(&circle(LIST_X * k, CONTROLS_Y * k, LIST_R * k), &ink);
-                let fill = if hot == Some(Part::List) {
-                    &light
-                } else if list_open {
-                    &track
-                } else {
-                    &paper
-                };
-                canvas
-                    .dc
-                    .FillEllipse(&circle(LIST_X * k, CONTROLS_Y * k, (LIST_R - BORDER) * k), fill);
-            }
+            canvas.fill_circle(LIST_X * k, (CONTROLS_Y + SHADOW / 2.0) * k, LIST_R * k, &shadow);
+            canvas.fill_circle(LIST_X * k, CONTROLS_Y * k, LIST_R * k, &ink);
+            let fill = if hot == Some(Part::List) {
+                &light
+            } else if list_open {
+                &track
+            } else {
+                &paper
+            };
+            canvas.fill_circle(LIST_X * k, CONTROLS_Y * k, (LIST_R - BORDER) * k, fill);
             let size = ICON - 2.0;
             canvas.svg(
                 &list_svg(INK_HEX),

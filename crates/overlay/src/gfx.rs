@@ -3,7 +3,7 @@
 //! tiết...) là một `Layer`: visual có surface đúng cỡ. Đổi frame thì vẽ lại surface, đi lại thì chỉ đổi offset của
 //! visual rồi `commit`, app không vẽ gì.
 
-use anyhow::{Result, bail};
+use anyhow::{Result, anyhow, bail};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::mem::ManuallyDrop;
@@ -15,12 +15,14 @@ use windows::Win32::Graphics::Direct2D::Common::{
 use windows::Win32::Graphics::Direct2D::{
     D2D1_ANTIALIAS_MODE_ALIASED, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
     D2D1_BITMAP_OPTIONS_CPU_READ, D2D1_BITMAP_OPTIONS_NONE, D2D1_BITMAP_OPTIONS_TARGET, D2D1_BITMAP_PROPERTIES1,
-    D2D1_CAP_STYLE_ROUND, D2D1_DASH_STYLE_SOLID, D2D1_DEVICE_CONTEXT_OPTIONS_NONE, D2D1_ELLIPSE,
-    D2D1_EXTEND_MODE_CLAMP, D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_GAMMA_2_2, D2D1_LINE_JOIN_ROUND,
+    D2D1_CAP_STYLE_ROUND, D2D1_DASH_STYLE_SOLID, D2D1_DEVICE_CONTEXT_OPTIONS_NONE, D2D1_DRAW_TEXT_OPTIONS,
+    D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT, D2D1_DRAW_TEXT_OPTIONS_NONE, D2D1_ELLIPSE, D2D1_EXTEND_MODE_CLAMP,
+    D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_GAMMA_2_2, D2D1_INTERPOLATION_MODE, D2D1_LINE_JOIN_ROUND,
     D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES, D2D1_MAP_OPTIONS_READ, D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES,
-    D2D1_STROKE_STYLE_PROPERTIES1, D2D1_STROKE_TRANSFORM_TYPE_NORMAL, D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE,
-    D2D1CreateFactory, ID2D1Bitmap1, ID2D1Brush, ID2D1DeviceContext, ID2D1DeviceContext5, ID2D1Factory1,
-    ID2D1PathGeometry, ID2D1RenderTarget, ID2D1SolidColorBrush, ID2D1StrokeStyle, ID2D1SvgDocument,
+    D2D1_ROUNDED_RECT, D2D1_STROKE_STYLE_PROPERTIES1, D2D1_STROKE_TRANSFORM_TYPE_NORMAL,
+    D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE, D2D1CreateFactory, ID2D1Bitmap1, ID2D1Brush, ID2D1DeviceContext,
+    ID2D1DeviceContext5, ID2D1Factory1, ID2D1PathGeometry, ID2D1RenderTarget, ID2D1SolidColorBrush, ID2D1StrokeStyle,
+    ID2D1SvgDocument,
 };
 use windows::Win32::Graphics::Direct3D::{D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP};
 use windows::Win32::Graphics::Direct3D11::{
@@ -115,6 +117,8 @@ pub struct Gfx {
 
 impl Gfx {
     pub fn new(hwnd: HWND) -> Result<Self> {
+        // SAFETY: every call gets objects made just before it and gives back counted references. The Direct2D factory
+        // is for one thread, and none of its objects are `Send`, so they all stay on this one.
         unsafe {
             let d3d = d3d_device()?;
             let dxgi: IDXGIDevice = d3d.cast()?;
@@ -151,11 +155,13 @@ impl Gfx {
             dashOffset: 0.0,
             transformType: D2D1_STROKE_TRANSFORM_TYPE_NORMAL,
         };
+        // SAFETY: `properties` outlives the call, and there are no dashes to point to.
         Ok(unsafe { self.factory.CreateStrokeStyle(&properties, None)?.cast()? })
     }
 
     /// Đường gấp khúc qua `points`.
     pub fn polyline(&self, points: &[(f32, f32)]) -> Result<ID2D1PathGeometry> {
+        // SAFETY: the sink belongs to the path just made and is closed once, after its only figure.
         unsafe {
             let path = self.factory.CreatePathGeometry()?;
             let sink = path.Open()?;
@@ -174,10 +180,12 @@ impl Gfx {
     /// Bỏ cây visual khỏi cửa sổ: một cửa sổ chỉ có một target DirectComposition, nên phải gọi trước khi tạo `Gfx`
     /// mới cho cùng cửa sổ (`is_device_lost`).
     pub fn release(&mut self) {
+        // SAFETY: takes the children off a visual, which keeps their references itself.
         unsafe {
             let _ = self.root.RemoveAllVisuals();
         }
         self.target = None;
+        // SAFETY: only sends the changes made so far.
         unsafe {
             let _ = self.device.Commit();
         }
@@ -195,11 +203,13 @@ impl Gfx {
             bitmapOptions: D2D1_BITMAP_OPTIONS_NONE,
             colorContext: ManuallyDrop::new(None),
         };
+        let pitch = pitch(width, height, bgra.len())?;
+        // SAFETY: `bgra` holds `height` rows of `pitch` bytes (`pitch` made sure of it), and they are copied.
         let bitmap = unsafe {
             self.dc.CreateBitmap(
                 D2D_SIZE_U { width, height },
                 Some(bgra.as_ptr().cast()),
-                width * 4,
+                pitch,
                 &properties,
             )?
         };
@@ -208,6 +218,7 @@ impl Gfx {
 
     /// Kiểu chữ "Segoe UI" cỡ `size` (pixel), độ đậm `weight` (600, 700...), dòng cao `line` pixel.
     pub fn text_format(&self, size: f32, weight: i32, line: f32) -> Result<IDWriteTextFormat> {
+        // SAFETY: both names are strings that outlive the call that copies them; a size that makes no sense is refused.
         unsafe {
             let format = self.dwrite.CreateTextFormat(
                 &HSTRING::from("Segoe UI"),
@@ -232,6 +243,7 @@ impl Gfx {
         max_width: f32,
     ) -> Result<(IDWriteTextLayout, f32, f32)> {
         let wide: Vec<u16> = text.encode_utf16().collect();
+        // SAFETY: the layout copies the text, and `metrics` has room for the answer.
         unsafe {
             let layout = self.dwrite.CreateTextLayout(&wide, format, max_width, f32::MAX)?;
             let mut metrics = DWRITE_TEXT_METRICS::default();
@@ -242,21 +254,26 @@ impl Gfx {
 
     /// Dấu "…" cho chữ dài quá bị cắt (`IDWriteTextLayout::SetTrimming`), cùng kiểu chữ `format`.
     pub fn ellipsis(&self, format: &IDWriteTextFormat) -> Result<IDWriteInlineObject> {
+        // SAFETY: `format` outlives the call.
         Ok(unsafe { self.dwrite.CreateEllipsisTrimmingSign(format)? })
     }
 
     /// Nhóm visual mới (không có hình), nằm trên mọi thứ đã có.
     pub fn group(&self) -> Result<Group> {
+        // SAFETY: only makes an object.
         let visual = unsafe { self.device.CreateVisual()? };
         // Không có visual tham chiếu thì `insertAbove = false` mới là nằm trên mọi visual cùng cấp; `true` là nằm dưới.
+        // SAFETY: the tree keeps its own reference to the visual.
         unsafe { self.root.AddVisual(&visual, false, None)? };
         Ok(Group { visual })
     }
 
     /// Lớp vẽ mới cỡ 0 (gọi `Layer::resize` trước khi vẽ), nằm trên cùng của `parent` (hoặc của cả overlay).
     pub fn layer(&self, parent: Option<&Group>) -> Result<Layer> {
+        // SAFETY: only makes an object.
         let visual = unsafe { self.device.CreateVisual()? };
         let parent = parent.map_or(&self.root, |g| &g.visual);
+        // SAFETY: the tree keeps its own reference to the visual.
         unsafe { parent.AddVisual(&visual, false, None)? };
         Ok(Layer {
             visual,
@@ -271,6 +288,7 @@ impl Gfx {
     /// A layer that fills `hwnd`, another window of this thread. It shows as long as the target lives; a window can only
     /// have one, so the old one goes first when the graphics device is made again.
     pub fn window_layer(&self, hwnd: HWND) -> Result<(Layer, IDCompositionTarget)> {
+        // SAFETY: Windows checks the handle, and the target keeps its own reference to the visual.
         let mut layer = unsafe {
             let target = self.device.CreateTargetForHwnd(hwnd, true)?;
             let visual = self.device.CreateVisual()?;
@@ -291,6 +309,7 @@ impl Gfx {
 
     /// Đưa `group` lên trên các visual khác của overlay.
     pub fn raise(&self, group: &Group) -> Result<()> {
+        // SAFETY: changes the order of the tree, which keeps its own references to the visuals.
         unsafe {
             self.root.RemoveVisual(&group.visual)?;
             self.root.AddVisual(&group.visual, false, None)?;
@@ -300,6 +319,7 @@ impl Gfx {
 
     /// Puts a layer made with `layer(None)` in front of everything there is now.
     pub fn bring_to_front(&self, layer: &Layer) -> Result<()> {
+        // SAFETY: changes the order of the tree, which keeps its own references to the visuals.
         unsafe {
             self.root.RemoveVisual(&layer.visual)?;
             self.root.AddVisual(&layer.visual, false, None)?;
@@ -309,12 +329,14 @@ impl Gfx {
 
     /// Bỏ `group` khỏi overlay.
     pub fn remove(&self, group: &Group) {
+        // SAFETY: takes a visual out of the tree; `group` still has its own reference.
         unsafe {
             let _ = self.root.RemoveVisual(&group.visual);
         }
     }
 
     fn surface(&self, width: u32, height: u32) -> Result<IDCompositionSurface> {
+        // SAFETY: takes plain values and makes an object.
         Ok(unsafe {
             self.device
                 .CreateSurface(width, height, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_ALPHA_MODE_PREMULTIPLIED)?
@@ -324,6 +346,7 @@ impl Gfx {
     /// Lớp hiện dần lên trong `seconds` giây (như `animation: ... ease-out` của CSS). DWM tự chạy animation, app
     /// không phải thức dậy vẽ.
     pub fn fade_in(&self, layer: &Layer, seconds: f32) -> Result<()> {
+        // SAFETY: the curve has one part and ends after it, and the visual keeps its own reference to the animation.
         unsafe {
             let animation = self.device.CreateAnimation()?;
             // Độ đục 1 - (1 - t/T)², chậm dần về cuối.
@@ -337,9 +360,19 @@ impl Gfx {
 
     /// Gửi mọi thay đổi (vẽ lại surface, dời visual) cho DWM một lần.
     pub fn commit(&self) -> Result<()> {
+        // SAFETY: only sends the changes made so far.
         unsafe { self.device.Commit()? };
         Ok(())
     }
+}
+
+/// Bytes in a row of a BGRA picture. An error when `bytes` of them cannot hold all the rows: the driver, which only gets
+/// a pointer, would read past the end.
+fn pitch(width: u32, height: u32, bytes: usize) -> Result<u32> {
+    width
+        .checked_mul(4)
+        .filter(|&pitch| u64::from(pitch) * u64::from(height) <= bytes as u64)
+        .ok_or_else(|| anyhow!("{bytes} bytes are too few for a picture of {width}x{height}"))
 }
 
 /// Lỗi `error` là do mất thiết bị GPU (driver cập nhật hay khởi động lại, đổi card màn hình): phải tạo lại `Gfx`
@@ -372,6 +405,8 @@ pub struct Offscreen {
 
 impl Offscreen {
     pub fn new(width: u32, height: u32) -> Result<Self> {
+        // SAFETY: like `Gfx::new`. The bitmaps start without pixels, so there is no memory to read, and `size` and the
+        // properties outlive the calls.
         unsafe {
             let d3d = d3d_device()?;
             let dxgi: IDXGIDevice = d3d.cast()?;
@@ -411,6 +446,9 @@ impl Offscreen {
 
     pub fn paint(&self, paint: impl FnOnce(&Canvas) -> Result<()>) -> Result<Vec<u8>> {
         let (width, height) = (self.width as usize, self.height as usize);
+        // SAFETY: `target` is set and the drawing ends before its pixels are read. `read` has the same size, so its map
+        // has `height` rows of `pitch` bytes, each with at least the four bytes of `width` pixels, and it stays until
+        // `Unmap`, after the last row was used.
         unsafe {
             self.dc.BeginDraw();
             let canvas = Canvas {
@@ -461,6 +499,7 @@ fn d3d_device() -> Result<ID3D11Device> {
         (D3D_DRIVER_TYPE_WARP, D3D11_CREATE_DEVICE_BGRA_SUPPORT),
     ] {
         let mut device = None;
+        // SAFETY: `device` has room for the answer; without a list of feature levels Windows takes its own.
         let created = unsafe {
             D3D11CreateDevice(
                 None,
@@ -489,6 +528,7 @@ pub struct Group {
 impl Group {
     /// Bỏ `layer` (tạo bằng `Gfx::layer(Some(self))`) khỏi nhóm.
     pub fn remove_layer(&self, layer: &Layer) {
+        // SAFETY: takes a visual out of the tree; `layer` still has its own reference.
         unsafe {
             let _ = self.visual.RemoveVisual(&layer.visual);
         }
@@ -496,6 +536,7 @@ impl Group {
 
     /// Đưa `layer` (của nhóm này) lên trên các lớp khác trong nhóm.
     pub fn raise_layer(&self, layer: &Layer) -> Result<()> {
+        // SAFETY: changes the order of the tree, which keeps its own references to the visuals.
         unsafe {
             self.visual.RemoveVisual(&layer.visual)?;
             self.visual.AddVisual(&layer.visual, false, None)?;
@@ -522,6 +563,7 @@ impl Layer {
             return Ok(false);
         }
         let surface = gfx.surface(width, height)?;
+        // SAFETY: the visual keeps its own reference to the surface.
         unsafe { self.visual.SetContent(&surface)? };
         self.surface = Some(surface);
         self.width = width;
@@ -534,6 +576,8 @@ impl Layer {
         let Some(surface) = &self.surface else {
             return Ok(());
         };
+        // SAFETY: `offset` has room for the answer. What was drawn ends with `EndDraw` even when `paint` fails, and a
+        // context that is used after it only reports an error.
         unsafe {
             let mut offset = POINT::default();
             let dc: ID2D1DeviceContext = surface.BeginDraw(None, &mut offset)?;
@@ -557,6 +601,7 @@ impl Layer {
             return Ok(());
         }
         self.offset = (x, y);
+        // SAFETY: takes plain values.
         unsafe {
             self.visual.SetOffsetX2(x)?;
             self.visual.SetOffsetY2(y)?;
@@ -570,18 +615,21 @@ impl Layer {
         }
         self.visible = visible;
         let visual: IDCompositionVisual3 = self.visual.cast()?;
+        // SAFETY: takes a plain value.
         unsafe { visual.SetVisible(visible)? };
         Ok(())
     }
 
     pub fn set_opacity(&self, opacity: f32) -> Result<()> {
         let visual: IDCompositionVisual3 = self.visual.cast()?;
+        // SAFETY: takes a plain value.
         unsafe { visual.SetOpacity2(opacity)? };
         Ok(())
     }
 
     /// Biến đổi quanh góc trên trái của visual (xoay, lật), như `transform` của CSS sau `translate`.
     pub fn set_transform(&self, transform: &Matrix3x2) -> Result<()> {
+        // SAFETY: the matrix is copied.
         unsafe { self.visual.SetTransform2(transform)? };
         Ok(())
     }
@@ -589,7 +637,7 @@ impl Layer {
 
 /// Device context đang vẽ một surface; toạ độ tính từ góc trên trái surface (đã cộng `origin` của atlas).
 pub struct Canvas {
-    pub dc: ID2D1DeviceContext,
+    dc: ID2D1DeviceContext,
     origin: (f32, f32),
     /// Brush một màu đã tạo trong lần vẽ này, theo màu: cảnh pixel (ao, cây, cá) tô hàng trăm ô cùng vài chục màu mỗi
     /// khung, tạo lại brush mỗi ô thì phí. Chỉ sống trong một lần vẽ (thiết bị GPU mới thì brush mới).
@@ -605,6 +653,7 @@ impl Canvas {
     /// Đặt biến đổi `m` (tính trong toạ độ của surface).
     pub fn transform(&self, m: &Matrix3x2) {
         let shift = Matrix3x2::translation(self.origin.0, self.origin.1);
+        // SAFETY: the matrix is copied.
         unsafe { self.dc.SetTransform(&(*m * shift)) };
     }
 
@@ -616,6 +665,7 @@ impl Canvas {
         } else {
             D2D1_ANTIALIAS_MODE_PER_PRIMITIVE
         };
+        // SAFETY: takes a plain value.
         unsafe { self.dc.SetAntialiasMode(mode) };
     }
 
@@ -626,6 +676,7 @@ impl Canvas {
         if let Some(brush) = self.brushes.borrow().get(&key) {
             return Ok(brush.clone());
         }
+        // SAFETY: the color is copied.
         let brush = unsafe { self.dc.CreateSolidColorBrush(&color.d2d(), None)? };
         self.brushes.borrow_mut().insert(key, brush.clone());
         Ok(brush)
@@ -646,6 +697,7 @@ impl Canvas {
             })
             .collect();
         let target: &ID2D1RenderTarget = &self.dc;
+        // SAFETY: the stops are a slice that is copied, with its own length.
         Ok(unsafe { target.CreateGradientStopCollection(&stops, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)? })
     }
 
@@ -658,6 +710,7 @@ impl Canvas {
             radiusY: r,
         };
         let collection = self.stops(stops)?;
+        // SAFETY: `properties` is copied, and the brush keeps its own reference to the stops.
         let brush = unsafe { self.dc.CreateRadialGradientBrush(&properties, None, &collection)? };
         Ok(brush.cast()?)
     }
@@ -669,16 +722,19 @@ impl Canvas {
             endPoint: point(to.0, to.1),
         };
         let collection = self.stops(stops)?;
+        // SAFETY: `properties` is copied, and the brush keeps its own reference to the stops.
         let brush = unsafe { self.dc.CreateLinearGradientBrush(&properties, None, &collection)? };
         Ok(brush.cast()?)
     }
 
     pub fn fill_rect(&self, x: f32, y: f32, width: f32, height: f32, brush: &ID2D1Brush) {
+        // SAFETY: draws with a shape and a brush that outlive the call.
         unsafe { self.dc.FillRectangle(&rect(x, y, width, height), brush) };
     }
 
     /// Xoá vùng chữ nhật về trong suốt (phần pet bị cửa sổ che).
     pub fn clear_rect(&self, x: f32, y: f32, width: f32, height: f32) {
+        // SAFETY: the shape is copied, and the clip is taken off again.
         unsafe {
             self.dc
                 .PushAxisAlignedClip(&rect(x, y, width, height), D2D1_ANTIALIAS_MODE_ALIASED);
@@ -689,6 +745,8 @@ impl Canvas {
 
     /// Chỉ vẽ trong vùng chữ nhật cho tới `pop_clip`.
     pub fn push_clip(&self, x: f32, y: f32, width: f32, height: f32) {
+        // SAFETY: the shape is copied. A clip that is never taken off only makes the end of the drawing report an
+        // error.
         unsafe {
             self.dc
                 .PushAxisAlignedClip(&rect(x, y, width, height), D2D1_ANTIALIAS_MODE_ALIASED)
@@ -696,10 +754,12 @@ impl Canvas {
     }
 
     pub fn pop_clip(&self) {
+        // SAFETY: takes nothing. Without a clip the end of the drawing only reports an error.
         unsafe { self.dc.PopAxisAlignedClip() };
     }
 
     pub fn line(&self, from: (f32, f32), to: (f32, f32), brush: &ID2D1Brush, width: f32) {
+        // SAFETY: draws with a brush that outlives the call.
         unsafe {
             self.dc
                 .DrawLine(point(from.0, from.1), point(to.0, to.1), brush, width, None)
@@ -715,6 +775,7 @@ impl Canvas {
         width: f32,
         stroke: &ID2D1StrokeStyle,
     ) {
+        // SAFETY: draws with a brush and a style that outlive the call.
         unsafe {
             self.dc
                 .DrawLine(point(from.0, from.1), point(to.0, to.1), brush, width, stroke)
@@ -722,6 +783,7 @@ impl Canvas {
     }
 
     pub fn stroke(&self, path: &ID2D1PathGeometry, brush: &ID2D1Brush, width: f32, stroke: &ID2D1StrokeStyle) {
+        // SAFETY: draws with a path, a brush and a style that outlive the call.
         unsafe { self.dc.DrawGeometry(path, brush, width, stroke) };
     }
 
@@ -732,6 +794,7 @@ impl Canvas {
             radiusX: r,
             radiusY: r,
         };
+        // SAFETY: draws with a shape and a brush that outlive the call.
         unsafe { self.dc.FillEllipse(&ellipse, brush) };
     }
 
@@ -742,6 +805,7 @@ impl Canvas {
             radiusX: rx,
             radiusY: ry,
         };
+        // SAFETY: draws with a shape and a brush that outlive the call.
         unsafe { self.dc.FillEllipse(&ellipse, brush) };
     }
 
@@ -752,25 +816,53 @@ impl Canvas {
             radiusX: rx,
             radiusY: ry,
         };
+        // SAFETY: draws with a shape and a brush that outlive the call.
         unsafe { self.dc.DrawEllipse(&ellipse, brush, width, None) };
     }
 
+    pub fn fill_rounded(&self, shape: &D2D1_ROUNDED_RECT, brush: &ID2D1Brush) {
+        // SAFETY: draws with a shape and a brush that outlive the call.
+        unsafe { self.dc.FillRoundedRectangle(shape, brush) };
+    }
+
+    pub fn stroke_rounded(&self, shape: &D2D1_ROUNDED_RECT, brush: &ID2D1Brush, width: f32) {
+        // SAFETY: draws with a shape and a brush that outlive the call.
+        unsafe { self.dc.DrawRoundedRectangle(shape, brush, width, None) };
+    }
+
+    /// The whole of `bitmap`, stretched to fill `to`.
+    pub fn image(&self, bitmap: &ID2D1Bitmap1, to: &D2D_RECT_F, mode: D2D1_INTERPOLATION_MODE) {
+        // SAFETY: draws a bitmap of this device to a place that outlives the call.
+        unsafe { self.dc.DrawBitmap(bitmap, Some(to), 1.0, mode, None, None) };
+    }
+
     pub fn text(&self, layout: &IDWriteTextLayout, x: f32, y: f32, brush: &ID2D1Brush) {
-        unsafe {
-            self.dc.DrawTextLayout(
-                point(x, y),
-                layout,
-                brush,
-                windows::Win32::Graphics::Direct2D::D2D1_DRAW_TEXT_OPTIONS_NONE,
-            )
-        };
+        self.draw_text(layout, x, y, brush, D2D1_DRAW_TEXT_OPTIONS_NONE);
+    }
+
+    /// Like `text`, with emoji in their own colours.
+    pub fn color_text(&self, layout: &IDWriteTextLayout, x: f32, y: f32, brush: &ID2D1Brush) {
+        self.draw_text(layout, x, y, brush, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+    }
+
+    fn draw_text(
+        &self,
+        layout: &IDWriteTextLayout,
+        x: f32,
+        y: f32,
+        brush: &ID2D1Brush,
+        options: D2D1_DRAW_TEXT_OPTIONS,
+    ) {
+        // SAFETY: the layout and the brush live through the call, which keeps neither.
+        unsafe { self.dc.DrawTextLayout(point(x, y), layout, brush, options) };
     }
 
     /// Vẽ hình SVG `svg` (chuỗi cố định trong code) vừa khung `size`×`size` tại (`x`, `y`).
     pub fn svg(&self, svg: &str, x: f32, y: f32, size: f32) -> Result<()> {
         let dc5: ID2D1DeviceContext5 = self.dc.cast()?;
+        // SAFETY: the stream copies the text, whose length it gets, and everything given back is a counted reference.
         let document: ID2D1SvgDocument = unsafe {
-            let stream = SHCreateMemStream(Some(svg.as_bytes())).ok_or_else(|| anyhow::anyhow!("SHCreateMemStream"))?;
+            let stream = SHCreateMemStream(Some(svg.as_bytes())).ok_or_else(|| anyhow!("SHCreateMemStream"))?;
             dc5.CreateSvgDocument(
                 &stream,
                 D2D_SIZE_F {
@@ -780,6 +872,7 @@ impl Canvas {
             )?
         };
         let mut previous = Matrix3x2::default();
+        // SAFETY: `previous` has room for the answer, and the document is one of this context.
         unsafe {
             self.dc.GetTransform(&mut previous);
             self.dc.SetTransform(&(Matrix3x2::translation(x, y) * previous));
@@ -824,5 +917,18 @@ pub fn scale(sx: f32, sy: f32) -> Matrix3x2 {
         M22: sy,
         M31: 0.0,
         M32: 0.0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_picture_needs_all_its_bytes() {
+        assert_eq!(pitch(3, 2, 24).unwrap(), 12);
+        assert!(pitch(3, 2, 23).is_err());
+        assert!(pitch(u32::MAX, u32::MAX, usize::MAX).is_err(), "too wide to count");
+        assert!(pitch(u32::MAX / 4, u32::MAX, 24).is_err());
     }
 }

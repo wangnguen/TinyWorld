@@ -1521,11 +1521,9 @@ fn rounded(x: f32, y: f32, width: f32, height: f32, radius: f32) -> D2D1_ROUNDED
 /// A translucent plate with a thin light edge.
 fn plate(canvas: &Canvas, (width, height): (f32, f32), radius: f32, back: Color) -> Result<()> {
     let (back, edge) = (canvas.brush(back)?, canvas.brush(EDGE)?);
-    unsafe {
-        (canvas.dc).FillRoundedRectangle(&rounded(0.0, 0.0, width, height, radius), &back);
-        let edge_line = rounded(0.5, 0.5, width - 1.0, height - 1.0, radius - 0.5);
-        (canvas.dc).DrawRoundedRectangle(&edge_line, &edge, 1.0, None);
-    }
+    canvas.fill_rounded(&rounded(0.0, 0.0, width, height, radius), &back);
+    let edge_line = rounded(0.5, 0.5, width - 1.0, height - 1.0, radius - 0.5);
+    canvas.stroke_rounded(&edge_line, &edge, 1.0);
     Ok(())
 }
 
@@ -1545,9 +1543,7 @@ fn paint_strip(canvas: &Canvas, laid: &Laid, strip: &DrawnStrip) -> Result<()> {
         _ if strip.shelf.is_some() => {
             if strip.over {
                 let back = canvas.brush(if light_taskbar { SHELF_LIT.1 } else { SHELF_LIT.0 })?;
-                unsafe {
-                    (canvas.dc).FillRoundedRectangle(&rounded(1.0, 4.0, width - 2.0, height - 8.0, 4.0), &back);
-                }
+                canvas.fill_rounded(&rounded(1.0, 4.0, width - 2.0, height - 8.0, 4.0), &back);
             }
         }
         // Below the pointer it shows that it can be taken hold of.
@@ -1566,7 +1562,7 @@ fn paint_strip(canvas: &Canvas, laid: &Laid, strip: &DrawnStrip) -> Result<()> {
         if strip.hot.is_some() && strip.hot == bit.sign_in.map(Part::SignIn) {
             let (x, y) = (room.0 as f32 - 5.0, room.1 as f32 + 1.0);
             let size = ((room.2 - room.0) as f32 + 10.0, (room.3 - room.1) as f32 - 2.0);
-            unsafe { (canvas.dc).FillRoundedRectangle(&rounded(x, y, size.0, size.1, 7.0), &mark) };
+            canvas.fill_rounded(&rounded(x, y, size.0, size.1, 7.0), &mark);
         }
     }
     // Words go on whole screen pixels so that they stay sharp.
@@ -1646,12 +1642,10 @@ fn paint_card(canvas: &Canvas, gfx: &Gfx, rows: &[Row], hot: Option<Part>, k: f3
                 let y = middle - thick / 2.0;
                 let bar = |long: f32| rounded(x, y, long, thick, thick / 2.0);
                 let fill = canvas.brush(tone.bar())?;
-                unsafe {
-                    canvas.dc.FillRoundedRectangle(&bar(long), &track);
-                    if *percent > 0 {
-                        let full = long * f32::from(*percent) / 100.0;
-                        canvas.dc.FillRoundedRectangle(&bar(full.max(thick)), &fill);
-                    }
+                canvas.fill_rounded(&bar(long), &track);
+                if *percent > 0 {
+                    let full = long * f32::from(*percent) / 100.0;
+                    canvas.fill_rounded(&bar(full.max(thick)), &fill);
                 }
             }
             Row::Text { label, value } => {
@@ -1671,7 +1665,7 @@ fn paint_card(canvas: &Canvas, gfx: &Gfx, rows: &[Row], hot: Option<Part>, k: f3
             Row::Button { label, part } => {
                 let (y, tall) = (top + 3.0, BUTTON_ROW as f32 - 6.0);
                 let fill = canvas.brush(if hot == Some(*part) { BUTTON_HOT } else { BUTTON })?;
-                unsafe { (canvas.dc).FillRoundedRectangle(&rounded(left, y, right - left, tall, 7.0), &fill) };
+                canvas.fill_rounded(&rounded(left, y, right - left, tall, 7.0), &fill);
                 write(label, true, TEXT, At::Middle(width / 2.0), right - left, y + tall / 2.0)?;
             }
             Row::Note(text) => _ = write(text, false, SOFT, At::Start(left), right - left, middle)?,
@@ -1700,6 +1694,7 @@ fn one_line(gfx: &Gfx, text: &str, format: &IDWriteTextFormat, room: f32) -> Res
         ..Default::default()
     };
     let mut size = windows::Win32::Graphics::DirectWrite::DWRITE_TEXT_METRICS::default();
+    // SAFETY: `trimming` is copied, the layout keeps its own reference to the sign, and `size` has room for the answer.
     unsafe {
         layout.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
         layout.SetTrimming(&trimming, &gfx.ellipsis(format)?)?;
@@ -2237,6 +2232,7 @@ mod tests {
         }
         std::fs::remove_dir_all(folder)?;
         drop((next, panel, gfx));
+        // SAFETY: this thread made the window, and it is not used again.
         unsafe { DestroyWindow(hwnd)? };
         Ok(())
     }
@@ -2245,6 +2241,7 @@ mod tests {
         use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, WINDOW_EX_STYLE, WS_POPUP};
         use windows::core::{PCWSTR, w};
         let (style, name) = (WINDOW_EX_STYLE::default(), PCWSTR::null());
+        // SAFETY: a hidden window of a class that comes with Windows; there is no name.
         Ok(unsafe {
             CreateWindowExW(
                 style,
@@ -2305,6 +2302,7 @@ mod tests {
         assert!(panel.place(&gfx, None, &SCREEN, 1.0)?);
         assert!(!panel.on_strip(sign_in) && !panel.contains(on(50.0, row(1))));
         drop((panel, gfx));
+        // SAFETY: this thread made the window, and it is not used again.
         unsafe { DestroyWindow(hwnd)? };
         Ok(())
     }
@@ -2403,6 +2401,7 @@ mod tests {
             save("card", area, card)?;
         }
         drop(gfx);
+        // SAFETY: this thread made the window, and it is not used again.
         unsafe { DestroyWindow(hwnd)? };
         Ok(())
     }

@@ -168,7 +168,7 @@ fn pump() {
 
 /// The overlay gets the mouse as if it had been clicked itself. While the button is down all of it comes here, wherever
 /// the pointer is.
-extern "system" fn strip_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+unsafe extern "system" fn strip_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     // SAFETY: only called by the thread that made the window, with the messages of that window.
     unsafe {
         match msg {

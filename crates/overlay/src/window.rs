@@ -106,6 +106,7 @@ pub fn take_input() -> Vec<Input> {
 }
 
 fn show_message() -> u32 {
+    // SAFETY: the name is a constant that ends in 0.
     unsafe { RegisterWindowMessageW(w!("TinyWorld.Show")) }
 }
 
@@ -113,6 +114,7 @@ fn show_message() -> u32 {
 pub fn wake() {
     let hwnd = HWND_VALUE.load(Ordering::Relaxed);
     if hwnd != 0 {
+        // SAFETY: only posts a message; a window that is gone does not get it.
         unsafe {
             let _ = PostMessageW(Some(HWND(hwnd as _)), WM_WAKE, WPARAM(0), LPARAM(0));
         }
@@ -121,6 +123,7 @@ pub fn wake() {
 
 /// Có bản đang chạy thì nhờ nó hiện lại pet; trả `true` nếu đã gửi được.
 pub fn signal_running() -> bool {
+    // SAFETY: looks for a window by a constant name and posts a message to it.
     unsafe {
         match FindWindowW(CLASS, PCWSTR::null()) {
             Ok(hwnd) if !hwnd.is_invalid() => PostMessageW(Some(hwnd), show_message(), WPARAM(0), LPARAM(0)).is_ok(),
@@ -131,6 +134,8 @@ pub fn signal_running() -> bool {
 
 /// Tạo overlay (ẩn, chuột đi xuyên sẵn) ở `rect` (pixel vật lý, toạ độ desktop).
 pub fn create(rect: PhysicalRect) -> Result<HWND> {
+    // SAFETY: `class` outlives the call that copies it, its name is a constant that ends in 0, and `window_proc` is
+    // there as long as the program.
     unsafe {
         let instance = GetModuleHandleW(None)?;
         let class = WNDCLASSEXW {
@@ -173,6 +178,7 @@ pub fn create(rect: PhysicalRect) -> Result<HWND> {
 
 /// Đặt cửa sổ đúng chỗ, đúng cỡ (pixel vật lý).
 pub fn place(hwnd: HWND, rect: PhysicalRect) {
+    // SAFETY: only moves a window; Windows checks the handle.
     unsafe {
         let _ = SetWindowPos(
             hwnd,
@@ -187,6 +193,7 @@ pub fn place(hwnd: HWND, rect: PhysicalRect) {
 }
 
 pub fn set_visible(hwnd: HWND, visible: bool) {
+    // SAFETY: only shows or hides a window; Windows checks the handle.
     unsafe {
         let _ = ShowWindow(hwnd, if visible { SW_SHOWNOACTIVATE } else { SW_HIDE });
     }
@@ -194,6 +201,7 @@ pub fn set_visible(hwnd: HWND, visible: bool) {
 
 /// `true`: chuột đi xuyên overlay xuống app bên dưới.
 pub fn set_click_through(hwnd: HWND, enabled: bool) {
+    // SAFETY: only changes the style of a window, which is not a pointer; Windows checks the handle.
     unsafe {
         let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
         let flag = WS_EX_TRANSPARENT.0 as isize;
@@ -210,6 +218,7 @@ pub fn set_look(hwnd: HWND, look: Look) {
         return;
     }
     let mut point = POINT::default();
+    // SAFETY: `point` has room for the answer, and the rest only asks what is there.
     unsafe {
         if GetCursorPos(&mut point).is_ok() && WindowFromPoint(point) == hwnd {
             apply_look();
@@ -224,6 +233,7 @@ pub fn apply_look() {
         look if look == Look::Move as u8 => IDC_SIZEALL,
         _ => IDC_ARROW,
     };
+    // SAFETY: the pointers of Windows are shared: loading one takes no memory to give back.
     unsafe {
         if let Ok(cursor) = LoadCursorW(None, icon) {
             SetCursor(Some(cursor));
@@ -292,6 +302,8 @@ pub fn set_wheel_hook(over_sticky: bool) {
     if over_sticky == hooked.is_some() {
         return;
     }
+    // SAFETY: `routing` is the `u32` this setting writes. `wheel_hook` is there as long as the program and runs on this
+    // thread, and the hook is taken off once.
     unsafe {
         if let Some(hook) = hooked {
             let _ = UnhookWindowsHookEx(hook);
@@ -316,18 +328,21 @@ pub fn set_wheel_hook(over_sticky: bool) {
 }
 
 /// Lăn chuột lúc con trỏ trên tờ dán: đưa cho vòng lặp chính, không cho cửa sổ đang có focus cuộn theo.
-extern "system" fn wheel_hook(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+unsafe extern "system" fn wheel_hook(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code >= 0 && wparam.0 as u32 == WM_MOUSEWHEEL {
+        // SAFETY: with this code and message Windows passes a `MSLLHOOKSTRUCT` that lives until the hook returns.
         let info = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
         let delta = i32::from((info.mouseData >> 16) as u16 as i16);
         EVENTS.with(|input| input.borrow_mut().push(Input::Wheel { delta }));
         return LRESULT(1);
     }
+    // SAFETY: passes on what Windows gave to this hook.
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
 }
 
 /// Giữ chuột (nhận cả khi con trỏ ra ngoài overlay) hoặc thả.
 pub fn capture(hwnd: HWND, held: bool) {
+    // SAFETY: only takes or lets go of the mouse; Windows checks the handle.
     unsafe {
         if held {
             SetCapture(hwnd);
@@ -367,8 +382,9 @@ pub fn lost_mouse(by: LPARAM) {
     }
 }
 
-extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     let push = |event| EVENTS.with(|input| input.borrow_mut().push(event));
+    // SAFETY: only reads the time of the message being handled.
     let time = || unsafe { GetMessageTime() } as u32;
     match msg {
         WM_SETCURSOR if lparam.0 as u16 == HTCLIENT as u16 && LOOK.load(Ordering::Relaxed) != Look::Arrow as u8 => {
@@ -430,6 +446,7 @@ extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
         }
         WM_DISPLAYCHANGE | WM_DPICHANGED | WM_SETTINGCHANGE => {
             push(Input::Display);
+            // SAFETY: passes on what Windows gave to this procedure.
             unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
         }
         WM_HOTKEY => {
@@ -438,6 +455,7 @@ extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
         }
         WM_WAKE => LRESULT(0),
         WM_DESTROY => {
+            // SAFETY: takes a plain value.
             unsafe { PostQuitMessage(0) };
             LRESULT(0)
         }
@@ -445,6 +463,7 @@ extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
             push(Input::Show);
             LRESULT(0)
         }
+        // SAFETY: passes on what Windows gave to this procedure.
         _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
     }
 }

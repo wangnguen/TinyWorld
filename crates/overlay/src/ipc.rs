@@ -208,6 +208,7 @@ impl Ipc {
         // Tiến trình giao diện chạy từ trước không tự đưa cửa sổ lên trước được; overlay vừa được bấm (khay, pet) nên
         // cho phép nó.
         if let Some(child) = &shared.child {
+            // SAFETY: takes the number of a process.
             unsafe {
                 let _ = AllowSetForegroundWindow(child.id());
             }

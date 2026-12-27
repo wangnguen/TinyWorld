@@ -31,6 +31,7 @@ fn known_folder(id: &windows::core::GUID, fallback: &str) -> Option<PathBuf> {
     use windows::Win32::System::Com::CoTaskMemFree;
     use windows::Win32::UI::Shell::{KNOWN_FOLDER_FLAG, SHGetKnownFolderPath};
 
+    // SAFETY: the path ends in 0 and is ours: it is copied first and then freed once.
     let found = unsafe {
         SHGetKnownFolderPath(id, KNOWN_FOLDER_FLAG(0), None)
             .ok()
@@ -62,7 +63,9 @@ pub fn capture() -> Option<Shot> {
     use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx};
 
     // ShellExecute cần COM đơn luồng; luồng này mới tạo.
+    // SAFETY: passes no pointers, and nothing here ends COM again.
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
+    // SAFETY: takes nothing and gives back a number.
     let mut seen = unsafe { GetClipboardSequenceNumber() };
     if !shell::shell_open("ms-screenclip:") {
         return None;
@@ -70,6 +73,7 @@ pub fn capture() -> Option<Shot> {
     let deadline = Instant::now() + WAIT;
     while Instant::now() < deadline {
         std::thread::sleep(POLL);
+        // SAFETY: takes nothing and gives back a number.
         let now = unsafe { GetClipboardSequenceNumber() };
         if now == seen {
             continue;
@@ -87,6 +91,8 @@ pub fn capture() -> Option<Shot> {
 
 /// Ảnh trong clipboard (`CF_DIB`). `Err`: không mở được clipboard lúc này.
 fn clipboard_dib() -> Result<Option<Vec<u8>>, ()> {
+    // SAFETY: the clipboard is ours until `CloseClipboard`, so nobody frees the memory meanwhile. It stays locked while
+    // its `GlobalSize` bytes are copied.
     unsafe {
         OpenClipboard(None).map_err(|_| ())?;
         let data = GetClipboardData(CF_DIB).ok().and_then(|handle: HANDLE| {

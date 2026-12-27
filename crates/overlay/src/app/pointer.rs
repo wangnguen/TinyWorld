@@ -99,9 +99,11 @@ impl App {
             return Ok(());
         }
         let mut point = POINT::default();
+        // SAFETY: `point` has room for the answer.
         if unsafe { GetCursorPos(&mut point) }.is_err() {
             return Ok(());
         }
+        // SAFETY: takes a plain value and gives back a number.
         let down = |key: u16| unsafe { GetAsyncKeyState(i32::from(key)) } < 0;
         let pass_through = down(VK_CONTROL.0);
         let pressed = [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON].into_iter().any(|key| down(key.0));
