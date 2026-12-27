@@ -35,6 +35,8 @@ pub struct StripWindow {
     rect: PhysicalRect,
     /// The taskbar it belongs to.
     owner: isize,
+    /// Left out of what others see of the screen, like the overlay (`window::set_unseen`).
+    unseen: bool,
 }
 
 impl StripWindow {
@@ -59,6 +61,7 @@ impl StripWindow {
                 height: 1,
             },
             owner: 0,
+            unseen: false,
         })
     }
 
@@ -84,6 +87,10 @@ impl StripWindow {
     }
 
     pub fn place(&mut self, rect: PhysicalRect) {
+        if self.unseen != window::is_unseen() {
+            self.unseen = window::is_unseen();
+            window::keep_unseen(self.hwnd);
+        }
         if self.rect == rect {
             return;
         }

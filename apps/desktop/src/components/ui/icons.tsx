@@ -124,6 +124,16 @@ export function CalendarIcon() {
   );
 }
 
+/** Something others do not get to see. */
+export function UnseenIcon() {
+  return (
+    <svg className="icon icon--unseen" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 12c2.4-4 5.4-6 9-6s6.6 2 9 6c-2.4 4-5.4 6-9 6s-6.6-2-9-6z" />
+      <path d="M5 19 19 5" />
+    </svg>
+  );
+}
+
 /** Mục Giờ ngồi máy (tab Sức khoẻ). */
 export function ClockIcon() {
   return (

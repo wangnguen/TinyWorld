@@ -43,6 +43,7 @@ impl LinkInput {
                 None,
             )?;
             self.hwnd = Some(hwnd);
+            crate::window::keep_unseen(hwnd);
             self.place(origin, px);
             let hint = HSTRING::from(tinyworld_backend::i18n::t("musicPanel.paste"));
             SendMessageW(

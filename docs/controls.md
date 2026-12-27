@@ -97,6 +97,10 @@ games, presentations: a window covering the entire screen, not counting maximize
 and come back when fullscreen ends. While hidden (including when hidden from the tray) the app stops its
 loop entirely, and the pets wait where they were until they reappear.
 
+**Settings > Pets > Hide from viewers** (off by default) keeps the pets, pinned notes and the strip with the computer
+load out of screen sharing, recordings and screenshots, while you still see them. Your own screenshots lose them too.
+It needs Windows 10 version 2004 or later.
+
 ## World and health
 
 Things that happen without you doing anything (each can be turned off in the **World** tab):

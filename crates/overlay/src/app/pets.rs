@@ -230,6 +230,9 @@ impl App {
         self.world.lang = next.lang;
         self.world.speed = next.speed;
         self.fps = next.fps;
+        if next.hide_from_share != window::is_unseen() {
+            window::set_unseen(self.hwnd, next.hide_from_share);
+        }
         // Khung chat có tab Trò chuyện (chat) và tab Giao việc (assistant): còn một trong hai là còn mở được.
         self.chat_on = next.chat || next.assistant;
         if next.assistant {

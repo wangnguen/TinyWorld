@@ -257,6 +257,8 @@ export interface Settings {
   vitalsLayout: VitalsLayout;
   vitalsPlace: VitalsPlace;
   vitalsBack: VitalsBack;
+  /** Shared, recorded and captured pictures of the screen are without the pets, pinned notes and the strip. */
+  hideFromShare: boolean;
   /** Ngôn ngữ chọn trong Cài đặt; mặc định theo Windows. */
   language: Language;
   /** Ngôn ngữ đang dùng, Rust tính từ `language` (và ngôn ngữ Windows); gửi lại Rust thì bị bỏ qua. */
