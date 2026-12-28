@@ -33,13 +33,6 @@ fn has_locked_files(archive: &Archive) -> bool {
     (0..archive.files.len()).any(|index| archive.is_file_encrypted(index))
 }
 
-pub(super) fn is_locked(path: &Path) -> bool {
-    match open(path, None) {
-        Ok(reader) => has_locked_files(reader.archive()),
-        Err(e) => e.reason == Reason::Locked,
-    }
-}
-
 pub(super) fn unpack(path: &Path, secret: Option<&Secret>, done: &mut dyn FnMut(f32)) -> Outcome<(PathBuf, u64)> {
     let mut reader = open(path, secret)?;
     let archive = reader.archive();
@@ -315,7 +308,6 @@ mod tests {
         let name: Vec<u8> = "lương.txt".encode_utf16().flat_map(u16::to_le_bytes).collect();
         let bytes = fs::read(&saved.path).unwrap();
         assert!(!bytes.windows(name.len()).any(|part| part == name));
-        assert!(is_locked(&saved.path));
         let with = |text: &str| unpack(&saved.path, secret(text).as_ref(), &mut |_| {});
         for wrong in ["", "mở", "mo ra"] {
             assert_eq!(with(wrong).unwrap_err().reason, Reason::Locked, "{wrong}");

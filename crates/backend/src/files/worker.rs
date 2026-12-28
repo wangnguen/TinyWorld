@@ -6,8 +6,8 @@ use super::ending::is_short;
 use super::output::{is_deep, stem, was_full};
 use super::picture::Pictures;
 use super::{
-    Clip, Frame, Job, Kind, Look, Order, Outcome, Reason, Saved, Start, Told, Trouble, Writing, extension, is_jpg,
-    kind_of, megabytes, pdf, preview, seven, stamp, text, tidy, unpack, video, zip,
+    Ask, Clip, Frame, Job, Kind, Look, Order, Outcome, Reason, Saved, Secret, Start, Told, Trouble, Writing, extension,
+    is_jpg, kind_of, megabytes, pdf, preview, seven, stamp, text, tidy, unpack, video, zip,
 };
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
@@ -118,6 +118,7 @@ pub fn serve() {
         }
     });
     let mut cut = None;
+    let mut archives = None;
     for order in orders {
         let job = order.job;
         MUST_FINISH.store(!job.can_stop(), Ordering::SeqCst);
@@ -142,18 +143,9 @@ pub fn serve() {
                     _ => Ok(Told::Parts(parts)),
                 })
             }
-            // The one password is for all of them, so it is asked before the first is unpacked.
-            Job::Unpack
-                if order.secret.is_none()
-                    && start.paths.len() > 1
-                    && start.paths.iter().any(|path| unpack::is_locked(path)) =>
-            {
-                Ok(Told::Secret(false))
+            Job::Unpack => {
+                (archives.get_or_insert_with(|| Archives::new(&start.paths))).open(order.secret.as_ref(), &mut done)
             }
-            Job::Unpack => match run(&start, &order, &mut cut, &mut done) {
-                Err(e) if e.reason == Reason::Locked => Ok(Told::Secret(order.secret.is_some())),
-                result => result.map(Told::Saved),
-            },
             _ => run(&start, &order, &mut cut, &mut done).map(Told::Saved),
         };
         let told = result.unwrap_or_else(|e| {
@@ -220,6 +212,99 @@ fn each(
         (Some(saved), Some(trouble)) if paths.contains(&saved.path) => Err(trouble),
         (Some(saved), _) => Ok(saved),
         (None, trouble) => Err(trouble.unwrap_or(Reason::Read.into())),
+    }
+}
+
+/// Archives that are unpacked together. Each can have a password of its own, so it is asked for one after the other.
+struct Archives {
+    paths: Vec<PathBuf>,
+    /// Those that still need one (places in `paths`). The user is asked about the first.
+    closed: Vec<usize>,
+    asked: bool,
+    skipped: bool,
+    saved: Option<Saved>,
+    trouble: Option<Trouble>,
+}
+
+impl Archives {
+    fn new(paths: &[PathBuf]) -> Self {
+        Self {
+            paths: paths.to_vec(),
+            closed: (0..paths.len()).collect(),
+            asked: false,
+            skipped: false,
+            saved: None,
+            trouble: None,
+        }
+    }
+
+    /// First opens what needs no password. After that `secret` is for the archive that was asked about, and is tried on
+    /// the rest once it fits; without one that archive stays closed. `Told::Secret` asks about the next.
+    fn open(&mut self, secret: Option<&Secret>, done: &mut dyn FnMut(f32)) -> Outcome<Told> {
+        let first = self.closed.first().copied().filter(|_| self.asked);
+        if first.is_some() && secret.is_none() {
+            self.closed.remove(0);
+            self.skipped = true;
+        } else {
+            let mut left = std::mem::take(&mut self.closed).into_iter();
+            let all = left.len();
+            while let Some(file) = left.next() {
+                go_on()?;
+                let at = all - left.len() - 1;
+                let mut part = |part: f32| done((at as f32 + part) / all as f32);
+                if !self.open_one(file, secret, &mut part) {
+                    self.closed.push(file);
+                    if first == Some(file) {
+                        self.closed.extend(left);
+                        break;
+                    }
+                }
+                part(1.0);
+            }
+        }
+        if let Some(&file) = self.closed.first() {
+            self.asked = true;
+            return Ok(Told::Secret(Ask {
+                file,
+                more: self.closed.len() - 1,
+                wrong: secret.is_some() && first == Some(file),
+            }));
+        }
+        match (self.saved.take(), self.trouble.take()) {
+            (Some(saved), _) => Ok(Told::Saved(saved)),
+            (None, Some(trouble)) => Err(trouble),
+            (None, None) if self.skipped => Err(Reason::Locked.into()),
+            (None, None) => Err(Reason::Read.into()),
+        }
+    }
+
+    /// `false` when it needs another password. Like in `each` one that fails does not keep the others back.
+    fn open_one(&mut self, file: usize, secret: Option<&Secret>, done: &mut dyn FnMut(f32)) -> bool {
+        let path = &self.paths[file];
+        let made = if is_deep(path, &stem(path)) {
+            Err(Trouble::new(Reason::Deep, path.display()))
+        } else {
+            unpack::unpack(path, secret, done)
+        };
+        match made {
+            Ok((made, after)) => {
+                let saved = self.saved.get_or_insert(Saved {
+                    path: made,
+                    count: 0,
+                    before: 0,
+                    after: 0,
+                });
+                saved.count += 1;
+                saved.before += std::fs::metadata(path).map_or(0, |m| m.len());
+                saved.after += after;
+            }
+            Err(e) if e.reason == Reason::Locked => return false,
+            Err(e) => {
+                note(format!("{:?} {}", e.reason, e.detail));
+                self.trouble.get_or_insert(e);
+            }
+        }
+        true
     }
 }
 
@@ -361,13 +446,11 @@ fn run(start: &Start, order: &Order, cut: &mut Option<Cut>, done: &mut dyn FnMut
         Job::Zip => zip::pack(paths, done),
         Job::Seven => seven::pack(paths, None, done),
         Job::Guard => seven::pack(paths, Some(order.secret.as_ref().ok_or(Reason::Unknown)?), done),
-        Job::Unpack => each(paths, &stem, done, |path, done| {
-            unpack::unpack(path, order.secret.as_ref(), done)
-        }),
         Job::Tidy => tidy::tidy(first, &start.data_dir, start.lang, done),
         Job::Undo => tidy::undo(first, &start.data_dir, done),
-        // Those that only look are not done here, and the others are for videos.
+        // Those that only look and `Archives` are not done here, and the others are for videos.
         Job::Plan
+        | Job::Unpack
         | Job::Film
         | Job::Sizes
         | Job::Turns
@@ -407,4 +490,51 @@ fn shrink_zip(paths: &[PathBuf], name: &str, done: &mut dyn FnMut(f32)) -> Outco
     }
     let packed = zip::pack_as(&small, super::output::beside(&paths[0]), name, &mut |_| {})?;
     Ok(Saved { before, ..packed })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::output::tests::Folder;
+    use super::*;
+
+    #[test]
+    fn each_archive_can_have_a_password_of_its_own() {
+        let folder = Folder::new("worker-archives");
+        let secret = |text: &str| Secret::new(text.into());
+        let packed = |name: &str, password: Option<Secret>| {
+            let path = folder.write(&format!("{name}.txt"), name.as_bytes());
+            let saved = seven::pack(std::slice::from_ref(&path), password.as_ref(), &mut |_| {}).unwrap();
+            std::fs::remove_file(path).unwrap();
+            saved.path
+        };
+        let broken = folder.write("broken.zip", b"no zip");
+        let paths = [
+            packed("a", None),
+            packed("b", secret("1")),
+            packed("c", secret("2")),
+            packed("d", secret("3")),
+            packed("e", secret("1")),
+            broken,
+        ];
+        let mut archives = Archives::new(&paths);
+        let mut open = |password: &str| archives.open(secret(password).as_ref(), &mut |_| {}).unwrap();
+
+        let ask = |file, more, wrong| Told::Secret(Ask { file, more, wrong });
+
+        assert_eq!(open(""), ask(1, 3, false));
+        assert!(folder.0.join("a").is_dir(), "it needs no password");
+        assert_eq!(open("2"), ask(1, 3, true), "only right for another one");
+        assert_eq!(open("1"), ask(2, 1, false), "opens the last one too");
+        assert_eq!(open("wrong"), ask(2, 1, true));
+        assert_eq!(open(""), ask(3, 0, false), "without a password it is skipped");
+        let Told::Saved(saved) = open("3") else { panic!() };
+        assert_eq!((saved.count, saved.path), (4, folder.0.join("a")));
+        assert_eq!(std::fs::read(folder.0.join("d/d.txt")).unwrap(), b"d");
+        assert!(folder.0.join("e").is_dir() && !folder.0.join("c").exists());
+
+        let mut archives = Archives::new(&paths[2..3]);
+        let mut open = |password: &str| archives.open(secret(password).as_ref(), &mut |_| {});
+        assert_eq!(open("").unwrap(), ask(0, 0, false));
+        assert_eq!(open("").unwrap_err().reason, Reason::Locked, "nothing was opened");
+    }
 }

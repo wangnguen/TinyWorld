@@ -417,6 +417,17 @@ pub struct Saved {
     pub after: u64,
 }
 
+/// Which archive needs a password.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ask {
+    /// Its place in `Start::paths`.
+    pub file: usize,
+    /// How many others are still closed.
+    pub more: usize,
+    /// The last password was not right for it.
+    pub wrong: bool,
+}
+
 /// Why a job did not work out. The pet tells it in the words of `files.failed`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -509,8 +520,8 @@ pub enum Told {
     /// The separate things that `Job::Cutout` found, each alone in the same place. It waits for an order that says which of
     /// them to keep.
     Parts(Vec<Frame>),
-    /// `Job::Unpack` needs a password and waits for an order that has it. `true`: the last one was not right.
-    Secret(bool),
+    /// `Job::Unpack` needs a password and waits for an order that has it. One without a password leaves the file closed.
+    Secret(Ask),
     Saved(Saved),
     Failed(Reason),
     /// For the log.
@@ -694,6 +705,7 @@ mod tests {
             Told::Look(Look::default()),
             Told::Done(0.5),
             Told::Failed(Reason::NoSound),
+            Told::Secret(Ask::default()),
             Told::Saved(Saved {
                 path: "C:/a/Bánh.zip".into(),
                 count: 1,

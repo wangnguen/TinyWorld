@@ -38,14 +38,6 @@ pub(super) fn unpack(path: &Path, secret: Option<&Secret>, done: &mut dyn FnMut(
     }
 }
 
-/// Needs a password.
-pub(super) fn is_locked(path: &Path) -> bool {
-    match extension(path).as_str() {
-        "7z" => seven::is_locked(path),
-        _ => unzip::is_locked(path),
-    }
-}
-
 /// The folder while it is filled.
 pub(super) struct Target {
     path: PathBuf,
