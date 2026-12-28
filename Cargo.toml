@@ -24,6 +24,7 @@ rten = { version = "0.28", default-features = false, features = ["onnx_format"] 
 rten-tensor = "0.28"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
+sevenz-rust2 = { version = "0.30", default-features = false, features = ["compress"] }
 sha2 = "0.10"
 tokio = "1"
 tray-icon = { version = "0.25", default-features = false }
@@ -101,4 +102,11 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.rten-vecmath]
+opt-level = 3
+
+# Packing a 7z is slow work as it is (backend/src/files/seven.rs).
+[profile.release.package.lzma-rust2]
+opt-level = 3
+
+[profile.dev.package.lzma-rust2]
 opt-level = 3

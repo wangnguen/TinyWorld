@@ -1124,6 +1124,7 @@
       "sound": "Get sound",
       "join": "Join PDFs",
       "zip": "Pack ZIP",
+      "seven": "Pack 7z",
       "unpack": "Unpack",
       "plan": "Tidy up",
       "undo": "Undo",
@@ -1151,6 +1152,7 @@
       "sound": "Getting the sound",
       "join": "Joining the PDFs",
       "zip": "Packing a ZIP",
+      "seven": "Packing a 7z",
       "unpack": "Unpacking",
       "plan": "Looking at the folder",
       "tidy": "Tidying up",
@@ -1161,6 +1163,7 @@
       "turns": "Opening the picture"
     },
     "done": "Done, click to see it",
+    "doneSeven": "Done, opens with 7-Zip",
     "undone": "All back in place",
     "failed": "That did not work",
     "some": "{count} of {all} files",
@@ -1231,7 +1234,8 @@
     "notes": {
       "fits": "Small enough",
       "long": "Too long",
-      "noStamp": "No words yet"
+      "noStamp": "No words yet",
+      "seven": "Smaller than ZIP"
     },
     "choose": "Choose",
     "told": {

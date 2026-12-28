@@ -87,6 +87,10 @@ fn job(job: Job) -> &'static str {
         Job::Zip => icon!(
             r##"<rect x="2.6" y="2.2" width="10.8" height="11.6" rx="1.5" fill="#ffe3a0"/><path d="M8 2.4v1.4M8 5.2v1.4M8 8v1M6.8 10h2.4v1.9H6.8z"/>"##
         ),
+        // The same box with its number.
+        Job::Seven => icon!(
+            r##"<rect x="2.6" y="2.2" width="10.8" height="11.6" rx="1.5" fill="#c9f0dc"/><path d="M5.7 5.2h4.6L7.3 11" stroke-width="1.7"/>"##
+        ),
         // An open box, and an arrow out of it.
         Job::Unpack => icon!(
             r##"<path d="M2.8 8.2h10.4v4.4a1.5 1.5 0 0 1-1.5 1.5H4.3a1.5 1.5 0 0 1-1.5-1.5z" fill="#ffe3a0"/><path d="M2.8 8.2 1.4 6M13.2 8.2 14.6 6M8 11.2V1.9M5.4 4.4 8 1.8l2.6 2.6"/>"##

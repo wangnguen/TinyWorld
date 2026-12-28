@@ -3,7 +3,7 @@
 //! the folder only gets its name once all of it is there.
 
 use super::output::{NAMES, beside, is_long, move_to_free, room, stem};
-use super::{Outcome, Reason, Told, Trouble, unzip, worker};
+use super::{Outcome, Reason, Told, Trouble, extension, seven, unzip, worker};
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::fs::{self, File};
@@ -32,7 +32,10 @@ pub(super) struct Item {
 
 /// The new folder, and the bytes in it.
 pub(super) fn unpack(path: &Path, done: &mut dyn FnMut(f32)) -> Outcome<(PathBuf, u64)> {
-    unzip::unpack(path, done)
+    match extension(path).as_str() {
+        "7z" => seven::unpack(path, done),
+        _ => unzip::unpack(path, done),
+    }
 }
 
 /// The folder while it is filled.

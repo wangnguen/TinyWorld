@@ -22,6 +22,7 @@ mod pdf;
 mod picture;
 mod plane;
 mod preview;
+mod seven;
 mod stamp;
 mod text;
 mod tidy;
@@ -77,7 +78,7 @@ fn extension(path: &Path) -> String {
 fn kind_of_name(path: &Path) -> Kind {
     match extension(path).as_str() {
         "pdf" => Kind::Pdf,
-        "zip" => Kind::Archive,
+        "zip" | "7z" => Kind::Archive,
         ext if PICTURES.contains(&ext) => Kind::Picture,
         ext if VIDEOS.contains(&ext) => Kind::Video,
         ext if SOUNDS.contains(&ext) => Kind::Audio,
@@ -144,6 +145,8 @@ pub enum Job {
     /// Several PDFs as one.
     Join,
     Zip,
+    /// Smaller than a zip, but Windows 10 does not open it by itself.
+    Seven,
     /// What is in an archive, in a folder of its own.
     Unpack,
     /// What `Tidy` would do.
@@ -176,6 +179,7 @@ impl Job {
             Self::Trim => "trim",
             Self::Join => "join",
             Self::Zip => "zip",
+            Self::Seven => "seven",
             Self::Unpack => "unpack",
             Self::Plan => "plan",
             Self::Tidy => "tidy",
@@ -248,9 +252,11 @@ impl Dropped {
             Kind::Audio if self.paths.iter().any(|path| extension(path) != "mp3") => vec![Job::Convert, Job::Zip],
             Kind::Pdf if !single => vec![Job::Join, Job::Zip],
             Kind::Archive => vec![Job::Unpack, Job::Zip],
-            Kind::Folder if single && self.undo => vec![Job::Undo, Job::Plan, Job::Zip],
-            Kind::Folder if single => vec![Job::Plan, Job::Zip],
-            Kind::Audio | Kind::Pdf | Kind::Folder | Kind::Other => vec![Job::Zip],
+            Kind::Folder if single && self.undo => vec![Job::Undo, Job::Plan, Job::Zip, Job::Seven],
+            Kind::Folder if single => vec![Job::Plan, Job::Zip, Job::Seven],
+            Kind::Folder | Kind::Other => vec![Job::Zip, Job::Seven],
+            // Packed already, or nearly so.
+            Kind::Audio | Kind::Pdf => vec![Job::Zip],
         }
     }
 
@@ -573,6 +579,7 @@ mod tests {
             ("song.flac", Kind::Audio),
             ("paper.pdf", Kind::Pdf),
             ("all.ZIP", Kind::Archive),
+            ("all.7z", Kind::Archive),
             ("moving.gif", Kind::Other),
             ("noext", Kind::Other),
         ] {
@@ -611,6 +618,7 @@ mod tests {
         };
         assert_eq!(first(&["a.pdf"]), (vec![Job::Zip], false));
         assert_eq!(first(&["a.zip"]), (vec![Job::Unpack, Job::Zip], false));
+        assert_eq!(first(&["a.txt"]), (vec![Job::Zip, Job::Seven], false));
         assert_eq!(first(&["a.jpg"]), (vec![Job::Shrink, Job::Cutout, Job::Convert], true));
         assert_eq!(
             first(&["a.jpg", "b.jpg"]),

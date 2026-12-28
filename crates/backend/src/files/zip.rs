@@ -29,11 +29,12 @@ const PACKED: [&str; 28] = [
     "m4a", "aac", "ogg", "opus", "flac", "zip", "7z", "rar", "gz", "docx", "xlsx", "pptx", "apk",
 ];
 
-struct Entry {
-    name: String,
-    path: PathBuf,
-    bytes: u64,
-    folder: bool,
+pub(super) struct Entry {
+    /// Ends with a slash when it is an empty folder.
+    pub name: String,
+    pub path: PathBuf,
+    pub bytes: u64,
+    pub folder: bool,
 }
 
 /// `path` and everything below it, named from `name` on. Links to other places are followed when the user chose them, but
@@ -91,8 +92,8 @@ pub(super) fn pack(paths: &[PathBuf], done: &mut dyn FnMut(f32)) -> Outcome<Save
     pack_as(paths, beside(first), &stem(first), done)
 }
 
-/// Packs `paths` into `dir/name.zip`.
-pub(super) fn pack_as(paths: &[PathBuf], dir: &Path, name: &str, done: &mut dyn FnMut(f32)) -> Outcome<Saved> {
+/// Everything in `paths`, with the names it gets in an archive.
+pub(super) fn gather(paths: &[PathBuf]) -> Outcome<Vec<Entry>> {
     let mut entries = Vec::new();
     let mut taken = HashSet::new();
     for path in paths {
@@ -103,6 +104,12 @@ pub(super) fn pack_as(paths: &[PathBuf], dir: &Path, name: &str, done: &mut dyn 
         );
         collect(path, free(&mut taken, name), &mut entries)?;
     }
+    Ok(entries)
+}
+
+/// Packs `paths` into `dir/name.zip`.
+pub(super) fn pack_as(paths: &[PathBuf], dir: &Path, name: &str, done: &mut dyn FnMut(f32)) -> Outcome<Saved> {
+    let entries = gather(paths)?;
     let total: u64 = entries.iter().map(|entry| entry.bytes).sum();
     let out = Output::new(dir, name, "zip");
     let mut writer = Writer::new(BufWriter::with_capacity(1 << 20, File::create(&out.path)?));
