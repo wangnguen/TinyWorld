@@ -411,6 +411,7 @@ impl App {
                         self.px(),
                         &self.world.lang.t("musicPanel.paste"),
                         false,
+                        false,
                     )
                 {
                     log!("Không mở được ô nhập link: {e}");
