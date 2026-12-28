@@ -87,6 +87,10 @@ fn job(job: Job) -> &'static str {
         Job::Zip => icon!(
             r##"<rect x="2.6" y="2.2" width="10.8" height="11.6" rx="1.5" fill="#ffe3a0"/><path d="M8 2.4v1.4M8 5.2v1.4M8 8v1M6.8 10h2.4v1.9H6.8z"/>"##
         ),
+        // An open box, and an arrow out of it.
+        Job::Unpack => icon!(
+            r##"<path d="M2.8 8.2h10.4v4.4a1.5 1.5 0 0 1-1.5 1.5H4.3a1.5 1.5 0 0 1-1.5-1.5z" fill="#ffe3a0"/><path d="M2.8 8.2 1.4 6M13.2 8.2 14.6 6M8 11.2V1.9M5.4 4.4 8 1.8l2.6 2.6"/>"##
+        ),
         // A folder with a spark.
         Job::Plan | Job::Tidy => icon!(
             r##"<path d="M1.8 4.3a1.1 1.1 0 0 1 1.1-1.1h2.7l1.5 1.6h4.2a1.1 1.1 0 0 1 1.1 1.1v5.9a1.1 1.1 0 0 1-1.1 1.1H2.9a1.1 1.1 0 0 1-1.1-1.1z" fill="#ffe3a0"/><path d="M12.9 1.2v2.6M11.6 2.5h2.6M4.4 9.9l1.4 1.3 2.9-2.9"/>"##
@@ -100,6 +104,7 @@ fn job(job: Job) -> &'static str {
 /// On the card before the picture of the file is there, and beside its name.
 pub fn kind(kind: Kind) -> &'static str {
     match kind {
+        Kind::Archive => job(Job::Zip),
         Kind::Picture => icon!(
             r##"<rect x="1.9" y="2.6" width="12.2" height="10.8" rx="1.4" fill="#cfe3ff"/><path d="M2.4 11.6l3.4-3.8 2.6 2.7 1.9-1.8 3.3 3.2" fill="#c9f0dc"/><circle cx="10.7" cy="5.8" r="1.1" fill="#ffe08a"/>"##
         ),

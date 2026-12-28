@@ -11,7 +11,7 @@ use windows::Win32::Storage::FileSystem::{GetDiskFreeSpaceExW, MOVE_FILE_FLAGS, 
 use windows::core::{HSTRING, PCWSTR};
 
 /// More tries than this for a free name make no sense.
-const NAMES: u32 = 1000;
+pub(super) const NAMES: u32 = 1000;
 
 static COUNT: AtomicU32 = AtomicU32::new(0);
 
@@ -26,7 +26,7 @@ pub(super) fn was_full() -> bool {
 }
 
 /// The bytes that are left for files in `dir`.
-fn room(dir: &Path) -> Option<u64> {
+pub(super) fn room(dir: &Path) -> Option<u64> {
     let mut free = 0;
     // SAFETY: the name and the number outlive the call.
     unsafe { GetDiskFreeSpaceExW(&HSTRING::from(dir), Some(&raw mut free), None, None) }.ok()?;
@@ -179,6 +179,12 @@ pub(super) fn is_deep(path: &Path, name: &str) -> bool {
         .max(result)
         .max(long(&dir.join("~tinyworld-4294967295-9999.jpeg")))
         > LONGEST
+}
+
+/// Explorer could not open `path` any more; a folder has to leave room for the names in it.
+pub(super) fn is_long(path: &Path, folder: bool) -> bool {
+    const FOLDER: usize = 247;
+    path.as_os_str().encode_wide().count() > if folder { FOLDER } else { LONGEST }
 }
 
 /// The name of `path` without its extension.

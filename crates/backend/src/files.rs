@@ -25,6 +25,8 @@ mod preview;
 mod stamp;
 mod text;
 mod tidy;
+mod unpack;
+mod unzip;
 mod video;
 mod worker;
 mod zip;
@@ -54,6 +56,8 @@ pub enum Kind {
     Video,
     Audio,
     Pdf,
+    /// Can be unpacked.
+    Archive,
     Folder,
     Other,
 }
@@ -73,6 +77,7 @@ fn extension(path: &Path) -> String {
 fn kind_of_name(path: &Path) -> Kind {
     match extension(path).as_str() {
         "pdf" => Kind::Pdf,
+        "zip" => Kind::Archive,
         ext if PICTURES.contains(&ext) => Kind::Picture,
         ext if VIDEOS.contains(&ext) => Kind::Video,
         ext if SOUNDS.contains(&ext) => Kind::Audio,
@@ -139,6 +144,8 @@ pub enum Job {
     /// Several PDFs as one.
     Join,
     Zip,
+    /// What is in an archive, in a folder of its own.
+    Unpack,
     /// What `Tidy` would do.
     Plan,
     Tidy,
@@ -169,6 +176,7 @@ impl Job {
             Self::Trim => "trim",
             Self::Join => "join",
             Self::Zip => "zip",
+            Self::Unpack => "unpack",
             Self::Plan => "plan",
             Self::Tidy => "tidy",
             Self::Undo => "undo",
@@ -239,6 +247,7 @@ impl Dropped {
             Kind::Video => vec![Job::Sizes, Job::Sound, Job::Zip],
             Kind::Audio if self.paths.iter().any(|path| extension(path) != "mp3") => vec![Job::Convert, Job::Zip],
             Kind::Pdf if !single => vec![Job::Join, Job::Zip],
+            Kind::Archive => vec![Job::Unpack, Job::Zip],
             Kind::Folder if single && self.undo => vec![Job::Undo, Job::Plan, Job::Zip],
             Kind::Folder if single => vec![Job::Plan, Job::Zip],
             Kind::Audio | Kind::Pdf | Kind::Folder | Kind::Other => vec![Job::Zip],
@@ -391,7 +400,7 @@ pub enum Reason {
     Keep,
     /// Nothing in the folder to sort.
     Empty,
-    /// The PDF has a password.
+    /// It has a password.
     Locked,
     /// It has several pages or moves, and the result would only hold the first picture.
     Pages,
@@ -399,6 +408,12 @@ pub enum Reason {
     Half,
     /// The path is longer than most of Windows can open.
     Deep,
+    /// Nothing is in the archive.
+    Hollow,
+    /// The archive wants to write outside of its folder.
+    Unsafe,
+    /// The archive is packed in a way that is not known here.
+    Method,
     /// What was tidied is not there any more.
     Gone,
     Unknown,
@@ -422,6 +437,9 @@ impl Reason {
             Self::Pages => "pages",
             Self::Half => "half",
             Self::Deep => "deep",
+            Self::Hollow => "hollow",
+            Self::Unsafe => "unsafe",
+            Self::Method => "method",
             Self::Gone => "gone",
             Self::Unknown => "unknown",
         }
@@ -554,6 +572,7 @@ mod tests {
             ("clip.MOV", Kind::Video),
             ("song.flac", Kind::Audio),
             ("paper.pdf", Kind::Pdf),
+            ("all.ZIP", Kind::Archive),
             ("moving.gif", Kind::Other),
             ("noext", Kind::Other),
         ] {
@@ -572,7 +591,7 @@ mod tests {
     fn every_kind_can_at_least_be_zipped() {
         let nowhere = Path::new("Z:/none");
         let jobs = |names: &[&str]| Dropped::new(names.iter().map(PathBuf::from).collect(), nowhere).jobs();
-        for name in ["a.png", "a.mp4", "a.wav", "a.mp3", "a.pdf", "a.xyz"] {
+        for name in ["a.png", "a.mp4", "a.wav", "a.mp3", "a.pdf", "a.zip", "a.xyz"] {
             assert!(
                 jobs(&[name]).contains(&Job::Zip) && jobs(&[name, name]).contains(&Job::Zip),
                 "{name}"
@@ -591,6 +610,7 @@ mod tests {
             Dropped::new(paths, Path::new("Z:/none")).first_jobs()
         };
         assert_eq!(first(&["a.pdf"]), (vec![Job::Zip], false));
+        assert_eq!(first(&["a.zip"]), (vec![Job::Unpack, Job::Zip], false));
         assert_eq!(first(&["a.jpg"]), (vec![Job::Shrink, Job::Cutout, Job::Convert], true));
         assert_eq!(
             first(&["a.jpg", "b.jpg"]),

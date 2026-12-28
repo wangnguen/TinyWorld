@@ -1462,7 +1462,7 @@ impl Words<'_> {
             Kind::Video => "videos",
             Kind::Audio => "sounds",
             Kind::Folder => "folders",
-            Kind::Pdf | Kind::Other => "files",
+            Kind::Pdf | Kind::Archive | Kind::Other => "files",
         };
         self.count(&format!("several.{kind}"), files.paths.len())
     }
@@ -1596,7 +1596,15 @@ impl Words<'_> {
         // The others make something else of it: how large that is says nothing.
         let shrinks = !matches!(
             job,
-            Job::Text | Job::Stamp | Job::Cutout | Job::Convert | Job::Rotate | Job::Sound | Job::Trim | Job::Join
+            Job::Text
+                | Job::Stamp
+                | Job::Cutout
+                | Job::Convert
+                | Job::Rotate
+                | Job::Sound
+                | Job::Trim
+                | Job::Join
+                | Job::Unpack
         );
         match job {
             Job::Tidy => self.count("tidied", saved.count),
@@ -1608,6 +1616,7 @@ impl Words<'_> {
             _ if shrinks && saved.after < saved.before => {
                 format!("{} → {}", size(saved.before, self.lang), size(saved.after, self.lang))
             }
+            Job::Unpack if saved.count > 1 => self.count("several.folders", saved.count),
             _ if saved.count > 1 && !matches!(job, Job::Zip | Job::ShrinkZip | Job::Join) => {
                 self.count("several.files", saved.count)
             }
@@ -1659,6 +1668,7 @@ mod tests {
             "sound",
             "join",
             "zip",
+            "unpack",
             "plan",
             "undo",
             "stamp",
@@ -1688,6 +1698,9 @@ mod tests {
                 Reason::Pages,
                 Reason::Half,
                 Reason::Deep,
+                Reason::Hollow,
+                Reason::Unsafe,
+                Reason::Method,
                 Reason::Gone,
                 Reason::Unknown,
             ] {
