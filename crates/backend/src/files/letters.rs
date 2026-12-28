@@ -5,6 +5,7 @@ use super::Outcome;
 use super::model::Model;
 use super::plane::Plane;
 use std::collections::HashMap;
+use tinyworld_core::text::fold_vi;
 
 const MODEL: &[u8] = include_bytes!("../../../../assets/models/vietnamese.onnx");
 /// The letters the model tells apart, on the first line, and all words, sorted. The letter that is empty stands for
@@ -27,6 +28,10 @@ pub(super) struct Letters {
     space: usize,
     nothing: usize,
 }
+
+/// The capitals that can have a hat, without and with it, in the same order.
+const BARE: &str = "AÁÀẢÃẠEÉÈẺẼẸOÓÒỎÕỌ";
+const HATS: &str = "ÂẤẦẨẪẬÊẾỀỂỄỆÔỐỒỔỖỘ";
 
 /// Which letters were seen, how likely with a gap behind the last one and without.
 type Reading = (Vec<usize>, (f64, f64));
@@ -141,6 +146,29 @@ impl Letters {
         Some(word.replacen(inner, &words, 1))
     }
 
+    /// The words of `line`, in capitals, with the hats that only `other` has, a second reading of the same line, where that
+    /// makes a word.
+    pub fn with_hats(&self, line: &str, other: &str) -> Vec<String> {
+        let mut others = other.split(' ');
+        let words = line.split(' ').map(|word| {
+            // The other one may have its gaps elsewhere: goes on to the same letters, if they come.
+            let mut ahead = others.clone();
+            let Some(other) = ahead.find(|other| bare(other) == bare(word)) else {
+                return word.to_owned();
+            };
+            others = ahead;
+            let letters = word.chars().zip(other.chars());
+            let hats: String = letters
+                .map(|(letter, other)| match (place(BARE, letter), place(HATS, other)) {
+                    (Some(at), Some(_)) => HATS.chars().nth(at).unwrap_or(letter),
+                    _ => letter,
+                })
+                .collect();
+            if self.knows(&hats) { hats } else { word.to_owned() }
+        });
+        words.collect()
+    }
+
     /// Whether this is a word, whatever stands around it and however it is written.
     pub fn knows(&self, word: &str) -> bool {
         let word = word.trim_matches(|c: char| !c.is_alphanumeric());
@@ -148,6 +176,23 @@ impl Letters {
         let small = word.to_lowercase();
         !word.is_empty() && (is_word(word) || is_word(&small) || is_word(&capital(&small)))
     }
+}
+
+fn place(letters: &str, letter: char) -> Option<usize> {
+    letters.chars().position(|known| known == letter)
+}
+
+/// The letters of a word without what stands above and below them.
+fn bare(word: &str) -> Vec<String> {
+    let bare = |letter: char| fold_vi(letter.encode_utf8(&mut [0; 4]));
+    word.chars().map(bare).collect()
+}
+
+/// Whether most letters are capitals and one of them could have a hat that was not seen.
+pub(super) fn may_miss_hats(words: &str) -> bool {
+    let large = words.chars().filter(|letter| letter.is_uppercase()).count();
+    let small = words.chars().filter(|letter| letter.is_lowercase()).count();
+    large > 1 && large > small && words.chars().any(|letter| place(BARE, letter).is_some())
 }
 
 /// A letter that only Vietnamese has.
@@ -231,6 +276,18 @@ mod tests {
         for whole in ["người", "Windows", "phằn", "lớpxz", "ệệệ", "", "“"] {
             assert_eq!(letters.apart(whole), None, "{whole}");
         }
+    }
+
+    #[test]
+    fn hats_come_from_another_reading() {
+        let letters = Letters::new().unwrap();
+        let told = |line: &str, other: &str| letters.with_hats(line, other).join(" ");
+        assert_eq!(told("LÓI RA CÀU THANG", "LÔI RA CÂU THANG"), "LỐI RA CẦU THANG");
+        assert_eq!(told("TÀNG 3: VÈ ĐÍCH", "TẦNG3: TẦNG 3: VÊ ĐICH"), "TẦNG 3: VỀ ĐÍCH");
+        assert_eq!(told("BÁN ĐÈN", "BẤN DÈN"), "BÁN ĐÈN", "that is no word");
+        assert_eq!(told("ĐỘC LẬP", "ĐÓC LÁP"), "ĐỘC LẬP", "none goes away");
+        assert!(may_miss_hats("LÓI RA") && !may_miss_hats("Lối ra") && !may_miss_hats("B12") && !may_miss_hats("A"));
+        assert_eq!(BARE.chars().count(), HATS.chars().count());
     }
 
     #[test]

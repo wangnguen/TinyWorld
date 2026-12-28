@@ -81,7 +81,7 @@ Drop the files on the pet itself, or in **More** when there are too many jobs fo
 - The pets deal with one drop at a time. The ✕ on the card stops it; among several files those that are done already stay.
 - Pictures with several pages or that move are only packed or read, since a JPG or PNG would lose all but the first.
 - **Rotate** shows the picture with a button for each direction. Turn it until it stands right, then press **Save a copy**.
-- **Read text** knows Vietnamese and the languages Windows has a pack for. Paper and screenshots come out best. Signs in photos work too, also when they are tilted, but fancy or narrow letters can come out wrong.
+- **Read text** knows Vietnamese and the languages Windows has a pack for. Paper and screenshots come out best. Signs in photos work too, also when they are tilted, but fancy or narrow letters can come out wrong. Look over code, commands and passwords before you use them: a single wrong sign is easy to miss.
 - **Join** also takes PDFs that anyone can open but that are locked against changes. One that asks for a password to open stays closed. Fields to fill in stay; bookmarks are left out.
 - **Cut out** works best on photos with a clear subject. When several separate things stand out of a single picture, the pet shows them: click those you do not need, then press **Save a copy**. A click elsewhere, or half a minute without one, saves what is left; **Cancel** saves nothing. A picture with more than 16 megapixels comes out at that size.
 - A picture or an MP4 video whose download broke off is told about and left alone.
