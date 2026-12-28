@@ -27,12 +27,14 @@ pub struct Field {
     hwnd: Option<HWND>,
     font: Option<(HFONT, i32)>,
     hint: String,
+    /// What the user worked in before. It gets the keys back.
+    before: Option<HWND>,
 }
 
 impl Field {
     /// Opens it at `area` (CSS pixels of all screens) and gives it the focus. `hint` shows while it is empty. `secret`: it
-    /// takes a password.
-    pub fn show(&mut self, owner: HWND, area: Rect, px: f64, hint: &str, secret: bool) -> Result<()> {
+    /// takes a password. `now`: the user waits for it, and the keys may be taken from the program in front.
+    pub fn show(&mut self, owner: HWND, area: Rect, px: f64, hint: &str, secret: bool, now: bool) -> Result<()> {
         self.close();
         let style = ES_AUTOHSCROLL | if secret { ES_PASSWORD } else { 0 };
         // SAFETY: the class comes with Windows, and the messages take plain values.
@@ -60,6 +62,11 @@ impl Field {
             }
             self.set_hint(hint);
             let _ = ShowWindow(hwnd, SW_SHOW);
+            self.before = Some(GetForegroundWindow()).filter(|before| !before.is_invalid() && *before != owner);
+            if now {
+                // After a drop the last input was for the program that the files came from.
+                tinyworld_backend::shell::allow_front();
+            }
             let in_front = SetForegroundWindow(hwnd).as_bool();
             // A password field must not look ready while the keys go to another program: without the focus it has no caret.
             let ready = in_front || !secret;
@@ -188,9 +195,13 @@ impl Field {
 
     pub fn close(&mut self) {
         self.hint.clear();
+        let before = self.before.take().filter(|_| self.in_front());
         if let Some(hwnd) = self.hwnd.take() {
-            // SAFETY: this thread made the window, and the font is deleted once, after the window that used it.
+            // SAFETY: `before` may be gone, which only fails. This thread made the window, and the font is deleted once, after the window that used it.
             unsafe {
+                if let Some(before) = before {
+                    let _ = SetForegroundWindow(before);
+                }
                 let _ = DestroyWindow(hwnd);
                 if let Some((font, _)) = self.font.take() {
                     let _ = DeleteObject(font.into());
@@ -241,7 +252,7 @@ mod tests {
         };
         for secret in [false, true] {
             let mut field = Field::default();
-            field.show(HWND::default(), area, 1.0, "hint", secret)?;
+            field.show(HWND::default(), area, 1.0, "hint", secret, false)?;
             assert!(field.is_open() && field.is_empty());
             let hwnd = field.hwnd.unwrap();
             let url =

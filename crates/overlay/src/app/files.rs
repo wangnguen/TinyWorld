@@ -35,6 +35,8 @@ const CLOSED: f64 = 0.35;
 const ALONE: Duration = Duration::from_secs(2);
 /// The sheet goes by itself after this long without the pointer on it.
 const CHOOSE: Duration = Duration::from_secs(30);
+/// Whoever let files go this short a time ago still waits for what comes.
+const AT_ONCE: Duration = Duration::from_secs(3);
 /// Someone may have to look up a password somewhere else.
 const LOOK_UP: Duration = Duration::from_secs(180);
 /// The sheet is out of the ground by then.
@@ -691,7 +693,9 @@ impl App {
             self.secret_input.place(area, px);
         } else {
             let hint = hint(true);
-            if let Err(e) = self.secret_input.show(self.hwnd, area, px, &hint, true) {
+            // Later the user may be typing somewhere else again.
+            let now = (self.errand.as_ref()).is_some_and(|errand| errand.began.elapsed() < AT_ONCE);
+            if let Err(e) = self.secret_input.show(self.hwnd, area, px, &hint, true, now) {
                 log!("Files, no field for the password: {e:#}");
                 return false;
             }
