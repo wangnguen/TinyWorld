@@ -218,8 +218,16 @@ impl Piece {
         format!("{}-{}", self.name(), self.color)
     }
 
+    /// Looked up on every pass of the overlay, so without writing the key of each piece to compare it.
     pub fn from_key(key: &str) -> Option<Self> {
-        Self::all().find(|piece| piece.key() == key)
+        let (name, color) = key.rsplit_once('-')?;
+        let item = DECORATIONS.iter().position(|&(known, _)| known == name)?;
+        // One digit, so that "00" or "+1" is no other way to write a color.
+        let color = color
+            .parse()
+            .ok()
+            .filter(|&number| color.len() == 1 && number < COLORS)?;
+        Some(Self { item, color })
     }
 }
 
@@ -334,6 +342,11 @@ mod tests {
         }
         assert_eq!(Piece::from_key("plant-3"), None);
         assert_eq!(Piece::from_key("plant"), None);
+        for wrong in [
+            "", "-", "-0", "plant-", "plant-00", "plant-+1", "plant--1", "Plant-0", "chair-0",
+        ] {
+            assert_eq!(Piece::from_key(wrong), None, "{wrong}");
+        }
         for slot in Slot::ALL {
             assert_eq!(DECORATIONS.iter().filter(|(_, s)| *s == slot).count(), 7, "{slot:?}");
         }

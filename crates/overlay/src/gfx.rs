@@ -4,9 +4,10 @@
 //! visual rồi `commit`, app không vẽ gì.
 
 use anyhow::{Result, anyhow, bail};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::mem::ManuallyDrop;
+use std::rc::Rc;
 use windows::Win32::Foundation::{HMODULE, HWND, POINT};
 use windows::Win32::Graphics::Direct2D::Common::{
     D2D_RECT_F, D2D_SIZE_F, D2D_SIZE_U, D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_FIGURE_BEGIN,
@@ -105,6 +106,10 @@ pub fn point(x: f32, y: f32) -> Vector2 {
     Vector2 { X: x, Y: y }
 }
 
+/// Whether there is anything for `Gfx::commit` to send. Whatever changes a visual or its surface has to set it, or the
+/// change stays unseen until the next one.
+type Changed = Rc<Cell<bool>>;
+
 pub struct Gfx {
     /// Chỉ để tạo bitmap và brush dùng chung; vẽ thì dùng device context mà surface trả về lúc `BeginDraw`.
     dc: ID2D1DeviceContext,
@@ -113,6 +118,8 @@ pub struct Gfx {
     device: IDCompositionDesktopDevice,
     root: IDCompositionVisual2,
     target: Option<IDCompositionTarget>,
+    /// Something changed since the last `commit`. The layers and groups made here share it.
+    changed: Changed,
     _d3d: ID3D11Device,
 }
 
@@ -139,6 +146,7 @@ impl Gfx {
                 device,
                 root,
                 target: Some(target),
+                changed: Changed::default(),
                 _d3d: d3d,
             })
         }
@@ -190,6 +198,7 @@ impl Gfx {
     /// Bỏ cây visual khỏi cửa sổ: một cửa sổ chỉ có một target DirectComposition, nên phải gọi trước khi tạo `Gfx`
     /// mới cho cùng cửa sổ (`is_device_lost`).
     pub fn release(&mut self) {
+        self.changed.set(true);
         // SAFETY: takes the children off a visual, which keeps their references itself.
         unsafe {
             let _ = self.root.RemoveAllVisuals();
@@ -275,7 +284,11 @@ impl Gfx {
         // Không có visual tham chiếu thì `insertAbove = false` mới là nằm trên mọi visual cùng cấp; `true` là nằm dưới.
         // SAFETY: the tree keeps its own reference to the visual.
         unsafe { self.root.AddVisual(&visual, false, None)? };
-        Ok(Group { visual })
+        self.changed.set(true);
+        Ok(Group {
+            visual,
+            changed: self.changed.clone(),
+        })
     }
 
     /// Lớp vẽ mới cỡ 0 (gọi `Layer::resize` trước khi vẽ), nằm trên cùng của `parent` (hoặc của cả overlay).
@@ -285,7 +298,9 @@ impl Gfx {
         let parent = parent.map_or(&self.root, |g| &g.visual);
         // SAFETY: the tree keeps its own reference to the visual.
         unsafe { parent.AddVisual(&visual, false, None)? };
+        self.changed.set(true);
         Ok(Layer {
+            changed: self.changed.clone(),
             visual,
             surface: None,
             width: 0,
@@ -303,7 +318,9 @@ impl Gfx {
             let target = self.device.CreateTargetForHwnd(hwnd, true)?;
             let visual = self.device.CreateVisual()?;
             target.SetRoot(&visual)?;
+            self.changed.set(true);
             let layer = Layer {
+                changed: self.changed.clone(),
                 visual,
                 surface: None,
                 width: 0,
@@ -319,6 +336,7 @@ impl Gfx {
 
     /// Đưa `group` lên trên các visual khác của overlay.
     pub fn raise(&self, group: &Group) -> Result<()> {
+        self.changed.set(true);
         // SAFETY: changes the order of the tree, which keeps its own references to the visuals.
         unsafe {
             self.root.RemoveVisual(&group.visual)?;
@@ -329,6 +347,7 @@ impl Gfx {
 
     /// Puts a layer made with `layer(None)` in front of everything there is now.
     pub fn bring_to_front(&self, layer: &Layer) -> Result<()> {
+        self.changed.set(true);
         // SAFETY: changes the order of the tree, which keeps its own references to the visuals.
         unsafe {
             self.root.RemoveVisual(&layer.visual)?;
@@ -339,6 +358,7 @@ impl Gfx {
 
     /// Bỏ `group` khỏi overlay.
     pub fn remove(&self, group: &Group) {
+        self.changed.set(true);
         // SAFETY: takes a visual out of the tree; `group` still has its own reference.
         unsafe {
             let _ = self.root.RemoveVisual(&group.visual);
@@ -356,6 +376,7 @@ impl Gfx {
     /// Lớp hiện dần lên trong `seconds` giây (như `animation: ... ease-out` của CSS). DWM tự chạy animation, app
     /// không phải thức dậy vẽ.
     pub fn fade_in(&self, layer: &Layer, seconds: f32) -> Result<()> {
+        self.changed.set(true);
         // SAFETY: the curve has one part and ends after it, and the visual keeps its own reference to the animation.
         unsafe {
             let animation = self.device.CreateAnimation()?;
@@ -368,10 +389,16 @@ impl Gfx {
         Ok(())
     }
 
-    /// Gửi mọi thay đổi (vẽ lại surface, dời visual) cho DWM một lần.
+    /// Sends all changes (surfaces drawn again, visuals moved) to DWM at once. Without any it does nothing: a pet that
+    /// walks moves by whole pixels, so it often stands in the same place for two pictures, and an empty commit still
+    /// costs half as much as a real one.
     pub fn commit(&self) -> Result<()> {
+        if !self.changed.get() {
+            return Ok(());
+        }
         // SAFETY: only sends the changes made so far.
         unsafe { self.device.Commit()? };
+        self.changed.set(false);
         Ok(())
     }
 }
@@ -533,11 +560,13 @@ fn d3d_device() -> Result<ID3D11Device> {
 /// Nhóm các lớp của một pet, để đưa cả con lên trên con khác.
 pub struct Group {
     visual: IDCompositionVisual2,
+    changed: Changed,
 }
 
 impl Group {
     /// Bỏ `layer` (tạo bằng `Gfx::layer(Some(self))`) khỏi nhóm.
     pub fn remove_layer(&self, layer: &Layer) {
+        self.changed.set(true);
         // SAFETY: takes a visual out of the tree; `layer` still has its own reference.
         unsafe {
             let _ = self.visual.RemoveVisual(&layer.visual);
@@ -546,6 +575,7 @@ impl Group {
 
     /// Đưa `layer` (của nhóm này) lên trên các lớp khác trong nhóm.
     pub fn raise_layer(&self, layer: &Layer) -> Result<()> {
+        self.changed.set(true);
         // SAFETY: changes the order of the tree, which keeps its own references to the visuals.
         unsafe {
             self.visual.RemoveVisual(&layer.visual)?;
@@ -557,6 +587,7 @@ impl Group {
 
 /// Một visual có surface riêng.
 pub struct Layer {
+    changed: Changed,
     visual: IDCompositionVisual2,
     surface: Option<IDCompositionSurface>,
     pub width: u32,
@@ -572,6 +603,7 @@ impl Layer {
         if self.surface.is_some() && width == self.width && height == self.height {
             return Ok(false);
         }
+        self.changed.set(true);
         let surface = gfx.surface(width, height)?;
         // SAFETY: the visual keeps its own reference to the surface.
         unsafe { self.visual.SetContent(&surface)? };
@@ -586,6 +618,7 @@ impl Layer {
         let Some(surface) = &self.surface else {
             return Ok(());
         };
+        self.changed.set(true);
         // SAFETY: `offset` has room for the answer. What was drawn ends with `EndDraw` even when `paint` fails, and a
         // context that is used after it only reports an error.
         unsafe {
@@ -610,6 +643,7 @@ impl Layer {
         if self.offset == (x, y) {
             return Ok(());
         }
+        self.changed.set(true);
         self.offset = (x, y);
         // SAFETY: takes plain values.
         unsafe {
@@ -623,6 +657,7 @@ impl Layer {
         if self.visible == visible {
             return Ok(());
         }
+        self.changed.set(true);
         self.visible = visible;
         let visual: IDCompositionVisual3 = self.visual.cast()?;
         // SAFETY: takes a plain value.
@@ -631,6 +666,7 @@ impl Layer {
     }
 
     pub fn set_opacity(&self, opacity: f32) -> Result<()> {
+        self.changed.set(true);
         let visual: IDCompositionVisual3 = self.visual.cast()?;
         // SAFETY: takes a plain value.
         unsafe { visual.SetOpacity2(opacity)? };
@@ -639,9 +675,17 @@ impl Layer {
 
     /// Biến đổi quanh góc trên trái của visual (xoay, lật), như `transform` của CSS sau `translate`.
     pub fn set_transform(&self, transform: &Matrix3x2) -> Result<()> {
+        self.changed.set(true);
         // SAFETY: the matrix is copied.
         unsafe { self.visual.SetTransform2(transform)? };
         Ok(())
+    }
+}
+
+impl Drop for Layer {
+    fn drop(&mut self) {
+        // Its window, if it has one, and its memory only go with the next `commit`.
+        self.changed.set(true);
     }
 }
 
@@ -950,5 +994,70 @@ mod tests {
         assert!(pitch(3, 2, 23).is_err());
         assert!(pitch(u32::MAX, u32::MAX, usize::MAX).is_err(), "too wide to count");
         assert!(pitch(u32::MAX / 4, u32::MAX, 24).is_err());
+    }
+
+    #[test]
+    #[ignore = "needs DirectComposition in a session of Windows"]
+    fn only_a_change_is_sent() -> Result<()> {
+        use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WINDOW_EX_STYLE, WS_POPUP};
+        use windows::core::{PCWSTR, w};
+
+        let (style, name) = (WINDOW_EX_STYLE::default(), PCWSTR::null());
+        // SAFETY: a hidden window of a class that comes with Windows; there is no name.
+        let hwnd = unsafe {
+            CreateWindowExW(
+                style,
+                w!("STATIC"),
+                name,
+                WS_POPUP,
+                0,
+                0,
+                64,
+                64,
+                None,
+                None,
+                None,
+                None,
+            )?
+        };
+        let result = (|| -> Result<()> {
+            let gfx = Gfx::new(hwnd)?;
+            // Whether there was something to send.
+            let sent = || -> Result<bool> {
+                let waiting = gfx.changed.get();
+                gfx.commit()?;
+                assert!(!gfx.changed.get());
+                Ok(waiting)
+            };
+            assert!(!sent()?, "nothing was made yet");
+            let group = gfx.group()?;
+            let mut layer = gfx.layer(Some(&group))?;
+            assert!(sent()?, "a new layer");
+            assert!(layer.resize(&gfx, 8, 8)?);
+            layer.move_to(1.0, 2.0)?;
+            assert!(sent()?, "a new size and place");
+            assert!(!layer.resize(&gfx, 8, 8)?);
+            layer.move_to(1.0, 2.0)?;
+            layer.set_visible(true)?;
+            assert!(!sent()?, "all as before");
+            layer.move_to(2.0, 2.0)?;
+            assert!(sent()?, "moved");
+            layer.draw(|_| Ok(()))?;
+            assert!(sent()?, "drawn again");
+            layer.set_visible(false)?;
+            assert!(sent()?, "hidden");
+            layer.set_opacity(0.5)?;
+            assert!(sent()?, "faded");
+            gfx.raise(&group)?;
+            assert!(sent()?, "in front");
+            gfx.fade_in(&layer, 1.0)?;
+            assert!(sent()?, "fades in");
+            drop(layer);
+            assert!(sent()?, "gone");
+            Ok(())
+        })();
+        // SAFETY: this thread made the window.
+        let _ = unsafe { DestroyWindow(hwnd) };
+        result
     }
 }
