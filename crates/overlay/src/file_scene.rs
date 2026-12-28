@@ -10,7 +10,9 @@ mod sheet;
 
 pub use boxes::Boxes;
 pub use card::{Card, Shelf, Sign, Spot};
-pub use layout::{CARD, REACH, Row, along, card_on_ground, grown, inside, line_width, on_cross, sheet as sheet_at};
+pub use layout::{
+    CARD, REACH, Row, along, card_on_ground, grown, inside, line_width, on_cross, secret_line, sheet as sheet_at,
+};
 pub use sheet::{Body, Choice, Sheet, Size};
 
 use crate::gfx::{Canvas, Color, Gfx, Group, Layer, rect};
@@ -96,6 +98,8 @@ pub enum Hit {
     Turn(bool),
     /// One of the things that stand out of a picture.
     Thing(usize),
+    /// Shows the letters of a password, or hides them.
+    Eye,
     Paper,
     /// The card with the work, and the cross at its end.
     Card,

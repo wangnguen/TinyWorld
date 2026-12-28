@@ -90,8 +90,11 @@ pub fn serve() {
     std::thread::spawn(move || {
         for line in std::io::stdin().lock().lines().map_while(Result::ok) {
             match serde_json::from_str::<Order>(&line) {
-                Ok(order) if tx.send(order).is_err() => return,
-                Ok(_) => {}
+                Ok(order) => {
+                    if tx.send(order).is_err() {
+                        return;
+                    }
+                }
                 Err(e) => {
                     // Whoever sent it waits for an answer.
                     note(format!("no order: {e}"));
@@ -139,6 +142,18 @@ pub fn serve() {
                     _ => Ok(Told::Parts(parts)),
                 })
             }
+            // The one password is for all of them, so it is asked before the first is unpacked.
+            Job::Unpack
+                if order.secret.is_none()
+                    && start.paths.len() > 1
+                    && start.paths.iter().any(|path| unpack::is_locked(path)) =>
+            {
+                Ok(Told::Secret(false))
+            }
+            Job::Unpack => match run(&start, &order, &mut cut, &mut done) {
+                Err(e) if e.reason == Reason::Locked => Ok(Told::Secret(order.secret.is_some())),
+                result => result.map(Told::Saved),
+            },
             _ => run(&start, &order, &mut cut, &mut done).map(Told::Saved),
         };
         let told = result.unwrap_or_else(|e| {
@@ -344,8 +359,11 @@ fn run(start: &Start, order: &Order, cut: &mut Option<Cut>, done: &mut dyn FnMut
         Job::Text => each(paths, &stem, done, |path, _| text::read(path)),
         Job::Join => pdf::join(paths, &called(first), done),
         Job::Zip => zip::pack(paths, done),
-        Job::Seven => seven::pack(paths, done),
-        Job::Unpack => each(paths, &stem, done, unpack::unpack),
+        Job::Seven => seven::pack(paths, None, done),
+        Job::Guard => seven::pack(paths, Some(order.secret.as_ref().ok_or(Reason::Unknown)?), done),
+        Job::Unpack => each(paths, &stem, done, |path, done| {
+            unpack::unpack(path, order.secret.as_ref(), done)
+        }),
         Job::Tidy => tidy::tidy(first, &start.data_dir, start.lang, done),
         Job::Undo => tidy::undo(first, &start.data_dir, done),
         // Those that only look are not done here, and the others are for videos.

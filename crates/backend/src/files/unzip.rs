@@ -1,7 +1,8 @@
 //! Reads zips: the list at the end of the file says what is in it and where.
 
+use super::lock::Lock;
 use super::unpack::{Item, Target, wrong};
-use super::{Outcome, Reason, Trouble};
+use super::{Outcome, Reason, Secret, Trouble};
 use flate2::Crc;
 use flate2::read::DeflateDecoder;
 use std::fs::File;
@@ -22,13 +23,20 @@ const COMMENT: usize = u16::MAX as usize;
 /// The list of a zip with a million files is smaller than this.
 const LIST_MOST: u64 = 256 << 20;
 
-const SECRET: u16 = 1;
+const LOCKED: u16 = 1;
+/// The sums only come after each file.
+const LATE: u16 = 1 << 3;
+/// A lock that only the program knows which made it.
+const STRONG: u16 = 1 << 6;
 const UTF8: u16 = 1 << 11;
 const STORED: u16 = 0;
 const DEFLATED: u16 = 8;
+/// Stands for AES; the real way is in an extra field.
+const SEALED: u16 = 99;
 /// Extra fields: sizes with 64 bits, and the name in UTF-8.
 const EXTRA_64: u16 = 1;
 const EXTRA_NAME: u16 = 0x7075;
+const EXTRA_AES: u16 = 0x9901;
 const FOLDER: u32 = 0x10;
 
 struct Entry {
@@ -39,11 +47,20 @@ struct Entry {
     /// Where its own header is.
     at: u64,
     modified: Option<SystemTime>,
+    lock: Option<Lock>,
 }
 
-pub(super) fn unpack(path: &Path, done: &mut dyn FnMut(f32)) -> Outcome<(PathBuf, u64)> {
+pub(super) fn is_locked(path: &Path) -> bool {
+    let entries = File::open(path).ok().and_then(|mut file| list(&mut file, path).ok());
+    entries.is_some_and(|entries| entries.iter().any(|entry| entry.lock.is_some()))
+}
+
+pub(super) fn unpack(path: &Path, secret: Option<&Secret>, done: &mut dyn FnMut(f32)) -> Outcome<(PathBuf, u64)> {
     let mut file = File::open(path).map_err(Trouble::read(path))?;
     let entries = list(&mut file, path)?;
+    if secret.is_none() && entries.iter().any(|entry| entry.lock.is_some()) {
+        return Err(Reason::Locked.into());
+    }
     let items: Vec<Item> = entries.iter().map(|entry| entry.item.clone()).collect();
     let mut target = Target::new(path, &items)?;
     for (index, entry) in entries.iter().enumerate() {
@@ -64,18 +81,28 @@ pub(super) fn unpack(path: &Path, done: &mut dyn FnMut(f32)) -> Outcome<(PathBuf
         let skip = i64::from(short(&head, 26)) + i64::from(short(&head, 28));
         file.seek(SeekFrom::Current(skip)).map_err(Trouble::read(path))?;
         let packed = BufReader::with_capacity(256 << 10, (&mut file).take(entry.packed));
+        let packed: Box<dyn Read> = match (entry.lock, secret) {
+            (Some(lock), Some(secret)) => lock.open(packed, entry.packed, secret)?,
+            _ => Box::new(packed),
+        };
         let mut from = Summed {
             from: if entry.method == DEFLATED {
                 Box::new(DeflateDecoder::new(packed))
             } else {
-                Box::new(packed)
+                packed
             },
             crc: Crc::new(),
         };
-        target.file(index, &entry.item, entry.modified, &mut from, done)?;
-        if from.crc.sum() != entry.crc {
-            return Err(wrong(name, "is damaged"));
+        let mut made = target.file(index, &entry.item, entry.modified, &mut from, done);
+        let sums = !matches!(entry.lock, Some(Lock::Aes { sums: false, .. }));
+        if made.is_ok() && sums && from.crc.sum() != entry.crc {
+            made = Err(wrong(name, "is damaged"));
         }
+        made.map_err(|e| match entry.lock {
+            // One in 256 wrong passwords only shows here.
+            Some(Lock::Old { .. }) if e.reason == Reason::Read => Trouble::new(Reason::Locked, e.detail),
+            _ => e,
+        })?;
     }
     target.keep()
 }
@@ -161,8 +188,8 @@ fn list(file: &mut File, path: &Path) -> Outcome<Vec<Entry>> {
     for _ in 0..count {
         let (entry, more) = entry(rest, start).ok_or_else(|| wrong(&path.to_string_lossy(), "its list is damaged"))?;
         let (flags, name) = (short(rest, 8), &entry.item.name);
-        if flags & SECRET != 0 {
-            return Err(Trouble::new(Reason::Locked, name));
+        if flags & STRONG != 0 {
+            return Err(Trouble::new(Reason::Method, format!("{name}: strong lock")));
         }
         if !entry.item.folder && !matches!(entry.method, STORED | DEFLATED) {
             return Err(Trouble::new(Reason::Method, format!("{name}: method {}", entry.method)));
@@ -214,17 +241,41 @@ fn entry(bytes: &[u8], start: u64) -> Option<(Entry, &[u8])> {
     // The upper half of the version is the system it was made on; only that of DOS and Windows has this mark.
     let marked = bytes[5] == 0 && long(bytes, 38) & FOLDER != 0;
     let folder = name.ends_with(['/', '\\']) || marked && size == 0;
+    let (flags, mut method, crc) = (short(bytes, 8), short(bytes, 10), long(bytes, 16));
+    let clock = short(bytes, 12);
+    let mut lock = None;
+    if flags & LOCKED != 0 && !folder {
+        let aes = field(extra, EXTRA_AES).filter(|field| method == SEALED && field.len() >= 7);
+        lock = Some(match aes {
+            Some(field) if (1..=3).contains(&field[4]) => {
+                method = short(field, 5);
+                Lock::Aes {
+                    strength: field[4],
+                    sums: short(field, 0) == 1,
+                }
+            }
+            _ => {
+                let check = if flags & LATE != 0 {
+                    clock >> 8
+                } else {
+                    (crc >> 24) as u16
+                };
+                Lock::Old { check: check as u8 }
+            }
+        });
+    }
     let entry = Entry {
         item: Item {
             name,
             folder,
             bytes: if folder { 0 } else { size },
         },
-        method: short(bytes, 10),
-        crc: long(bytes, 16),
+        method,
+        crc,
         packed,
         at: start.checked_add(at)?,
-        modified: time(short(bytes, 12), short(bytes, 14)),
+        modified: time(clock, short(bytes, 14)),
+        lock,
     };
     Some((entry, rest))
 }
@@ -291,7 +342,7 @@ mod tests {
     use std::time::Duration;
 
     fn unpacked(path: &Path) -> Outcome<(PathBuf, u64)> {
-        unpack(path, &mut |_| {})
+        unpack(path, None, &mut |_| {})
     }
 
     fn reason(path: &Path) -> Reason {
@@ -307,7 +358,7 @@ mod tests {
         fs::create_dir_all(folder.0.join("Ảnh/trống")).unwrap();
         let zip = zip::pack(&[folder.0.join("Ảnh")], &mut |_| {}).unwrap().path;
         let mut last = 0.0;
-        let (made, bytes) = unpack(&zip, &mut |done| last = done).unwrap();
+        let (made, bytes) = unpack(&zip, None, &mut |done| last = done).unwrap();
         // The folder in it is enough, and the one that is there stays as it is.
         assert_eq!(made, folder.0.join("Ảnh (2)"));
         assert_eq!((bytes, last), (800_020, 1.0));
@@ -380,6 +431,39 @@ mod tests {
         // The list tells a smaller size than the file has.
         assert_eq!(with(&|bytes| bytes[list_at + 26] = 0), Reason::Read);
         assert_eq!(folder.names(), ["a.txt", "a.zip", "b.zip"]);
+    }
+
+    #[test]
+    fn a_zip_with_a_password_only_opens_with_that() {
+        use base64::Engine;
+        /// Made by 7-Zip with the password "abc": the old way, and AES with 128 and 256 bits.
+        const LOCKED: [&str; 3] = [
+            "UEsDBBQAAQAAAPZxnF1Et7UlJwAAABsAAAAFAAAAYS50eHTZxrtvvqm6v1SzvX2Ne7L0ZKSSVKNxlj8KXkxLCyFXMJSN+hDOVPRQSwECPwAUAAEAAAD2cZxdRLe1JScAAAAbAAAABQAkAAAAAAAAACAAAAAAAAAAYS50eHQKACAAAAAAAAEAGAB0h9k/m5bdAXSH2T+blt0BYGDZP5uW3QFQSwUGAAAAAAEAAQBXAAAASgAAAAAA",
+            "UEsDBDMAAQBjAPZxnF0AAAAALwAAABsAAAAFAAsAYS50eHQBmQcAAgBBRQEAAP53FgxZLWFBPSBQVAxZX1q215Q5v2JVDcbbW/eVZAjAF6JS6NhfFHcnNJmLyQULUEsBAj8AMwABAGMA9nGcXQAAAAAvAAAAGwAAAAUALwAAAAAAAAAgAAAAAAAAAGEudHh0CgAgAAAAAAABABgAdIfZP5uW3QF0h9k/m5bdAWBg2T+blt0BAZkHAAIAQUUBAABQSwUGAAAAAAEAAQBiAAAAXQAAAAAA",
+            "UEsDBDMAAQBjAPZxnF0AAAAANwAAABsAAAAFAAsAYS50eHQBmQcAAgBBRQMAAH2fzIGmZureR0E/cpqvTWaGsihdsBn/hnz4PLg/QMVEvohImKNoKBriG9Duy+78FcCgKqDaWoxQSwECPwAzAAEAYwD2cZxdAAAAADcAAAAbAAAABQAvAAAAAAAAACAAAAAAAAAAYS50eHQKACAAAAAAAAEAGAB0h9k/m5bdAXSH2T+blt0BYGDZP5uW3QEBmQcAAgBBRQMAAFBLBQYAAAAAAQABAGIAAABlAAAAAAA=",
+        ];
+        let folder = Folder::new("unzip-locked");
+        for zip in LOCKED {
+            let bytes = base64::engine::general_purpose::STANDARD.decode(zip).unwrap();
+            let path = folder.write("a.zip", &bytes);
+            assert!(is_locked(&path));
+            assert_eq!(reason(&path), Reason::Locked);
+            let with = |secret: &str| unpack(&path, Secret::new(secret.into()).as_ref(), &mut |_| {});
+            for wrong in ["abd", "ABC", "mật khẩu"] {
+                assert_eq!(with(wrong).unwrap_err().reason, Reason::Locked, "{wrong}");
+            }
+            assert_eq!(folder.names(), ["a.zip"]);
+            let (made, _) = with("abc").unwrap();
+            assert_eq!(fs::read(made.join("a.txt")).unwrap(), b"xin chao xin chao xin chao\n");
+            fs::remove_dir_all(made).unwrap();
+
+            // One letter of the file is another: behind the name, the salt and the check of the largest lock.
+            let mut damaged = bytes.clone();
+            damaged[75] ^= 1;
+            folder.write("a.zip", &damaged);
+            assert!(with("abc").is_err());
+            assert_eq!(folder.names(), ["a.zip"]);
+        }
     }
 
     #[test]

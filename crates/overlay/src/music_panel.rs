@@ -10,16 +10,27 @@
 
 use crate::gfx::{Color, Gfx, Group, Layer, scale};
 use crate::sim::terrain::Bounds;
-use crate::sim::{Point, js_round};
+use crate::sim::{Point, Rect, js_round};
 use anyhow::Result;
 use std::sync::mpsc::{self, Sender};
 use tinyworld_backend::media::{self, Control};
 use windows::Win32::Graphics::Direct2D::D2D1_ROUNDED_RECT;
 use windows::Win32::Graphics::DirectWrite::{DWRITE_WORD_WRAPPING_NO_WRAP, IDWriteTextLayout};
 
-mod input;
 mod list;
-pub use input::LinkInput;
+
+/// Where a link is typed on a panel at `origin`: in the middle of the drawn field, since a single line of EDIT begins at
+/// its top.
+pub fn link_area(origin: Point) -> Rect {
+    let inset = f64::from(list::PAD + 6.0);
+    let middle = f64::from(BORDER + list::HEADER + list::FIELD / 2.0);
+    Rect {
+        x: origin.x.round() + inset,
+        y: origin.y.round() + middle - 8.0,
+        width: WIDTH - 2.0 * inset,
+        height: crate::field::LINE,
+    }
+}
 
 use list::ListCard;
 pub use list::Row;

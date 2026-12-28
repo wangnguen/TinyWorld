@@ -4,9 +4,9 @@
 use super::output::{Output, beside, stem};
 use super::unpack::{Item, Target, wrong};
 use super::zip::{self, Entry};
-use super::{Outcome, Reason, Saved, Trouble, extension, worker};
-use sevenz_rust2::encoder_options::Lzma2Options;
-use sevenz_rust2::{ArchiveEntry, ArchiveReader, ArchiveWriter, Error, NtTime, Password, SourceReader};
+use super::{Outcome, Reason, Saved, Secret, Trouble, extension, worker};
+use sevenz_rust2::encoder_options::{AesEncoderOptions, Lzma2Options};
+use sevenz_rust2::{Archive, ArchiveEntry, ArchiveReader, ArchiveWriter, Error, NtTime, Password, SourceReader};
 use std::cell::RefCell;
 use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Read, Write};
@@ -18,15 +18,33 @@ const MEMORY_KB: usize = 1 << 20;
 const LOOK_BACK: u64 = 16 << 20;
 const LEVEL: u32 = 6;
 
-pub(super) fn unpack(path: &Path, done: &mut dyn FnMut(f32)) -> Outcome<(PathBuf, u64)> {
+fn open(path: &Path, secret: Option<&Secret>) -> Outcome<ArchiveReader<BufReader<File>>> {
     let mut file = File::open(path).map_err(Trouble::read(path))?;
     if is_cut_off(&mut file).map_err(Trouble::read(path))? {
         return Err(Trouble::new(Reason::Half, format!("{}: cut off", path.display())));
     }
     let file = BufReader::with_capacity(256 << 10, file);
-    let mut reader = ArchiveReader::new_with_memory_limit(file, Password::empty(), MEMORY_KB).map_err(reading)?;
+    let password = secret.map_or_else(Password::empty, |secret| Password::new(secret.text()));
+    ArchiveReader::new_with_memory_limit(file, password, MEMORY_KB).map_err(reading)
+}
+
+/// The names in an archive may be readable while what is in the files is not.
+fn has_locked_files(archive: &Archive) -> bool {
+    (0..archive.files.len()).any(|index| archive.is_file_encrypted(index))
+}
+
+pub(super) fn is_locked(path: &Path) -> bool {
+    match open(path, None) {
+        Ok(reader) => has_locked_files(reader.archive()),
+        Err(e) => e.reason == Reason::Locked,
+    }
+}
+
+pub(super) fn unpack(path: &Path, secret: Option<&Secret>, done: &mut dyn FnMut(f32)) -> Outcome<(PathBuf, u64)> {
+    let mut reader = open(path, secret)?;
     let archive = reader.archive();
-    if (0..archive.files.len()).any(|index| archive.is_file_encrypted(index)) {
+    let locked = has_locked_files(archive);
+    if locked && secret.is_none() {
         return Err(Reason::Locked.into());
     }
     let items: Vec<Item> = (archive.files.iter())
@@ -60,11 +78,16 @@ pub(super) fn unpack(path: &Path, done: &mut dyn FnMut(f32)) -> Outcome<(PathBuf
             Error::Other("stopped".into())
         })
     });
-    match (trouble, run) {
-        (Some(trouble), _) => Err(trouble),
-        (None, Err(e)) => Err(reading(e)),
-        (None, Ok(())) => target.keep(),
-    }
+    let trouble = match (trouble, run) {
+        (None, Ok(())) => return target.keep(),
+        (Some(trouble), _) => trouble,
+        (None, Err(e)) => reading(e),
+    };
+    Err(match trouble.reason {
+        // The wrong password turns the files into noise.
+        Reason::Read if locked => Trouble::new(Reason::Locked, trouble.detail),
+        _ => trouble,
+    })
 }
 
 /// The list stands at the end, and the start tells where. After a download that broke off it is not there.
@@ -137,8 +160,8 @@ impl Read for Lazy<'_, '_> {
     }
 }
 
-/// Packs `paths` into one 7z beside the first of them.
-pub(super) fn pack(paths: &[PathBuf], done: &mut dyn FnMut(f32)) -> Outcome<Saved> {
+/// Packs `paths` into one 7z beside the first of them. With a `secret` even the names in it are hidden.
+pub(super) fn pack(paths: &[PathBuf], secret: Option<&Secret>, done: &mut dyn FnMut(f32)) -> Outcome<Saved> {
     let first = paths.first().ok_or(Reason::Read)?;
     let mut entries = zip::gather(paths)?;
     // What is alike stands together.
@@ -151,7 +174,7 @@ pub(super) fn pack(paths: &[PathBuf], done: &mut dyn FnMut(f32)) -> Outcome<Save
         done,
         trouble: None,
     });
-    let packed = write(&entries, &out.path, total, &told);
+    let packed = write(&entries, &out.path, total, secret, &told);
     if let Some(trouble) = told.into_inner().trouble {
         return Err(trouble);
     }
@@ -168,11 +191,12 @@ pub(super) fn pack(paths: &[PathBuf], done: &mut dyn FnMut(f32)) -> Outcome<Save
     })
 }
 
-fn write(entries: &[Entry], to: &Path, total: u64, told: &RefCell<Told>) -> Result<(), Error> {
+fn write(entries: &[Entry], to: &Path, total: u64, secret: Option<&Secret>, told: &RefCell<Told>) -> Result<(), Error> {
     let mut writer = ArchiveWriter::new(BufWriter::with_capacity(1 << 20, File::create(to)?))?;
     let mut options = Lzma2Options::from_level(LEVEL);
     options.set_dictionary_size(total.clamp(1 << 16, LOOK_BACK) as u32);
-    writer.set_content_methods(vec![options.into()]);
+    let lock = secret.map(|secret| AesEncoderOptions::new(Password::new(secret.text())).into());
+    writer.set_content_methods(lock.into_iter().chain([options.into()]).collect());
     let (mut listed, mut files) = (Vec::new(), Vec::new());
     for entry in entries {
         let mut item = if entry.folder {
@@ -210,7 +234,7 @@ mod tests {
     use super::*;
 
     fn packed(folder: &Folder, name: &str) -> PathBuf {
-        pack(&[folder.0.join(name)], &mut |_| {}).unwrap().path
+        pack(&[folder.0.join(name)], None, &mut |_| {}).unwrap().path
     }
 
     #[test]
@@ -221,13 +245,13 @@ mod tests {
         folder.write("Ảnh/rỗng.txt", b"");
         fs::create_dir_all(folder.0.join("Ảnh/trống")).unwrap();
         let mut last = 0.0;
-        let saved = pack(&[folder.0.join("Ảnh")], &mut |done| last = done).unwrap();
+        let saved = pack(&[folder.0.join("Ảnh")], None, &mut |done| last = done).unwrap();
         assert_eq!((saved.count, saved.before, last), (3, 800_020, 1.0));
         assert_eq!(saved.path, folder.0.join("Ảnh.7z"));
         assert!(saved.after < 1000, "{}", saved.after);
 
         last = 0.0;
-        let (made, bytes) = unpack(&saved.path, &mut |done| last = done).unwrap();
+        let (made, bytes) = unpack(&saved.path, None, &mut |done| last = done).unwrap();
         assert_eq!(made, folder.0.join("Ảnh (2)"));
         assert_eq!((bytes, last), (800_020, 1.0));
         assert_eq!(fs::read(made.join("một.txt")).unwrap(), b"abc ".repeat(200_000));
@@ -253,7 +277,7 @@ mod tests {
             folder.write(&format!("d/{number}.txt"), &noise);
         }
         let all = [folder.0.join("d")];
-        let seven = pack(&all, &mut |_| {}).unwrap().after;
+        let seven = pack(&all, None, &mut |_| {}).unwrap().after;
         let zip = zip::pack(&all, &mut |_| {}).unwrap().after;
         assert!(seven * 8 < zip, "{seven} and {zip}");
     }
@@ -267,7 +291,9 @@ mod tests {
         let with = |change: &dyn Fn(&mut Vec<u8>)| {
             let mut bytes = whole.clone();
             change(&mut bytes);
-            unpack(&folder.write("b.7z", &bytes), &mut |_| {}).unwrap_err().reason
+            unpack(&folder.write("b.7z", &bytes), None, &mut |_| {})
+                .unwrap_err()
+                .reason
         };
         assert_eq!(with(&|bytes| bytes.truncate(whole.len() / 2)), Reason::Half);
         assert_eq!(with(&|bytes| bytes.truncate(whole.len() - 1)), Reason::Half);
@@ -281,10 +307,40 @@ mod tests {
     }
 
     #[test]
+    fn a_password_hides_the_files_and_their_names() {
+        let folder = Folder::new("seven-locked");
+        folder.write("d/lương.txt", &b"abc ".repeat(20_000));
+        let secret = |text: &str| Secret::new(text.into());
+        let saved = pack(&[folder.0.join("d")], secret("mở ra").as_ref(), &mut |_| {}).unwrap();
+        let name: Vec<u8> = "lương.txt".encode_utf16().flat_map(u16::to_le_bytes).collect();
+        let bytes = fs::read(&saved.path).unwrap();
+        assert!(!bytes.windows(name.len()).any(|part| part == name));
+        assert!(is_locked(&saved.path));
+        let with = |text: &str| unpack(&saved.path, secret(text).as_ref(), &mut |_| {});
+        for wrong in ["", "mở", "mo ra"] {
+            assert_eq!(with(wrong).unwrap_err().reason, Reason::Locked, "{wrong}");
+        }
+        assert_eq!(folder.names(), ["d", "d.7z"]);
+        let (made, _) = with("mở ra").unwrap();
+        assert_eq!(fs::read(made.join("lương.txt")).unwrap(), b"abc ".repeat(20_000));
+    }
+
+    #[test]
     fn a_file_that_cannot_be_read_is_told_about() {
         let folder = Folder::new("seven-gone");
-        let gone = pack(&[folder.0.join("gone.txt")], &mut |_| {}).unwrap_err();
+        let gone = pack(&[folder.0.join("gone.txt")], None, &mut |_| {}).unwrap_err();
         assert_eq!(gone.reason, Reason::Read);
         assert!(folder.names().is_empty());
+    }
+
+    /// Packs the folder `PACK` with `PASSWORD`, or without one, for a look at it with 7-Zip.
+    #[test]
+    #[ignore = "makes an archive for other programs"]
+    fn an_archive_for_others() {
+        let secret = std::env::var("PASSWORD").ok().and_then(Secret::new);
+        println!(
+            "{:?}",
+            pack(&[std::env::var("PACK").unwrap().into()], secret.as_ref(), &mut |_| {})
+        );
     }
 }

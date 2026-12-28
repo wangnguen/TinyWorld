@@ -5,6 +5,7 @@ mod scale;
 
 use super::{App, Message};
 use crate::drop_target::{self, Aim, DropTarget, Event};
+use crate::field;
 use crate::file_scene::{
     self, Body, Boxes, CARD, Card, Choice, FileScene, Hit, Part, Row, Sheet, Shelf, Shown, Sign, Size, Slot, Spot,
 };
@@ -18,7 +19,7 @@ use scale::Scale;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use tinyworld_backend::files::{
-    self, Clip, Dropped, Frame, Group, Helper, Job, Kind, Look, Order, Reason, Saved, Start, Told, megabytes,
+    self, Clip, Dropped, Frame, Group, Helper, Job, Kind, Look, Order, Reason, Saved, Secret, Start, Told, megabytes,
 };
 use tinyworld_backend::i18n::Lang;
 
@@ -33,6 +34,10 @@ const CLOSED: f64 = 0.35;
 const ALONE: Duration = Duration::from_secs(2);
 /// The sheet goes by itself after this long without the pointer on it.
 const CHOOSE: Duration = Duration::from_secs(30);
+/// Someone may have to look up a password somewhere else.
+const LOOK_UP: Duration = Duration::from_secs(180);
+/// The sheet is out of the ground by then.
+const STANDS: Duration = Duration::from_millis(260);
 /// Work shows for this long at least, so that it can be seen, and its result for this long.
 const WORK: Duration = Duration::from_millis(1100);
 /// Only something to look at before a choice.
@@ -191,6 +196,18 @@ enum Stage {
     Turn(u32),
     /// A picture with this many things in it, and a bit for each that stays.
     Things(u32, u32),
+    /// A password for `job`.
+    Secret {
+        job: Job,
+        /// The last one was not right.
+        wrong: bool,
+        /// Its letters show.
+        seen: bool,
+        /// The window to type in was opened: when it is gone, Esc closed it.
+        open: bool,
+        /// Something is typed.
+        ready: bool,
+    },
     Saved(Job, Saved),
     Failed(Reason),
 }
@@ -235,6 +252,16 @@ fn only_looks(job: Job) -> bool {
     matches!(job, Job::Plan | Job::Film | Job::Sizes | Job::Turns)
 }
 
+fn ask_secret(job: Job, wrong: bool) -> Stage {
+    Stage::Secret {
+        job,
+        wrong,
+        seen: false,
+        open: false,
+        ready: false,
+    }
+}
+
 impl Errand {
     fn enter(&mut self, stage: Stage) {
         self.stage = stage;
@@ -263,7 +290,8 @@ impl Errand {
             | Stage::Sizes(_)
             | Stage::Fit { .. }
             | Stage::Turn(_)
-            | Stage::Things(..) => true,
+            | Stage::Things(..)
+            | Stage::Secret { .. } => true,
             Stage::Work { job, .. } => only_looks(job) && !self.slow,
             Stage::Saved(..) | Stage::Failed(_) => false,
         }
@@ -588,6 +616,8 @@ impl App {
     fn leave_errand(&mut self) {
         match self.errand.as_ref().map(|errand| &errand.stage) {
             Some(&Stage::Things(_, keep)) if keep > 0 => self.keep_things(keep),
+            // The archive stays closed, and the card says why.
+            Some(Stage::Secret { job: Job::Unpack, .. }) => self.answered(Told::Failed(Reason::Locked)),
             _ => self.drop_errand(),
         }
     }
@@ -598,6 +628,65 @@ impl App {
             parts: Some(keep),
             ..Job::Cutout.into()
         });
+    }
+
+    /// The password is typed.
+    pub(super) fn send_secret(&mut self, text: String) {
+        let Some(&Stage::Secret { job, .. }) = self.errand.as_ref().map(|errand| &errand.stage) else {
+            return;
+        };
+        if let Some(secret) = Secret::new(text) {
+            self.secret_input.close();
+            self.start_job(Order {
+                secret: Some(secret),
+                ..job.into()
+            });
+        }
+    }
+
+    /// Keeps the window for a password where its sheet is. `false`: the user closed it.
+    fn hold_secret(&mut self) -> bool {
+        let Some(&Stage::Secret { job, open, .. }) = self.errand.as_ref().map(|errand| &errand.stage) else {
+            self.secret_input.close();
+            return true;
+        };
+        if open && !self.secret_input.is_open() {
+            return false;
+        }
+        let stands = self
+            .errand
+            .as_ref()
+            .is_some_and(|errand| errand.entered.elapsed() >= STANDS);
+        let Some((_, sheet)) = self.sheet().filter(|_| open || stands) else {
+            return true;
+        };
+        let (window, px) = (self.overlay.geometry().window, self.px());
+        let line = file_scene::secret_line(&sheet, field::LINE);
+        let area = Rect {
+            x: line.x + f64::from(window.x) / px,
+            y: line.y + f64::from(window.y) / px,
+            ..line
+        };
+        if open {
+            self.secret_input.place(area, px);
+        } else {
+            let hint = if job == Job::Guard { "hintNew" } else { "hint" };
+            let hint = self.world.lang.t(&format!("files.secret.{hint}"));
+            if let Err(e) = self.secret_input.show(self.hwnd, area, px, &hint, true) {
+                log!("Files, no field for the password: {e:#}");
+                return false;
+            }
+        }
+        let typed = !self.secret_input.is_empty();
+        let mut changed = false;
+        if let Some(Stage::Secret { open, ready, .. }) = self.errand.as_mut().map(|errand| &mut errand.stage) {
+            *open = true;
+            changed = std::mem::replace(ready, typed) != typed;
+        }
+        if changed {
+            self.redraw_soon();
+        }
+        true
     }
 
     /// The overlay moved, hides or shows again: what stands beside a pet goes, and the card finds a new place.
@@ -644,6 +733,8 @@ impl App {
                 }
             }
             Told::Writing(_) | Told::Note(_) => {}
+            // A worker that is let go before it has a result still tells that it failed.
+            _ if errand.helper.is_none() => return,
             _ => errand.answer = Some(told),
         }
         self.redraw_soon();
@@ -665,6 +756,7 @@ impl App {
     fn advance_files(&mut self, now: Instant) {
         self.notice_files();
         if self.offer.is_none() && self.errand.is_none() {
+            self.secret_input.close();
             // The sheet of the last errand may still be on its way down.
             if self.file_scene.as_ref().is_some_and(|scene| !scene.moves())
                 && let Some(scene) = self.file_scene.take()
@@ -677,6 +769,9 @@ impl App {
         }
         self.step_offer(now);
         self.step_errand(now);
+        if !self.hold_secret() {
+            self.leave_errand();
+        }
     }
 
     fn step_offer(&mut self, now: Instant) {
@@ -735,13 +830,15 @@ impl App {
         }
         let hot_before = std::mem::replace(&mut errand.hot, hot);
         let idle = !errand.works();
-        if (hot.is_some() || self.hidden) && idle {
+        if (hot.is_some() || self.hidden || self.secret_input.focused()) && idle {
             // Somebody is about to use it, or nobody sees it.
             errand.since = now;
         }
         let shown = now - errand.since;
         let answer_after = match errand.stage {
             Stage::Work { job, .. } if only_looks(job) && !errand.slow => GLANCE,
+            // Nothing was done yet.
+            Stage::Work { .. } if matches!(errand.answer, Some(Told::Secret(_))) => GLANCE,
             Stage::Work { .. } => WORK,
             _ => Duration::ZERO,
         };
@@ -754,6 +851,7 @@ impl App {
             | Stage::Fit { .. }
             | Stage::Turn(_)
             | Stage::Things(..) => shown >= CHOOSE,
+            Stage::Secret { .. } => shown >= LOOK_UP,
             Stage::Saved(..) => shown >= RESULT,
             Stage::Failed(_) => shown >= TROUBLE,
         };
@@ -782,6 +880,9 @@ impl App {
         if matches!(told, Told::Parts(_)) && (self.paused || self.hidden || !self.wait_beside()) {
             // Nobody can be asked.
             return self.keep_things(u32::MAX);
+        }
+        if matches!(told, Told::Secret(_)) && (self.paused || self.hidden || !self.wait_beside()) {
+            return self.answered(Told::Failed(Reason::Locked));
         }
         let Some(errand) = &mut self.errand else {
             return;
@@ -828,6 +929,10 @@ impl App {
                 }
                 let count = parts.len() as u32;
                 errand.enter(Stage::Things(count, (1 << count) - 1));
+                None
+            }
+            Told::Secret(wrong) => {
+                errand.enter(ask_secret(job, wrong));
                 None
             }
             Told::Saved(saved) => {
@@ -893,6 +998,10 @@ impl App {
         let Some(errand) = &mut self.errand else {
             return;
         };
+        if job == Job::Guard && order.secret.is_none() {
+            errand.enter(ask_secret(job, false));
+            return self.redraw_soon();
+        }
         let Some(helper) = &errand.helper else {
             return;
         };
@@ -976,6 +1085,17 @@ impl App {
                 errand.stage = Stage::Things(count, keep ^ (1 << i));
                 errand.since = Instant::now();
             }
+            (Hit::Eye, &Stage::Secret { seen, .. }) => {
+                self.secret_input.set_seen(!seen);
+                if let Stage::Secret { seen, .. } = &mut errand.stage {
+                    *seen = !*seen;
+                }
+            }
+            (Hit::Go, Stage::Secret { ready: true, .. }) => {
+                let text = self.secret_input.text();
+                self.send_secret(text);
+            }
+            (Hit::Leave, Stage::Secret { .. }) => self.leave_errand(),
             (Hit::Slide, _) if handle.is_some() => {
                 errand.grip = handle;
                 window::capture(self.hwnd, true);
@@ -1074,7 +1194,9 @@ impl App {
 
     /// A press somewhere else closes the sheet, like a menu. One that came up after work may only be in the way of it.
     pub(super) fn press_beside_files(&mut self, point: Point) {
-        let open = (self.errand.as_ref()).is_some_and(|errand| errand.asks() && !errand.works());
+        // Whoever looks up a password clicks elsewhere too.
+        let open = (self.errand.as_ref())
+            .is_some_and(|errand| errand.asks() && !errand.works() && !matches!(errand.stage, Stage::Secret { .. }));
         if open && self.hit_files(point).is_none() && self.pick(point).is_none() {
             self.leave_errand();
         }
@@ -1086,7 +1208,9 @@ impl App {
             .as_ref()
             .is_some_and(|errand| match (errand.hot, &errand.stage) {
                 (Some(hit @ Hit::Row(_)), Stage::List | Stage::Sizes(_)) => self.row(hit).is_some(),
-                (Some(Hit::Go | Hit::Leave | Hit::Slide | Hit::Turn(_) | Hit::Thing(_) | Hit::Cross), _) => true,
+                (Some(Hit::Go | Hit::Leave | Hit::Slide | Hit::Turn(_) | Hit::Thing(_) | Hit::Eye | Hit::Cross), _) => {
+                    true
+                }
                 (Some(Hit::Card), stage) => matches!(stage, Stage::Saved(..)),
                 _ => false,
             })
@@ -1269,6 +1393,8 @@ impl App {
                     }
                 }
             }
+            let eye = [rect.x + rect.width - 28.0, rect.y + 73.0];
+            at.insert("eye".into(), json!(eye));
             at.insert("strip".into(), json!([rect.x + 18.0, rect.y + 80.0, rect.width - 36.0]));
             area = json!([rect.x, rect.y, rect.width, rect.height]);
         }
@@ -1382,6 +1508,7 @@ impl Words<'_> {
             note: match job {
                 Job::Stamp if missing => self.t("notes.noStamp"),
                 Job::Seven => self.t("notes.seven"),
+                Job::Guard => self.t("notes.guard"),
                 _ => String::new(),
             },
             idle: false,
@@ -1521,6 +1648,24 @@ impl Words<'_> {
                 let choice = self.choice("save", kept > 0);
                 (self.title(), text, Body::Things(keep, choice))
             }
+            &Stage::Secret {
+                job,
+                wrong,
+                seen,
+                ready,
+                ..
+            } => {
+                let (text, go, leave) = match job {
+                    Job::Guard => ("secret.new", "secret.pack", "leave"),
+                    _ if wrong => ("secret.wrong", "secret.open", "secret.skip"),
+                    _ => ("secret.ask", "secret.open", "secret.skip"),
+                };
+                let choice = Choice {
+                    leave: self.t(leave),
+                    ..self.choice(go, ready)
+                };
+                (self.title(), self.t(text), Body::Secret(seen, choice))
+            }
             Stage::Fit { clip, scale, bytes } => {
                 let side = clip.smaller(Job::Fit, Some(*bytes)).map(|smaller| smaller.side);
                 let marks = scale.told().into_iter();
@@ -1576,7 +1721,7 @@ impl Words<'_> {
                 let title = self.t(match job {
                     Job::Undo => "undone",
                     // Whoever gets it has to know.
-                    Job::Seven => "doneSeven",
+                    Job::Seven | Job::Guard => "doneSeven",
                     _ => "done",
                 });
                 (Sign::Check, title, self.result(*job, saved), true)
@@ -1615,14 +1760,16 @@ impl Words<'_> {
             Job::Tidy => self.count("tidied", saved.count),
             Job::Undo => self.count("putBack", saved.count),
             // Some did not work out.
-            _ if !matches!(job, Job::Zip | Job::Seven | Job::ShrinkZip | Job::Join) && saved.count < all => {
+            _ if !matches!(job, Job::Zip | Job::Seven | Job::Guard | Job::ShrinkZip | Job::Join)
+                && saved.count < all =>
+            {
                 self.lang.tf("files.some", &[("count", &saved.count), ("all", &all)])
             }
             _ if shrinks && saved.after < saved.before => {
                 format!("{} → {}", size(saved.before, self.lang), size(saved.after, self.lang))
             }
             Job::Unpack if saved.count > 1 => self.count("several.folders", saved.count),
-            _ if saved.count > 1 && !matches!(job, Job::Zip | Job::Seven | Job::ShrinkZip | Job::Join) => {
+            _ if saved.count > 1 && !matches!(job, Job::Zip | Job::Seven | Job::Guard | Job::ShrinkZip | Job::Join) => {
                 self.count("several.files", saved.count)
             }
             _ => (saved.path.file_name().unwrap_or_default().to_string_lossy()).into_owned(),
@@ -1674,6 +1821,7 @@ mod tests {
             "join",
             "zip",
             "seven",
+            "guard",
             "unpack",
             "plan",
             "undo",

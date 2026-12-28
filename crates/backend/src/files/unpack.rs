@@ -3,7 +3,7 @@
 //! the folder only gets its name once all of it is there.
 
 use super::output::{NAMES, beside, is_long, move_to_free, room, stem};
-use super::{Outcome, Reason, Told, Trouble, extension, seven, unzip, worker};
+use super::{Outcome, Reason, Secret, Told, Trouble, extension, seven, unzip, worker};
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::fs::{self, File};
@@ -30,11 +30,19 @@ pub(super) struct Item {
     pub bytes: u64,
 }
 
-/// The new folder, and the bytes in it.
-pub(super) fn unpack(path: &Path, done: &mut dyn FnMut(f32)) -> Outcome<(PathBuf, u64)> {
+/// The new folder, and the bytes in it. `Reason::Locked` without the right `secret` for an archive that has one.
+pub(super) fn unpack(path: &Path, secret: Option<&Secret>, done: &mut dyn FnMut(f32)) -> Outcome<(PathBuf, u64)> {
     match extension(path).as_str() {
-        "7z" => seven::unpack(path, done),
-        _ => unzip::unpack(path, done),
+        "7z" => seven::unpack(path, secret, done),
+        _ => unzip::unpack(path, secret, done),
+    }
+}
+
+/// Needs a password.
+pub(super) fn is_locked(path: &Path) -> bool {
+    match extension(path).as_str() {
+        "7z" => seven::is_locked(path),
+        _ => unzip::is_locked(path),
     }
 }
 
@@ -436,7 +444,8 @@ mod tests {
         for path in fs::read_dir(std::env::var("ARCHIVES").unwrap()).unwrap() {
             let path = path.unwrap().path();
             if path.is_file() {
-                let made = unpack(&path, &mut |_| {});
+                let secret = std::env::var("PASSWORD").ok().and_then(Secret::new);
+                let made = unpack(&path, secret.as_ref(), &mut |_| {});
                 println!("{}: {made:?}", path.file_name().unwrap().display());
             }
         }

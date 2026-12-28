@@ -1118,6 +1118,7 @@
       "join": "Gộp PDF",
       "zip": "Gói ZIP",
       "seven": "Gói 7z",
+      "guard": "Gói có khoá",
       "unpack": "Giải nén",
       "plan": "Dọn gọn",
       "undo": "Hoàn tác",
@@ -1146,6 +1147,7 @@
       "join": "Đang gộp PDF",
       "zip": "Đang gói ZIP",
       "seven": "Đang gói 7z",
+      "guard": "Đang gói và khoá",
       "unpack": "Đang giải nén",
       "plan": "Đang xem thư mục",
       "tidy": "Đang dọn thư mục",
@@ -1228,7 +1230,18 @@
       "fits": "Đủ nhỏ rồi",
       "long": "Video dài quá",
       "noStamp": "Chưa có chữ",
-      "seven": "Nhỏ hơn ZIP"
+      "seven": "Nhỏ hơn ZIP",
+      "guard": "Có mật khẩu"
+    },
+    "secret": {
+      "new": "Đặt mật khẩu cho file 7z",
+      "ask": "File này cần mật khẩu",
+      "wrong": "Chưa đúng, cậu thử lại nha",
+      "hintNew": "Nhớ kỹ, quên là chịu đó",
+      "hint": "Mật khẩu",
+      "pack": "Gói",
+      "open": "Mở",
+      "skip": "Bỏ qua"
     },
     "choose": "Chọn việc",
     "told": {

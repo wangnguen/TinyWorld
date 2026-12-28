@@ -30,6 +30,7 @@ use crate::ambience::{self, Ambience};
 use crate::clock::now_ms;
 use crate::corner_button::CornerButton;
 use crate::drop_target::{self, DropTarget};
+use crate::field::Field;
 use crate::file_scene::FileScene;
 use crate::focus::Focus;
 use crate::gfx::Gfx;
@@ -465,7 +466,9 @@ pub struct App {
     music_exit: CornerButton,
     /// Music panel above the corner: its layer, the command thread, whether it is open, when the cursor left it.
     music_panel: MusicPanel,
-    music_input: music_panel::LinkInput,
+    music_input: Field,
+    /// For the password of an archive.
+    secret_input: Field,
     music_remote: Remote,
     music_panel_on: bool,
     music_panel_left: Option<Instant>,
@@ -768,6 +771,7 @@ impl App {
             music_exit,
             music_panel,
             music_input: Default::default(),
+            secret_input: Default::default(),
             music_remote,
             music_panel_on: false,
             music_panel_left: None,
@@ -1268,7 +1272,7 @@ impl App {
         self.music_panel
             .place(&self.gfx, placed, &rows, &bounds, ms / 1000.0, self.px())?;
         if let Some(origin) = self.music_input_origin() {
-            self.music_input.place(origin, self.px());
+            self.music_input.place(music_panel::link_area(origin), self.px());
         } else {
             self.music_input.close();
         }
@@ -1466,6 +1470,10 @@ fn pump(app: &mut App) -> bool {
             }
             if let Some(text) = app.music_input.handle(&msg) {
                 app.add_track(&text);
+                continue;
+            }
+            if let Some(text) = app.secret_input.handle(&msg) {
+                app.send_secret(text);
                 continue;
             }
             DispatchMessageW(&msg);

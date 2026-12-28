@@ -1,7 +1,7 @@
 //! The sheet of paper beside a pet: everything it can do with the files, the plan for a folder, the pictures along a video
 //! or the sizes it can get. It comes up from the ground and goes down again.
 
-use super::layout::{self, FILM, GROUP_ROW, HEAD, JOB_ROW, NARROW, PAD, SCALE, TURN, WIDE};
+use super::layout::{self, FILM, GROUP_ROW, HEAD, JOB_ROW, NARROW, PAD, SCALE, SECRET, TURN, WIDE};
 use super::{BUSY, FAINT, HOT, Hit, INK, LINE, PAPER, Part, Pen, Picture, SOFT, icons, one_line, paint, tile};
 use crate::gfx::{Color, Gfx, Layer, rect};
 use crate::sim::{Point, Rect};
@@ -40,6 +40,8 @@ pub enum Body {
     Turn(u32, Choice),
     /// The things that stand out of a picture, with a bit for each that stays.
     Things(u32, Choice),
+    /// A password is typed, and whether its letters show.
+    Secret(bool, Choice),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -70,6 +72,7 @@ impl Sheet {
             Body::Size(..) => (WIDE, layout::sheet_height(SCALE, true)),
             Body::Groups(groups, _) => (WIDE, layout::sheet_height(groups.len() as f64 * GROUP_ROW, true)),
             Body::Film(..) => (WIDE, layout::sheet_height(FILM + 10.0, true)),
+            Body::Secret(..) => (WIDE, layout::sheet_height(SECRET, true)),
             Body::Turn(..) | Body::Things(..) => (WIDE, layout::sheet_height(TURN + 10.0, true)),
         }
     }
@@ -88,6 +91,9 @@ impl Sheet {
             if let Some(side) = sides.iter().position(|side| layout::inside(side, point)) {
                 return Some(Hit::Turn(side == 1));
             }
+        }
+        if matches!(self.body, Body::Secret(..)) && layout::inside(&layout::secret(area).1, point) {
+            return Some(Hit::Eye);
         }
         let slides = match self.body {
             Body::Film(..) => layout::on_film(area, point),
@@ -229,6 +235,7 @@ impl SheetLayer {
                     shots.push(picture.bitmap(gfx)?);
                 }
             }
+            Body::Secret(..) => {}
             Body::Size(size, _) => {
                 let large = gfx.text_format(17.0 * k, 600, 22.0 * k)?;
                 sizes.push(one_line(gfx, &size.text, &large, 130.0 * k)?);
@@ -242,7 +249,8 @@ impl SheetLayer {
         | Body::Film(_, _, choice)
         | Body::Size(_, choice)
         | Body::Turn(_, choice)
-        | Body::Things(_, choice) = &sheet.body
+        | Body::Things(_, choice)
+        | Body::Secret(_, choice) = &sheet.body
         {
             let [go, leave] = layout::buttons(&whole);
             for (button, text, hit, ready) in [
@@ -308,6 +316,20 @@ impl SheetLayer {
                     pen.fill_rounded((x + 1.5, y + 1.5, s - 3.0, s - 3.0), 6.5, fill);
                     pen.svg(icon, x + s / 2.0 - 11.0, y + s / 2.0 - 11.0, 22.0)?;
                 }
+            }
+            if let Body::Secret(seen, _) = &sheet.body {
+                let (field, eye) = layout::secret(&whole);
+                let (x, y, fw, fh) = (field.x as f32, field.y as f32, field.width as f32, field.height as f32);
+                pen.fill_rounded((x, y, fw, fh), 6.0, &ink);
+                // The window for the letters is as white.
+                let white = paint(canvas, Color::hex(0xffffff, 1.0))?;
+                pen.fill_rounded((x + 1.5, y + 1.5, fw - 3.0, fh - 3.0), 4.5, &white);
+                let (ex, ew) = (eye.x as f32, eye.width as f32);
+                if *hot == Some(Hit::Eye) {
+                    pen.fill_rounded((ex + 1.0, y + 3.0, ew - 4.0, fh - 6.0), 4.0, &light);
+                }
+                let icon = if *seen { icons::EYE } else { icons::NO_EYE };
+                pen.svg(icon, ex + ew / 2.0 - 10.0, y + fh / 2.0 - 9.0, 18.0)?;
             }
             if let Body::Things(keep, _) = &sheet.body {
                 draw_things(&pen, &shots, *keep, *hot, &layout::things(&whole))?;

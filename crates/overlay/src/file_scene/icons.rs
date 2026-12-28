@@ -91,6 +91,10 @@ fn job(job: Job) -> &'static str {
         Job::Seven => icon!(
             r##"<rect x="2.6" y="2.2" width="10.8" height="11.6" rx="1.5" fill="#c9f0dc"/><path d="M5.7 5.2h4.6L7.3 11" stroke-width="1.7"/>"##
         ),
+        // A padlock.
+        Job::Guard => icon!(
+            r##"<path d="M4.9 7V5.1a3.1 3.1 0 0 1 6.2 0V7"/><rect x="2.9" y="7" width="10.2" height="7.1" rx="1.5" fill="#ffc9dd"/><path d="M8 9.8v1.6" stroke-width="1.7"/>"##
+        ),
         // An open box, and an arrow out of it.
         Job::Unpack => icon!(
             r##"<path d="M2.8 8.2h10.4v4.4a1.5 1.5 0 0 1-1.5 1.5H4.3a1.5 1.5 0 0 1-1.5-1.5z" fill="#ffe3a0"/><path d="M2.8 8.2 1.4 6M13.2 8.2 14.6 6M8 11.2V1.9M5.4 4.4 8 1.8l2.6 2.6"/>"##
@@ -127,6 +131,13 @@ pub fn kind(kind: Kind) -> &'static str {
     }
 }
 
+/// Shows the letters of a password, or hides them again.
+pub const EYE: &str = icon!(
+    r##"<path d="M1.6 8S4 3.8 8 3.8 14.4 8 14.4 8 12 12.2 8 12.2 1.6 8 1.6 8z" fill="#cfe3ff"/><circle cx="8" cy="8" r="1.9" fill="#2a2340"/>"##
+);
+pub const NO_EYE: &str = icon!(
+    r##"<path d="M1.6 8S4 3.8 8 3.8 14.4 8 14.4 8 12 12.2 8 12.2 1.6 8 1.6 8z"/><circle cx="8" cy="8" r="1.9"/><path d="M3 13.4 13 2.6" stroke-width="1.6"/>"##
+);
 pub const CHECK: &str =
     icon!(r##"<circle cx="8" cy="8" r="6.6" fill="#8fdcae"/><path d="M4.9 8.3l2.1 2.1 4.1-4.5" stroke-width="1.8"/>"##);
 pub const ALERT: &str = icon!(

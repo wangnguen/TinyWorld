@@ -1125,6 +1125,7 @@
       "join": "Join PDFs",
       "zip": "Pack ZIP",
       "seven": "Pack 7z",
+      "guard": "Pack and lock",
       "unpack": "Unpack",
       "plan": "Tidy up",
       "undo": "Undo",
@@ -1153,6 +1154,7 @@
       "join": "Joining the PDFs",
       "zip": "Packing a ZIP",
       "seven": "Packing a 7z",
+      "guard": "Packing and locking",
       "unpack": "Unpacking",
       "plan": "Looking at the folder",
       "tidy": "Tidying up",
@@ -1235,7 +1237,18 @@
       "fits": "Small enough",
       "long": "Too long",
       "noStamp": "No words yet",
-      "seven": "Smaller than ZIP"
+      "seven": "Smaller than ZIP",
+      "guard": "With a password"
+    },
+    "secret": {
+      "new": "Choose a password for the 7z",
+      "ask": "This file has a password",
+      "wrong": "Not right, please try again",
+      "hintNew": "Keep it: it cannot be found again",
+      "hint": "Password",
+      "pack": "Pack",
+      "open": "Open",
+      "skip": "Skip"
     },
     "choose": "Choose",
     "told": {
