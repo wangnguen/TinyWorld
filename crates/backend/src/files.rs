@@ -14,6 +14,7 @@ mod ending;
 mod helper;
 mod letters;
 mod lines;
+mod lock;
 mod model;
 mod output;
 mod page;
@@ -147,6 +148,8 @@ pub enum Job {
     Zip,
     /// Smaller than a zip, but Windows 10 does not open it by itself.
     Seven,
+    /// A 7z that needs a password (`Order::secret`).
+    Guard,
     /// What is in an archive, in a folder of its own.
     Unpack,
     /// What `Tidy` would do.
@@ -180,6 +183,7 @@ impl Job {
             Self::Join => "join",
             Self::Zip => "zip",
             Self::Seven => "seven",
+            Self::Guard => "guard",
             Self::Unpack => "unpack",
             Self::Plan => "plan",
             Self::Tidy => "tidy",
@@ -236,6 +240,7 @@ impl Dropped {
                 Job::Turns,
                 Job::Stamp,
                 Job::Zip,
+                Job::Guard,
             ],
             Kind::Picture => vec![
                 Job::Shrink,
@@ -246,28 +251,34 @@ impl Dropped {
                 Job::Stamp,
                 Job::Cutout,
                 Job::Text,
+                Job::Guard,
             ],
-            Kind::Video if single => vec![Job::Sizes, Job::Film, Job::Sound, Job::Zip],
-            Kind::Video => vec![Job::Sizes, Job::Sound, Job::Zip],
-            Kind::Audio if self.paths.iter().any(|path| extension(path) != "mp3") => vec![Job::Convert, Job::Zip],
-            Kind::Pdf if !single => vec![Job::Join, Job::Zip],
+            Kind::Video if single => vec![Job::Sizes, Job::Film, Job::Sound, Job::Zip, Job::Guard],
+            Kind::Video => vec![Job::Sizes, Job::Sound, Job::Zip, Job::Guard],
+            Kind::Audio if self.paths.iter().any(|path| extension(path) != "mp3") => {
+                vec![Job::Convert, Job::Zip, Job::Guard]
+            }
+            Kind::Pdf if !single => vec![Job::Join, Job::Zip, Job::Guard],
             Kind::Archive => vec![Job::Unpack, Job::Zip],
-            Kind::Folder if single && self.undo => vec![Job::Undo, Job::Plan, Job::Zip, Job::Seven],
-            Kind::Folder if single => vec![Job::Plan, Job::Zip, Job::Seven],
-            Kind::Folder | Kind::Other => vec![Job::Zip, Job::Seven],
+            Kind::Folder if single && self.undo => vec![Job::Undo, Job::Plan, Job::Zip, Job::Seven, Job::Guard],
+            Kind::Folder if single => vec![Job::Plan, Job::Zip, Job::Seven, Job::Guard],
+            Kind::Folder | Kind::Other => vec![Job::Zip, Job::Seven, Job::Guard],
             // Packed already, or nearly so.
-            Kind::Audio | Kind::Pdf => vec![Job::Zip],
+            Kind::Audio | Kind::Pdf => vec![Job::Zip, Job::Guard],
         }
     }
 
     /// The few that are at hand without looking through all of `jobs`; `true` when there are more.
     pub fn first_jobs(&self) -> (Vec<Job>, bool) {
         const MOST: usize = 4;
-        let all = self.jobs();
+        let mut all = self.jobs();
         if all.len() <= MOST {
             return (all, false);
         }
-        // Only pictures have that many.
+        if self.kind != Kind::Picture {
+            all.truncate(MOST - 1);
+            return (all, true);
+        }
         let third = if self.paths.len() == 1 {
             Job::Cutout
         } else {
@@ -295,7 +306,29 @@ pub struct Start {
     pub stamp: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+/// A password on its way to the worker. It never shows in a log.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Secret(String);
+
+impl Secret {
+    /// `None` without a letter in it.
+    pub fn new(text: String) -> Option<Self> {
+        (!text.is_empty()).then_some(Self(text))
+    }
+
+    fn text(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Debug for Secret {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Secret")
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Order {
     pub job: Job,
     /// What `Job::Trim` keeps, from and to (seconds).
@@ -306,6 +339,8 @@ pub struct Order {
     pub turns: Option<u32>,
     /// What `Job::Cutout` keeps of `Told::Parts`: a bit for each of them.
     pub parts: Option<u32>,
+    /// The password for `Job::Guard`, or of the archives for `Job::Unpack`.
+    pub secret: Option<Secret>,
 }
 
 impl From<Job> for Order {
@@ -316,6 +351,7 @@ impl From<Job> for Order {
             bytes: job.limit(),
             turns: None,
             parts: None,
+            secret: None,
         }
     }
 }
@@ -473,6 +509,8 @@ pub enum Told {
     /// The separate things that `Job::Cutout` found, each alone in the same place. It waits for an order that says which of
     /// them to keep.
     Parts(Vec<Frame>),
+    /// `Job::Unpack` needs a password and waits for an order that has it. `true`: the last one was not right.
+    Secret(bool),
     Saved(Saved),
     Failed(Reason),
     /// For the log.
@@ -616,18 +654,15 @@ mod tests {
             let paths = names.iter().map(PathBuf::from).collect();
             Dropped::new(paths, Path::new("Z:/none")).first_jobs()
         };
-        assert_eq!(first(&["a.pdf"]), (vec![Job::Zip], false));
+        assert_eq!(first(&["a.pdf"]), (vec![Job::Zip, Job::Guard], false));
         assert_eq!(first(&["a.zip"]), (vec![Job::Unpack, Job::Zip], false));
-        assert_eq!(first(&["a.txt"]), (vec![Job::Zip, Job::Seven], false));
+        assert_eq!(first(&["a.txt"]), (vec![Job::Zip, Job::Seven, Job::Guard], false));
         assert_eq!(first(&["a.jpg"]), (vec![Job::Shrink, Job::Cutout, Job::Convert], true));
         assert_eq!(
             first(&["a.jpg", "b.jpg"]),
             (vec![Job::Shrink, Job::ShrinkZip, Job::Convert], true)
         );
-        assert_eq!(
-            first(&["a.mp4"]),
-            (vec![Job::Sizes, Job::Film, Job::Sound, Job::Zip], false)
-        );
+        assert_eq!(first(&["a.mp4"]), (vec![Job::Sizes, Job::Film, Job::Sound], true));
         for names in [&["a.jpg"][..], &["a.jpg", "b.png"], &["a.mp4", "b.mp4"]] {
             let files = Dropped::new(names.iter().map(PathBuf::from).collect(), Path::new("Z:/none"));
             assert!(files.first_jobs().0.iter().all(|job| files.jobs().contains(job)));
@@ -639,6 +674,18 @@ mod tests {
         assert_eq!(megabytes(DISCORD_BYTES, Lang::Vi), "20 MB");
         assert_eq!(megabytes(8_500_000, Lang::Vi), "8,5 MB");
         assert_eq!(megabytes(8_500_000, Lang::En), "8.5 MB");
+    }
+
+    #[test]
+    fn a_password_reaches_the_worker_but_no_log() {
+        let order = Order {
+            secret: Secret::new("mở ra".into()),
+            ..Job::Unpack.into()
+        };
+        assert!(!format!("{order:?}").contains("mở"));
+        let line = serde_json::to_string(&order).unwrap();
+        assert_eq!(serde_json::from_str::<Order>(&line).unwrap(), order);
+        assert!(Secret::new(String::new()).is_none());
     }
 
     #[test]

@@ -231,12 +231,16 @@ impl App {
 
     /// Debug builds: files without a mouse. `{"over": 0, "paths": [...]}` holds them over a pet, `{"hold": [x, y]}` moves
     /// the pointer with them, `{"drop": [x, y], "paths": [...], "index": 0}` lets them go and `{"over": null}` takes them
-    /// away. `{"pause": true}` pauses the pets like the tray menu. `debug_music` moves the pointer and clicks.
+    /// away. `{"pause": true}` pauses the pets like the tray menu, `{"type": "abc"}` fills in a password. `debug_music` moves the pointer and clicks.
     pub(crate) fn debug_files(&mut self, args: &Value) -> tinyworld_backend::error::AppResult<Value> {
         use crate::drop_target::Event;
         if let Some(paused) = args["pause"].as_bool() {
             self.set_paused(paused);
             return Ok(self.debug_state());
+        }
+        if let Some(text) = args["type"].as_str() {
+            self.secret_input.set_text(text);
+            return Ok(self.files_state());
         }
         let uid = |key: &str| {
             let index = args[key].as_u64().unwrap_or(0) as usize;

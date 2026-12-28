@@ -117,7 +117,7 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
 - **Files** (`crates/backend/src/files.rs`, `files/`): a drop starts `tinyworld.exe --files`, a worker that ends with
   its job, so codecs, large pictures and the models for backgrounds and Vietnamese text (`assets/models/`) never stay
   in the memory of the overlay, and a broken file cannot take the pets down. Both talk in lines of JSON over the
-  pipes; when its input ends the worker removes the passing file and stops. Windows does the pictures (WIC), the
+  pipes, passwords for archives included; when its input ends the worker removes the passing file and stops. Windows does the pictures (WIC), the
   videos (`MediaTranscoder`) and finds the lines of a text; `rten` runs the models on the processor, the same on any
   version of Windows. `flate2` packs and unpacks the zips, `sevenz-rust2` the 7z archives, and `lopdf` joins the PDFs. Results get their name once they are whole
   and on the drive, and never replace a file. `tidied.json` holds what **Tidy up** moved, for **Undo**.

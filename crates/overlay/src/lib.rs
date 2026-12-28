@@ -18,6 +18,7 @@ mod commands;
 mod corner_button;
 mod dizzy;
 mod drop_target;
+mod field;
 mod file_scene;
 mod fishbook;
 mod focus;

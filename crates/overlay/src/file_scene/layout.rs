@@ -40,6 +40,10 @@ const FILM_SIDE: f64 = 18.0;
 pub const SCALE: f64 = 62.0;
 const SCALE_LINE: f64 = 36.0;
 const GRIP: f64 = 13.0;
+/// The field for a password with some room around it, and the button at its end.
+pub const SECRET: f64 = 42.0;
+const SECRET_FIELD: f64 = 30.0;
+const EYE: f64 = 32.0;
 /// A picture that can be turned, and the buttons beside it.
 pub const TURN: f64 = 128.0;
 const TURN_BUTTON: f64 = 40.0;
@@ -239,6 +243,33 @@ pub fn turns(sheet: &Rect) -> (Rect, [Rect; 2]) {
     };
     let away = (sheet.width + TURN) / 4.0;
     (picture, [button(middle - away), button(middle + away)])
+}
+
+/// The field for a password, and the button in it that shows the letters.
+pub fn secret(sheet: &Rect) -> (Rect, Rect) {
+    let field = Rect {
+        x: sheet.x + PAD,
+        y: body(sheet).y + 5.0,
+        width: sheet.width - 2.0 * PAD,
+        height: SECRET_FIELD,
+    };
+    let eye = Rect {
+        x: field.x + field.width - EYE,
+        width: EYE,
+        ..field
+    };
+    (field, eye)
+}
+
+/// Where the letters go in that field, `line` high.
+pub fn secret_line(sheet: &Rect, line: f64) -> Rect {
+    let (field, eye) = secret(sheet);
+    Rect {
+        x: field.x + 9.0,
+        y: field.y + (field.height - line) / 2.0,
+        width: eye.x - field.x - 11.0,
+        height: line,
+    }
 }
 
 /// Where all that stands out of a picture shows.

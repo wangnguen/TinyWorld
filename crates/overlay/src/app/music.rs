@@ -405,7 +405,13 @@ impl App {
         match hit {
             Some(MusicPart::Add) => {
                 if let Some(origin) = self.music_input_origin()
-                    && let Err(e) = self.music_input.show(self.hwnd, origin, self.px())
+                    && let Err(e) = self.music_input.show(
+                        self.hwnd,
+                        music_panel::link_area(origin),
+                        self.px(),
+                        &self.world.lang.t("musicPanel.paste"),
+                        false,
+                    )
                 {
                     log!("Không mở được ô nhập link: {e}");
                 }
