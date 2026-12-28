@@ -17,7 +17,7 @@ reqwest = { workspace = true, features = ["gzip", "native-tls"] }
 # Pet images sent to the UI (petdex.rs, user_pets.rs).
 base64.workspace = true
 pulldown-cmark.workspace = true
-# Packs files dropped on a pet into a zip (files/zip.rs); already here through reqwest.
+# Packs files dropped on a pet into a zip and unpacks one (files/zip.rs, files/unzip.rs); already here through reqwest.
 flate2.workspace = true
 # Joins PDFs dropped on a pet (files/pdf.rs).
 lopdf.workspace = true
@@ -88,6 +88,7 @@ windows-future.workspace = true
 windows-sys = { workspace = true, features = [
     "Wdk_System_SystemServices",
     "Win32_Foundation",
+    "Win32_Globalization",
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
     "Win32_System_Power",

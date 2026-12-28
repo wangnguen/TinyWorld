@@ -70,6 +70,7 @@ Drop the files on the pet itself, or in **More** when there are too many jobs fo
 | Videos          | Shrink, trim, get the sound as MP3, ZIP                                                                   |
 | Sounds          | Turn into MP3, ZIP                                                                                        |
 | PDFs            | Join into one file, ZIP                                                                                   |
+| ZIP files       | Unpack, ZIP                                                                                               |
 | Folders         | Sort the files into folders by kind, after you have seen the plan; ZIP                                    |
 | Everything else | ZIP                                                                                                       |
 
@@ -85,6 +86,7 @@ Drop the files on the pet itself, or in **More** when there are too many jobs fo
 - **Join** also takes PDFs that anyone can open but that are locked against changes. One that asks for a password to open stays closed. Fields to fill in stay; bookmarks are left out.
 - **Cut out** works best on photos with a clear subject. When several separate things stand out of a single picture, the pet shows them: click those you do not need, then press **Save a copy**. A click elsewhere, or half a minute without one, saves what is left; **Cancel** saves nothing. A picture with more than 16 megapixels comes out at that size.
 - A picture or an MP4 video whose download broke off is told about and left alone.
+- **Unpack** makes a folder beside the ZIP file and keeps the file. When everything in it is in one folder already, that folder is used as it is. One with a password cannot be opened, and one that wants to write outside of its folder or would fill the drive is refused.
 - **ZIP** leaves out links to other folders inside a folder.
 - Files dragged out of an archive have to be saved to a folder first.
 - HEIC and AVIF pictures need the codecs of Windows for them, which many computers have already; others are in the Microsoft Store.
