@@ -18,12 +18,6 @@ Track individual proposals and bugs in [GitHub Issues](https://github.com/wangng
 | Music        | Desktop music corner and visual effects                                                     |
 | Distribution | Windows setup, portable build, update checks and backups                                    |
 
-## In progress
-
-- Verify fullscreen hiding and restoration on a physical two-monitor setup. Check both monitors and switch the active fullscreen window between them.
-
-The fish variant colors and pond weather illustrations have passed visual review.
-
 ## Next
 
 1. Upgrade Vite and Vitest to major versions 8 and 5 respectively.
