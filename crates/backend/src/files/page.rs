@@ -1,9 +1,9 @@
 //! A picture with words on it: its lines, as Windows or `lines` found them, and the piece of it that `letters` reads.
 
 use super::Outcome;
-use super::letters::Letters;
+use super::letters::{Letters, may_miss_hats};
 use super::lines::Place;
-use super::plane::Plane;
+use super::plane::{Part, Plane};
 use windows::Graphics::Imaging::{
     BitmapAlphaMode, BitmapFrame, BitmapInterpolationMode, BitmapPixelFormat, BitmapTransform, ColorManagementMode,
     ExifOrientationMode, SoftwareBitmap,
@@ -22,6 +22,11 @@ const DEEP: [char; 9] = ['g', 'j', 'p', 'q', 'y', 'Q', '(', '[', '{'];
 /// words show better when they are made this much wider.
 const ALL: (f64, f64, f64) = (0.075, 0.075, 0.0);
 const WIDER: f64 = 1.25;
+/// Many fonts press the hat of "Ầ" flat onto the letter, where it gets lost under the other accent. It shows when that one
+/// is cut off, this much of the line, and when all that stands above the letters is made this many times as high. Each
+/// alone also takes other accents for hats, but hardly ever the same ones.
+const CUT: [f64; 2] = [0.05, 0.1];
+const TALLER: f64 = 2.5;
 /// A picture tilted by less than this many degrees is read as it is.
 const TILT: f64 = 0.3;
 /// Lines whose letters are less sure than this may be read wrong: those on signs. On paper they are surer.
@@ -194,8 +199,38 @@ impl Page {
         ((self.width as f64 - 1.0) / 2.0, (self.height as f64 - 1.0) / 2.0)
     }
 
-    /// What `letters` reads on `line`. When it is not sure of it, it looks twice.
+    /// What `letters` reads on `line`.
     pub fn read(&self, line: &Line, letters: &Letters) -> Outcome<Reading> {
+        let mut reading = self.look(line, letters)?;
+        // The places of the other lines are not close enough for this.
+        if line.text.is_empty() || !may_miss_hats(&reading.words) {
+            return Ok(reading);
+        }
+        let again = |part: &Plane| -> Outcome<Vec<String>> {
+            Ok(letters.with_hats(&reading.words, &letters.read(part, 1.0)?.0))
+        };
+        let (above, _, beside) = ROOM;
+        let mut cut = Vec::new();
+        for part in CUT {
+            cut.push(again(&self.part(line, (-part, DOTS, beside)))?);
+        }
+        if cut.iter().all(|words| words.join(" ") == reading.words) {
+            return Ok(reading);
+        }
+        if let Some(taller) = with_taller_accents(&self.part(line, (above, DOTS, beside))) {
+            let taller = again(&taller)?;
+            let words = reading.words.split(' ').enumerate();
+            let words = words.map(|(at, word)| {
+                let both = cut.iter().any(|cut| cut[at] == taller[at]);
+                if both { &taller[at][..] } else { word }
+            });
+            reading.words = words.collect::<Vec<_>>().join(" ");
+        }
+        Ok(reading)
+    }
+
+    /// When it is not sure of what it sees, it looks twice.
+    fn look(&self, line: &Line, letters: &Letters) -> Outcome<Reading> {
         let read = |room, wider| -> Outcome<Reading> {
             let (words, sure) = letters.read(&self.part(line, room), wider)?;
             let known = words.split(' ').filter(|word| letters.knows(word));
@@ -275,6 +310,29 @@ impl Page {
     }
 }
 
+/// A line of capitals whose accents are `TALLER`. `None` when nothing stands above the letters.
+fn with_taller_accents(line: &Plane) -> Option<Plane> {
+    let mut sorted = line.values.clone();
+    sorted.sort_by(f32::total_cmp);
+    // There is more ground than ink.
+    let ground = sorted[sorted.len() / 2];
+    let ink = |row: &[f32]| row.iter().map(|v| (v - ground).abs()).sum::<f32>();
+    let ink: Vec<f32> = line.values.chunks_exact(line.width).map(ink).collect();
+    let most = ink.iter().copied().fold(0.0, f32::max);
+    let top = ink.iter().position(|&row| row > most / 2.0)?;
+    if top == 0 || top > line.height / 2 {
+        return None;
+    }
+    let above = Part {
+        x: (0, line.width),
+        y: (0, top),
+    };
+    let height = (top as f64 * TALLER) as usize;
+    let mut values = line.resized(above, line.width, height).values;
+    values.extend(&line.values[top * line.width..]);
+    Some(Plane::new(line.width, height + line.height - top, values))
+}
+
 /// The lines Windows finds on a picture this many times as large as the one their places are told on.
 pub(super) fn lines(engine: &OcrEngine, picture: &SoftwareBitmap, size: f64) -> Outcome<Vec<Line>> {
     let found = engine.RecognizeAsync(picture)?.join()?;
@@ -346,6 +404,23 @@ mod tests {
         let back = turn((center.0 - middle.0, center.1 - middle.1), line.tilt);
         assert!((back.0 + middle.0 - 120.0).abs() < 1e-9 && (back.1 + middle.1 - 40.0).abs() < 1e-9);
         assert!((line.x.1 - line.x.0 - 80.0).abs() < 1e-9 && (line.y.1 - line.y.0 - 20.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn accents_get_taller_and_letters_stay() {
+        // An accent two high, a gap, and a letter six high on a line twelve high.
+        let row = |ink: usize| (0..10).map(move |x| if x < ink { 0.0 } else { 200.0 });
+        let rows = [0, 2, 2, 0, 4, 4, 4, 4, 4, 4, 0, 0];
+        let line = Plane::new(10, 12, rows.into_iter().flat_map(row).collect());
+        let taller = with_taller_accents(&line).unwrap();
+        assert_eq!((taller.width, taller.height), (10, 18));
+        assert_eq!(taller.values[100..], line.values[40..]);
+        let dark = (0..10).filter(|y| taller.values[y * 10] < 100.0).count();
+        assert!((4..=5).contains(&dark), "{dark} from two");
+        assert_eq!(
+            with_taller_accents(&Plane::new(10, 8, line.values[40..].to_vec())),
+            None
+        );
     }
 
     #[test]

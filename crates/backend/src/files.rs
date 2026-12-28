@@ -8,6 +8,7 @@
 //! The originals stay as they are: results are written beside them under a new name. Only `tidy` moves files, and it can
 //! be undone.
 
+mod blend;
 mod cutout;
 mod ending;
 mod helper;
