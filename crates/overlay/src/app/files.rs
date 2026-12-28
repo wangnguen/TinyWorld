@@ -1379,10 +1379,10 @@ impl Words<'_> {
         Part {
             slot: Slot::Do(job),
             label: self.t(&format!("labels.{}", key(&self.errand.files, Slot::Do(job)))),
-            note: if missing {
-                self.t("notes.noStamp")
-            } else {
-                String::new()
+            note: match job {
+                Job::Stamp if missing => self.t("notes.noStamp"),
+                Job::Seven => self.t("notes.seven"),
+                _ => String::new(),
             },
             idle: false,
         }
@@ -1573,7 +1573,12 @@ impl Words<'_> {
                 }
             }
             Stage::Saved(job, saved) => {
-                let title = self.t(if *job == Job::Undo { "undone" } else { "done" });
+                let title = self.t(match job {
+                    Job::Undo => "undone",
+                    // Whoever gets it has to know.
+                    Job::Seven => "doneSeven",
+                    _ => "done",
+                });
                 (Sign::Check, title, self.result(*job, saved), true)
             }
             Stage::Failed(reason) => {
@@ -1610,14 +1615,14 @@ impl Words<'_> {
             Job::Tidy => self.count("tidied", saved.count),
             Job::Undo => self.count("putBack", saved.count),
             // Some did not work out.
-            _ if !matches!(job, Job::Zip | Job::ShrinkZip | Job::Join) && saved.count < all => {
+            _ if !matches!(job, Job::Zip | Job::Seven | Job::ShrinkZip | Job::Join) && saved.count < all => {
                 self.lang.tf("files.some", &[("count", &saved.count), ("all", &all)])
             }
             _ if shrinks && saved.after < saved.before => {
                 format!("{} → {}", size(saved.before, self.lang), size(saved.after, self.lang))
             }
             Job::Unpack if saved.count > 1 => self.count("several.folders", saved.count),
-            _ if saved.count > 1 && !matches!(job, Job::Zip | Job::ShrinkZip | Job::Join) => {
+            _ if saved.count > 1 && !matches!(job, Job::Zip | Job::Seven | Job::ShrinkZip | Job::Join) => {
                 self.count("several.files", saved.count)
             }
             _ => (saved.path.file_name().unwrap_or_default().to_string_lossy()).into_owned(),
@@ -1668,6 +1673,7 @@ mod tests {
             "sound",
             "join",
             "zip",
+            "seven",
             "unpack",
             "plan",
             "undo",

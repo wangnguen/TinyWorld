@@ -1117,6 +1117,7 @@
       "sound": "Lấy tiếng",
       "join": "Gộp PDF",
       "zip": "Gói ZIP",
+      "seven": "Gói 7z",
       "unpack": "Giải nén",
       "plan": "Dọn gọn",
       "undo": "Hoàn tác",
@@ -1144,6 +1145,7 @@
       "sound": "Đang lấy tiếng",
       "join": "Đang gộp PDF",
       "zip": "Đang gói ZIP",
+      "seven": "Đang gói 7z",
       "unpack": "Đang giải nén",
       "plan": "Đang xem thư mục",
       "tidy": "Đang dọn thư mục",
@@ -1154,6 +1156,7 @@
       "turns": "Đang mở ảnh"
     },
     "done": "Xong, bấm để xem",
+    "doneSeven": "Xong, mở bằng 7-Zip nha",
     "undone": "Về chỗ cũ rồi nha",
     "failed": "Tớ chưa làm được",
     "some": "Được {count}/{all} file",
@@ -1224,7 +1227,8 @@
     "notes": {
       "fits": "Đủ nhỏ rồi",
       "long": "Video dài quá",
-      "noStamp": "Chưa có chữ"
+      "noStamp": "Chưa có chữ",
+      "seven": "Nhỏ hơn ZIP"
     },
     "choose": "Chọn việc",
     "told": {

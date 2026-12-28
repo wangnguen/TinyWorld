@@ -19,6 +19,8 @@ base64.workspace = true
 pulldown-cmark.workspace = true
 # Packs files dropped on a pet into a zip and unpacks one (files/zip.rs, files/unzip.rs); already here through reqwest.
 flate2.workspace = true
+# Packs and unpacks 7z archives (files/seven.rs), written in Rust only. Without passwords and rare kinds of packing.
+sevenz-rust2.workspace = true
 # Joins PDFs dropped on a pet (files/pdf.rs).
 lopdf.workspace = true
 # Runs the models for backgrounds and Vietnamese text (files/model.rs).

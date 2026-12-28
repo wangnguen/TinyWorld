@@ -7,7 +7,7 @@ use super::output::{is_deep, stem, was_full};
 use super::picture::Pictures;
 use super::{
     Clip, Frame, Job, Kind, Look, Order, Outcome, Reason, Saved, Start, Told, Trouble, Writing, extension, is_jpg,
-    kind_of, megabytes, pdf, preview, stamp, text, tidy, unpack, video, zip,
+    kind_of, megabytes, pdf, preview, seven, stamp, text, tidy, unpack, video, zip,
 };
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
@@ -344,6 +344,7 @@ fn run(start: &Start, order: &Order, cut: &mut Option<Cut>, done: &mut dyn FnMut
         Job::Text => each(paths, &stem, done, |path, _| text::read(path)),
         Job::Join => pdf::join(paths, &called(first), done),
         Job::Zip => zip::pack(paths, done),
+        Job::Seven => seven::pack(paths, done),
         Job::Unpack => each(paths, &stem, done, unpack::unpack),
         Job::Tidy => tidy::tidy(first, &start.data_dir, start.lang, done),
         Job::Undo => tidy::undo(first, &start.data_dir, done),
