@@ -50,11 +50,6 @@ struct Entry {
     lock: Option<Lock>,
 }
 
-pub(super) fn is_locked(path: &Path) -> bool {
-    let entries = File::open(path).ok().and_then(|mut file| list(&mut file, path).ok());
-    entries.is_some_and(|entries| entries.iter().any(|entry| entry.lock.is_some()))
-}
-
 pub(super) fn unpack(path: &Path, secret: Option<&Secret>, done: &mut dyn FnMut(f32)) -> Outcome<(PathBuf, u64)> {
     let mut file = File::open(path).map_err(Trouble::read(path))?;
     let entries = list(&mut file, path)?;
@@ -446,7 +441,6 @@ mod tests {
         for zip in LOCKED {
             let bytes = base64::engine::general_purpose::STANDARD.decode(zip).unwrap();
             let path = folder.write("a.zip", &bytes);
-            assert!(is_locked(&path));
             assert_eq!(reason(&path), Reason::Locked);
             let with = |secret: &str| unpack(&path, Secret::new(secret.into()).as_ref(), &mut |_| {});
             for wrong in ["abd", "ABC", "mật khẩu"] {

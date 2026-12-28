@@ -26,6 +26,7 @@ const SECRET_MOST: usize = 256;
 pub struct Field {
     hwnd: Option<HWND>,
     font: Option<(HFONT, i32)>,
+    hint: String,
 }
 
 impl Field {
@@ -34,8 +35,7 @@ impl Field {
     pub fn show(&mut self, owner: HWND, area: Rect, px: f64, hint: &str, secret: bool) -> Result<()> {
         self.close();
         let style = ES_AUTOHSCROLL | if secret { ES_PASSWORD } else { 0 };
-        // SAFETY: the class comes with Windows, and `hint` ends in 0 and outlives the message, which waits for its
-        // answer.
+        // SAFETY: the class comes with Windows, and the messages take plain values.
         unsafe {
             let hwnd = CreateWindowExW(
                 WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
@@ -58,18 +58,41 @@ impl Field {
                 self.set_seen(false);
                 SendMessageW(hwnd, EM_SETLIMITTEXT, Some(WPARAM(SECRET_MOST)), None);
             }
-            let hint = HSTRING::from(hint);
-            SendMessageW(
-                hwnd,
-                EM_SETCUEBANNER,
-                Some(WPARAM(1)),
-                Some(LPARAM(hint.as_ptr() as isize)),
-            );
+            self.set_hint(hint);
             let _ = ShowWindow(hwnd, SW_SHOW);
-            let _ = SetForegroundWindow(hwnd);
-            let _ = SetFocus(Some(hwnd));
+            let in_front = SetForegroundWindow(hwnd).as_bool();
+            // A password field must not look ready while the keys go to another program: without the focus it has no caret.
+            let ready = in_front || !secret;
+            let _ = SetFocus(ready.then_some(hwnd));
         }
         Ok(())
+    }
+
+    /// Shows while the field is empty.
+    pub fn set_hint(&mut self, hint: &str) {
+        if self.hint == hint {
+            return;
+        }
+        if let Some(hwnd) = self.hwnd {
+            let text = HSTRING::from(hint);
+            // SAFETY: the text ends in 0 and outlives the message, which waits for its answer.
+            unsafe {
+                SendMessageW(
+                    hwnd,
+                    EM_SETCUEBANNER,
+                    Some(WPARAM(1)),
+                    Some(LPARAM(text.as_ptr() as isize)),
+                );
+            }
+            self.hint = hint.to_owned();
+        }
+    }
+
+    /// The keys of the user go here. Windows may refuse that to a program that was not used last: files are dropped from
+    /// another one.
+    pub fn in_front(&self) -> bool {
+        // SAFETY: only asks which window is in front.
+        self.hwnd.is_some_and(|hwnd| unsafe { GetForegroundWindow() == hwnd })
     }
 
     pub fn place(&mut self, area: Rect, px: f64) {
@@ -164,6 +187,7 @@ impl Field {
     }
 
     pub fn close(&mut self) {
+        self.hint.clear();
         if let Some(hwnd) = self.hwnd.take() {
             // SAFETY: this thread made the window, and the font is deleted once, after the window that used it.
             unsafe {
@@ -218,7 +242,7 @@ mod tests {
         for secret in [false, true] {
             let mut field = Field::default();
             field.show(HWND::default(), area, 1.0, "hint", secret)?;
-            assert!(field.focused() && field.is_empty());
+            assert!(field.is_open() && field.is_empty());
             let hwnd = field.hwnd.unwrap();
             let url =
                 "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL0123456789abcdefghijklmnopqrstuvwxyz&index=15";

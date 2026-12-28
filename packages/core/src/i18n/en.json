@@ -1243,9 +1243,11 @@
     "secret": {
       "new": "Choose a password for the 7z",
       "ask": "This file has a password",
+      "more": "Needs a password, then {count} more",
       "wrong": "Not right, please try again",
       "hintNew": "Keep it: it cannot be found again",
       "hint": "Password",
+      "hintClick": "Click here, then type",
       "pack": "Pack",
       "open": "Open",
       "skip": "Skip"

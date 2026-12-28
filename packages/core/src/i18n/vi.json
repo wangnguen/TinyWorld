@@ -1236,9 +1236,11 @@
     "secret": {
       "new": "Đặt mật khẩu cho file 7z",
       "ask": "File này cần mật khẩu",
+      "more": "Cần mật khẩu, còn {count} file nữa",
       "wrong": "Chưa đúng, cậu thử lại nha",
       "hintNew": "Nhớ kỹ, quên là chịu đó",
       "hint": "Mật khẩu",
+      "hintClick": "Bấm vào đây rồi gõ",
       "pack": "Gói",
       "open": "Mở",
       "skip": "Bỏ qua"

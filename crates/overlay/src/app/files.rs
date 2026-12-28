@@ -16,10 +16,11 @@ use anyhow::Result;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use scale::Scale;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use tinyworld_backend::files::{
-    self, Clip, Dropped, Frame, Group, Helper, Job, Kind, Look, Order, Reason, Saved, Secret, Start, Told, megabytes,
+    self, Ask, Clip, Dropped, Frame, Group, Helper, Job, Kind, Look, Order, Reason, Saved, Secret, Start, Told,
+    megabytes,
 };
 use tinyworld_backend::i18n::Lang;
 
@@ -199,8 +200,8 @@ enum Stage {
     /// A password for `job`.
     Secret {
         job: Job,
-        /// The last one was not right.
-        wrong: bool,
+        /// For which archive.
+        ask: Ask,
         /// Its letters show.
         seen: bool,
         /// The window to type in was opened: when it is gone, Esc closed it.
@@ -247,15 +248,19 @@ pub(super) struct Errand {
     last_draw: Instant,
 }
 
+fn name(path: &Path) -> String {
+    (path.file_name().unwrap_or(path.as_os_str()).to_string_lossy()).into_owned()
+}
+
 /// Only shows something to choose from; the originals and the disk stay as they are.
 fn only_looks(job: Job) -> bool {
     matches!(job, Job::Plan | Job::Film | Job::Sizes | Job::Turns)
 }
 
-fn ask_secret(job: Job, wrong: bool) -> Stage {
+fn ask_secret(job: Job, ask: Ask) -> Stage {
     Stage::Secret {
         job,
-        wrong,
+        ask,
         seen: false,
         open: false,
         ready: false,
@@ -616,9 +621,17 @@ impl App {
     fn leave_errand(&mut self) {
         match self.errand.as_ref().map(|errand| &errand.stage) {
             Some(&Stage::Things(_, keep)) if keep > 0 => self.keep_things(keep),
-            // The archive stays closed, and the card says why.
-            Some(Stage::Secret { job: Job::Unpack, .. }) => self.answered(Told::Failed(Reason::Locked)),
+            Some(Stage::Secret { job: Job::Unpack, .. }) => self.skip_archive(),
             _ => self.drop_errand(),
+        }
+    }
+
+    /// The archive that was asked about stays closed, and the card says so in the end. Others may still open.
+    fn skip_archive(&mut self) {
+        if self.errand.as_ref().is_some_and(|errand| errand.files.paths.len() > 1) {
+            self.start_job(Job::Unpack.into());
+        } else {
+            self.answered(Told::Failed(Reason::Locked));
         }
     }
 
@@ -667,11 +680,17 @@ impl App {
             y: line.y + f64::from(window.y) / px,
             ..line
         };
+        let hint = |in_front: bool| match job {
+            _ if !in_front => self.world.lang.t("files.secret.hintClick"),
+            Job::Guard => self.world.lang.t("files.secret.hintNew"),
+            _ => self.world.lang.t("files.secret.hint"),
+        };
         if open {
+            let hint = hint(self.secret_input.in_front());
+            self.secret_input.set_hint(&hint);
             self.secret_input.place(area, px);
         } else {
-            let hint = if job == Job::Guard { "hintNew" } else { "hint" };
-            let hint = self.world.lang.t(&format!("files.secret.{hint}"));
+            let hint = hint(true);
             if let Err(e) = self.secret_input.show(self.hwnd, area, px, &hint, true) {
                 log!("Files, no field for the password: {e:#}");
                 return false;
@@ -830,7 +849,7 @@ impl App {
         }
         let hot_before = std::mem::replace(&mut errand.hot, hot);
         let idle = !errand.works();
-        if (hot.is_some() || self.hidden || self.secret_input.focused()) && idle {
+        if (hot.is_some() || self.hidden || self.secret_input.in_front()) && idle {
             // Somebody is about to use it, or nobody sees it.
             errand.since = now;
         }
@@ -882,7 +901,7 @@ impl App {
             return self.keep_things(u32::MAX);
         }
         if matches!(told, Told::Secret(_)) && (self.paused || self.hidden || !self.wait_beside()) {
-            return self.answered(Told::Failed(Reason::Locked));
+            return self.skip_archive();
         }
         let Some(errand) = &mut self.errand else {
             return;
@@ -931,8 +950,8 @@ impl App {
                 errand.enter(Stage::Things(count, (1 << count) - 1));
                 None
             }
-            Told::Secret(wrong) => {
-                errand.enter(ask_secret(job, wrong));
+            Told::Secret(ask) => {
+                errand.enter(ask_secret(job, ask));
                 None
             }
             Told::Saved(saved) => {
@@ -999,7 +1018,7 @@ impl App {
             return;
         };
         if job == Job::Guard && order.secret.is_none() {
-            errand.enter(ask_secret(job, false));
+            errand.enter(ask_secret(job, Ask::default()));
             return self.redraw_soon();
         }
         let Some(helper) = &errand.helper else {
@@ -1578,11 +1597,7 @@ impl Words<'_> {
     fn title(&self) -> String {
         let files = &self.errand.files;
         if let [path] = &files.paths[..] {
-            return path
-                .file_name()
-                .unwrap_or(path.as_os_str())
-                .to_string_lossy()
-                .into_owned();
+            return name(path);
         }
         let kind = match files.kind {
             Kind::Picture => "pictures",
@@ -1649,22 +1664,28 @@ impl Words<'_> {
                 (self.title(), text, Body::Things(keep, choice))
             }
             &Stage::Secret {
-                job,
-                wrong,
-                seen,
-                ready,
-                ..
+                job, ask, seen, ready, ..
             } => {
-                let (text, go, leave) = match job {
-                    Job::Guard => ("secret.new", "secret.pack", "leave"),
-                    _ if wrong => ("secret.wrong", "secret.open", "secret.skip"),
-                    _ => ("secret.ask", "secret.open", "secret.skip"),
+                let (title, text) = match (job, self.errand.files.paths.get(ask.file)) {
+                    (Job::Unpack, Some(path)) => (
+                        name(path),
+                        match ask {
+                            Ask { wrong: true, .. } => self.t("secret.wrong"),
+                            Ask { more: 0, .. } => self.t("secret.ask"),
+                            Ask { more, .. } => self.count("secret.more", more),
+                        },
+                    ),
+                    _ => (self.title(), self.t("secret.new")),
+                };
+                let (go, leave) = match job {
+                    Job::Guard => ("secret.pack", "leave"),
+                    _ => ("secret.open", "secret.skip"),
                 };
                 let choice = Choice {
                     leave: self.t(leave),
                     ..self.choice(go, ready)
                 };
-                (self.title(), self.t(text), Body::Secret(seen, choice))
+                (title, text, Body::Secret(seen, choice))
             }
             Stage::Fit { clip, scale, bytes } => {
                 let side = clip.smaller(Job::Fit, Some(*bytes)).map(|smaller| smaller.side);
