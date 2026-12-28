@@ -22,9 +22,11 @@ use windows_future::AsyncActionProgressHandler;
 
 /// Shorter sides to choose from when a video has to fit.
 const STEPS: [f64; 8] = [2160.0, 1440.0, 1080.0, 720.0, 540.0, 480.0, 360.0, 240.0];
-/// Bits a pixel needs to look well, and the least that is worth watching.
+/// Bits for a pixel that look well in any video, and the least that is worth watching. Encoders do not get lower either.
 const GOOD: f64 = 0.07;
 const LEAST: f64 = 0.02;
+/// With this many a large picture still looks better than a smaller one with more bits for each pixel.
+const ENOUGH: f64 = 0.03;
 /// The encoder misses its rate by up to a tenth.
 const AIM: f64 = 0.93;
 const TRIES: u32 = 4;
@@ -66,29 +68,30 @@ pub struct Smaller {
 struct Level {
     /// Of its bits.
     part: f64,
-    /// At most: the shorter side and the frames in a second.
-    side: f64,
+    /// Shorter sides to choose from. It gets the first that leaves at most `worth` of its bits, or else the last.
+    sides: &'static [f64],
+    worth: f64,
+    /// The most frames in a second.
     fps: f64,
     /// Bits for a pixel that are plenty.
     plenty: f64,
-    /// Never below this side with this many bits for a pixel: encoders do not get lower, or nobody could read it.
-    floor: (f64, f64),
 }
 
 impl Level {
     fn of(job: Job) -> Self {
-        let (part, side, fps, plenty, floor) = match job {
+        let (part, sides, worth, fps, plenty): (_, &[f64], _, _, _) = match job {
             // The picture stays as large and as smooth as it is.
-            Job::Light => (0.7, f64::INFINITY, f64::INFINITY, 0.15, (f64::INFINITY, 0.03)),
-            Job::Least => (0.2, 480.0, FASTEST, GOOD, (360.0, LEAST)),
-            _ => (0.45, 1080.0, FASTEST, 0.1, (480.0, LEAST)),
+            Job::Light => (0.7, &[f64::INFINITY], WORTH, f64::INFINITY, 0.15),
+            Job::Least => (0.2, &[480.0, 360.0], 0.21, FASTEST, GOOD),
+            // Blurred is worse than a little larger.
+            _ => (0.45, &[1080.0, 720.0, 540.0], 0.75, FASTEST, 0.1),
         };
         Self {
             part,
-            side,
+            sides,
+            worth,
             fps,
             plenty,
-            floor,
         }
     }
 }
@@ -136,6 +139,13 @@ impl Clip {
         f64::from(self.width) * scale * f64::from(self.height) * scale * fps * bits
     }
 
+    /// Bits for a pixel with which its picture need not get smaller. A video that does with few, such as a recording of a
+    /// screen, goes on doing so.
+    fn enough(&self) -> f64 {
+        let was = self.bytes as f64 * 8.0 / self.seconds;
+        (was / self.need(f64::INFINITY, self.fps, 1.0)).clamp(LEAST, ENOUGH)
+    }
+
     fn least_bits(&self) -> f64 {
         self.need(STEPS[STEPS.len() - 1], self.fps.min(FASTEST), LEAST)
     }
@@ -154,7 +164,8 @@ impl Clip {
             total if total > FEW => SOUND.0,
             _ => SOUND.1,
         };
-        let (video, fps, most) = if limit.is_some() {
+        let enough = self.enough();
+        let (video, fps, side) = if limit.is_some() {
             let video = total - sound;
             if video < self.least_bits() {
                 return None;
@@ -162,24 +173,23 @@ impl Clip {
             // As smooth as it was where that costs nothing else.
             let smooth = self.need(f64::INFINITY, self.fps, GOOD) <= video;
             let fps = if smooth { self.fps } else { self.fps.min(FASTEST) };
-            (video, fps, f64::INFINITY)
+            let mut steps = STEPS.into_iter();
+            let fits = steps.clone().find(|&side| self.need(side, fps, enough) <= video);
+            (video, fps, fits.or_else(|| steps.next_back())?)
         } else {
             let fps = self.fps.min(level.fps);
-            let plenty = self.need(level.side, fps, level.plenty);
-            let floor = self.need(level.floor.0, fps, level.floor.1);
-            let video = (total - sound).min(plenty).max(floor);
+            let bits = |side: f64| {
+                let plenty = self.need(side, fps, level.plenty);
+                (total - sound).min(plenty).max(self.need(side, fps, enough))
+            };
+            let mut sides = level.sides.iter().copied();
+            let fits = sides.clone().find(|&side| bits(side) + sound <= was * level.worth);
+            let side = fits.or_else(|| sides.next_back())?;
+            let video = bits(side);
             if video + sound >= was * WORTH {
                 return None;
             }
-            (video, fps, level.side)
-        };
-        let side = if limit.is_none() && most.is_infinite() {
-            most
-        } else {
-            let least = if limit.is_none() { level.floor.0 } else { 0.0 };
-            let mut steps = STEPS.into_iter().filter(|side| (least..=most).contains(side));
-            let fits = steps.clone().find(|&side| self.need(side, fps, GOOD) <= video);
-            fits.or_else(|| steps.next_back())?
+            (video, fps, side)
         };
         let scale = (side / f64::from(self.side())).min(1.0);
         Some(Plan {
@@ -467,7 +477,7 @@ mod tests {
     #[test]
     fn a_video_gets_as_large_a_picture_as_its_bits_allow() {
         let discord = PHONE.plan(Job::Discord, DISCORD, 1.0).unwrap();
-        assert_eq!((discord.width, discord.height, discord.fps), (1280, 720, 30.0));
+        assert_eq!((discord.width, discord.height, discord.fps), (1920, 1080, 30.0));
         assert!((f64::from(discord.video + discord.sound) * 60.0 / 8.0 - 18_600_000.0).abs() < 100.0);
         let long = Clip {
             seconds: 600.0,
@@ -538,7 +548,44 @@ mod tests {
             None,
             "no encoder gets that low at this size"
         );
-        assert_eq!(still.smaller(Job::Shrink, None).unwrap().side, 480);
+        assert_eq!(still.smaller(Job::Shrink, None).unwrap().side, 540);
+    }
+
+    #[test]
+    fn a_video_with_few_bits_is_not_blurred() {
+        // A recording of a screen, sent through a chat app before.
+        let sent = Clip {
+            bytes: 24_369_163,
+            seconds: 233.7,
+            width: 1280,
+            height: 672,
+            fps: 60.0,
+            sound: true,
+        };
+        let plan = sent.plan(Job::Shrink, None, 1.0).unwrap();
+        assert_eq!((plan.width, plan.height, plan.fps), (1280, 672, 30.0));
+        assert!(sent.smaller(Job::Shrink, None).unwrap().bytes < sent.bytes / 4 * 3);
+        // More room never makes for a smaller picture.
+        assert_eq!(sent.smaller(Job::Fit, Some(20_000_000)).unwrap().side, 672);
+        let mut last = 0;
+        for mb in 6..=22 {
+            let side = sent.smaller(Job::Fit, Some(mb * 1_000_000)).unwrap().side;
+            assert!(side >= last, "{mb} MB: {side} after {last}");
+            last = side;
+        }
+        // From the web.
+        for (width, height, rate) in [(1920, 1080, 4_000_000), (1280, 720, 2_000_000)] {
+            let web = Clip {
+                bytes: rate / 8 * 60,
+                width,
+                height,
+                fps: 30.0,
+                ..PHONE
+            };
+            let smaller = web.smaller(Job::Shrink, None).unwrap();
+            assert_eq!(smaller.side, height);
+            assert!(smaller.bytes < web.bytes / 100 * 55, "{smaller:?}");
+        }
     }
 
     #[test]
