@@ -8,7 +8,7 @@
 //! - overlay gửi: `{"id": n, "ok": giá trị}` hoặc `{"id": n, "err": AppError}`, `{"event": tên, "payload": ...,
 //!   "to": cửa sổ | null}`, `{"open": "settings"}`, `{"open": "chat", ...}`, `{"open": "import", "pet": ...,
 //!   "title": ...}`, `{"warm": cửa sổ}` (dựng sẵn),
-//!   `{"cool": cửa sổ}` (thôi dựng sẵn), `{"close": "chat"}`, `{"title": ...}`, `{"quit": true}`
+//!   `{"cool": cửa sổ}` (thôi dựng sẵn), `{"keepNotes": bool, "title": ...}`, `{"close": "chat"}`, `{"title": ...}`, `{"quit": true}`
 //!
 //! Chỉ một tiến trình giao diện được nối mỗi lúc; mất kết nối thì lần mở sau chạy tiến trình mới.
 
@@ -87,6 +87,8 @@ struct Shared {
     pending: Vec<Value>,
     /// Cửa sổ đang dựng sẵn mà chưa mở.
     warm: Vec<&'static str>,
+    /// The UI process was told to keep the Notes window ready (`Ipc::keep_notes`).
+    kept: bool,
 }
 
 impl Shared {
@@ -115,6 +117,7 @@ impl Shared {
                 // Tin chờ của tiến trình trước (thoát trước khi kịp nối) không còn đúng.
                 self.pending = vec![message];
                 self.warm.clear();
+                self.kept = false;
             }
             Err(e) => log!("Không chạy được tiến trình giao diện {}: {e}", exe.display()),
         }
@@ -124,15 +127,28 @@ impl Shared {
         if self.exe.is_none() || self.warm.contains(&window) {
             return;
         }
-        if !self.running() {
-            let cores = std::thread::available_parallelism().map_or(1, NonZero::get);
-            let (used, total) = vitals::memory();
-            if !can_prepare(cores, total.saturating_sub(used)) {
-                return;
-            }
+        if !self.has_room() {
+            return;
         }
         self.send(json!({ "warm": window }), true);
         self.warm.push(window);
+    }
+
+    /// The UI process runs already, or this PC can start it ahead of time.
+    fn has_room(&mut self) -> bool {
+        self.running() || {
+            let cores = std::thread::available_parallelism().map_or(1, NonZero::get);
+            let (used, total) = vitals::memory();
+            can_prepare(cores, total.saturating_sub(used))
+        }
+    }
+
+    fn keep_notes(&mut self, on: bool, title: &str) {
+        if self.kept == on || self.exe.is_none() || (on && !self.has_room()) {
+            return;
+        }
+        self.send(json!({ "keepNotes": on, "title": title }), on);
+        self.kept = on;
     }
 }
 
@@ -170,6 +186,7 @@ impl Ipc {
             child: None,
             pending: Vec::new(),
             warm: Vec::new(),
+            kept: false,
         };
         Ok(Self(Arc::new(Mutex::new(shared))))
     }
@@ -192,6 +209,7 @@ impl Ipc {
         shared.writer = None;
         shared.pending.clear();
         shared.warm.clear();
+        shared.kept = false;
         if let Some(mut child) = shared.child.take() {
             let _ = child.try_wait();
         }
@@ -228,6 +246,12 @@ impl Ipc {
     /// prepared, or on a PC too weak for it (`can_prepare`).
     pub fn warm(&mut self, window: &'static str) {
         lock(&self.0).warm(window);
+    }
+
+    /// Keeps the Notes window ready out of sight as long as `on`, so that a task is there at once after a click. Does
+    /// nothing on a PC too weak for it; asked again later it may have room.
+    pub fn keep_notes(&mut self, on: bool, title: &str) {
+        lock(&self.0).keep_notes(on, title);
     }
 
     /// Thôi dựng sẵn `window` (chưa mở): tiến trình giao diện đóng cửa sổ đó, không còn cửa sổ nào thì thoát.
