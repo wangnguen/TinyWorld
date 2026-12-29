@@ -6,7 +6,7 @@
 //! Kéo tờ giấy để dời chỗ (lưu ở `stickies.json`, không đổi lúc sửa của ghi chú); bấm ô tích là tích; bấm × là gỡ xuống;
 //! bấm chỗ khác là mở cửa sổ Ghi chú ở đúng ghi chú đó (`app.rs`).
 //!
-//! The eye on a sheet keeps it out of the way: then only its head takes the mouse. The rest lets it through to the window
+//! The eye on a sheet keeps it out of the way: then only the eye takes the mouse. The rest lets it through to the window
 //! behind, and fades while the pointer is there.
 
 use crate::gfx::{Color, Gfx, Group, Layer, rect};
@@ -82,8 +82,6 @@ const FADE_SECONDS: f32 = 0.15;
 /// The eye: open on a sheet that stays as it is, crossed out on one that fades below the pointer.
 const EYE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><g fill="none" stroke="#2a2340" stroke-width="1.25" stroke-linejoin="round"><path d="M1.8 8C3.4 5.3 5.4 4 8 4s4.6 1.3 6.2 4c-1.6 2.7-3.6 4-6.2 4S3.4 10.7 1.8 8z"/><circle cx="8" cy="8" r="1.9"/></g></svg>"##;
 const EYE_OFF: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><g fill="none" stroke="#2a2340" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"><path d="M1.8 8C3.4 5.3 5.4 4 8 4s4.6 1.3 6.2 4c-1.6 2.7-3.6 4-6.2 4S3.4 10.7 1.8 8z"/><path d="M3.6 13 12.4 3"/></g></svg>"##;
-/// The part at the top that always takes the mouse: the strip and the line with the title and the buttons.
-const HEAD: f64 = BORDER + STRIP + 4.0 + HEADER;
 /// How much is seen of a sheet with the pointer on it, as with the music corner.
 const ASIDE: f32 = 0.2;
 
@@ -562,7 +560,7 @@ impl Place {
 struct Card {
     id: String,
     layer: Layer,
-    /// The mouse goes through all but the head.
+    /// The mouse goes through all but the eye.
     through: bool,
     show: Show,
     fade: Fade,
@@ -1315,7 +1313,13 @@ impl Card {
 
     /// Whether it takes the mouse at `point`, which is on it.
     fn solid(&self, point: Point) -> bool {
-        !self.through || point.y - self.at.y < HEAD
+        !self.through || self.on_button(self.eye_rect(), point)
+    }
+
+    /// A little around a button counts too.
+    fn on_button(&self, (left, top, width, height): (f64, f64, f64, f64), point: Point) -> bool {
+        let (x, y) = (point.x - self.at.x - left, point.y - self.at.y - top);
+        (-3.0..=width + 3.0).contains(&x) && (-3.0..=height + 3.0).contains(&y)
     }
 
     fn contains(&self, point: Point) -> bool {
@@ -1333,11 +1337,11 @@ impl Card {
             (self.eye_rect(), Part::Eye),
             (self.delete_rect(), Part::Delete),
         ];
-        for ((bx, by, width, height), part) in buttons {
+        for (button, part) in buttons {
             if part == Part::Delete && !self.can_delete() {
                 continue;
             }
-            if (bx - 3.0..=bx + width + 3.0).contains(&x) && (by - 3.0..=by + height + 3.0).contains(&y) {
+            if self.on_button(button, point) {
                 return Some(part);
             }
         }
@@ -1888,22 +1892,29 @@ mod tests {
                 y: at.y + y,
             }
         };
-        let (head, body) = (at(&stickies, 12.0), at(&stickies, HEAD + 6.0));
+        let (head, body) = (at(&stickies, 12.0), at(&stickies, BORDER + STRIP + HEADER + 10.0));
+        let (x, y, ..) = stickies.cards[0].eye_rect();
+        let eye = Point {
+            x: stickies.cards[0].at.x + x + 8.0,
+            y: stickies.cards[0].at.y + y + 8.0,
+        };
         let shows = |stickies: &Stickies| [stickies.cards[0].show, stickies.cards[1].show];
 
         // A sheet stays as it is until its eye is pressed.
         assert!(!stickies.follow(Some(body)));
         assert_eq!(stickies.hit(body), Some(("a".into(), Part::Check(0))));
 
-        // Then the paper is not in the way, and the head is still there to be clicked. The other sheet does not change.
+        // Then nothing of it is in the way but the eye itself. The other sheet does not change.
         stickies.toggle_through("a");
         assert!(stickies.follow(Some(body)));
         assert!(!stickies.follow(Some(body)), "nothing to draw");
         assert_eq!(shows(&stickies), [Show::Aside, Show::Full]);
         assert!(stickies.hit(body).is_none() && !stickies.scroll(body, -120.0));
-        assert!(stickies.follow(Some(head)));
+        assert!(!stickies.follow(Some(head)), "the title is like the rest");
+        assert!(stickies.hit(head).is_none());
+        assert!(stickies.follow(Some(eye)));
         assert_eq!(shows(&stickies), [Show::Full; 2]);
-        assert_eq!(stickies.hit(head), Some(("a".into(), Part::Body)));
+        assert_eq!(stickies.hit(eye), Some(("a".into(), Part::Eye)));
         assert!(stickies.follow(Some(body)) && stickies.follow(None));
         assert_eq!(shows(&stickies), [Show::Full; 2]);
 
