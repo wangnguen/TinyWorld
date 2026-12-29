@@ -61,4 +61,8 @@ export const EVENTS = {
   noteRemoved: 'note-removed',
   /** Chỉ gửi cho cửa sổ Ghi chú: bấm vào tờ ghi chú dán trên màn hình, mở ghi chú đó (lấy mã bằng `takeNotesFocus`). */
   notesFocus: 'notes-focus',
+  /** No payload: the tasks of the work site, or what the user did with them, changed (`get_work`). */
+  workChanged: 'work-changed',
+  /** Only for the Notes window: show the Work page, fetched with `takeFocus`. */
+  workFocus: 'work-focus',
 } as const;

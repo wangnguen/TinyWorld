@@ -8,7 +8,8 @@ const FENCES: [&str; 2] = ["```", "~~~"];
 /// The longest entity that is looked for, `&#1114111;`.
 const ENTITY_MAX: usize = 10;
 
-pub fn clean(raw: &str) -> String {
+/// `origin` is the server: links and pictures that only name a path are on it.
+pub fn clean(raw: &str, origin: &str) -> String {
     let raw = raw.replace("\r\n", "\n");
     let mut out = String::with_capacity(raw.len());
     let mut prose = String::new();
@@ -33,7 +34,22 @@ pub fn clean(raw: &str) -> String {
         }
     }
     out.push_str(&clean_prose(&prose));
-    out.trim().to_owned()
+    with_origin(out.trim(), origin)
+}
+
+fn with_origin(text: &str, origin: &str) -> String {
+    let mut parts = text.split("](/");
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        out.push_str("](");
+        // Two slashes start the name of another server.
+        if !part.starts_with('/') {
+            out.push_str(origin);
+        }
+        out.push('/');
+        out.push_str(part);
+    }
+    out
 }
 
 /// Everything but fenced code.
@@ -425,6 +441,10 @@ fn issue(link: &str) -> Option<Issue> {
 mod tests {
     use super::*;
 
+    fn clean(raw: &str) -> String {
+        super::clean(raw, "https://op.example")
+    }
+
     #[test]
     fn html_of_the_editor_becomes_markdown() {
         let raw = "以下について<br>確認&nbsp;ください。<br/>\n<p>補足:</p>\n<strong>Bổ sung</strong> &amp; &lt;x&gt; \
@@ -451,7 +471,11 @@ mod tests {
         );
         assert_eq!(
             clean(r#"<figure class="image"><img src='/api/v3/attachments/7/content' alt="a > b"></figure>"#),
-            "![a > b](/api/v3/attachments/7/content)"
+            "![a > b](https://op.example/api/v3/attachments/7/content)"
+        );
+        assert_eq!(
+            clean("[a](/x) [b](//c.d) (/e)"),
+            "[a](https://op.example/x) [b](//c.d) (/e)"
         );
         assert_eq!(clean(r#"<mention data-id="1">@Dev</mention> hi <!-- -->"#), "@Dev hi");
         assert_eq!(

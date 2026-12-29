@@ -1,6 +1,7 @@
 //! What Claude Code and Codex are doing, told by a pet: done, waiting for the user, almost out of their limits.
 
 use super::App;
+use crate::ambience::Behind;
 use crate::vitals_panel;
 use tinyworld_backend::ai_alerts::Alert;
 use tinyworld_backend::ai_hooks;
@@ -31,15 +32,20 @@ impl App {
         self.flush_ambience();
     }
 
-    /// A click on the pet that tells news shows the window it is about. Returns whether it did.
-    pub(super) fn open_ai_door(&mut self, uid: u32) -> bool {
-        let Some(window) = self.ambience.take_door(&self.world, uid) else {
+    /// A click on the pet that tells news shows what it is about. Returns whether it did.
+    pub(super) fn open_door(&mut self, uid: u32) -> bool {
+        let Some(behind) = self.ambience.take_door(&self.world, uid) else {
             return false;
         };
         if let Some(i) = self.world.index_of(uid) {
             self.world.pets[i].speech = None;
         }
-        ai_news::show(window);
+        match behind {
+            Behind::Window(window) => {
+                ai_news::show(window);
+            }
+            Behind::Work(task) => self.open_work(task),
+        }
         true
     }
 

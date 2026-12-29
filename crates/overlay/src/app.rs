@@ -22,8 +22,10 @@ mod previews;
 mod screen;
 mod tasks;
 mod vitals;
+mod work;
 
 pub(crate) use ai::alert_line;
+pub(crate) use work::news_line;
 
 use crate::actions::PetActions;
 use crate::ambience::{self, Ambience};
@@ -89,6 +91,7 @@ use tinyworld_backend::update::Updater;
 use tinyworld_backend::vitals::Vitals;
 use tinyworld_backend::weather::Weather;
 use tinyworld_backend::window_list::{self, Windows};
+use tinyworld_backend::work::Work;
 use tinyworld_backend::{backup, fullscreen, i18n, update, user_pets, weather};
 use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND};
 use windows::Win32::Graphics::Dwm::DwmFlush;
@@ -342,6 +345,10 @@ pub struct App {
     ai_alerts: Alerts,
     /// Ghi chú cửa sổ Ghi chú cần mở (bấm vào tờ dán), trang lấy bằng `take_notes_focus`.
     notes_focus: Option<String>,
+    /// The tasks of the work site.
+    work: Arc<Work>,
+    /// The Work page should be shown, at this task if there is one; the page fetches it with `take_work_focus`.
+    work_focus: Option<Option<u64>>,
     /// Pet nhập cửa sổ Nhập pet mở để sửa lần gần nhất (`open_import`).
     import_target: Option<String>,
     /// Thư mục dữ liệu (pet nhập nằm trong `pets/`).
@@ -532,7 +539,9 @@ impl App {
         window_list::spawn(overlay.clone(), windows.clone(), hwnd.0 as isize, host.clone());
         weather::spawn(&handle, weather.clone(), settings.clone(), host.clone());
         activity::spawn(activity.clone(), host.clone());
-        update::spawn(&handle, updater.clone(), host);
+        update::spawn(&handle, updater.clone(), host.clone());
+        let work = Arc::new(Work::load(&data_dir));
+        tinyworld_backend::work::spawn(&handle, work.clone(), host);
 
         let (ui_tx, ui_rx) = mpsc::channel::<ipc::Message>();
         let forward = tx.clone();
@@ -686,6 +695,8 @@ impl App {
             vitals_press: None,
             ai_alerts,
             notes_focus: None,
+            work,
+            work_focus: None,
             import_target: None,
             data_dir,
             preview: Preview::default(),
@@ -1064,6 +1075,7 @@ impl App {
             }
             Event::UpdateAvailable(info) => self.ambience.announce_update(&self.world, &info.version),
             Event::UpdateProgress(_) => {}
+            Event::Work(news) => self.work_read(news),
         }
         self.flush_ambience();
         Ok(())
@@ -1435,6 +1447,7 @@ impl App {
             chat: self.chat.clone(),
             petdex: self.petdex.clone(),
             notes: self.notes.clone(),
+            work: self.work.clone(),
             data_dir: self.data_dir.clone(),
             runtime: self.runtime.clone(),
             tx: self.tx.clone(),
