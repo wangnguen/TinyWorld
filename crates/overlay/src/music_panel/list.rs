@@ -5,6 +5,7 @@
 
 use super::{BORDER, INK, MUTED, PAPER, Part, RADIUS, SHADOW, TRACK, WIDTH};
 use crate::gfx::{Color, Gfx, Group, Layer, scale};
+use crate::marquee::{self, marquee};
 use crate::sim::terrain::Bounds;
 use crate::sim::{Point, js_round};
 use anyhow::Result;
@@ -246,7 +247,7 @@ impl ListCard {
         }
         let text = self.text.as_ref().expect("layout before draw");
         for (shift, line) in drawn.shifts.iter_mut().zip(&text.lines) {
-            *shift = (super::marquee(line.width, LABEL_WIDTH, now - line.since) * px).round() as i32;
+            *shift = (marquee(line.width, LABEL_WIDTH, now - line.since) * px).round() as i32;
         }
         if resized || self.drawn.as_ref() != Some(&drawn) {
             self.draw(&drawn, text, h as f32)?;
@@ -426,7 +427,7 @@ impl ListCard {
                 let x = left - drawn.shifts[n] as f32;
                 canvas.text(&line.label, x, y, &ink);
                 if line.width > LABEL_WIDTH {
-                    let cycle = ((line.width + super::MARQUEE_GAP) * k).round();
+                    let cycle = ((line.width + marquee::GAP) * k).round();
                     canvas.text(&line.label, x + cycle, y, &ink);
                 }
                 canvas.pop_clip();
@@ -449,9 +450,8 @@ mod tests {
 
     #[test]
     fn a_name_scrolls_only_when_it_is_wider_than_its_row() {
-        use super::super::{MARQUEE_PAUSE, marquee};
         let width = LABEL_WIDTH + 10.0;
-        let elapsed = MARQUEE_PAUSE + 1.0;
+        let elapsed = marquee::PAUSE + 1.0;
         assert_eq!(marquee(LABEL_WIDTH, LABEL_WIDTH, elapsed), 0.0);
         assert_eq!(marquee(width, width, elapsed), 0.0);
         assert!(marquee(width, LABEL_WIDTH, elapsed) > 0.0);

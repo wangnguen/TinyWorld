@@ -264,7 +264,8 @@ impl App {
         self.vitals_panel.part(self.vitals_pointer()?)
     }
 
-    /// Opens the card while the pointer rests on the strip and closes it once the pointer has left.
+    /// Opens the card while the pointer rests on the strip, runs the long titles on it, and closes it once the pointer has
+    /// left.
     pub(super) fn update_vitals(&mut self) -> Result<()> {
         if !self.vitals_on() {
             return Ok(());
@@ -289,6 +290,8 @@ impl App {
         if self.vitals_panel.peek(open, over, hot) || turned {
             self.draw_vitals()?;
             self.refresh_click_through();
+        } else if self.vitals_panel.run(now)? {
+            self.gfx.commit()?;
         }
         Ok(())
     }
