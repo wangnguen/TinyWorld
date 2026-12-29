@@ -73,6 +73,10 @@ const TASKS: usize = 24;
 const RADIUS: f32 = 9.0;
 /// Between the strip and the card.
 const GAP: f64 = 4.0;
+/// Some digits take a little more room than others. Up to this much is no reason to move everything beside them.
+const SLACK: f64 = 1.0;
+/// The open card does not follow the strip for less than this: the pointer is on it.
+const STILL: f64 = 24.0;
 const PAD: f64 = 12.0;
 const PAD_Y: f64 = 7.0;
 const HEAD: f64 = 22.0;
@@ -1032,6 +1036,7 @@ pub struct VitalsPanel {
     turning: Option<Instant>,
     card_shown: bool,
     card_at: Point,
+    card_wide: f64,
     rows: Vec<Row>,
     hot: Option<Part>,
     /// What was drawn, with the screen pixels per CSS pixel.
@@ -1068,6 +1073,7 @@ impl VitalsPanel {
             turning: None,
             card_shown: false,
             card_at: nowhere,
+            card_wide: 0.0,
             rows: Vec::new(),
             hot: None,
             drawn_strip: None,
@@ -1285,9 +1291,13 @@ impl VitalsPanel {
             self.card.draw(|canvas| paint_card(canvas, gfx, rows, hot, px as f32))?;
             self.drawn_card = next;
         }
-        let at = beside(self.at, self.size, (width(&self.rows), height(&self.rows)), bounds);
+        let wide = width(&self.rows);
+        let mut at = beside(self.at, self.size, (wide, height(&self.rows)), bounds);
+        if self.card_shown && self.card_wide == wide && (self.card_at.x - at.x).abs() < STILL {
+            at.x = self.card_at.x.min(bounds.right - wide).max(bounds.left);
+        }
         changed |= at != self.card_at;
-        self.card_at = at;
+        (self.card_at, self.card_wide) = (at, wide);
         self.card
             .move_to((at.x * px).round() as f32, (at.y * px).round() as f32)?;
         if !self.card_shown {
@@ -1593,13 +1603,15 @@ fn measure(gfx: &Gfx, bits: &[Bit], k: f32) -> Result<Vec<Measured>> {
             let (value, value_width, _) = gfx.layout(&bit.value, &strong, f32::MAX)?;
             let (_, room, _) = gfx.layout(bit.room, &strong, f32::MAX)?;
             let pad = if bit.is_button() { PILL_PAD } else { 0.0 };
+            let (value_width, room) = (css(value_width), css(room));
+            let room = if value_width > room + SLACK { value_width } else { room };
             Ok(Measured {
                 label,
                 label_width: css(label_width),
                 value,
-                value_width: css(value_width),
+                value_width,
                 pad,
-                room: css(value_width.max(room)) + 2.0 * pad,
+                room: room + 2.0 * pad,
             })
         })
         .collect()
@@ -2724,6 +2736,47 @@ mod tests {
         assert!(panel.place(&gfx, Some(&facts), &SCREEN, 1.0)?);
         assert_eq!(panel.part(task), None);
         drop((panel, gfx));
+        // SAFETY: this thread made the window, and it is not used again.
+        unsafe { DestroyWindow(hwnd)? };
+        Ok(())
+    }
+
+    /// The numbers change every second, also while the pointer is on a task.
+    #[test]
+    fn the_strip_and_its_card_stay_still_while_the_numbers_change() -> Result<()> {
+        use windows::Win32::UI::WindowsAndMessaging::DestroyWindow;
+        let hwnd = window_for_graphics()?;
+        let gfx = Gfx::new(hwnd)?;
+        let tasks = tasks();
+        for layout in [VitalsLayout::Line, VitalsLayout::Column] {
+            let look = Look {
+                place: VitalsPlace::Custom,
+                layout,
+                ..look(&[Cpu, Ram, Work])
+            };
+            let mut panel = VitalsPanel::new(&gfx, PathBuf::from("no such folder/vitals.json"))?;
+            panel.places.screen = Some((SCREEN.right / 2.0, 300.0, 100.0, STRIP_HEIGHT));
+            let mut place = |cpu: f64| -> Result<_> {
+                let vitals = Vitals { cpu, ..vitals() };
+                let facts = Facts {
+                    tasks: Some(&tasks),
+                    ..facts(&look, Some(&vitals), None, Lang::Vi)
+                };
+                panel.place(&gfx, Some(&facts), &SCREEN, 1.0)?;
+                panel.on_tasks = true;
+                panel.peek(true, true, None);
+                panel.place(&gfx, Some(&facts), &SCREEN, 1.0)?;
+                Ok((panel.rooms.clone(), panel.card_at.x))
+            };
+            let first = place(10.0)?;
+            for cpu in 11..100 {
+                assert_eq!(place(f64::from(cpu))?, first, "{cpu}%");
+            }
+            // The strip needs more room now, but the card is below the pointer.
+            let full = place(100.0)?;
+            assert!(full.0 != first.0 && full.1 == first.1, "{full:?} after {first:?}");
+        }
+        drop(gfx);
         // SAFETY: this thread made the window, and it is not used again.
         unsafe { DestroyWindow(hwnd)? };
         Ok(())
