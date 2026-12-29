@@ -70,6 +70,9 @@ const WIDTH: f64 = 262.0;
 /// The card with the tasks has whole titles in it.
 const TASKS_WIDTH: f64 = 350.0;
 const TASK_ROW: f64 = 20.0;
+/// The most room for the number of a task, and for its state.
+const NUMBER: f32 = 60.0;
+const STATE: f32 = 90.0;
 /// Tasks on the card. The Notes window has all of them.
 const TASKS: usize = 24;
 const RADIUS: f32 = 9.0;
@@ -1945,6 +1948,17 @@ fn paint_card(canvas: &Canvas, gfx: &Gfx, rows: &[Row], hot: Option<Part>, k: f3
         words.push((layout, x.round(), ((y - LINE / 2.0) * k).round(), color));
         Ok(size / k)
     };
+    // The numbers and the states of all tasks are as wide as the widest, so that the titles begin and end below each
+    // other.
+    let (mut number, mut state) = (0.0_f32, 0.0_f32);
+    for row in rows {
+        if let Row::Task { id, about, news, .. } = row {
+            let (_, size, _) = one_line(gfx, &format!("#{id}"), &plain, NUMBER * k)?;
+            number = number.max(size / k);
+            let (_, size, _) = one_line(gfx, about, if *news { &strong } else { &plain }, STATE * k)?;
+            state = state.max(size / k);
+        }
+    }
     let mut top = PAD_Y as f32;
     for row in rows {
         // The middle of the words. A title keeps its air above.
@@ -2015,9 +2029,9 @@ fn paint_card(canvas: &Canvas, gfx: &Gfx, rows: &[Row], hot: Option<Part>, k: f3
                     canvas.fill_rounded(&back, &*canvas.brush(HOT)?);
                 }
                 let tone = if *news { Tone::Low.text() } else { SOFT };
-                let end = right - write(about, *news, tone, At::End(right), 90.0, middle)? - 8.0;
-                let from = left + 14.0;
-                let from = from + write(&format!("#{id}"), false, SOFT, At::Start(from), 60.0, middle)? + 6.0;
+                write(about, *news, tone, At::Start(right - state), STATE, middle)?;
+                write(&format!("#{id}"), false, SOFT, At::Start(left + 14.0), NUMBER, middle)?;
+                let (from, end) = (left + 14.0 + number + 6.0, right - state - 8.0);
                 let (layout, size, _) = gfx.layout(title, if *news { &strong } else { &plain }, f32::MAX)?;
                 if size <= (end - from) * k {
                     write(title, *news, TEXT, At::Start(from), end - from, middle)?;
@@ -2907,6 +2921,14 @@ mod tests {
             panel.running[0].since > before,
             "from the beginning when it opens again"
         );
+
+        // Whatever their numbers and states are, all have the same room.
+        let long = tasks[2].title.clone();
+        tasks.iter_mut().for_each(|task| task.title = long.clone());
+        tasks[3].status = "Đang chờ khách trả lời".into();
+        place(&mut panel, &tasks, true, None)?;
+        let rooms: Vec<_> = panel.running.iter().map(|title| (title.room.0, title.room.2)).collect();
+        assert_eq!(rooms, [rooms[0]; 4]);
         drop((panel, gfx));
         // SAFETY: this thread made the window, and it is not used again.
         unsafe { DestroyWindow(hwnd)? };
@@ -3074,7 +3096,10 @@ mod tests {
         nobody.iter_mut().for_each(|limits| limits.state = State::SignedOut);
         let only = vec![nobody[2].clone()];
         let sign_in = Some(Part::SignIn(Tool::Codex));
-        let (tasks, on_task) = (tasks(), Some(Part::Work(Some(14))));
+        let (mut tasks, on_task) = (tasks(), Some(Part::Work(Some(14))));
+        tasks[2].title.push_str(" của trang đơn hàng");
+        tasks[3].title.push_str(" ở trang chủ và trang giới thiệu");
+        tasks[3].status = "New".into();
         let with_work: &[VitalsItem] = &[Cpu, Ram, Claude, Codex, Antigravity, Work];
         let column = |items, back| Look {
             layout: VitalsLayout::Column,
