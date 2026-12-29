@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
-import { createRoot } from 'react-dom/client';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { DECORATION_COLORS, FOCUS_SLOTS, type FocusState } from '@tinyworld/core';
 
@@ -34,6 +34,7 @@ const idle: FocusState = {
 const working: FocusState = { ...idle, timer: { working: true, left: 1500, total: 1500, round: 2, rounds: 4 } };
 
 let send: (state: FocusState) => void;
+let root: Root | undefined;
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -44,12 +45,20 @@ beforeEach(() => {
   });
 });
 
+// A plan that was just set is saved a moment later, which must not outlive the test and its window.
+afterEach(async () => {
+  await act(async () => root?.unmount());
+  root = undefined;
+});
+
 async function open(state: FocusState) {
   for (const name of ['state', 'start', 'stop', 'skipRest', 'setPlan', 'place'] as const) {
     api[name].mockResolvedValue(state);
   }
   const host = document.createElement('div');
-  await act(async () => createRoot(host).render(<FocusArea />));
+  const opened = createRoot(host);
+  root = opened;
+  await act(async () => opened.render(<FocusArea />));
   const press = (label: string) =>
     act(async () => {
       const button = [...host.querySelectorAll('button')].find(
