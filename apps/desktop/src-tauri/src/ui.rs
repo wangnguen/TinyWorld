@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
 use std::net::{Ipv4Addr, TcpStream};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use tauri::window::Color;
@@ -86,6 +86,8 @@ struct Lifetime {
     changes: AtomicU64,
     /// Cửa sổ dựng sẵn chưa hiện lần nào.
     warm: Mutex<HashSet<String>>,
+    /// The Notes window stays ready when it is closed.
+    keep_notes: AtomicBool,
 }
 
 /// Mọi command của frontend (`api.ts`): cùng tên, cùng tham số như trước, overlay làm và trả lời.
@@ -173,6 +175,10 @@ fn listen(app: AppHandle, read: TcpStream, bridge: Arc<Bridge>) {
             }
         } else if let Some(label) = message["cool"].as_str() {
             cool(&app, label);
+        } else if let Some(on) = message["keepNotes"].as_bool() {
+            if let Err(e) = keep_notes(&app, on, &message) {
+                log!("Could not get the Notes window ready: {e}");
+            }
         } else if message["open"] == SETTINGS {
             if let Err(e) = open_settings(&app) {
                 log!("Không mở được cửa sổ cài đặt: {e}");
@@ -261,7 +267,11 @@ fn exit_later(app: &AppHandle) {
         if shown || app.state::<Lifetime>().changes.load(Ordering::Relaxed) != change {
             return;
         }
-        for window in windows.values() {
+        let keep_notes = app.state::<Lifetime>().keep_notes.load(Ordering::Relaxed);
+        for window in windows
+            .values()
+            .filter(|window| !(keep_notes && window.label() == NOTES))
+        {
             let _ = window.destroy();
         }
     });
@@ -282,9 +292,9 @@ fn show(window: &WebviewWindow) -> tauri::Result<()> {
     window.set_focus()
 }
 
-/// Bấm đóng thì chỉ ẩn, cả webview (trang thôi vẽ, hẹn giờ chạy thưa lại), rồi tải lại trang để lần mở sau như mở mới:
-/// Cài đặt về tab đầu, khung chat bắt đầu đoạn chat mới. `closed` chạy sau đó.
-fn hide_on_close(window: &WebviewWindow, closed: impl Fn() + Send + 'static) {
+/// Bấm đóng thì chỉ ẩn, cả webview (trang thôi vẽ, hẹn giờ chạy thưa lại), rồi tải lại trang nếu `afresh` để lần mở sau
+/// như mở mới: Cài đặt về tab đầu, khung chat bắt đầu đoạn chat mới. `closed` chạy sau đó.
+fn hide_on_close(window: &WebviewWindow, afresh: bool, closed: impl Fn() + Send + 'static) {
     let handle = window.clone();
     window.on_window_event(move |event| {
         let WindowEvent::CloseRequested { api, .. } = event else {
@@ -292,7 +302,8 @@ fn hide_on_close(window: &WebviewWindow, closed: impl Fn() + Send + 'static) {
         };
         api.prevent_close();
         let webview: &Webview = handle.as_ref();
-        for result in [handle.hide(), webview.hide(), handle.reload()] {
+        let again = if afresh { handle.reload() } else { Ok(()) };
+        for result in [handle.hide(), webview.hide(), again] {
             if let Err(e) = result {
                 log!("Không ẩn được cửa sổ {}: {e}", handle.label());
             }
@@ -354,7 +365,7 @@ fn build_settings(app: &AppHandle, visible: bool) -> tauri::Result<WebviewWindow
         .build()?;
     crate::app_icon::set_small_icon(&window);
     crate::frame::finish(&window);
-    hide_on_close(&window, || {});
+    hide_on_close(&window, true, || {});
     Ok(window)
 }
 
@@ -383,11 +394,27 @@ fn open_import(app: &AppHandle, message: &Value) -> tauri::Result<()> {
     show(&window)
 }
 
-/// Mở cửa sổ Ghi chú (nút ghi chú cạnh pet, `/ghichu`); đang mở thì đưa lên trước. Đóng là đóng hẳn, không ẩn.
+/// Mở cửa sổ Ghi chú (nút ghi chú cạnh pet, `/ghichu`); đang mở hay đang ẩn thì đưa lên trước.
 fn open_notes(app: &AppHandle, message: &Value) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window(NOTES) {
         return show(&window);
     }
+    show(&build_notes(app, message)?)
+}
+
+/// Builds the Notes window out of sight and leaves it there when it is closed, as long as `on`.
+fn keep_notes(app: &AppHandle, on: bool, message: &Value) -> tauri::Result<()> {
+    app.state::<Lifetime>().keep_notes.store(on, Ordering::Relaxed);
+    if !on {
+        exit_later(app);
+    } else if app.get_webview_window(NOTES).is_none() {
+        build_notes(app, message)?;
+    }
+    Ok(())
+}
+
+/// The page is not loaded again when the window closes: what the user was writing is still there the next time.
+fn build_notes(app: &AppHandle, message: &Value) -> tauri::Result<WebviewWindow> {
     let window = window(app, NOTES, "notes.html", (860.0, 620.0 + chat::BAR))
         .title(message["title"].as_str().unwrap_or("TinyWorld"))
         .min_inner_size(560.0, 420.0)
@@ -396,13 +423,8 @@ fn open_notes(app: &AppHandle, message: &Value) -> tauri::Result<()> {
         .build()?;
     crate::app_icon::set_small_icon(&window);
     crate::frame::finish(&window);
-    let handle = app.clone();
-    window.on_window_event(move |event| {
-        if matches!(event, WindowEvent::Destroyed) {
-            exit_later(&handle);
-        }
-    });
-    show(&window)
+    hide_on_close(&window, false, || {});
+    Ok(window)
 }
 
 /// Size of the whole window (CSS pixels).
@@ -471,7 +493,7 @@ fn build_chat(
     crate::frame::finish(&window);
     let bridge = bridge.clone();
     // Pet đang chat lại đi lại như thường.
-    hide_on_close(&window, move || {
+    hide_on_close(&window, true, move || {
         if let Err(e) = bridge.send(&json!({ "closed": CHAT })) {
             log!("Không báo được đã đóng chat: {}", e.message);
         }
