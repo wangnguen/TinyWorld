@@ -1,4 +1,4 @@
-import { EVENTS, type WorkOptions, type WorkState } from '@tinyworld/core';
+import { EVENTS, type WorkOptions, type WorkState, type WorkStatuses } from '@tinyworld/core';
 
 import { call, listen } from '@/shared/tauri';
 
@@ -9,6 +9,13 @@ export const workApi = {
   connect: (address: string, token: string | null) => call<WorkState>('connect_work', { address, token }),
   /** Writes `text` as a comment of the user on the server. Never sent again by itself. */
   reply: (id: number, text: string) => call<WorkState>('reply_work', { id, text }),
+  /** Adds a picture (PNG in base64) to the task on the server, for an answer that comes next. Returns its path there. */
+  addPicture: (id: number, data: string) => call<string>('add_work_picture', { id, data }),
+  /** Asks the server what the status of the task can be changed to. */
+  statuses: (id: number) => call<WorkStatuses>('get_work_statuses', { id }),
+  /** Changes the status on the server, unless somebody changed the task after `version`. */
+  setStatus: (id: number, version: number, status: number) =>
+    call<WorkState>('set_work_status', { id, version, status }),
   /** Reads the server now; `onChanged` tells when that is done. */
   read: () => call<void>('read_work'),
   /** Deletes the token, the tasks and the notes on them. */

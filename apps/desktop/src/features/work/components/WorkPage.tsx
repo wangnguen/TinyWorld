@@ -1,12 +1,15 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 
-import { errorMessage, fill, fold, type WorkLabel, type WorkTask } from '@tinyworld/core';
+import { errorMessage, fill, fold, type WorkTask } from '@tinyworld/core';
 
 import { SteadyText } from '@/components/ui/SteadyText';
 import { useLang, useMessages } from '@/shared/i18n';
 
 import type { WorkBook } from '../hooks/useWork';
 import { moment } from '../utils/days';
+import { Mark } from './Mark';
+import { Reply } from './Reply';
+import { StatusMenu } from './StatusMenu';
 import { TaskMarkdown, WebLink } from './TaskMarkdown';
 
 /** The tasks of the user: a list on the left, and everything about the chosen one on the right. */
@@ -28,6 +31,19 @@ export function WorkPage({ book }: { book: WorkBook }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  const loaded = state !== null;
+  const refresh = useEffectEvent(() => {
+    // The window stays ready out of sight, where nobody looks at it.
+    if (document.hasFocus()) book.refresh();
+  });
+  useEffect(() => {
+    if (!loaded) return;
+    refresh();
+    const onFocus = () => refresh();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [loaded]);
 
   if (!state) return <main className="work">{book.error && <p className="notes__error">{book.error}</p>}</main>;
 
@@ -84,6 +100,14 @@ export function WorkPage({ book }: { book: WorkBook }) {
             onSee={() => book.see(task.id)}
             onPin={(pinned) => book.pin(task.id, pinned)}
             onNote={(note) => book.setNote(task.id, note)}
+            status={
+              <StatusMenu
+                status={state.done.includes(task) ? { name: m.done, color: 'var(--ok)' } : task.status}
+                disabled={state.done.includes(task)}
+                onOpen={() => book.statuses(task.id)}
+                onPick={(version, status) => book.setStatus(task.id, version, status)}
+              />
+            }
             reply={<Reply task={task.id} book={book} />}
           />
         ) : (
@@ -91,17 +115,6 @@ export function WorkPage({ book }: { book: WorkBook }) {
         )}
       </div>
     </main>
-  );
-}
-
-/** A priority or a status with its color on the server. */
-function Mark({ label }: { label: WorkLabel }) {
-  if (!label.name) return null;
-  return (
-    <span className="work-mark">
-      <i style={{ background: label.color ?? 'var(--muted)' }} />
-      {label.name}
-    </span>
   );
 }
 
@@ -135,6 +148,7 @@ function TaskView({
   onSee,
   onPin,
   onNote,
+  status,
   reply,
 }: {
   task: WorkTask;
@@ -142,6 +156,8 @@ function TaskView({
   onSee: () => void;
   onPin: (pinned: boolean) => void;
   onNote: (note: string) => void;
+  /** Where the user sees and changes the status. */
+  status: ReactNode;
   /** Where the user answers. */
   reply: ReactNode;
 }) {
@@ -190,7 +206,7 @@ function TaskView({
       </header>
       <div className="work-task__facts">
         <Mark label={task.priority} />
-        <Mark label={closed ? { name: m.done, color: 'var(--ok)' } : task.status} />
+        {status}
       </div>
       {task.issues.length > 0 && (
         <section className="work-part work-part--issues">
@@ -240,42 +256,5 @@ function TaskView({
         </ul>
       </section>
     </article>
-  );
-}
-
-/** Writes a comment on the server. Enter is a new line, since the client reads what is sent. */
-function Reply({ task, book }: { task: number; book: WorkBook }) {
-  const m = useMessages().work;
-  const text = book.drafts[task] ?? '';
-  const busy = book.sending === task;
-  const problem = book.unsent?.id === task ? book.unsent.message : null;
-  return (
-    <form
-      className="work-reply"
-      onSubmit={(event) => {
-        event.preventDefault();
-        book.send(task);
-      }}
-    >
-      <textarea
-        rows={2}
-        aria-label={m.reply}
-        placeholder={m.reply}
-        value={text}
-        readOnly={busy}
-        onChange={(event) => book.setDraft(task, event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
-          event.preventDefault();
-          book.send(task);
-        }}
-      />
-      <div className="work-reply__row">
-        <small className={problem ? 'work-reply__error' : undefined}>{problem ?? m.sendHint}</small>
-        <button type="submit" className="notes__add" disabled={book.sending !== null || !text.trim()}>
-          <SteadyText among={[m.send, m.sending]}>{busy ? m.sending : m.send}</SteadyText>
-        </button>
-      </div>
-    </form>
   );
 }

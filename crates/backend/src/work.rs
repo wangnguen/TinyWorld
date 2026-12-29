@@ -1,5 +1,6 @@
 //! The tasks of the user on an OpenProject server, for the Work page of the Notes window. Off until the user gives an
-//! address and a token. The tasks are only read; the one thing that is sent is a comment the user writes on one of them.
+//! address and a token. The tasks are only read. What is sent is what the user does with one of them: a comment, with
+//! pictures or without, and another status.
 //!
 //! What is read belongs to somebody's work, so it stays on this computer. It is kept in `work.bin`, encrypted for the
 //! Windows account together with the address and the notes of the user on the tasks, and the token is in the Credential
@@ -31,6 +32,9 @@ const BROKEN: &str = "work.broken.bin";
 const MINUTES: (u16, u16) = (1, 240);
 /// The longest note on a task, like the other notes.
 const NOTE_MAX: usize = crate::notes::MAX_TEXT;
+/// The largest picture in a comment, like one in a note.
+const PICTURE_MAX: usize = crate::notes::MAX_IMAGE_BYTES;
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
 /// Closed tasks with a note of the user that are kept, the latest first.
 const DONE_MAX: usize = 100;
 /// The token that op-workflow, an earlier tool for the same kind of server, saved on this computer.
@@ -114,6 +118,27 @@ impl Task {
         let unread = |comment: &&Comment| !comment.mine && comment.id > seen;
         self.comments.iter().filter(unread).count()
     }
+}
+
+/// A status that a task can get, matches `WorkStatus` in packages/core.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Choice {
+    pub id: u64,
+    #[serde(flatten)]
+    pub label: Label,
+    /// A task with it is not open any more.
+    pub closed: bool,
+    /// The task has it now.
+    pub current: bool,
+}
+
+/// What the status of a task can be changed to, matches `WorkStatuses` in packages/core.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Choices {
+    /// Goes up with every change of the task on the server.
+    pub version: u64,
+    /// Empty when the user may not change it.
+    pub statuses: Vec<Choice>,
 }
 
 /// What the user chose in Settings, matches `WorkOptions` in packages/core.
@@ -443,27 +468,70 @@ impl Work {
         if text.is_empty() || text.chars().count() > NOTE_MAX {
             return Err(AppError::bad_request(i18n::t("errors.workText")));
         }
-        let (address, me) = {
+        let (tracker, account) = self.server_of(id)?;
+        let sent = tracker.comment(id, account.1, text).await;
+        // Also after an error: it may have arrived.
+        self.wake.notify_one();
+        let Some(comment) = sent? else {
+            return Ok(());
+        };
+        self.amend(&account, id, |task| {
+            if task.comments.iter().all(|known| known.id != comment.id) {
+                task.comments.push(comment);
+            }
+        })
+    }
+
+    /// Adds the picture `png` to the open task `id` on the server, for a comment that comes next. Returns its path there.
+    pub async fn picture(&self, id: u64, png: &[u8]) -> AppResult<String> {
+        if !png.starts_with(PNG) || png.len() > PICTURE_MAX {
+            return Err(AppError::bad_request(i18n::t("errors.noteImage")));
+        }
+        self.server_of(id)?.0.picture(id, png).await
+    }
+
+    /// Asks the server what the status of the open task `id` can be changed to.
+    pub async fn statuses(&self, id: u64) -> AppResult<Choices> {
+        self.server_of(id)?.0.statuses(id).await
+    }
+
+    /// Gives the open task `id` the status `status` on the server, unless somebody changed the task after `version`.
+    pub async fn set_status(&self, id: u64, version: u64, status: u64) -> AppResult<()> {
+        let (tracker, account) = self.server_of(id)?;
+        // A reading that began before would bring the old status back.
+        let _reading = self.reading.lock().await;
+        let sent = tracker.set_status(id, version, status).await;
+        // Also after an error: it may have arrived, or somebody else changed the task.
+        self.wake.notify_one();
+        match sent? {
+            Some(label) => self.amend(&account, id, |task| task.status = label),
+            None => Ok(()),
+        }
+    }
+
+    /// The server with the open task `id`, and the account there: its address and the user.
+    fn server_of(&self, id: u64) -> AppResult<(Tracker, (String, u64))> {
+        let account = {
             let saved = self.lock();
             if !saved.options.on || !saved.tasks.iter().any(|task| task.id == id) {
                 return Err(AppError::bad_request(i18n::t("errors.workGone")));
             }
             (saved.address.clone(), saved.me)
         };
-        let tracker = Tracker::new(&address, &self.token(&address)?)?;
-        let sent = tracker.comment(id, me, text).await;
-        // Also after an error: it may have arrived.
-        self.wake.notify_one();
-        let Some(comment) = sent? else {
-            return Ok(());
-        };
+        Ok((Tracker::new(&account.0, &self.token(&account.0)?)?, account))
+    }
+
+    /// Changes what is kept of the open task `id`, unless the user connected to another `account` meanwhile.
+    fn amend(&self, account: &(String, u64), id: u64, change: impl FnOnce(&mut Task)) -> AppResult<()> {
         let mut saved = self.lock();
         let mut next = saved.clone();
-        let same = (&next.address, next.me) == (&address, me);
-        if let Some(task) = next.tasks.iter_mut().find(|task| same && task.id == id)
-            && task.comments.iter().all(|known| known.id != comment.id)
-        {
-            task.comments.push(comment);
+        if (&next.address, next.me) != (&account.0, account.1) {
+            return Ok(());
+        }
+        if let Some(task) = next.tasks.iter_mut().find(|task| task.id == id) {
+            change(task);
+        }
+        if next != *saved {
             self.put(&mut saved, next)?;
         }
         Ok(())
@@ -832,6 +900,44 @@ mod tests {
         assert_eq!((brief[0].id, brief[0].unread, brief[0].fresh), (1, 1, false));
         work.set_options(Options { on: false, ..ON }).unwrap();
         assert!(work.brief().is_none() && work.reply(1, "off").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_new_status_shows_at_once_and_is_no_news() {
+        let dir = Folder::new("status");
+        let done = Arc::new(AtomicU64::new(0));
+        let written = done.clone();
+        let (address, asked) = serve(move |path, _| {
+            let mut one = package(1, "High", "same");
+            if path.starts_with("PATCH") {
+                written.store(1, Ordering::Relaxed);
+            }
+            if written.load(Ordering::Relaxed) == 1 {
+                one["_links"]["status"]["title"] = "In review".into();
+            }
+            let body = match path.split('?').next().unwrap() {
+                path if path.starts_with("PATCH") => one.to_string(),
+                "/api/v3/users/me" => r#"{"id":7}"#.into(),
+                "/api/v3/priorities" | "/api/v3/statuses" => list(&[], 0),
+                "/api/v3/work_packages" => list(&[one], 1),
+                _ => activities(),
+            };
+            (200, body)
+        });
+        let work = dir.work();
+        work.connect(&address, Some("good")).await.unwrap();
+        work.read().await.unwrap();
+        let status = || work.view().tasks[0].task.status.name.clone();
+        assert_eq!(status(), "New");
+        assert!(work.set_status(2, 0, 5).await.is_err() && work.statuses(2).await.is_err());
+        assert!(work.picture(1, b"GIF89a").await.is_err());
+        assert!(
+            !asked.lock().unwrap().iter().any(|path| !path.starts_with('/')),
+            "nothing was sent"
+        );
+        work.set_status(1, 0, 5).await.unwrap();
+        assert_eq!(status(), "In review");
+        assert!(work.read().await.unwrap().is_empty(), "the user knows");
     }
 
     #[tokio::test]
