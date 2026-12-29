@@ -186,6 +186,8 @@ impl App {
         let look = look(self.settings.get());
         // Not in a corner first when the taskbar may have room.
         let known = look.place != VitalsPlace::Taskbar || self.readings.taskbar.is_some();
+        // With only the tasks on the strip there is nothing to show while the work site is off.
+        let bare = look.items == [VitalsItem::Work] && !self.work.ready();
         // The tools may only be asked for `ai_limits_told`.
         let limits: Option<Vec<Limits>> = self.readings.limits.as_ref().map(|limits| {
             (limits.iter())
@@ -193,7 +195,7 @@ impl App {
                 .cloned()
                 .collect()
         });
-        let facts = (self.vitals_on() && known).then(|| Facts {
+        let facts = (self.vitals_on() && known && !bare).then(|| Facts {
             lang: self.world.lang,
             look: &look,
             shelf: self.readings.shelf.as_ref(),

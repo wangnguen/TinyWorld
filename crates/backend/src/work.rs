@@ -13,11 +13,12 @@ mod vault;
 use crate::error::{AppError, AppResult};
 use crate::events::{Event, Host};
 use crate::i18n;
-use crate::storage::write_atomic;
+use crate::storage::{unfinished, write_atomic};
 use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::runtime::Handle;
@@ -34,6 +35,8 @@ const MINUTES: (u16, u16) = (1, 240);
 const NOTE_MAX: usize = crate::notes::MAX_TEXT;
 /// The largest picture in a comment, like one in a note.
 const PICTURE_MAX: usize = crate::notes::MAX_IMAGE_BYTES;
+/// How long an answer that was sent waits for a reading to end.
+const A_MOMENT: Duration = Duration::from_secs(5);
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
 /// Closed tasks with a note of the user that are kept, the latest first.
 const DONE_MAX: usize = 100;
@@ -49,13 +52,15 @@ pub struct Label {
 }
 
 /// An issue elsewhere that a task links to.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Issue {
     pub url: String,
     pub number: u64,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Comment {
     pub id: u64,
     /// When it was written, as the server tells it (`2027-01-05T02:00:00Z`).
@@ -66,7 +71,8 @@ pub struct Comment {
     pub mine: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Task {
     pub id: u64,
     pub title: String,
@@ -84,7 +90,6 @@ pub struct Task {
     /// Changes on the server with every edit and comment. Empty when the comments could not be read.
     pub updated: String,
     /// The user made the last change, and need not hear about it.
-    #[serde(default)]
     pub by_me: bool,
 }
 
@@ -331,6 +336,19 @@ pub struct Work {
     reading: tokio::sync::Mutex<()>,
     /// Read now, or look at the options again.
     wake: Notify,
+    /// How many times everything was deleted here: a connection that was asked for before is not wanted any more.
+    forgotten: AtomicU64,
+    /// The last answer, when nobody knows whether it arrived.
+    unsure: Mutex<Option<Unsure>>,
+}
+
+#[derive(PartialEq, Eq)]
+struct Unsure {
+    account: (String, u64),
+    task: u64,
+    text: String,
+    /// The latest comment that was there before it.
+    after: u64,
 }
 
 impl Work {
@@ -344,6 +362,8 @@ impl Work {
             problem: Mutex::default(),
             reading: tokio::sync::Mutex::default(),
             wake: Notify::new(),
+            forgotten: AtomicU64::new(0),
+            unsure: Mutex::default(),
             path,
         }
     }
@@ -463,18 +483,56 @@ impl Work {
     }
 
     /// Sends `text` to the server as a comment of the user on the open task `id`, where everybody in the project sees it.
+    /// The same text again, after nobody knew whether it arrived, is only sent when it is not there.
     pub async fn reply(&self, id: u64, text: &str) -> AppResult<()> {
         let text = text.trim();
         if text.is_empty() || text.chars().count() > NOTE_MAX {
             return Err(AppError::bad_request(i18n::t("errors.workText")));
         }
         let (tracker, account) = self.server_of(id)?;
-        let sent = tracker.comment(id, account.1, text).await;
+        let newest = |comments: &[Comment]| comments.iter().map(|comment| comment.id).max().unwrap_or(0);
+        let mut after = (self.lock().tasks.iter())
+            .find(|task| task.id == id)
+            .map_or(0, |task| newest(&task.comments));
+        let earlier = self
+            .unsure()
+            .take_if(|last| (&last.account, last.task, last.text.as_str()) == (&account, id, text));
+        let sent = match earlier {
+            Some(last) => {
+                after = last.after;
+                match tracker.comments(id, account.1).await {
+                    Ok((comments, _)) => {
+                        let told = tracker.told(text);
+                        let same = |comment: &Comment| comment.mine && comment.id > after && comment.text == told;
+                        match comments.into_iter().find(same) {
+                            Some(comment) => Ok(Some(comment)),
+                            None => tracker.comment(id, account.1, text).await,
+                        }
+                    }
+                    // Still nobody knows.
+                    Err(e) => {
+                        *self.unsure() = Some(last);
+                        return Err(e);
+                    }
+                }
+            }
+            None => tracker.comment(id, account.1, text).await,
+        };
+        if sent.as_ref().is_err_and(|e| e.code == tracker::UNSURE) {
+            *self.unsure() = Some(Unsure {
+                account: account.clone(),
+                task: id,
+                text: text.to_owned(),
+                after,
+            });
+        }
         // Also after an error: it may have arrived.
         self.wake.notify_one();
         let Some(comment) = sent? else {
             return Ok(());
         };
+        // A reading that began before does not know the comment and would take it away again until the next one.
+        let _reading = tokio::time::timeout(A_MOMENT, self.reading.lock()).await;
         self.amend(&account, id, |task| {
             if task.comments.iter().all(|known| known.id != comment.id) {
                 task.comments.push(comment);
@@ -497,9 +555,9 @@ impl Work {
 
     /// Gives the open task `id` the status `status` on the server, unless somebody changed the task after `version`.
     pub async fn set_status(&self, id: u64, version: u64, status: u64) -> AppResult<()> {
-        let (tracker, account) = self.server_of(id)?;
         // A reading that began before would bring the old status back.
         let _reading = self.reading.lock().await;
+        let (tracker, account) = self.server_of(id)?;
         let sent = tracker.set_status(id, version, status).await;
         // Also after an error: it may have arrived, or somebody else changed the task.
         self.wake.notify_one();
@@ -546,6 +604,7 @@ impl Work {
     /// address is used, or before the first connection the one of `EARLIER`.
     pub async fn connect(&self, address: &str, token: Option<&str>) -> AppResult<()> {
         let address = tracker::address(address)?;
+        let forgotten = self.forgotten.load(Ordering::Relaxed);
         let token = match token.map(str::trim).filter(|token| !token.is_empty()) {
             Some(token) => token.to_owned(),
             None => {
@@ -553,14 +612,19 @@ impl Work {
                 self.token(&address).or_else(|e| spare.ok_or(e))?
             }
         };
-        let me = Tracker::new(&address, &token)?.me().await?;
+        let tracker = Tracker::new(&address, &token)?;
+        tracker.check().await?;
+        let me = tracker.me().await?;
         let _reading = self.reading.lock().await;
+        let mut saved = self.lock();
+        if self.forgotten.load(Ordering::Relaxed) != forgotten {
+            return Ok(());
+        }
         let login = Login {
             user: address.clone(),
             token,
         };
         vault::save_login(&self.target, &login)?;
-        let mut saved = self.lock();
         if (&saved.address, saved.me) != (&address, me) {
             // Somebody else's tasks are of no use any more.
             let next = Saved {
@@ -622,8 +686,11 @@ impl Work {
     /// Deletes the token and everything that was read or written here.
     pub fn forget(&self) -> AppResult<()> {
         let mut saved = self.lock();
+        self.forgotten.fetch_add(1, Ordering::Relaxed);
+        *self.unsure() = None;
         vault::forget_login(&self.target)?;
-        for path in [&self.path, &self.path.with_file_name(BROKEN)] {
+        // The last one is there when the computer went off while the file was written.
+        for path in [&self.path, &self.path.with_file_name(BROKEN), &unfinished(&self.path)] {
             match std::fs::remove_file(path) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
                 _ => {}
@@ -650,6 +717,10 @@ impl Work {
 
     fn lock(&self) -> MutexGuard<'_, Saved> {
         self.saved.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn unsure(&self) -> MutexGuard<'_, Option<Unsure>> {
+        self.unsure.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
 
@@ -696,10 +767,11 @@ fn earlier() -> Option<String> {
 }
 
 fn open(path: &Path) -> Saved {
-    let Ok(locked) = std::fs::read(path) else {
-        return Saved::default();
+    let locked = match read_patiently(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Saved::default(),
+        locked => locked.map_err(AppError::from),
     };
-    let opened = vault::unlock(&locked).and_then(|data| Ok(serde_json::from_slice(&data)?));
+    let opened = locked.and_then(|locked| Ok(serde_json::from_slice(&vault::unlock(&locked)?)?));
     opened.unwrap_or_else(|_| {
         log!("Could not open {FILE}, it is kept as {BROKEN}");
         if let Err(e) = std::fs::rename(path, path.with_file_name(BROKEN)) {
@@ -707,6 +779,18 @@ fn open(path: &Path) -> Saved {
         }
         Saved::default()
     })
+}
+
+/// A virus scanner can hold a file for a moment. What is there must not be taken for nothing, and written over.
+fn read_patiently(path: &Path) -> std::io::Result<Vec<u8>> {
+    let mut tries = 0;
+    loop {
+        match std::fs::read(path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound && tries < 20 => tries += 1,
+            read => return read,
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
 }
 
 fn sort(tasks: &mut [Task]) {
@@ -722,8 +806,8 @@ mod tests {
     use super::tracker::BAD_TOKEN;
     use super::tracker::tests::{activities, list, package, serve};
     use super::*;
+    use serde_json::{Value, json};
     use std::fs;
-    use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::mpsc;
 
     /// A data folder that goes away with the token in it.
@@ -900,6 +984,100 @@ mod tests {
         assert_eq!((brief[0].id, brief[0].unread, brief[0].fresh), (1, 1, false));
         work.set_options(Options { on: false, ..ON }).unwrap();
         assert!(work.brief().is_none() && work.reply(1, "off").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn an_answer_that_arrived_after_all_is_not_sent_twice() {
+        let dir = Folder::new("unsure");
+        // 0: nothing arrives. 1: it arrives, but the answer to it gets lost.
+        let kind = Arc::new(AtomicU64::new(0));
+        let written = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let (now, comments) = (kind.clone(), written.clone());
+        let (address, asked) = serve(move |path, _| match path.split('?').next().unwrap() {
+            path if path.starts_with("POST") => {
+                if now.load(Ordering::Relaxed) == 1 {
+                    let mut comments = comments.lock().unwrap();
+                    let id = 10 + comments.len();
+                    comments.push(json!({
+                        "id": id, "createdAt": "", "comment": {"raw": "Xong  \nrồi"},
+                        "_links": {"user": {"href": "/api/v3/users/7"}},
+                    }));
+                }
+                (504, String::new())
+            }
+            "/api/v3/users/me" => (200, r#"{"id":7}"#.into()),
+            "/api/v3/priorities" | "/api/v3/statuses" => (200, list(&[], 0)),
+            "/api/v3/work_packages" => (200, list(&[package(1, "High", "a")], 1)),
+            _ => (200, list(&comments.lock().unwrap(), 0)),
+        });
+        let work = dir.work();
+        work.connect(&address, Some("good")).await.unwrap();
+        work.read().await.unwrap();
+        let sent = || {
+            asked
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|path| path.starts_with("POST"))
+                .count()
+        };
+        let text = "Xong  \nrồi";
+        assert_eq!(work.reply(1, text).await.unwrap_err().code, tracker::UNSURE);
+        // Not there: sent again. This time it arrives.
+        kind.store(1, Ordering::Relaxed);
+        assert_eq!(work.reply(1, text).await.unwrap_err().code, tracker::UNSURE);
+        assert_eq!(sent(), 2);
+        work.reply(1, text).await.unwrap();
+        assert_eq!(
+            (sent(), work.view().tasks[0].task.comments.len()),
+            (2, 1),
+            "it was there"
+        );
+        // The user may well say the same once more.
+        assert_eq!(work.reply(1, text).await.unwrap_err().code, tracker::UNSURE);
+        assert_eq!(sent(), 3);
+    }
+
+    #[tokio::test]
+    async fn an_address_without_openproject_never_sees_the_token() {
+        let dir = Folder::new("elsewhere");
+        let (address, asked) = serve(|_, _| (200, "<html>".into()));
+        let work = dir.work();
+        let other = format!("{address}/other");
+        assert_eq!(
+            work.connect(&other, Some("good")).await.unwrap_err().code,
+            tracker::BAD_ADDRESS
+        );
+        assert_eq!(
+            *asked.lock().unwrap(),
+            ["/other/api/v3"],
+            "asked once, without the token"
+        );
+        assert!(work.view().address.is_empty() && work.token(&other).is_err());
+    }
+
+    #[tokio::test]
+    async fn everything_deleted_while_connecting_stays_deleted() {
+        let dir = Folder::new("forgotten");
+        let (ask, asked) = mpsc::channel();
+        let (go, wait) = mpsc::channel::<()>();
+        let (address, _) = serve(move |_, _| {
+            ask.send(()).unwrap();
+            wait.recv().unwrap();
+            (200, r#"{"id":7}"#.into())
+        });
+        let work = Arc::new(dir.work());
+        let (other, to) = (work.clone(), address.clone());
+        let connecting = tokio::spawn(async move { other.connect(&to, Some("good")).await });
+        tokio::task::spawn_blocking(move || asked.recv().unwrap())
+            .await
+            .unwrap();
+        fs::write(unfinished(&work.path), "half").unwrap();
+        work.forget().unwrap();
+        assert!(!unfinished(&work.path).exists());
+        go.send(()).unwrap();
+        connecting.await.unwrap().unwrap();
+        assert!(work.view().address.is_empty() && work.token(&address).is_err());
     }
 
     #[tokio::test]
@@ -1127,6 +1305,7 @@ mod tests {
         let address = tracker::address(&std::env::var("TINYWORLD_WORK_ADDRESS").unwrap()).unwrap();
         let login = vault::login(&std::env::var("TINYWORLD_WORK_LOGIN").unwrap()).unwrap();
         let tracker = Tracker::new(&address, &login.expect("no such login").token).unwrap();
+        tracker.check().await.unwrap();
         let me = tracker.me().await.unwrap();
         let start = std::time::Instant::now();
         let mut tasks = tracker.tasks(me, &[]).await.unwrap();

@@ -6,7 +6,7 @@ use super::{Choice, Choices, Comment, Label, Task, text};
 use crate::error::{AppError, AppResult};
 use crate::i18n;
 use reqwest::header::{ACCEPT, CONTENT_TYPE};
-use reqwest::{Client, StatusCode, Url};
+use reqwest::{Client, Response, StatusCode, Url};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashSet;
@@ -34,6 +34,10 @@ const PAGES_MAX: usize = 5;
 const ALWAYS_MAX: usize = 40;
 /// The longest reason of the server that is shown.
 const REASON_MAX: usize = 300;
+/// More than any answer needs. The address can be anything the user typed.
+const ANSWER_MAX: usize = 32 * 1024 * 1024;
+/// How the errors of every OpenProject begin.
+const OURS: &str = "urn:openproject-org:api:v3:";
 /// Between the parts of an upload.
 const BOUNDARY: &str = "----TinyWorld7d1c5b0e94f24a6fb3a8";
 /// Open tasks that are assigned to the owner of the token, in every project.
@@ -90,6 +94,20 @@ impl Tracker {
             token: token.to_owned(),
             as_key: AtomicBool::new(false),
         })
+    }
+
+    /// Whether an OpenProject answers there, asked without the token: a mistyped address must not get it.
+    pub async fn check(&self) -> AppResult<()> {
+        let url = format!("{}/api/v3", self.address);
+        let response = self.client.get(url).send().await.map_err(|_| offline())?;
+        let answer: Value = serde_json::from_slice(&whole(response).await?).unwrap_or_default();
+        let refused = answer["errorIdentifier"]
+            .as_str()
+            .is_some_and(|id| id.starts_with(OURS));
+        match refused || answer["_type"] == "Root" {
+            true => Ok(()),
+            false => Err(bad_address()),
+        }
     }
 
     /// The id of the user the token belongs to.
@@ -157,7 +175,7 @@ impl Tracker {
     }
 
     /// The comments on `task`, and whether the last change was made by the user `me`.
-    async fn comments(&self, task: u64, me: u64) -> AppResult<(Vec<Comment>, bool)> {
+    pub async fn comments(&self, task: u64, me: u64) -> AppResult<(Vec<Comment>, bool)> {
         let path = format!("/api/v3/work_packages/{task}/activities");
         let activities = self.get(&path, &[]).await?;
         Ok((comments(&activities, me, &self.origin()), last_by(&activities, me)))
@@ -323,13 +341,30 @@ impl Tracker {
         if status != StatusCode::UNAUTHORIZED {
             self.as_key.store(as_key, Ordering::Relaxed);
         }
-        let answer = response.bytes().await;
+        let answer = whole(response).await;
         match ask {
-            Ask::Read => Ok((status, answer.map_err(|_| offline())?.into())),
+            Ask::Read => Ok((status, answer?)),
             // The status tells enough.
-            _ => Ok((status, answer.map(Vec::from).unwrap_or_default())),
+            _ => Ok((status, answer.unwrap_or_default())),
         }
     }
+
+    /// `text` the way it comes back from the server, to find it among the comments again.
+    pub fn told(&self, text: &str) -> String {
+        text::clean(text, &self.origin())
+    }
+}
+
+/// All that the server sends, up to `ANSWER_MAX`.
+async fn whole(mut response: Response) -> AppResult<Vec<u8>> {
+    let mut answer = Vec::new();
+    while let Some(part) = response.chunk().await.map_err(|_| offline())? {
+        if answer.len() + part.len() > ANSWER_MAX {
+            return Err(odd());
+        }
+        answer.extend_from_slice(&part);
+    }
+    Ok(answer)
 }
 
 /// The form that uploads the file `name`. OpenProject wants the name first, as JSON.
@@ -608,8 +643,17 @@ pub(super) mod tests {
                     reader.read_exact(&mut sent).unwrap();
                     path = format!("{method} {path} {}", String::from_utf8_lossy(&sent));
                 }
-                let (status, body) = answer(&path, &header("authorization").unwrap_or_default());
-                log.lock().unwrap().push(path);
+                let token = header("authorization").unwrap_or_default();
+                let (status, body) = match path.as_str() {
+                    // What every OpenProject tells somebody without a token (`Tracker::check`).
+                    "/api/v3" if token.is_empty() => {
+                        (401, format!(r#"{{"errorIdentifier":"{OURS}errors:Unauthenticated"}}"#))
+                    }
+                    path => {
+                        log.lock().unwrap().push(path.to_owned());
+                        answer(path, &token)
+                    }
+                };
                 let _ = write!(
                     stream,
                     "HTTP/1.1 {status} X\r\nLocation: https://elsewhere.example/\r\nContent-Length: {}\r\n\
