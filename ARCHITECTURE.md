@@ -131,6 +131,11 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
   `agy login` in a console window and asks again once that is closed. A limit is shown when the tool tells it, so what a
   plan has is not written down here: Antigravity has a week for each group of models and, with a larger plan, also five
   hours. The strip shows the group of its own models.
+- **Work** (`crates/backend/src/work.rs`, `work/`): reads the open tasks of the user from an OpenProject server, with
+  GET requests only. `tracker.rs` asks for comments only when a task changed since the last reading, follows no
+  redirects, and sends the token to no address but the one it was given for. `text.rs` turns the HTML that the editor of
+  the server leaves in its text into Markdown. Who wrote a comment is only kept as "the user" or "somebody else". Errors
+  never hold the address, so it does not end up in the log. No window uses this yet.
 - **Chat** (`crates/assistant/src/chat.rs`, `gemini.rs`, `apps/desktop/src/windows/chat/`): a React window (`chat.html`)
   in the Tauri process, built hidden ahead of time (see above) and only hidden again when it closes; the page
   reloads then, so the next chat starts fresh, and the chatting pet walks again. The chat window builds the
@@ -184,6 +189,8 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
     running session is not saved. The daily quests are part of `tackle.json`.
   - `ai-limits.json`: the limits of the AI tools that a pet told to be almost used up and when they start again,
     so that it tells each only once.
+  - `work.bin`: the address of the work site and the tasks read from it, encrypted for the Windows account
+    (`work/vault.rs`). The token is in the Credential Manager of Windows. Backups leave both out.
   - `tidied.json`: where the files of folders that a pet tidied were before, to put them back.
   - `vitals.json`: where the user dragged the strip with the load of the computer, on the taskbar and on the screen.
   - `before-restore\`: the data a restored backup replaced. `crates/backend/src/backup.rs` writes backups as a plain zip,

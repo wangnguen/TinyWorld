@@ -93,7 +93,14 @@
     "petdexOffline": "No internet, or Petdex isn't answering.",
     "petdexFailed": "Couldn't get the pet from Petdex: {error}",
     "petdexOdd": "Petdex sent back unexpected data: {error}",
-    "focusPiece": "You don't have that one yet."
+    "focusPiece": "You don't have that one yet.",
+    "workOffline": "Couldn't reach your work site. Check your connection; the site may only open on the company network.",
+    "workToken": "The token is wrong or has expired. Create a new one on your work site and paste it again.",
+    "workAccess": "The account of this token may not see that.",
+    "workAddress": "There is no OpenProject at this address.",
+    "workFailed": "Your work site has a problem (code {status}), try again later.",
+    "workOdd": "Your work site sent unexpected data.",
+    "workVault": "Windows couldn't keep or open the work data: {error}"
   },
   "pet": {
     "greetings": ["Hi", "Hello", "Oh, there you are!", "Where are you going?"],
