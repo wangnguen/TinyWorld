@@ -105,6 +105,17 @@ test('the tasks join what is on the strip, or stand there alone', async () => {
   await show(settings(true, ['cpu', 'claude', 'work']));
   await act(async () => box().click());
   expect(onChange).toHaveBeenLastCalledWith({ vitalsItems: ['cpu', 'claude'] });
+
+  // Turned off, they can still be taken off the strip, but not put there.
+  app.state = fresh;
+  await act(async () => root.unmount());
+  root = createRoot(host);
+  await show(settings(true, ['cpu', 'work']));
+  expect(box().disabled).toBe(false);
+  await act(async () => box().click());
+  expect(onChange).toHaveBeenLastCalledWith({ vitalsItems: ['cpu'] });
+  await show(settings(true, ['cpu']));
+  expect(box().disabled).toBe(true);
 });
 
 test('minutes are taken when they are typed in full, and stay within the limits', async () => {

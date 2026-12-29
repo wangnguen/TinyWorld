@@ -39,9 +39,14 @@ impl Storage {
     }
 }
 
+/// Where `write_atomic` writes first. It stays behind when the computer goes off right then.
+pub fn unfinished(path: &Path) -> PathBuf {
+    path.with_extension("json.tmp")
+}
+
 /// Ghi ra file tạm rồi đổi tên, để tắt máy ngang lúc đang ghi cũng không hỏng file cũ.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> AppResult<()> {
-    let tmp = path.with_extension("json.tmp");
+    let tmp = unfinished(path);
     fs::write(&tmp, bytes)
         .and_then(|()| fs::rename(&tmp, path))
         .inspect_err(|_| {

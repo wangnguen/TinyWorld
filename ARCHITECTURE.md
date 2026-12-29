@@ -136,7 +136,8 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
   (`Work::set_status`), once and never again by itself. The server refuses a status when somebody changed the task since
   the user saw the list (`lockVersion`). `tracker.rs` reads the comments every time, because the server does not mark a
   task as changed when a comment is edited; with more than 40 tasks it only reads those that changed. It follows no
-  redirects, and sends the token to no address but the one it was given for. `text.rs` turns the HTML that the editor of
+  redirects, and sends the token to no address but the one it was given for, after an OpenProject answered there
+  without it. The same comment again, after nobody knew whether it arrived, is only sent when it is not there. `text.rs` turns the HTML that the editor of
   the server leaves in its text into Markdown. Who wrote a comment is only kept as "the user" or "somebody else". Errors
   never hold the address, so it does not end up in the log. The user connects in Settings (`features/work`), and the
   Notes window then has a Work page beside the notes. That window stays ready out of sight (`Ipc::keep_notes`), so that a

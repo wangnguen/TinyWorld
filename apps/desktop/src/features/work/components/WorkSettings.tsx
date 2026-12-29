@@ -54,7 +54,8 @@ export function WorkSettings({
         setError(null);
       },
       (e: unknown) => {
-        setState(state);
+        // Back to what the app has, which may have changed meanwhile.
+        workApi.get().then(setState, () => {});
         setError(errorMessage(e));
       },
     );
@@ -85,7 +86,8 @@ export function WorkSettings({
           label={m.strip}
           hint={m.stripHint}
           checked={vitals && vitalsItems.includes('work')}
-          disabled={quiet}
+          // It can always be taken off the strip.
+          disabled={quiet && !(vitals && vitalsItems.includes('work'))}
           onChange={showOnStrip}
         />
       </div>
