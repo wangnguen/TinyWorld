@@ -230,7 +230,9 @@ pub struct Brief {
     pub id: u64,
     pub title: String,
     pub priority: Label,
-    pub status: String,
+    pub status: Label,
+    /// The numbers of the issues it links to.
+    pub issues: Vec<u64>,
     pub unread: usize,
     pub fresh: bool,
 }
@@ -398,7 +400,8 @@ impl Work {
                 id: task.id,
                 title: task.title.clone(),
                 priority: task.priority.clone(),
-                status: task.status.name.clone(),
+                status: task.status.clone(),
+                issues: task.issues.iter().map(|issue| issue.number).collect(),
                 unread: task.unread(own.seen),
                 fresh: own.fresh,
             }
@@ -1007,6 +1010,7 @@ mod tests {
         assert_eq!(comments(&work), [(4, false), (5, false), (6, true)]);
         let brief = work.brief().unwrap();
         assert_eq!((brief[0].id, brief[0].unread, brief[0].fresh), (1, 1, false));
+        assert_eq!(brief[0].issues, [88]);
         work.set_options(Options { on: false, ..ON }).unwrap();
         assert!(work.brief().is_none() && work.reply(1, "off").await.is_err());
     }

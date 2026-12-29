@@ -25,7 +25,7 @@ use tinyworld_backend::settings::{VitalsBack, VitalsItem, VitalsLayout, VitalsPl
 use tinyworld_backend::storage::write_atomic;
 use tinyworld_backend::taskbar::Taskbar;
 use tinyworld_backend::vitals::Vitals;
-use tinyworld_backend::work::Brief;
+use tinyworld_backend::work::{Brief, Label};
 use windows::Win32::Graphics::Direct2D::D2D1_ROUNDED_RECT;
 use windows::Win32::Graphics::DirectComposition::IDCompositionTarget;
 use windows::Win32::Graphics::DirectWrite::{
@@ -70,9 +70,12 @@ const WIDTH: f64 = 262.0;
 /// The card with the tasks has whole titles in it.
 const TASKS_WIDTH: f64 = 350.0;
 const TASK_ROW: f64 = 20.0;
-/// The most room for the number of a task, and for its state.
+/// The most room for the number of a task, for what is new in it and for its issues, and the size of the sign for its
+/// status.
 const NUMBER: f32 = 60.0;
-const STATE: f32 = 90.0;
+const NEWS: f32 = 70.0;
+const ISSUES: f32 = 70.0;
+const SIGN: f32 = 12.0;
 /// Seconds until a title below the pointer runs. Its beginning could already be read.
 const SOON: f64 = 0.3;
 /// CSS pixels per second. Somebody who points at a title wants to read the rest of it.
@@ -288,9 +291,11 @@ enum Row {
     Task {
         id: u64,
         title: String,
-        /// What is new in it, or else its status.
-        about: String,
-        news: bool,
+        /// What is new in it, if anything.
+        news: String,
+        /// The issue it is about, if there is one.
+        issue: String,
+        status: Label,
     },
     Note(String),
     Divider,
@@ -331,7 +336,13 @@ impl Row {
             Self::Button { label, .. } => format!("[{label}]"),
             Self::Group(name) => format!("{name}:"),
             Self::Level { name, count, .. } => format!("{name} {count}:"),
-            Self::Task { id, title, about, .. } => format!("#{id} {title} | {about}"),
+            Self::Task {
+                id,
+                title,
+                news,
+                issue,
+                status,
+            } => format!("#{id} {title} | {news} | {issue} | {}", status.name),
             Self::Note(text) => text.clone(),
             Self::Divider => "-".into(),
         }
@@ -681,28 +692,68 @@ fn task_rows(tasks: &[Brief], lang: Lang) -> Vec<Row> {
                 "" => lang.t("work.other"),
                 name => name.to_owned(),
             };
-            let hex = task.priority.color.as_ref().and_then(|color| color.strip_prefix('#'));
             rows.push(Row::Level {
                 name,
-                color: hex.and_then(|hex| u32::from_str_radix(hex, 16).ok()),
+                color: color_of(&task.priority),
                 count: tasks.iter().filter(|other| other.priority == task.priority).count(),
             });
         }
         rows.push(Row::Task {
             id: task.id,
             title: task.title.clone(),
-            about: match task.unread {
+            news: match task.unread {
                 _ if task.fresh => lang.t("work.fresh"),
-                0 => task.status.clone(),
+                0 => String::new(),
                 count => lang.tf("work.count", &[("count", &count)]),
             },
-            news: task.fresh || task.unread > 0,
+            issue: match &task.issues[..] {
+                [] => String::new(),
+                [one] => format!("#{one}"),
+                [first, others @ ..] => format!("#{first} +{}", others.len()),
+            },
+            status: task.status.clone(),
         });
     }
     if tasks.len() > TASKS {
         rows.push(Row::Note(lang.tf("work.more", &[("count", &(tasks.len() - TASKS))])));
     }
     rows
+}
+
+/// The color of a priority or a status on the server.
+fn color_of(label: &Label) -> Option<u32> {
+    u32::from_str_radix(label.color.as_ref()?.strip_prefix('#')?, 16).ok()
+}
+
+/// A sign for a status, which has no room for its name: a ring that fills up, or an arrow for one that is open again.
+/// Every server has names of its own, and any other one is an empty ring.
+fn sign(status: &Label) -> String {
+    let name = status.name.to_lowercase();
+    let is = |words: &[&str]| words.iter().any(|word| name.contains(word));
+    let color = format!("#{:06x}", color_of(status).map_or(0xc3cfee, bright));
+    let ring = r#"<circle cx="8" cy="8" r="6" fill="none"/>"#;
+    let shape = if is(&["reopen", "re-open"]) {
+        r#"<path d="M13.2 8a5.2 5.2 0 1 1-1.6-3.8M12.6 1.4v3.4h-3.4" fill="none"/>"#.to_owned()
+    } else if is(&["review", "test", "verif", "feedback"]) {
+        format!(r#"{ring}<path d="M8 8V5a3 3 0 1 1-3 3z" fill="{color}" stroke-width="1"/>"#)
+    } else if is(&["progress", "doing", "đang"]) {
+        format!(r#"{ring}<path d="M8 5a3 3 0 0 1 0 6z" fill="{color}" stroke-width="1"/>"#)
+    } else {
+        ring.to_owned()
+    };
+    format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><g stroke="{color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{shape}</g></svg>"#
+    )
+}
+
+/// `color` as light as it has to be on the dark card.
+fn bright(color: u32) -> u32 {
+    const LEAST: f32 = 130.0;
+    let parts = [color >> 16 & 0xff, color >> 8 & 0xff, color & 0xff].map(|part| part as f32);
+    let light = 0.299 * parts[0] + 0.587 * parts[1] + 0.114 * parts[2];
+    let more = ((LEAST - light) / (255.0 - light).max(1.0)).max(0.0);
+    let [r, g, b] = parts.map(|part| (part + (255.0 - part) * more).round() as u32);
+    r << 16 | g << 8 | b
 }
 
 fn whole(percent: f64) -> u8 {
@@ -1946,15 +1997,30 @@ fn paint_card(canvas: &Canvas, gfx: &Gfx, rows: &[Row], hot: Option<Part>, k: f3
         words.push((layout, x.round(), ((y - LINE / 2.0) * k).round(), color));
         Ok(size / k)
     };
-    // The numbers and the states of all tasks are as wide as the widest, so that the titles begin and end below each
-    // other.
-    let (mut number, mut state) = (0.0_f32, 0.0_f32);
+    // What stands beside the titles is as wide as the widest, so that they begin and end below each other.
+    let (mut number, mut new, mut issues, mut pointed) = (0.0_f32, 0.0_f32, 0.0_f32, None);
     for row in rows {
-        if let Row::Task { id, about, news, .. } = row {
-            let (_, size, _) = one_line(gfx, &format!("#{id}"), &plain, NUMBER * k)?;
-            number = number.max(size / k);
-            let (_, size, _) = one_line(gfx, about, if *news { &strong } else { &plain }, STATE * k)?;
-            state = state.max(size / k);
+        let Row::Task {
+            id,
+            news,
+            issue,
+            status,
+            ..
+        } = row
+        else {
+            continue;
+        };
+        for (widest, text, format, room) in [
+            (&mut number, &format!("#{id}"), &plain, NUMBER),
+            (&mut new, news, &strong, NEWS),
+            (&mut issues, issue, &plain, ISSUES),
+        ] {
+            if !text.is_empty() {
+                *widest = widest.max(one_line(gfx, text, format, room * k)?.1 / k);
+            }
+        }
+        if hot == Some(Part::Work(Some(*id))) {
+            pointed = Some(&status.name);
         }
     }
     let mut top = PAD_Y as f32;
@@ -1969,10 +2035,14 @@ fn paint_card(canvas: &Canvas, gfx: &Gfx, rows: &[Row], hot: Option<Part>, k: f3
                     if hot == Some(part) {
                         canvas.fill_circle(x, middle, 9.0, &*canvas.brush(HOT)?);
                     }
-                    pictures.push((icon, x - ICON / 2.0, middle - ICON / 2.0));
+                    pictures.push((icon.to_owned(), x - ICON / 2.0, middle - ICON / 2.0, ICON));
                     x -= ICON_ROOM as f32;
                 }
-                write(title, true, TEXT, At::Start(left), x - left, middle)?;
+                let end = left + write(title, true, TEXT, At::Start(left), x - left, middle)?;
+                // What the sign of the task below the pointer means.
+                if let Some(status) = pointed {
+                    write(status, false, SOFT, At::Start(end + 8.0), x - end - 8.0, middle)?;
+                }
             }
             Row::Meter {
                 label,
@@ -2020,18 +2090,35 @@ fn paint_card(canvas: &Canvas, gfx: &Gfx, rows: &[Row], hot: Option<Part>, k: f3
                 write(name, true, TEXT, At::Start(left + 14.0), right - left - 44.0, middle)?;
                 write(&count.to_string(), false, SOFT, At::End(right), 30.0, middle)?;
             }
-            Row::Task { id, title, about, news } => {
+            Row::Task {
+                id,
+                title,
+                news,
+                issue,
+                status,
+            } => {
                 let middle = top + TASK_ROW as f32 / 2.0;
                 let below = hot == Some(Part::Work(Some(*id)));
                 if below {
                     let back = rounded(left - 5.0, top + 0.5, right - left + 10.0, TASK_ROW as f32 - 1.0, 5.0);
                     canvas.fill_rounded(&back, &*canvas.brush(HOT)?);
                 }
-                let tone = if *news { Tone::Low.text() } else { SOFT };
-                write(about, *news, tone, At::Start(right - state), STATE, middle)?;
                 write(&format!("#{id}"), false, SOFT, At::Start(left + 14.0), NUMBER, middle)?;
-                let (from, end) = (left + 14.0 + number + 6.0, right - state - 8.0);
-                let (layout, size, _) = gfx.layout(title, if *news { &strong } else { &plain }, f32::MAX)?;
+                let from = left + 14.0 + number + 6.0;
+                pictures.push((sign(status), right - SIGN, middle - SIGN / 2.0, SIGN));
+                let mut end = right - SIGN - 6.0;
+                if issues > 0.0 {
+                    end -= issues;
+                    write(issue, false, SOFT, At::Start(end), ISSUES, middle)?;
+                    end -= 8.0;
+                }
+                if new > 0.0 {
+                    end -= new;
+                    write(news, true, Tone::Low.text(), At::Start(end), NEWS, middle)?;
+                    end -= 8.0;
+                }
+                let bold = !news.is_empty();
+                let (layout, size, _) = gfx.layout(title, if bold { &strong } else { &plain }, f32::MAX)?;
                 if below && size > (end - from) * k {
                     running = Some(Running {
                         id: *id,
@@ -2042,7 +2129,7 @@ fn paint_card(canvas: &Canvas, gfx: &Gfx, rows: &[Row], hot: Option<Part>, k: f3
                         since: None,
                     });
                 } else {
-                    write(title, *news, TEXT, At::Start(from), end - from, middle)?;
+                    write(title, bold, TEXT, At::Start(from), end - from, middle)?;
                 }
             }
             Row::Group(name) => _ = write(name, false, TEXT, At::Start(left), right - left, middle)?,
@@ -2058,8 +2145,8 @@ fn paint_card(canvas: &Canvas, gfx: &Gfx, rows: &[Row], hot: Option<Part>, k: f3
     for (layout, x, y, color) in &words {
         canvas.text(layout, *x, *y, &*canvas.brush(*color)?);
     }
-    for (icon, x, y) in pictures {
-        canvas.svg(icon, (x * k).round(), (y * k).round(), ICON * k)?;
+    for (icon, x, y, size) in &pictures {
+        canvas.svg(icon, (x * k).round(), (y * k).round(), size * k)?;
     }
     Ok(running)
 }
@@ -2723,15 +2810,23 @@ mod tests {
         })
     }
 
+    fn status(name: &str, color: &str) -> Label {
+        Label {
+            name: name.into(),
+            color: Some(color.into()),
+        }
+    }
+
     fn tasks() -> Vec<Brief> {
-        let task = |id: u64, title: &str, priority: &str, color: &str, unread, fresh| Brief {
+        let task = |id: u64, title: &str, priority: &str, color: &str, unread, fresh, issues: &[u64]| Brief {
             id,
             title: title.into(),
             priority: Label {
                 name: priority.into(),
                 color: (!color.is_empty()).then(|| color.into()),
             },
-            status: "In progress".into(),
+            status: status("In progress", "#cc5de8"),
+            issues: issues.to_vec(),
             unread,
             fresh,
         };
@@ -2743,8 +2838,9 @@ mod tests {
                 "#f03e3e",
                 2,
                 false,
+                &[88],
             ),
-            task(14, "Trang đăng nhập bị lệch", "High", "#ff922b", 0, true),
+            task(14, "Trang đăng nhập bị lệch", "High", "#ff922b", 0, true, &[91, 92]),
             task(
                 13,
                 "Thêm cột ngày giao vào bảng xuất Excel",
@@ -2752,9 +2848,24 @@ mod tests {
                 "#ff922b",
                 0,
                 false,
+                &[],
             ),
-            task(9, "Dọn các dòng chữ không còn dùng", "", "", 0, false),
+            task(9, "Dọn các dòng chữ không còn dùng", "", "", 0, false, &[104]),
         ]
+    }
+
+    #[test]
+    fn a_sign_tells_how_far_a_task_is() {
+        let of = |name| sign(&status(name, "#1a67a3"));
+        for (same, other) in [("Open", "To do"), ("In progress", "Đang làm"), ("In review", "Testing")] {
+            assert_eq!(of(same), of(other));
+        }
+        let signs = ["Open", "In progress", "In review", "Reopened"].map(of);
+        for (i, sign) in signs.iter().enumerate() {
+            assert!(!signs[..i].contains(sign));
+        }
+        assert_eq!(bright(0xcc5de8), 0xcc5de8);
+        assert_eq!(bright(0), 0x828282, "black would not be seen");
     }
 
     #[test]
@@ -2772,12 +2883,12 @@ mod tests {
             [
                 "Công việc",
                 "Immediate 1:",
-                "#12 Nút lưu ở trang đơn hàng bấm hai lần thì tạo hai đơn | 2 mới",
+                "#12 Nút lưu ở trang đơn hàng bấm hai lần thì tạo hai đơn | 2 mới | #88 | In progress",
                 "High 2:",
-                "#14 Trang đăng nhập bị lệch | Mới",
-                "#13 Thêm cột ngày giao vào bảng xuất Excel | In progress",
+                "#14 Trang đăng nhập bị lệch | Mới | #91 +1 | In progress",
+                "#13 Thêm cột ngày giao vào bảng xuất Excel |  |  | In progress",
                 "Khác 1:",
-                "#9 Dọn các dòng chữ không còn dùng | In progress",
+                "#9 Dọn các dòng chữ không còn dùng |  | #104 | In progress",
             ]
         );
         assert_eq!(words(&facts, false)[0], "Hạn mức AI");
@@ -2901,7 +3012,7 @@ mod tests {
         assert_eq!(panel.part(below), on(13), "a click still opens it");
 
         // Something else on the card changes.
-        tasks[0].status = "New".into();
+        tasks[0].status = status("New", "#1098ad");
         place(&mut panel, &tasks, true, on(13))?;
         assert_eq!((since(&panel), panel.shift.is_some()), (start, true));
         tasks[2].title.push_str(" và trang kho");
@@ -2919,10 +3030,10 @@ mod tests {
         place(&mut panel, &tasks, true, on(13))?;
         assert!(since(&panel) > again);
 
-        // Whatever their numbers and states are, all have the same room.
+        // Whatever stands beside them, all have the same room.
         let long = tasks[2].title.clone();
         tasks.iter_mut().for_each(|task| task.title = long.clone());
-        tasks[3].status = "Đang chờ khách trả lời".into();
+        tasks[3].issues = vec![1234, 5, 6];
         let mut rooms = Vec::new();
         for task in &tasks {
             place(&mut panel, &tasks, true, on(task.id))?;
@@ -3100,7 +3211,9 @@ mod tests {
         let (mut tasks, on_task) = (tasks(), Some(Part::Work(Some(13))));
         tasks[2].title.push_str(" của trang đơn hàng");
         tasks[3].title.push_str(" ở trang chủ và trang giới thiệu");
-        tasks[3].status = "New".into();
+        tasks[0].status = status("Reopened", "#ff3300");
+        tasks[1].status = status("Open", "#1a67a3");
+        tasks[3].status = status("In review", "#00b0f0");
         let with_work: &[VitalsItem] = &[Cpu, Ram, Claude, Codex, Antigravity, Work];
         let column = |items, back| Look {
             layout: VitalsLayout::Column,
