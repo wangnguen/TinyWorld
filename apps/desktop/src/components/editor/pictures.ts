@@ -1,19 +1,27 @@
+import type { ComponentType } from 'react';
 import Image from '@tiptap/extension-image';
 import Paragraph from '@tiptap/extension-paragraph';
-import { ReactNodeViewRenderer } from '@tiptap/react';
+import { ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react';
 
-import { notesApi } from '../api';
-import { NoteImageView } from '../components/NoteImage';
+export type PictureView = ComponentType<ReactNodeViewProps>;
 
-export const NoteImageExtension = Image.extend({
-  addNodeView() {
-    return ReactNodeViewRenderer(NoteImageView);
-  },
-}).configure({ inline: true });
+/** Where an editor puts the pictures that are pasted, and how it shows them. */
+export interface Pictures {
+  /** Takes a PNG in base64 and returns the address that stands for it in the text. */
+  store: (png: string) => Promise<string>;
+  View: PictureView;
+}
 
-export const NoteParagraph = Paragraph.extend({
+export const pictureExtension = (View: PictureView) =>
+  Image.extend({
+    addNodeView() {
+      return ReactNodeViewRenderer(View);
+    },
+  }).configure({ inline: true });
+
+export const PictureParagraph = Paragraph.extend({
   parseMarkdown(token, helpers) {
-    // Giữ ảnh đứng riêng trong paragraph vì ảnh ghi chú là node inline.
+    // A picture that stands alone stays in its paragraph, because pictures are inline here.
     if (token.tokens?.length === 1 && token.tokens[0].type === 'image') {
       return helpers.createNode('paragraph', undefined, helpers.parseInline(token.tokens));
     }
@@ -21,7 +29,8 @@ export const NoteParagraph = Paragraph.extend({
   },
 });
 
-export async function storeClipboardImage(file: File) {
+/** A pasted picture as PNG in base64, made smaller when it is too large to keep. */
+export async function clipboardPng(file: File): Promise<string> {
   const bitmap = await createImageBitmap(file);
   try {
     const maxBytes = 4 * 1024 * 1024;
@@ -39,13 +48,12 @@ export async function storeClipboardImage(file: File) {
     if (png && png.size > maxBytes) png = await encode(960);
     if (!png || png.size > maxBytes) throw new Error('Invalid PNG size');
     const payload = png;
-    const data = await new Promise<string>((resolve, reject) => {
+    return await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result).split(',', 2)[1]);
       reader.onerror = () => reject(reader.error);
       reader.readAsDataURL(payload);
     });
-    return notesApi.storeNoteImage(data);
   } finally {
     bitmap.close();
   }

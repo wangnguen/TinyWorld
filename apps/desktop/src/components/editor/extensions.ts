@@ -10,7 +10,7 @@ import StarterKit from '@tiptap/starter-kit';
 
 import { NOTE_LIMITS } from '@tinyworld/core';
 
-import { NoteImageExtension, NoteParagraph } from './imageExtensions';
+import { pictureExtension, PictureParagraph, type PictureView } from './pictures';
 
 /** Mỗi ô bảng là một đoạn chữ: Markdown không ghi được danh sách hay tiêu đề trong ô bảng. */
 const NoteTableCell = TableCell.extend({ content: 'paragraph' });
@@ -168,8 +168,12 @@ export function removeLink(editor: Editor, at: { from: number; to: number }): bo
   return editor.chain().focus().setTextSelection(at).unsetLink().run();
 }
 
-/** Các phần của ô sửa ghi chú; dùng chung cho `RichEditor` và test. */
-export function noteExtensions(placeholder: string, onTableTooBig: () => void = () => {}): AnyExtension[] {
+/** The parts of the editor, for `RichEditor` and the tests. `Picture` draws a picture in the text. */
+export function editorExtensions(
+  placeholder: string,
+  Picture: PictureView,
+  onTableTooBig: () => void = () => {},
+): AnyExtension[] {
   return [
     // Markdown không có gạch chân: bỏ để Ctrl+U không tạo chữ lưu không được.
     StarterKit.configure({
@@ -178,7 +182,7 @@ export function noteExtensions(placeholder: string, onTableTooBig: () => void = 
       // `markdownLinks`: gõ hay dán `[chữ](https://...)` thành link ngay (gõ thì đổi lúc gõ dấu `)` đóng).
       link: { openOnClick: false, autolink: true, defaultProtocol: 'https', markdownLinks: true },
     }),
-    NoteParagraph,
+    PictureParagraph,
     TaskList,
     TaskItem.configure({ nested: true }),
     NoteTable.configure({ resizable: false }),
@@ -192,6 +196,6 @@ export function noteExtensions(placeholder: string, onTableTooBig: () => void = 
     // Marks the selected text while another field has the focus, such as the link address.
     Selection,
     Markdown,
-    NoteImageExtension,
+    pictureExtension(Picture),
   ];
 }

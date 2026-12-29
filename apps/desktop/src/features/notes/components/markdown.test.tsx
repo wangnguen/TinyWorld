@@ -5,7 +5,16 @@ import { afterEach, describe, expect, test } from 'vitest';
 
 import { NOTE_LIMITS } from '@tinyworld/core';
 
-import { applyLink, hasMarkdownTable, linkHref, noteExtensions, removeLink, tableExcess } from '../utils/noteEditor';
+import {
+  applyLink,
+  editorExtensions,
+  hasMarkdownTable,
+  linkHref,
+  removeLink,
+  tableExcess,
+} from '@/components/editor/extensions';
+
+import { NoteImageView } from './NoteImage';
 import { NoteMarkdown } from './NoteMarkdown';
 
 const editors: Editor[] = [];
@@ -14,7 +23,7 @@ afterEach(() => editors.splice(0).forEach((editor) => editor.destroy()));
 function open(markdown: string, onTableTooBig = () => {}) {
   const editor = new Editor({
     element: document.createElement('div'),
-    extensions: noteExtensions('', onTableTooBig),
+    extensions: editorExtensions('', NoteImageView, onTableTooBig),
     content: markdown,
     contentType: 'markdown',
   });
