@@ -21,6 +21,7 @@ Windows SmartScreen may warn about an unfamiliar executable. Confirm you downloa
 - Right-click a pet for **Tasks**. Enable optional chat under **Settings > Pets**. Keep notes on the desktop or set a reminder.
 - See the load of the computer and what is left of the limits of Claude Code, Codex and Antigravity on the taskbar.
 - Let a pet tell you when Claude Code or Codex is done or waits for you, and click it to get there.
+- Read your open tasks from an OpenProject server beside your notes, pin them to the desktop and hear about new comments.
 - Drag files to a pet and drop them in a box to shrink, convert or trim them, cut out a picture or tidy up a folder. Files stay on your computer.
 - Turn on screen time, break and water reminders under **Health**. These options are off by default.
 

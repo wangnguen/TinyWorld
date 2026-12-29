@@ -1,0 +1,361 @@
+/* The Work page (features/work) and the tabs that lead to it. Colors and `.md` come from notes.css. */
+
+#root > .tabs {
+  flex: none;
+}
+
+.tabs {
+  display: flex;
+  align-self: center;
+  margin: var(--space-2) 0 var(--space-6);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-999);
+  background: var(--color-navy-925);
+}
+
+.tabs__tab {
+  position: relative;
+  min-width: 112px;
+  height: 28px;
+  padding: 0 var(--space-18);
+  border: none;
+  border-radius: var(--radius-999);
+  background: none;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.tabs__tab:hover {
+  color: var(--text);
+}
+
+.tabs__tab--active {
+  background: #1d3564;
+  color: var(--text);
+}
+
+.tabs__dot {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.tabs__dot--on {
+  background: var(--danger);
+}
+
+.notes[hidden] {
+  display: none;
+}
+
+.work {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-6) var(--space-18) 0;
+}
+
+.work__status {
+  flex: none;
+  height: 20px;
+  margin: var(--space-6) 0 var(--space-8);
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-size-12);
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.work__status--problem {
+  color: var(--danger);
+}
+
+.work__columns {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(190px, 34%) minmax(0, 1fr);
+  gap: var(--space-12);
+  min-height: 0;
+}
+
+.work__list,
+.work-task {
+  min-height: 0;
+  padding-bottom: var(--space-18);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.work ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work .md ul {
+  margin: 0 0 var(--space-6);
+  padding-left: var(--space-20);
+  list-style: disc;
+}
+
+.work__list ul {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.work__list .notes__section-title {
+  margin-top: var(--space-18);
+}
+
+/* --- A task in the list -------------------------------------------------------------------------- */
+
+.work-row {
+  display: grid;
+  gap: var(--space-4);
+  width: 100%;
+  padding: var(--space-8) var(--space-10);
+  border: 1px solid var(--line);
+  border-left: 4px solid;
+  border-radius: var(--radius-10);
+  background: var(--card);
+  text-align: left;
+}
+
+.work-row:hover {
+  background: #1a2a4d;
+}
+
+.work-row--active,
+.work-row--active:hover {
+  background: #1d3564;
+}
+
+.work-row strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.work-row__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  min-height: 18px;
+  color: var(--muted);
+  font-size: var(--font-size-12);
+}
+
+.work-row__facts,
+.work-task__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-12);
+  color: var(--text-2);
+  font-size: var(--font-size-12);
+}
+
+.work-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.work-mark i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.work-due--today {
+  color: var(--gold);
+}
+
+.work-due--past {
+  color: var(--danger);
+}
+
+.work-new {
+  padding: 0 var(--space-7);
+  border-radius: var(--radius-999);
+  background: var(--danger);
+  color: var(--color-white);
+  font-size: var(--font-size-11);
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+/* --- The chosen task ----------------------------------------------------------------------------- */
+
+.work-task {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  user-select: text;
+}
+
+.work-task > * {
+  flex: none;
+}
+
+.work-task__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-10);
+}
+
+.work-task__head h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--font-size-17);
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.work-task__head small {
+  color: var(--muted);
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.work-task__head a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.work-task__head a:hover {
+  color: #b6d1ff;
+  text-decoration: underline;
+}
+
+.work-pin {
+  flex: none;
+  height: 30px;
+  padding: 0 var(--space-12);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-9);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--font-size-13);
+}
+
+.work-pin--on {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.work-pin:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.work-part {
+  padding: var(--space-10) var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--panel);
+}
+
+.work-part h3 {
+  margin: 0 0 var(--space-6);
+  color: var(--muted);
+  font-size: var(--font-size-12);
+  font-weight: 600;
+}
+
+.work-part h3 small {
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.work-part__none {
+  margin: 0;
+  color: var(--muted);
+}
+
+.work-part--issues {
+  border-color: rgba(184, 132, 255, 0.5);
+  background: rgba(58, 42, 106, 0.35);
+}
+
+.work-part--issues ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-14);
+}
+
+.work-part--issues a {
+  color: #cdb0ff;
+}
+
+.work-part--note {
+  border-color: rgba(244, 195, 107, 0.45);
+}
+
+.work-part--note textarea {
+  display: block;
+  width: 100%;
+  /* As tall as the text, and two lines at least. */
+  min-height: 3em;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: none;
+  line-height: 1.5;
+  resize: none;
+  field-sizing: content;
+}
+
+.work-part--note textarea::placeholder {
+  color: var(--color-slate-450);
+}
+
+/* The client on the left, the user on the right, as in a chat. */
+.work-chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+}
+
+.work-chat__item {
+  align-self: flex-start;
+  max-width: 88%;
+  padding: var(--space-8) var(--space-12);
+  border-radius: 4px var(--radius-12) var(--radius-12);
+  background: #1f2f55;
+}
+
+.work-chat__item--mine {
+  align-self: flex-end;
+  border-radius: var(--radius-12) 4px var(--radius-12) var(--radius-12);
+  background: #17483f;
+}
+
+.work-chat__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin: 0 0 var(--space-4);
+  color: var(--muted);
+  font-size: var(--font-size-12);
+}
+
+.work-chat__who strong {
+  color: var(--color-blue-200);
+}
+
+.work-chat__item--mine .work-chat__who strong {
+  color: var(--color-mint-400);
+}
