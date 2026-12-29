@@ -479,6 +479,7 @@ mod tests {
         fs::write(dir.join("pets/u-boba/atlas.webp"), vec![7u8; 5000]).unwrap();
         fs::write(dir.join("tinyworld.log"), "private").unwrap();
         fs::write(dir.join("ipc.json"), r#"{"token":"secret"}"#).unwrap();
+        fs::write(dir.join(crate::work::FILE), "tasks").unwrap();
     }
 
     const NOTES: &str = r#"{"notes":[{"id":"1","text":"mua sữa"},{"id":"2"}]}"#;
@@ -501,7 +502,7 @@ mod tests {
         assert_eq!((info.notes, info.pets), (2, 1));
         assert_eq!(inspect(&zip).unwrap(), info);
         let raw = fs::read(&zip).unwrap();
-        for secret in ["private", "secret"] {
+        for secret in ["private", "secret", "tasks", crate::work::FILE] {
             assert!(!raw.windows(secret.len()).any(|w| w == secret.as_bytes()), "{secret}");
         }
 

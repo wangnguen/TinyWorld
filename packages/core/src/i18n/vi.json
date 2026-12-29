@@ -93,7 +93,14 @@
     "petdexOffline": "Mất mạng hoặc Petdex không trả lời.",
     "petdexFailed": "Lỗi khi lấy pet từ Petdex: {error}",
     "petdexOdd": "Petdex trả về dữ liệu lạ: {error}",
-    "focusPiece": "Chưa có món này."
+    "focusPiece": "Chưa có món này.",
+    "workOffline": "Không vào được trang công việc. Kiểm tra mạng, có thể trang này chỉ mở được trong mạng công ty.",
+    "workToken": "Token không đúng hoặc đã hết hạn. Tạo token mới trên trang công việc rồi dán lại nhé.",
+    "workAccess": "Tài khoản của token không được xem phần này.",
+    "workAddress": "Địa chỉ này không phải trang OpenProject.",
+    "workFailed": "Trang công việc đang lỗi (mã {status}), thử lại sau nhé.",
+    "workOdd": "Trang công việc trả về dữ liệu lạ.",
+    "workVault": "Windows không cất hoặc không mở được dữ liệu công việc: {error}"
   },
   "pet": {
     "greetings": ["Chào", "Xin chào", "Ơ, cậu đây rồi!", "Đi đâu đấy?"],

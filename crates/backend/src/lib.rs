@@ -31,6 +31,7 @@ pub mod user_pets;
 pub mod vitals;
 pub mod weather;
 pub mod window_list;
+pub mod work;
 pub mod youtube;
 
 pub use tinyworld_core::{error, geometry, i18n, preview, text};
