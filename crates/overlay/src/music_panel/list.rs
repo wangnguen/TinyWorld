@@ -247,7 +247,7 @@ impl ListCard {
         }
         let text = self.text.as_ref().expect("layout before draw");
         for (shift, line) in drawn.shifts.iter_mut().zip(&text.lines) {
-            *shift = (marquee(line.width, LABEL_WIDTH, now - line.since) * px).round() as i32;
+            *shift = (marquee(line.width, LABEL_WIDTH, now - line.since, marquee::SPEED) * px).round() as i32;
         }
         if resized || self.drawn.as_ref() != Some(&drawn) {
             self.draw(&drawn, text, h as f32)?;
@@ -452,9 +452,9 @@ mod tests {
     fn a_name_scrolls_only_when_it_is_wider_than_its_row() {
         let width = LABEL_WIDTH + 10.0;
         let elapsed = marquee::PAUSE + 1.0;
-        assert_eq!(marquee(LABEL_WIDTH, LABEL_WIDTH, elapsed), 0.0);
-        assert_eq!(marquee(width, width, elapsed), 0.0);
-        assert!(marquee(width, LABEL_WIDTH, elapsed) > 0.0);
+        assert_eq!(marquee(LABEL_WIDTH, LABEL_WIDTH, elapsed, marquee::SPEED), 0.0);
+        assert_eq!(marquee(width, width, elapsed, marquee::SPEED), 0.0);
+        assert!(marquee(width, LABEL_WIDTH, elapsed, marquee::SPEED) > 0.0);
     }
 
     #[test]
