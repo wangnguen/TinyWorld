@@ -144,8 +144,8 @@ and come back when fullscreen ends. While hidden (including when hidden from the
 loop entirely, and the pets wait where they were until they reappear.
 
 Notes and tasks pinned to the screen have an eye beside the ✕. Press it when a sheet stands in the way: it then fades
-under the cursor like the corners, and clicks and the wheel go to the window behind it. The title still takes the mouse,
-to drag the sheet or to press the eye again.
+under the cursor like the corners, and clicks and the wheel go to the window behind it. Only the eye still takes the
+mouse: press it again to use or drag the sheet.
 
 **Settings > Pets > Hide from viewers** (off by default) keeps the pets, pinned notes and the strip with the computer
 load out of screen sharing, recordings and screenshots, while you still see them. Your own screenshots lose them too.

@@ -60,8 +60,8 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
   it stops drawing entirely and only the cursor is read.
 - **Click-through**: the window lets the mouse pass (`WS_EX_TRANSPARENT`) except while the cursor is over a
   visible part of a pet (by sprite alpha, not while Ctrl is held) or a pet is being dragged; then it takes
-  clicks without taking focus. A pinned note whose eye is pressed takes the mouse only on its
-  title (`Stickies::follow`). `WS_EX_TOOLWINDOW` keeps Chrome and Edge from treating the overlay as a
+  clicks without taking focus. A pinned note whose eye is pressed takes the mouse only on
+  that eye (`Stickies::follow`). `WS_EX_TOOLWINDOW` keeps Chrome and Edge from treating the overlay as a
   window covering the page (Google Meet would turn off shared video).
 - **Windows** (`crates/backend/src/window_list.rs`): Windows reports whenever a window opens, closes, moves
   or changes stacking order (`SetWinEventHook`); a background thread batches these, reads the window list at
