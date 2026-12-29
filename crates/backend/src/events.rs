@@ -5,6 +5,7 @@ use crate::activity::Reminder;
 use crate::update::{UpdateInfo, UpdateProgress};
 use crate::weather::{Failure, Report};
 use crate::window_list::WindowList;
+use crate::work;
 use serde_json::Value;
 
 /// Event một luồng nền gửi đi.
@@ -17,6 +18,8 @@ pub enum Event {
     UpdateAvailable(UpdateInfo),
     UpdateProgress(UpdateProgress),
     WindowsChanged(WindowList),
+    /// The work site was read, or could not be. The windows ask for the tasks themselves.
+    Work(Vec<work::News>),
 }
 
 impl Event {
@@ -30,6 +33,7 @@ impl Event {
             Self::UpdateAvailable(_) => UPDATE_AVAILABLE,
             Self::UpdateProgress(_) => UPDATE_PROGRESS,
             Self::WindowsChanged(_) => WINDOWS_CHANGED,
+            Self::Work(_) => WORK_CHANGED,
         }
     }
 
@@ -51,6 +55,7 @@ impl Event {
             Self::UpdateAvailable(info) => serde_json::to_value(info),
             Self::UpdateProgress(progress) => serde_json::to_value(progress),
             Self::WindowsChanged(list) => serde_json::to_value(list),
+            Self::Work(_) => Ok(Value::Null),
         };
         value.unwrap_or(Value::Null)
     }
@@ -128,3 +133,7 @@ pub const NOTES_CHANGED: &str = "notes-changed";
 pub const NOTE_REMOVED: &str = "note-removed";
 /// Bấm vào tờ ghi chú dán trên màn hình: cửa sổ Ghi chú mở ghi chú đó (lấy mã bằng command `take_notes_focus`).
 pub const NOTES_FOCUS: &str = "notes-focus";
+/// No payload: the tasks of the work site, or what the user did with them, changed. They are fetched with `get_work`.
+pub const WORK_CHANGED: &str = "work-changed";
+/// No payload, only for the Notes window: show the Work page, fetched with `take_work_focus`.
+pub const WORK_FOCUS: &str = "work-focus";

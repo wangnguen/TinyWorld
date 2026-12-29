@@ -7,4 +7,5 @@ export * from './fish';
 export * from './focus';
 export * from './tasks';
 export * from './notes';
+export * from './work';
 export * from './i18n';

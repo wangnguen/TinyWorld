@@ -1,28 +1,39 @@
-//! The tasks of the user on an OpenProject server, for the Work page of the notes. Off until the user gives an address
-//! and a token, and then only read: nothing is ever changed on the server.
+//! The tasks of the user on an OpenProject server, for the Work page of the Notes window. Off until the user gives an
+//! address and a token, and then only read: nothing is ever changed on the server.
 //!
 //! What is read belongs to somebody's work, so it stays on this computer. It is kept in `work.bin`, encrypted for the
-//! Windows account together with the address, and the token is in the Credential Manager of Windows. Neither goes into a
-//! backup, an export or the log.
+//! Windows account together with the address and the notes of the user on the tasks, and the token is in the Credential
+//! Manager of Windows. Neither goes into a backup, an export or the log.
 
 mod text;
 mod tracker;
 mod vault;
 
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
+use crate::events::{Event, Host};
 use crate::storage::write_atomic;
 use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tokio::runtime::Handle;
+use tokio::sync::Notify;
 use tracker::Tracker;
-pub use tracker::{BAD_ADDRESS, BAD_TOKEN, NO_ACCESS};
 use vault::Login;
 
 pub const FILE: &str = "work.bin";
 /// A file that could not be opened, such as one from another Windows account, is put aside and not lost.
 const BROKEN: &str = "work.broken.bin";
+/// Minutes between two readings.
+const MINUTES: (u16, u16) = (1, 240);
+/// The longest note on a task, like the other notes.
+const NOTE_MAX: usize = crate::notes::MAX_TEXT;
+/// Closed tasks with a note of the user that are kept, the latest first.
+const DONE_MAX: usize = 100;
+/// The token that op-workflow, an earlier tool for the same kind of server, saved on this computer.
+const EARLIER: &str = "openproject.op-workflow";
 
 /// The name of a priority or a status, with the color it has on the server.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -69,6 +80,9 @@ pub struct Task {
     pub issues: Vec<Issue>,
     /// Changes on the server with every edit and comment. Empty when the comments could not be read.
     pub updated: String,
+    /// The user made the last change, and need not hear about it.
+    #[serde(default)]
+    pub by_me: bool,
 }
 
 impl Task {
@@ -82,20 +96,185 @@ impl Task {
         }
         self.issues = found;
     }
+
+    /// The number of the latest comment, 0 without any.
+    fn newest(&self) -> u64 {
+        self.comments.iter().map(|comment| comment.id).max().unwrap_or(0)
+    }
+
+    /// How many comments of others came after the comment `seen`.
+    fn unread(&self, seen: u64) -> usize {
+        let unread = |comment: &&Comment| !comment.mine && comment.id > seen;
+        self.comments.iter().filter(unread).count()
+    }
+}
+
+/// What the user chose in Settings, matches `WorkOptions` in packages/core.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Options {
+    /// The server is read and the Work page is there.
+    pub on: bool,
+    pub minutes: u16,
+    /// What a pet tells about.
+    pub tell_tasks: bool,
+    pub tell_comments: bool,
+    pub tell_status: bool,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            on: false,
+            minutes: 5,
+            tell_tasks: true,
+            tell_comments: true,
+            tell_status: true,
+        }
+    }
+}
+
+/// What the user did with a task here; the server knows nothing of it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+struct Own {
+    note: String,
+    /// The latest comment the user has seen.
+    seen: u64,
+    /// The task came after the others and was not opened yet.
+    fresh: bool,
+    /// On the screen as a sheet of paper.
+    pinned: bool,
 }
 
 /// What is kept in `work.bin`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct Saved {
+struct Saved {
+    options: Options,
     /// The address of the server; empty until the user connects.
-    pub address: String,
+    address: String,
     /// The user on the server that the token belongs to.
     me: u64,
     /// When the tasks were read (seconds since 1970).
-    pub read_at: Option<u64>,
+    read_at: Option<u64>,
     /// The most urgent first, then by the day they are due.
-    pub tasks: Vec<Task>,
+    tasks: Vec<Task>,
+    /// Tasks that are closed or somebody else's now, but have a note of the user.
+    done: Vec<Task>,
+    own: BTreeMap<u64, Own>,
+}
+
+/// What a pet can tell after a reading. Only numbers: others may see what a pet says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum News {
+    /// A task that was not there before.
+    Task(u64),
+    /// Comments of others that the user has not seen, and how many.
+    Comments(u64, usize),
+    Status(u64),
+}
+
+impl News {
+    /// The task it is about.
+    pub fn task(self) -> u64 {
+        let (Self::Task(id) | Self::Comments(id, _) | Self::Status(id)) = self;
+        id
+    }
+}
+
+/// A task as the Notes window and the sheet on the screen show it, matches `WorkTask` in packages/core.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Shown {
+    #[serde(flatten)]
+    pub task: Task,
+    /// Its page on the server.
+    pub url: String,
+    pub note: String,
+    /// The latest comment the user has seen; later ones are new.
+    pub seen: u64,
+    pub unread: usize,
+    pub fresh: bool,
+    pub pinned: bool,
+}
+
+/// Everything the windows show, matches `WorkState` in packages/core.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct View {
+    options: Options,
+    /// Empty until the user connects.
+    address: String,
+    read_at: Option<u64>,
+    /// Why the last reading failed.
+    problem: Option<AppError>,
+    /// The token of `EARLIER` can be used to connect.
+    spare: bool,
+    tasks: Vec<Shown>,
+    done: Vec<Shown>,
+}
+
+impl Saved {
+    fn shown(&self, task: &Task) -> Shown {
+        let own = self.own.get(&task.id).cloned().unwrap_or_default();
+        Shown {
+            url: format!("{}/work_packages/{}", self.address, task.id),
+            unread: task.unread(own.seen),
+            seen: own.seen,
+            note: own.note,
+            fresh: own.fresh,
+            pinned: own.pinned,
+            task: task.clone(),
+        }
+    }
+
+    /// After `tasks` were read at `now`, and what is new in them. The first reading is no news.
+    fn after(&self, mut tasks: Vec<Task>, now: u64) -> (Self, Vec<News>) {
+        sort(&mut tasks);
+        let first = self.read_at.is_none();
+        let mut own = self.own.clone();
+        let mut news = Vec::new();
+        for task in &tasks {
+            let mine = own.entry(task.id).or_insert_with(|| Own {
+                seen: task.newest(),
+                ..Own::default()
+            });
+            match self.tasks.iter().find(|known| known.id == task.id) {
+                None if first => {}
+                None => {
+                    mine.fresh = true;
+                    news.push(News::Task(task.id));
+                }
+                Some(known) if task.unread(known.newest()) > 0 => {
+                    news.push(News::Comments(task.id, task.unread(mine.seen).max(1)));
+                }
+                Some(known) if known.status.name != task.status.name && !task.by_me => {
+                    news.push(News::Status(task.id));
+                }
+                Some(_) => {}
+            }
+        }
+        let open = |id: u64| tasks.iter().any(|task| task.id == id);
+        let noted = |id: u64| own.get(&id).is_some_and(|own| !own.note.trim().is_empty());
+        let gone = self.tasks.iter().chain(&self.done);
+        let mut done: Vec<Task> = gone.filter(|task| !open(task.id) && noted(task.id)).cloned().collect();
+        done.truncate(DONE_MAX);
+        own.retain(|id, own| {
+            let open = open(*id);
+            if !open {
+                (own.pinned, own.fresh) = (false, false);
+            }
+            open || done.iter().any(|task| task.id == *id)
+        });
+        let next = Self {
+            read_at: Some(now),
+            tasks,
+            done,
+            own,
+            ..self.clone()
+        };
+        (next, news)
+    }
 }
 
 pub struct Work {
@@ -103,8 +282,12 @@ pub struct Work {
     /// The name of the token in the Credential Manager.
     target: String,
     saved: Mutex<Saved>,
+    /// Why the last reading failed.
+    problem: Mutex<Option<AppError>>,
     /// One reading at a time.
     reading: tokio::sync::Mutex<()>,
+    /// Read now, or look at the options again.
+    wake: Notify,
 }
 
 impl Work {
@@ -115,29 +298,119 @@ impl Work {
         Self {
             target: format!("{owner}/work"),
             saved: Mutex::new(open(&path)),
+            problem: Mutex::default(),
             reading: tokio::sync::Mutex::default(),
+            wake: Notify::new(),
             path,
         }
     }
 
-    pub fn saved(&self) -> Saved {
-        self.lock().clone()
+    pub fn view(&self) -> View {
+        let saved = self.lock().clone();
+        View {
+            options: saved.options,
+            read_at: saved.read_at,
+            problem: self.problem.lock().unwrap_or_else(|e| e.into_inner()).clone(),
+            spare: saved.address.is_empty() && earlier().is_some(),
+            tasks: saved.tasks.iter().map(|task| saved.shown(task)).collect(),
+            done: saved.done.iter().map(|task| saved.shown(task)).collect(),
+            address: saved.address,
+        }
     }
 
-    /// The page of the task `id` on the server.
-    pub fn link(&self, id: u64) -> Option<String> {
+    /// The tasks that are on the screen as sheets of paper.
+    pub fn pinned(&self) -> Vec<Shown> {
         let saved = self.lock();
-        let known = saved.tasks.iter().any(|task| task.id == id);
-        known.then(|| format!("{}/work_packages/{id}", saved.address))
+        if !saved.options.on {
+            return Vec::new();
+        }
+        let pinned = |task: &&Task| saved.own.get(&task.id).is_some_and(|own| own.pinned);
+        saved
+            .tasks
+            .iter()
+            .filter(pinned)
+            .map(|task| saved.shown(task))
+            .collect()
     }
 
-    /// Checks the address and the token with the server and keeps both. Without a `token` the one that is kept is used,
-    /// but only for the address it was given for.
+    pub fn set_options(&self, options: Options) -> AppResult<()> {
+        let mut saved = self.lock();
+        let options = Options {
+            minutes: options.minutes.clamp(MINUTES.0, MINUTES.1),
+            ..options
+        };
+        if saved.options != options {
+            let next = Saved {
+                options,
+                ..saved.clone()
+            };
+            self.put(&mut saved, next)?;
+            self.wake.notify_one();
+        }
+        Ok(())
+    }
+
+    /// Keeps the `note` of the user on the task `id`. A closed task is only kept for its note, and goes with it.
+    pub fn set_note(&self, id: u64, note: &str) -> AppResult<()> {
+        let note: String = note.chars().take(NOTE_MAX).collect();
+        self.change(id, |saved, own| {
+            if note.trim().is_empty() && saved.done.iter().any(|task| task.id == id) {
+                saved.done.retain(|task| task.id != id);
+                None
+            } else {
+                Some(Own { note, ..own })
+            }
+        })
+    }
+
+    pub fn pin(&self, id: u64, pinned: bool) -> AppResult<()> {
+        self.change(id, |_, own| Some(Own { pinned, ..own }))
+    }
+
+    /// The user looks at the task `id`: nothing in it is new any more.
+    pub fn see(&self, id: u64) -> AppResult<()> {
+        self.change(id, |saved, own| {
+            let newest = saved.tasks.iter().find(|task| task.id == id).map_or(0, Task::newest);
+            Some(Own {
+                fresh: false,
+                seen: own.seen.max(newest),
+                ..own
+            })
+        })
+    }
+
+    /// Changes what is kept for the task `id`, or drops it when `change` returns `None`.
+    fn change(&self, id: u64, change: impl FnOnce(&mut Saved, Own) -> Option<Own>) -> AppResult<()> {
+        let mut saved = self.lock();
+        let mut next = saved.clone();
+        // The task was closed meanwhile.
+        let Some(own) = next.own.remove(&id) else {
+            return Ok(());
+        };
+        if let Some(own) = change(&mut next, own) {
+            next.own.insert(id, own);
+        }
+        if next != *saved {
+            self.put(&mut saved, next)?;
+        }
+        Ok(())
+    }
+
+    /// Reads the server now instead of at the next turn.
+    pub fn read_soon(&self) {
+        self.wake.notify_one();
+    }
+
+    /// Checks the address and the token with the server and keeps both. Without a `token` the one that is kept for that
+    /// address is used, or before the first connection the one of `EARLIER`.
     pub async fn connect(&self, address: &str, token: Option<&str>) -> AppResult<()> {
         let address = tracker::address(address)?;
         let token = match token.map(str::trim).filter(|token| !token.is_empty()) {
             Some(token) => token.to_owned(),
-            None => self.token(&address)?,
+            None => {
+                let spare = self.lock().address.is_empty().then(earlier).flatten();
+                self.token(&address).or_else(|e| spare.ok_or(e))?
+            }
         };
         let me = Tracker::new(&address, &token)?.me().await?;
         let _reading = self.reading.lock().await;
@@ -147,53 +420,65 @@ impl Work {
         };
         vault::save_login(&self.target, &login)?;
         let mut saved = self.lock();
-        if (&saved.address, saved.me) == (&address, me) {
-            return Ok(());
-        }
-        // Somebody else's tasks are of no use any more.
-        self.put(
-            &mut saved,
-            Saved {
+        if (&saved.address, saved.me) != (&address, me) {
+            // Somebody else's tasks are of no use any more.
+            let next = Saved {
                 address,
                 me,
+                options: saved.options,
                 ..Saved::default()
-            },
-        )
-    }
-
-    /// Reads the tasks from the server. When that fails, those that were read before stay. Returns whether anything
-    /// changed.
-    pub async fn read(&self) -> AppResult<bool> {
-        let _reading = self.reading.lock().await;
-        let before = self.saved();
-        if before.address.is_empty() {
-            return Ok(false);
-        }
-        let tracker = Tracker::new(&before.address, &self.token(&before.address)?)?;
-        let mut tasks = tracker.tasks(before.me, &before.tasks).await?;
-        sort(&mut tasks);
-        let mut saved = self.lock();
-        // Disconnected meanwhile.
-        if saved.address != before.address {
-            return Ok(false);
-        }
-        let changed = saved.tasks != tasks;
-        let read_at = Some(now());
-        if changed || saved.read_at.is_none() {
-            let next = Saved {
-                read_at,
-                tasks,
-                ..saved.clone()
             };
             self.put(&mut saved, next)?;
-        } else {
-            // The time alone is not worth writing the file.
-            saved.read_at = read_at;
         }
-        Ok(changed)
+        self.set_problem(None);
+        self.wake.notify_one();
+        Ok(())
     }
 
-    /// Deletes the token and everything that was read.
+    /// Reads the tasks from the server and returns what a pet should tell. When that fails, the tasks that were read
+    /// before stay.
+    async fn read(&self) -> AppResult<Vec<News>> {
+        let _reading = self.reading.lock().await;
+        let before = self.lock().clone();
+        let tracker = Tracker::new(&before.address, &self.token(&before.address)?)?;
+        let tasks = tracker.tasks(before.me, &before.tasks).await?;
+        let mut saved = self.lock();
+        // Disconnected or turned off meanwhile.
+        if (&saved.address, saved.me) != (&before.address, before.me) || !saved.options.on {
+            return Ok(Vec::new());
+        }
+        let (mut next, mut news) = saved.after(tasks, now());
+        let read_at = next.read_at;
+        next.read_at = saved.read_at;
+        // The time alone is not worth writing the file.
+        let changed = next != *saved || saved.read_at.is_none();
+        next.read_at = read_at;
+        if changed {
+            self.put(&mut saved, next)?;
+        } else {
+            *saved = next;
+        }
+        let options = saved.options;
+        news.retain(|news| match news {
+            News::Task(_) => options.tell_tasks,
+            News::Comments(..) => options.tell_comments,
+            News::Status(_) => options.tell_status,
+        });
+        Ok(news)
+    }
+
+    /// How long to wait for the next reading; `None` while there is nothing to read.
+    fn pause(&self) -> Option<Duration> {
+        let saved = self.lock();
+        let ready = saved.options.on && !saved.address.is_empty();
+        ready.then(|| Duration::from_secs(u64::from(saved.options.minutes) * 60))
+    }
+
+    fn set_problem(&self, problem: Option<AppError>) {
+        *self.problem.lock().unwrap_or_else(|e| e.into_inner()) = problem;
+    }
+
+    /// Deletes the token and everything that was read or written here.
     pub fn forget(&self) -> AppResult<()> {
         let mut saved = self.lock();
         vault::forget_login(&self.target)?;
@@ -204,6 +489,7 @@ impl Work {
             }
         }
         *saved = Saved::default();
+        self.set_problem(None);
         Ok(())
     }
 
@@ -224,6 +510,48 @@ impl Work {
     fn lock(&self) -> MutexGuard<'_, Saved> {
         self.saved.lock().unwrap_or_else(|e| e.into_inner())
     }
+}
+
+/// Reads the server again and again on `runtime` as long as the app runs, and tells `host` after each time.
+pub fn spawn(runtime: &Handle, work: Arc<Work>, host: Arc<dyn Host>) {
+    runtime.spawn(async move {
+        let mut failing = "";
+        loop {
+            let Some(pause) = work.pause() else {
+                work.wake.notified().await;
+                continue;
+            };
+            let news = match work.read().await {
+                Ok(news) => {
+                    failing = "";
+                    work.set_problem(None);
+                    news
+                }
+                Err(e) => {
+                    // Outside of the network of the company it fails all day: once in the log is enough.
+                    if failing != e.code {
+                        log!("Could not read the work site: {}", e.code);
+                        failing = e.code;
+                    }
+                    work.set_problem(Some(e));
+                    Vec::new()
+                }
+            };
+            host.emit(Event::Work(news));
+            tokio::select! {
+                () = tokio::time::sleep(pause) => {}
+                () = work.wake.notified() => {}
+            }
+        }
+    });
+}
+
+/// The token of `EARLIER`. Tests must not find the one on the computer they run on.
+fn earlier() -> Option<String> {
+    if cfg!(test) {
+        return None;
+    }
+    Some(vault::login(EARLIER).ok()??.token)
 }
 
 fn open(path: &Path) -> Saved {
@@ -257,11 +585,12 @@ fn now() -> u64 {
 
 #[cfg(test)]
 mod tests {
+    use super::tracker::BAD_TOKEN;
     use super::tracker::tests::{activities, list, package, serve};
     use super::*;
     use std::fs;
-    use std::sync::Arc;
     use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::mpsc;
 
     /// A data folder that goes away with the token in it.
     struct Folder(PathBuf);
@@ -273,6 +602,13 @@ mod tests {
             fs::create_dir_all(&dir).unwrap();
             Self(dir)
         }
+
+        /// Turned on, but not connected yet.
+        fn work(&self) -> Work {
+            let work = Work::load(&self.0);
+            work.set_options(ON).unwrap();
+            work
+        }
     }
 
     impl Drop for Folder {
@@ -282,10 +618,18 @@ mod tests {
         }
     }
 
-    /// A server with one task per round, for user `me`.
+    const ON: Options = Options {
+        on: true,
+        minutes: 5,
+        tell_tasks: true,
+        tell_comments: true,
+        tell_status: true,
+    };
+
+    /// A server with one task, whose number can be changed, for user `me`.
     fn server(me: u64) -> (String, Arc<AtomicU64>) {
-        let round = Arc::new(AtomicU64::new(1));
-        let now = round.clone();
+        let number = Arc::new(AtomicU64::new(1));
+        let now = number.clone();
         let (address, _) = serve(move |path, token| {
             if token != "Bearer good" {
                 return (401, "{}".into());
@@ -298,40 +642,70 @@ mod tests {
             };
             (200, body)
         });
-        (address, round)
+        (address, number)
+    }
+
+    fn task(id: u64, urgency: u32, due: Option<&str>) -> Task {
+        Task {
+            id,
+            title: String::new(),
+            project: String::new(),
+            status: Label::default(),
+            priority: Label::default(),
+            urgency,
+            due: due.map(str::to_owned),
+            text: String::new(),
+            comments: Vec::new(),
+            issues: Vec::new(),
+            updated: String::new(),
+            by_me: false,
+        }
+    }
+
+    fn comment(id: u64, mine: bool) -> Comment {
+        Comment {
+            id,
+            at: String::new(),
+            text: "text".into(),
+            mine,
+        }
     }
 
     #[tokio::test]
     async fn tasks_stay_after_a_restart_but_nobody_else_can_read_them() {
         let dir = Folder::new("restart");
-        let (address, round) = server(7);
-        let work = Work::load(&dir.0);
-        assert!(!work.read().await.unwrap(), "nothing to ask yet");
+        let (address, number) = server(7);
+        let work = dir.work();
+        assert!(work.pause().is_none(), "nothing to ask yet");
         assert_eq!(work.connect(&address, Some("bad")).await.unwrap_err().code, BAD_TOKEN);
-        assert_eq!(work.saved(), Saved::default());
+        assert!(work.view().address.is_empty());
         work.connect(&format!("{address}/projects/a"), Some("good"))
             .await
             .unwrap();
-        assert!(work.read().await.unwrap());
-        assert!(!work.read().await.unwrap(), "nothing new");
-        assert_eq!(work.link(1).unwrap(), format!("{address}/work_packages/1"));
-        assert!(work.link(2).is_none());
+        assert_eq!(work.pause(), Some(Duration::from_secs(300)));
+        assert!(work.read().await.unwrap().is_empty(), "the first reading is no news");
+        work.set_note(1, "ghi chú riêng").unwrap();
+        let shown = work.view().tasks[0].clone();
+        assert_eq!(shown.url, format!("{address}/work_packages/1"));
+        assert_eq!((shown.unread, shown.fresh, shown.seen), (0, false, 4));
 
         let file = fs::read(dir.0.join(FILE)).unwrap();
-        for secret in ["Task 1", "127.0.0.1", "good", "fixed"] {
+        for secret in ["Task 1", "127.0.0.1", "good", "fixed", "ghi chú"] {
             assert!(
                 !file.windows(secret.len()).any(|part| part == secret.as_bytes()),
                 "{secret}"
             );
         }
         let again = Work::load(&dir.0);
-        assert_eq!(again.saved().tasks, work.saved().tasks);
-        round.store(2, Ordering::Relaxed);
-        assert!(again.read().await.unwrap(), "the token is still there");
-        assert_eq!(again.saved().tasks[0].id, 2);
+        assert_eq!(*again.lock(), *work.lock());
+        number.store(2, Ordering::Relaxed);
+        assert_eq!(again.read().await.unwrap(), [News::Task(2)], "the token is still there");
+        let view = again.view();
+        assert_eq!((view.tasks[0].task.id, view.tasks[0].fresh), (2, true));
+        assert_eq!((view.done[0].task.id, view.done[0].note.as_str()), (1, "ghi chú riêng"));
 
         again.forget().unwrap();
-        assert_eq!(again.saved(), Saved::default());
+        assert_eq!(*again.lock(), Saved::default());
         assert!(!dir.0.join(FILE).exists());
         assert_eq!(again.connect(&address, None).await.unwrap_err().code, BAD_TOKEN);
     }
@@ -341,25 +715,56 @@ mod tests {
         let dir = Folder::new("address");
         let (first, _) = server(7);
         let (second, _) = server(8);
-        let work = Work::load(&dir.0);
+        let work = dir.work();
         work.connect(&first, Some("good")).await.unwrap();
         work.read().await.unwrap();
         assert_eq!(work.connect(&second, None).await.unwrap_err().code, BAD_TOKEN);
-        assert_eq!(work.saved().address, first);
+        assert_eq!(work.view().address, first);
         work.connect(&first, None).await.unwrap();
-        assert_eq!(work.saved().tasks.len(), 1, "the same user keeps the tasks");
+        assert_eq!(work.view().tasks.len(), 1, "the same user keeps the tasks");
         work.connect(&second, Some("good")).await.unwrap();
-        assert_eq!((work.saved().address, work.saved().tasks.len()), (second, 0));
+        let view = work.view();
+        assert_eq!((view.address, view.tasks.len(), view.options), (second, 0, ON));
     }
 
     #[tokio::test]
-    async fn tasks_stay_while_the_server_is_out_of_reach() {
-        let dir = Folder::new("offline");
-        let (address, _) = server(7);
-        let work = Work::load(&dir.0);
+    async fn the_loop_reads_tells_and_keeps_the_tasks_while_the_server_is_away() {
+        struct Heard(Mutex<mpsc::Sender<Vec<News>>>);
+        impl Host for Heard {
+            fn emit(&self, event: Event) {
+                if let Event::Work(news) = event {
+                    self.0.lock().unwrap().send(news).unwrap();
+                }
+            }
+        }
+        async fn next(heard: &mpsc::Receiver<Vec<News>>) -> Vec<News> {
+            for _ in 0..400 {
+                match heard.try_recv() {
+                    Ok(news) => return news,
+                    Err(_) => tokio::time::sleep(Duration::from_millis(25)).await,
+                }
+            }
+            panic!("nothing was told");
+        }
+        let dir = Folder::new("loop");
+        let (address, number) = server(7);
+        let work = Arc::new(dir.work());
+        let (tell, heard) = mpsc::channel();
+        spawn(&Handle::current(), work.clone(), Arc::new(Heard(Mutex::new(tell))));
         work.connect(&address, Some("good")).await.unwrap();
-        work.read().await.unwrap();
-        let before = work.saved();
+        assert!(next(&heard).await.is_empty());
+        number.store(2, Ordering::Relaxed);
+        work.read_soon();
+        assert_eq!(next(&heard).await, [News::Task(2)]);
+        let quiet = Options {
+            tell_tasks: false,
+            ..ON
+        };
+        number.store(3, Ordering::Relaxed);
+        work.set_options(quiet).unwrap();
+        assert!(next(&heard).await.is_empty(), "the user does not want to hear it");
+        assert!(work.view().tasks[0].fresh && work.view().problem.is_none());
+
         // Port 9 of this computer: nobody there.
         let gone = "http://127.0.0.1:9".to_owned();
         let login = Login {
@@ -367,24 +772,131 @@ mod tests {
             token: "good".into(),
         };
         vault::save_login(&work.target, &login).unwrap();
-        work.lock().address = gone.clone();
-        assert_eq!(work.read().await.unwrap_err().code, "OFFLINE");
-        assert_eq!(
-            work.saved(),
-            Saved {
-                address: gone,
-                ..before
-            }
+        work.lock().address = gone;
+        work.read_soon();
+        assert!(next(&heard).await.is_empty());
+        let view = work.view();
+        assert_eq!(view.problem.unwrap().code, "OFFLINE");
+        assert_eq!(view.tasks[0].task.id, 3);
+
+        work.set_options(Options { on: false, ..quiet }).unwrap();
+        work.read_soon();
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(heard.try_recv().is_err(), "off is off");
+    }
+
+    #[test]
+    fn news_are_comments_of_others_new_tasks_and_changes_by_others() {
+        let with = |id: u64, status: &str, comments: &[(u64, bool)]| Task {
+            status: Label {
+                name: status.into(),
+                color: None,
+            },
+            comments: comments.iter().map(|(id, mine)| comment(*id, *mine)).collect(),
+            ..task(id, 1, None)
+        };
+        let (first, news) = Saved::default().after(vec![with(1, "New", &[(5, false)]), with(2, "New", &[])], 10);
+        assert!(news.is_empty(), "the first reading");
+        let shown = |saved: &Saved, id: u64| saved.shown(saved.tasks.iter().find(|task| task.id == id).unwrap());
+        assert_eq!(shown(&first, 1).unread, 0);
+
+        // Two comments of others and one of the user, a change of the status by the user.
+        let mine = Task {
+            by_me: true,
+            ..with(2, "Done", &[])
+        };
+        let comments = [(5, false), (6, false), (7, true), (8, false)];
+        let (second, news) = first.after(vec![with(1, "New", &comments), mine], 20);
+        assert_eq!(news, [News::Comments(1, 2)]);
+        assert_eq!(shown(&second, 1).unread, 2);
+        let (same, news) = second.after(second.tasks.clone(), 30);
+        assert!(news.is_empty() && shown(&same, 1).unread == 2);
+
+        // One more, then all that the user has not seen.
+        let mut comments = comments.to_vec();
+        comments.push((9, false));
+        let (third, news) = same.after(
+            vec![
+                with(1, "New", &comments),
+                with(2, "Open", &[]),
+                with(3, "New", &[(4, false)]),
+            ],
+            40,
         );
+        assert_eq!(
+            news,
+            [News::Task(3), News::Status(2), News::Comments(1, 3)],
+            "in the order of the list"
+        );
+        let new = shown(&third, 3);
+        assert_eq!((new.fresh, new.unread), (true, 0));
+    }
+
+    #[test]
+    fn a_closed_task_stays_for_its_note_only() {
+        let dir = Folder::new("notes");
+        let work = dir.work();
+        let read = |tasks: Vec<Task>| {
+            let mut saved = work.lock();
+            let (next, news) = saved.after(tasks, 1);
+            work.put(&mut saved, next).unwrap();
+            news
+        };
+        let ids = |shown: &[Shown]| shown.iter().map(|shown| shown.task.id).collect::<Vec<_>>();
+        read(vec![task(1, 1, None), task(2, 1, None), task(3, 1, None)]);
+        work.set_note(1, "keep").unwrap();
+        work.pin(1, true).unwrap();
+        work.pin(2, true).unwrap();
+        work.set_note(9, "no such task").unwrap();
+        assert_eq!(ids(&work.pinned()), [2, 1]);
+        read(vec![task(3, 1, None)]);
+        assert_eq!((ids(&work.view().tasks), ids(&work.view().done)), (vec![3], vec![1]));
+        assert!(work.pinned().is_empty());
+        assert_eq!(
+            read(vec![task(3, 1, None), task(1, 1, None)]),
+            [News::Task(1)],
+            "back again"
+        );
+        assert_eq!(work.view().tasks[1].note, "keep");
+        assert!(work.view().done.is_empty() && work.view().tasks[1].fresh);
+        work.see(1).unwrap();
+        assert!(!work.view().tasks[1].fresh);
+        read(vec![task(3, 1, None)]);
+        work.set_note(1, " ").unwrap();
+        assert!(work.view().done.is_empty());
+        assert_eq!(work.lock().own.len(), 1);
     }
 
     #[test]
     fn a_file_that_does_not_open_is_put_aside() {
         let dir = Folder::new("broken");
         fs::write(dir.0.join(FILE), "from another account").unwrap();
-        assert_eq!(Work::load(&dir.0).saved(), Saved::default());
+        assert_eq!(*Work::load(&dir.0).lock(), Saved::default());
         assert_eq!(fs::read(dir.0.join(BROKEN)).unwrap(), b"from another account");
         assert!(!dir.0.join(FILE).exists());
+    }
+
+    #[test]
+    fn the_minutes_stay_in_bounds() {
+        let dir = Folder::new("minutes");
+        let work = dir.work();
+        for (typed, kept) in [(0, 1), (7, 7), (9999, 240)] {
+            work.set_options(Options { minutes: typed, ..ON }).unwrap();
+            assert_eq!(work.view().options.minutes, kept);
+        }
+    }
+
+    #[test]
+    fn the_most_urgent_comes_first_then_what_is_due() {
+        let mut tasks = [
+            task(1, 1, Some("2027-01-01")),
+            task(2, 3, None),
+            task(3, 3, Some("2027-02-01")),
+            task(4, 3, Some("2027-01-15")),
+            task(5, 3, None),
+        ];
+        sort(&mut tasks);
+        assert_eq!(tasks.map(|task| task.id), [4, 3, 5, 2, 1]);
     }
 
     /// Reads a real server with a login of the Credential Manager and saves nothing. Prints numbers only, never the text:
@@ -431,31 +943,5 @@ mod tests {
         let start = std::time::Instant::now();
         let again = tracker.tasks(me, &tasks).await.unwrap();
         println!("second reading {:?}, {} tasks", start.elapsed(), again.len());
-    }
-
-    #[test]
-    fn the_most_urgent_comes_first_then_what_is_due() {
-        let task = |id, urgency, due: Option<&str>| Task {
-            id,
-            title: String::new(),
-            project: String::new(),
-            status: Label::default(),
-            priority: Label::default(),
-            urgency,
-            due: due.map(str::to_owned),
-            text: String::new(),
-            comments: Vec::new(),
-            issues: Vec::new(),
-            updated: String::new(),
-        };
-        let mut tasks = [
-            task(1, 1, Some("2027-01-01")),
-            task(2, 3, None),
-            task(3, 3, Some("2027-02-01")),
-            task(4, 3, Some("2027-01-15")),
-            task(5, 3, None),
-        ];
-        sort(&mut tasks);
-        assert_eq!(tasks.map(|task| task.id), [4, 3, 5, 2, 1]);
     }
 }

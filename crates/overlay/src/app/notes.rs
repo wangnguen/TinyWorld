@@ -13,7 +13,8 @@ impl App {
 
     /// Vẽ lại các tờ dán theo bộ ghi chú đang lưu (thêm, bỏ, chữ đổi).
     pub(super) fn sync_stickies(&mut self) {
-        let state = self.notes.get();
+        let mut state = self.notes.get();
+        super::work::add_sheets(&mut state, self.work.pinned());
         if let Err(e) = self.stickies.sync(&self.gfx, &state, &self.world.bounds()) {
             log!("Không vẽ được ghi chú dán: {e:#}");
         }
@@ -69,6 +70,18 @@ impl App {
         if press.moved {
             self.stickies.remember(&press.id);
         } else if done {
+            if let Some(task) = stickies::work_of(&press.id) {
+                match press.part {
+                    stickies::Part::Close => match self.work.pin(task, false) {
+                        Ok(()) => self.work_changed(),
+                        Err(e) => log!("Could not take a task off the screen: {}", e.code),
+                    },
+                    _ => self.open_work(Some(task)),
+                }
+                self.refresh_click_through();
+                self.redraw_soon();
+                return;
+            }
             let changed = match press.part {
                 stickies::Part::Close => self.notes.patch(&press.id, |note| note.sticky = false),
                 // Hỏi ngay trên tờ giấy (bấm lần đầu thành "Xoá?"), không mở hộp thoại: hộp thoại chặn vòng lặp này, pet

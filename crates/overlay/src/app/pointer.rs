@@ -328,7 +328,7 @@ impl interaction::Host for App {
     }
 
     fn poke(&mut self, pet: u32) {
-        if self.open_ai_door(pet) {
+        if self.open_door(pet) {
             return;
         }
         if let Some(i) = self.world.index_of(pet) {

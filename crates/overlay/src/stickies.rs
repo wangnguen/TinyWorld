@@ -581,6 +581,18 @@ impl Images {
     }
 }
 
+/// Marks the sheet of a task of the work site (`app/work.rs`), which is no note.
+const WORK: &str = "work:";
+
+pub fn work_id(task: u64) -> String {
+    format!("{WORK}{task}")
+}
+
+/// The task the sheet `id` is about, `None` for a note.
+pub fn work_of(id: &str) -> Option<u64> {
+    id.strip_prefix(WORK)?.parse().ok()
+}
+
 pub struct Stickies {
     group: Group,
     cards: Vec<Card>,
@@ -1153,12 +1165,20 @@ impl Card {
         (x - width - BUTTON_GAP, y, width, height)
     }
 
+    /// A task goes away on the server, not here.
+    fn can_delete(&self) -> bool {
+        work_of(&self.id).is_none()
+    }
+
     fn hit(&self, point: Point) -> Option<Part> {
         let (x, y) = (point.x - self.at.x, point.y - self.at.y);
         if !(0.0..=WIDTH).contains(&x) || !(0.0..=self.height).contains(&y) {
             return None;
         }
         for ((bx, by, width, height), part) in [(self.close_rect(), Part::Close), (self.delete_rect(), Part::Delete)] {
+            if part == Part::Delete && !self.can_delete() {
+                continue;
+            }
             if (bx - 3.0..=bx + width + 3.0).contains(&x) && (by - 3.0..=by + height + 3.0).contains(&y) {
                 return Some(part);
             }
@@ -1266,7 +1286,7 @@ impl Card {
                 unsafe { label.GetMetrics(&mut metrics)? };
                 let text_y = ty + (th - f64::from(metrics.height) / px) / 2.0;
                 canvas.text(label, s(tx + (tw - label_width) / 2.0), s(text_y), &paper);
-            } else {
+            } else if self.can_delete() {
                 if hot == Some(Part::Delete) {
                     let trash_hot = canvas.brush(TRASH_HOT)?;
                     canvas.fill_circle(s(tx + tw / 2.0), s(ty + tw / 2.0), s(tw / 2.0), &trash_hot);

@@ -27,6 +27,7 @@ use tinyworld_backend::shell;
 use tinyworld_backend::update::Updater;
 use tinyworld_backend::user_pets;
 use tinyworld_backend::weather::{self, Weather};
+use tinyworld_backend::work::Work;
 use tinyworld_backend::{autostart, i18n};
 
 /// Dịch vụ dùng chung giữa vòng lặp chính và các tác vụ trả lời chậm.
@@ -38,6 +39,7 @@ pub struct Services {
     pub chat: Arc<Chat>,
     pub petdex: Arc<Petdex>,
     pub notes: Arc<NotesStore>,
+    pub work: Arc<Work>,
     pub data_dir: PathBuf,
     pub runtime: tokio::runtime::Handle,
     pub tx: Sender<Message>,
@@ -207,6 +209,42 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
             .and_then(|id| app.remove_note(&id))
             .and_then(ok),
         "take_notes_focus" => ok(app.take_notes_focus()),
+        "get_work" => ok(services.work.view()),
+        "take_work_focus" => Ok(app.take_work_focus()),
+        "set_work_options" => arg(&args, "options")
+            .and_then(|options| services.work.set_options(options))
+            .and_then(|()| {
+                app.work_changed();
+                ok(services.work.view())
+            }),
+        "connect_work" => {
+            let work = services.work.clone();
+            return later(&services, writer, id, async move {
+                let address: String = arg(&args, "address")?;
+                let token: Option<String> = arg(&args, "token")?;
+                work.connect(&address, token.as_deref()).await?;
+                ok(work.view())
+            });
+        }
+        "read_work" => {
+            services.work.read_soon();
+            ok(())
+        }
+        "forget_work" => services.work.forget().and_then(|()| {
+            app.work_changed();
+            ok(services.work.view())
+        }),
+        "see_work" => arg(&args, "id").and_then(|id| app.see_work(id)).and_then(ok),
+        "pin_work" => arg(&args, "id")
+            .and_then(|id| services.work.pin(id, arg(&args, "pinned")?))
+            .and_then(|()| {
+                app.work_changed();
+                ok(())
+            }),
+        // The page that wrote it knows it already, and nothing else shows it.
+        "save_work_note" => arg(&args, "id")
+            .and_then(|id| services.work.set_note(id, &arg::<String>(&args, "note")?))
+            .and_then(ok),
         "store_note_image" | "read_note_image" => {
             let store = name == "store_note_image";
             let notes = services.notes.clone();

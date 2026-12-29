@@ -78,16 +78,18 @@ impl Tracker {
         let packages = self.packages().await?;
         let priorities = levels(self.get("/api/v3/priorities", &[]).await)?;
         let statuses = levels(self.get("/api/v3/statuses", &[]).await)?;
+        let origin = self.origin();
         let mut tasks = Vec::with_capacity(packages.len());
         for package in packages {
-            let mut task = package.task(&priorities, &statuses);
+            let mut task = package.task(&priorities, &statuses, &origin);
             let known = before.iter().find(|known| known.id == task.id);
             match known {
                 Some(known) if !task.updated.is_empty() && known.updated == task.updated => {
                     task.comments.clone_from(&known.comments);
+                    task.by_me = known.by_me;
                 }
                 _ => match self.comments(task.id, me).await {
-                    Ok(comments) => task.comments = comments,
+                    Ok((comments, by_me)) => (task.comments, task.by_me) = (comments, by_me),
                     Err(e) if e.code == offline().code => return Err(e),
                     // Only this task is in trouble. It is asked again the next time.
                     Err(_) => {
@@ -128,9 +130,16 @@ impl Tracker {
         Ok(found)
     }
 
-    async fn comments(&self, task: u64, me: u64) -> AppResult<Vec<Comment>> {
+    /// The comments on `task`, and whether the last change was made by the user `me`.
+    async fn comments(&self, task: u64, me: u64) -> AppResult<(Vec<Comment>, bool)> {
         let path = format!("/api/v3/work_packages/{task}/activities");
-        Ok(comments(&self.get(&path, &[]).await?, me))
+        let activities = self.get(&path, &[]).await?;
+        Ok((comments(&activities, me, &self.origin()), last_by(&activities, me)))
+    }
+
+    /// The server without the folder that OpenProject may be in: the links on its pages start there.
+    fn origin(&self) -> String {
+        Url::parse(&self.address).map_or_else(|_| self.address.clone(), |url| url.origin().ascii_serialization())
     }
 
     async fn get(&self, path: &str, query: &[(&str, &str)]) -> AppResult<Value> {
@@ -315,7 +324,7 @@ impl Link {
 
 impl Package {
     /// Without the comments, which the server tells apart.
-    fn task(self, priorities: &[Level], statuses: &[Level]) -> Task {
+    fn task(self, priorities: &[Level], statuses: &[Level], origin: &str) -> Task {
         let (priority, urgency) = self.links.priority.label(priorities);
         Task {
             id: self.id,
@@ -325,27 +334,44 @@ impl Package {
             priority,
             urgency,
             due: self.due_date.or(self.date),
-            text: text::clean(&self.description.and_then(|words| words.raw).unwrap_or_default()),
+            text: text::clean(
+                &self.description.and_then(|words| words.raw).unwrap_or_default(),
+                origin,
+            ),
             comments: Vec::new(),
             issues: Vec::new(),
             updated: self.updated_at.unwrap_or_default(),
+            by_me: false,
         }
     }
 }
 
 /// The comments among the activities of a task, the oldest first. Who wrote them is only kept as `mine`.
-fn comments(activities: &Value, me: u64) -> Vec<Comment> {
+fn comments(activities: &Value, me: u64, origin: &str) -> Vec<Comment> {
     let comment = |activity: &Value| {
-        let text = text::clean(activity.pointer("/comment/raw")?.as_str()?);
-        let author = activity.pointer("/_links/user/href").and_then(Value::as_str);
+        let text = text::clean(activity.pointer("/comment/raw")?.as_str()?, origin);
         (!text.is_empty()).then(|| Comment {
             id: activity["id"].as_u64().unwrap_or(0),
             at: activity["createdAt"].as_str().unwrap_or_default().to_owned(),
-            mine: author.and_then(user_id) == Some(me),
+            mine: author(activity) == Some(me),
             text,
         })
     };
     elements(activities).into_iter().flatten().filter_map(comment).collect()
+}
+
+/// Whether the last of the activities is one of `me`.
+fn last_by(activities: &Value, me: u64) -> bool {
+    let last = elements(activities)
+        .into_iter()
+        .flatten()
+        .max_by_key(|activity| activity["id"].as_u64());
+    last.and_then(author) == Some(me)
+}
+
+/// The id of the user an activity is by.
+fn author(activity: &Value) -> Option<u64> {
+    user_id(activity.pointer("/_links/user/href")?.as_str()?)
 }
 
 /// `/api/v3/users/9` is user 9.
@@ -528,7 +554,7 @@ pub(super) mod tests {
         let tracker = Tracker::new(&address, "t").unwrap();
         let mut before = tracker.tasks(7, &[]).await.unwrap();
         assert!(before[0].comments.is_empty() && before[0].priority.color.is_none());
-        before[0].comments = comments(&serde_json::from_str(&activities()).unwrap(), 7);
+        before[0].comments = comments(&serde_json::from_str(&activities()).unwrap(), 7, "");
         let after = tracker.tasks(7, &before).await.unwrap();
         assert_eq!(after[0].comments.len(), 3);
         assert_eq!(after[0].updated, "");

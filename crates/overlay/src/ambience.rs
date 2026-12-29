@@ -30,6 +30,7 @@ use tinyworld_backend::alarms::Alarm;
 use tinyworld_backend::preview::{MUTATION_PREVIEW_SECONDS, PREVIEW_SECONDS, PreviewState, WeatherPreview};
 use tinyworld_backend::settings::{City, Settings};
 use tinyworld_backend::weather::{Failure, Report};
+use tinyworld_backend::work;
 
 /// Chưa có thời tiết thật thì ban đêm theo giờ ở thành phố đã chọn: từ 19 giờ tới trước 6 giờ sáng.
 const NIGHT_FROM: i8 = 19;
@@ -101,6 +102,31 @@ struct Notice {
     limit: Option<(Alert, Instant)>,
     /// The reminder that is due. Told late, the pet names its time.
     due: Option<Alarm>,
+    /// What is new on the work site, one entry for each task. Put into words when it is said.
+    work: Vec<work::News>,
+}
+
+/// What the pet that tells news talks about, for a click on it.
+enum Door {
+    Ai(News),
+    /// This task, or the whole list.
+    Work(Option<u64>),
+}
+
+impl Door {
+    /// Nothing is left to tell.
+    fn is_over(&self) -> bool {
+        match self {
+            Self::Ai(news) => news.is_over(),
+            Self::Work(_) => false,
+        }
+    }
+}
+
+/// What a click on that pet opens.
+pub enum Behind {
+    Window(isize),
+    Work(Option<u64>),
 }
 
 impl Notice {
@@ -116,6 +142,7 @@ impl Notice {
             ai: None,
             limit: None,
             due: None,
+            work: Vec::new(),
         }
     }
 
@@ -160,6 +187,40 @@ fn put_news(notices: &mut VecDeque<Notice>, text: String, news: News) {
         ..Notice::new(text)
     };
     put_first(notices, notice);
+}
+
+/// News of the work site that were not told yet become one with the new ones. A task that is new stays that, whatever
+/// happens to it meanwhile.
+fn put_work(notices: &mut VecDeque<Notice>, news: Vec<work::News>) {
+    if news.is_empty() {
+        return;
+    }
+    if let Some(waiting) = notices.iter_mut().find(|n| !n.work.is_empty()) {
+        for item in news {
+            match waiting.work.iter_mut().find(|old| old.task() == item.task()) {
+                Some(work::News::Task(_)) => {}
+                Some(old) => *old = item,
+                None => waiting.work.push(item),
+            }
+        }
+        return;
+    }
+    notices.push_back(Notice {
+        seconds: REMINDER_SECONDS,
+        // The user asked to be told, and the pets fall asleep while the user works.
+        urgent: true,
+        work: news,
+        ..Notice::new(String::new())
+    });
+}
+
+/// Nobody tells about the task `id` any more.
+fn drop_work(notices: &mut VecDeque<Notice>, id: u64) {
+    notices.retain_mut(|notice| {
+        let about_work = !notice.work.is_empty();
+        notice.work.retain(|news| news.task() != id);
+        !about_work || !notice.work.is_empty()
+    });
 }
 
 /// Only the latest about each limit is told.
@@ -208,8 +269,8 @@ pub struct Ambience {
     /// Khoá đã xếp hàng, để mỗi phút tính lại không xếp thêm lần nữa.
     queued: HashSet<String>,
     said: Said,
-    /// The pet that tells news of Claude Code or Codex right now, and what it says.
-    door: Option<(u32, String, News)>,
+    /// The pet that tells news right now, what it says and what that is about.
+    door: Option<(u32, String, Door)>,
     next_thunder: f64,
     pub ghost: Ghost,
     /// Các con (`uid`) đã bị con ma đang bay làm giật mình.
@@ -617,11 +678,19 @@ impl Ambience {
                     crate::app::alert_line(alert, Timestamp::now().as_second(), ctx.world.lang)
                 } else if let Some(alarm) = &notice.due {
                     crate::alarm::due_line(alarm, &Zoned::now(), ctx.world.lang)
+                } else if !notice.work.is_empty() {
+                    crate::app::news_line(&notice.work, ctx.world.lang)
                 } else {
                     notice.text
                 };
-                if let Some((news, _)) = notice.ai {
-                    self.door = Some((ctx.world.pets[i].uid(), text.clone(), news));
+                let door = match (notice.ai, notice.work.as_slice()) {
+                    (Some((news, _)), _) => Some(Door::Ai(news)),
+                    (None, []) => None,
+                    (None, [news]) => Some(Door::Work(Some(news.task()))),
+                    (None, _) => Some(Door::Work(None)),
+                };
+                if let Some(door) = door {
+                    self.door = Some((ctx.world.pets[i].uid(), text.clone(), door));
                 }
                 ctx.world.pets[i].say(text, notice.seconds);
                 if let Some((day, key)) = &notice.day {
@@ -867,22 +936,46 @@ impl Ambience {
         self.notices.retain(|n| n.limit.is_none());
     }
 
-    /// The window to show for a click on the pet `uid`, while it still tells the news about it.
-    pub fn take_door(&mut self, world: &World, uid: u32) -> Option<isize> {
+    /// Something new on the work site. No hurry, so it waits for the end of Quiet mode and of a focus session.
+    pub fn work_news(&mut self, news: Vec<work::News>) {
+        put_work(&mut self.notices, news);
+        self.wake = true;
+    }
+
+    /// The user went to the task `id` themselves: nobody needs to tell about it any more.
+    pub fn work_seen(&mut self, world: &mut World, id: u64) {
+        drop_work(&mut self.notices, id);
+        let told = self
+            .door
+            .take_if(|(_, _, door)| matches!(door, Door::Work(Some(task)) if *task == id));
+        if let Some((uid, text, _)) = told
+            && let Some(i) = world.index_of(uid)
+            && (world.pets[i].speech.as_ref()).is_some_and(|speech| speech.text == text)
+        {
+            world.pets[i].speech = None;
+        }
+        self.wake = true;
+    }
+
+    /// What a click on the pet `uid` opens, while it still tells the news about it.
+    pub fn take_door(&mut self, world: &World, uid: u32) -> Option<Behind> {
         let speech = world.index_of(uid).and_then(|i| world.pets[i].speech.as_ref());
-        let (_, _, news) = self
+        let (_, _, door) = self
             .door
             .take_if(|(pet, text, _)| *pet == uid && speech.is_some_and(|speech| speech.text == *text))?;
-        news.window
+        match door {
+            Door::Ai(news) => news.window.map(Behind::Window),
+            Door::Work(task) => Some(Behind::Work(task)),
+        }
     }
 
     /// The user went to that window without a click on the pet, or closed it: the pet need not go on telling about it.
     fn close_door(&mut self, world: &mut World) {
-        let Some((uid, text, news)) = &self.door else { return };
+        let Some((uid, text, door)) = &self.door else { return };
         let speaker = (world.index_of(*uid))
             .filter(|i| (world.pets[*i].speech.as_ref()).is_some_and(|speech| speech.text == *text));
         match speaker {
-            Some(i) if news.is_over() => world.pets[i].speech = None,
+            Some(i) if door.is_over() => world.pets[i].speech = None,
             Some(_) => return,
             None => {}
         }
@@ -1205,6 +1298,27 @@ mod tests {
         line.drain(..4);
         assert_eq!(next_notice(&line, true, true), None);
         assert_eq!(next_notice(&line, false, true), Some(0));
+    }
+
+    #[test]
+    fn news_of_the_work_site_wait_as_one_until_they_are_told_or_seen() {
+        use work::News::{Comments, Status, Task};
+        let mut line = VecDeque::from([Notice::new("a new version".into())]);
+        put_work(&mut line, Vec::new());
+        assert_eq!(line.len(), 1);
+        put_work(&mut line, vec![Task(1), Status(2)]);
+        // It wakes a pet, but not in Quiet mode or a focus session.
+        assert_eq!(next_notice(&line, false, false), Some(1));
+        assert_eq!(next_notice(&line, true, true), None);
+        put_work(&mut line, vec![Comments(1, 1), Comments(2, 3), Task(4)]);
+        assert_eq!(line.len(), 2);
+        assert_eq!(line[1].work, [Task(1), Comments(2, 3), Task(4)]);
+        drop_work(&mut line, 2);
+        assert_eq!(line[1].work, [Task(1), Task(4)]);
+        drop_work(&mut line, 1);
+        drop_work(&mut line, 4);
+        let texts: Vec<&str> = line.iter().map(|n| n.text.as_str()).collect();
+        assert_eq!(texts, ["a new version"]);
     }
 
     #[test]
