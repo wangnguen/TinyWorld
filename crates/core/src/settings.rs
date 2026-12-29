@@ -587,6 +587,8 @@ pub struct Settings {
     pub ai_limit_news: bool,
     /// Shared, recorded and captured pictures of the screen are without the overlay.
     pub hide_from_share: bool,
+    /// Notes on the screen let the mouse through, except for their title.
+    pub notes_through: bool,
     /// Files held near a pet bring up boxes with what it can do with them.
     pub file_drop: bool,
     /// What a pet writes on pictures (`Job::Stamp` of the files).
@@ -640,6 +642,7 @@ impl Default for Settings {
             ai_news: false,
             ai_limit_news: false,
             hide_from_share: false,
+            notes_through: true,
             file_drop: true,
             stamp: String::new(),
             language: Language::Auto,

@@ -26,6 +26,7 @@ impl App {
         let Some(origin) = self.stickies.at(&id) else {
             return;
         };
+        self.stickies.wake(&id);
         if let Err(e) = self.stickies.raise(&id) {
             log!("Không đưa được ghi chú dán lên trên: {e:#}");
         }

@@ -5,6 +5,10 @@
 //!
 //! Kéo tờ giấy để dời chỗ (lưu ở `stickies.json`, không đổi lúc sửa của ghi chú); bấm ô tích là tích; bấm × là gỡ xuống;
 //! bấm chỗ khác là mở cửa sổ Ghi chú ở đúng ghi chú đó (`app.rs`).
+//!
+//! The sheets do not stand in the way (`Stickies::set_through`, on by default): only the head of a sheet takes the mouse.
+//! The rest lets it through to the window behind, and fades while the pointer is there. A sheet whose head the pointer
+//! rests on is `awake` and can be used as a whole until the pointer has left it.
 
 use crate::gfx::{Color, Gfx, Group, Layer, rect};
 use crate::sim::Point;
@@ -15,6 +19,7 @@ use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 use tinyworld_backend::notes::{NotesState, check_item, is_note_image_reference, read_note_image};
 use windows::Win32::Graphics::Direct2D::{D2D1_INTERPOLATION_MODE_LINEAR, D2D1_ROUNDED_RECT, ID2D1Bitmap1};
 use windows::Win32::Graphics::DirectWrite::{
@@ -76,6 +81,14 @@ const DONE: Color = Color::hex(0x5fbf8a, 1.0);
 const LINK: Color = Color::hex(0x235bb3, 1.0);
 const LINK_HOT: Color = Color::hex(0x154382, 1.0);
 const FADE_SECONDS: f32 = 0.15;
+/// The part at the top that always takes the mouse: the strip and the line with the title and the buttons.
+const HEAD: f64 = BORDER + STRIP + 4.0 + HEADER;
+/// How much is seen of a sheet with the pointer on it, as with the music corner.
+const ASIDE: f32 = 0.2;
+/// How long the pointer rests on the head before the whole sheet takes the mouse, and is gone before it no longer does.
+/// On the way to something behind the sheet it may pass over the head.
+const REST: Duration = Duration::from_millis(200);
+const LEAVE: Duration = Duration::from_millis(300);
 
 /// Một dòng của tờ giấy (Markdown đã rút gọn).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -490,9 +503,43 @@ struct Look {
     text: String,
 }
 
+/// How a sheet is seen.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Show {
+    Full,
+    /// The pointer is on it and goes to what is behind.
+    Aside,
+}
+
+impl Show {
+    fn opacity(self) -> f32 {
+        match self {
+            Self::Full => 1.0,
+            Self::Aside => ASIDE,
+        }
+    }
+}
+
+/// An opacity on its way (`Gfx::fade`).
+struct Fade {
+    from: f32,
+    to: f32,
+    start: Instant,
+}
+
+impl Fade {
+    fn at(&self, now: Instant) -> f32 {
+        let part = now.saturating_duration_since(self.start).as_secs_f32() / FADE_SECONDS;
+        let left = 1.0 - part.min(1.0);
+        self.to + (self.from - self.to) * left * left
+    }
+}
+
 struct Card {
     id: String,
     layer: Layer,
+    show: Show,
+    fade: Fade,
     look: Look,
     /// Góc trên trái (CSS pixel của overlay).
     at: Point,
@@ -601,6 +648,13 @@ pub struct Stickies {
     places: HashMap<String, (f64, f64)>,
     data_dir: PathBuf,
     images: Images,
+    /// The sheets let the mouse through.
+    through: bool,
+    /// The sheet that takes the mouse as a whole, and since when the pointer is gone from it.
+    awake: Option<String>,
+    left: Option<Instant>,
+    /// The sheet whose head the pointer rests on, and since when.
+    rest: Option<(String, Instant)>,
 }
 
 impl Stickies {
@@ -621,7 +675,66 @@ impl Stickies {
                 data_dir: data_dir.to_owned(),
                 ready,
             },
+            through: true,
+            awake: None,
+            left: None,
+            rest: None,
         })
+    }
+
+    /// Whether the sheets let the mouse through. `follow` does the rest.
+    pub fn set_through(&mut self, through: bool) {
+        self.through = through;
+    }
+
+    /// The user uses the sheet `id`: it takes the mouse as a whole.
+    pub fn wake(&mut self, id: &str) {
+        (self.awake, self.left, self.rest) = (Some(id.to_owned()), None, None);
+    }
+
+    /// Whether `card` takes the mouse at `point`, which is on it.
+    fn solid(&self, card: &Card, point: Point) -> bool {
+        !self.through || self.awake.as_ref() == Some(&card.id) || point.y - card.at.y < HEAD
+    }
+
+    /// The front sheet that takes the mouse at `point`.
+    fn front(&self, point: Point) -> Option<usize> {
+        (self.cards.iter()).rposition(|card| card.contains(point) && self.solid(card, point))
+    }
+
+    /// Follows the pointer: decides which sheet takes the mouse, and how each is seen. `point` is `None` while the pointer
+    /// has nothing to do with the sheets. `used`: the mouse button is down on the one that is `awake`. Returns whether
+    /// something changed.
+    pub fn follow(&mut self, point: Option<Point>, used: bool, now: Instant) -> bool {
+        let before = self.awake.clone();
+        let over = |card: &Card| point.is_some_and(|point| card.contains(point));
+        if let Some(id) = &self.awake {
+            if used || self.cards.iter().any(|card| card.id == *id && over(card)) {
+                self.left = None;
+            } else if now.saturating_duration_since(*self.left.get_or_insert(now)) >= LEAVE {
+                (self.awake, self.left) = (None, None);
+            }
+        }
+        let front = point.and_then(|point| self.front(point));
+        let front = front.map(|card| self.cards[card].id.clone());
+        let rest = self.rest.take();
+        if let Some(id) = front.clone().filter(|id| self.awake.as_ref() != Some(id)) {
+            let since = rest.filter(|(rest, _)| *rest == id).map_or(now, |(_, since)| since);
+            if now.saturating_duration_since(since) >= REST {
+                self.wake(&id);
+            } else {
+                self.rest = Some((id, since));
+            }
+        }
+        let mut changed = before != self.awake;
+        for card in &mut self.cards {
+            let id = Some(&card.id);
+            let used = !self.through || self.awake.as_ref() == id || front.as_ref() == id;
+            let show = if over(card) && !used { Show::Aside } else { Show::Full };
+            changed |= show != card.show;
+            card.show = show;
+        }
+        changed
     }
 
     /// Luồng nền đã đọc xong ảnh `reference`: dàn lại các tờ có ảnh đó. `true` nếu cần vẽ lại.
@@ -642,9 +755,10 @@ impl Stickies {
     /// Lăn chuột `delta` (`WHEEL_DELTA` = 120 mỗi nấc, dương là lăn lên) khi con trỏ ở `point`: cuộn chữ của tờ trên cùng
     /// dưới con trỏ. `true` nếu có cuộn (cần vẽ lại).
     pub fn scroll(&mut self, point: Point, delta: f64) -> bool {
-        let Some(card) = self.cards.iter_mut().rev().find(|card| card.hit(point).is_some()) else {
+        let Some(front) = self.front(point) else {
             return false;
         };
+        let card = &mut self.cards[front];
         let next = (card.scroll - delta / 120.0 * SCROLL_STEP).clamp(0.0, card.max_scroll());
         let changed = next != card.scroll;
         card.scroll = next;
@@ -707,12 +821,18 @@ impl Stickies {
                 x: bounds.right - WIDTH - MARGIN,
                 y: bounds.top + MARGIN,
             });
-            let mut layer = gfx.layer(Some(&self.group))?;
-            layer.set_visible(true)?;
-            gfx.fade_in(&layer, FADE_SECONDS)?;
+            // `place` brings it up.
+            let layer = gfx.layer(Some(&self.group))?;
+            layer.set_opacity(0.0)?;
             self.cards.push(Card {
                 id: note.id.clone(),
                 layer,
+                show: Show::Full,
+                fade: Fade {
+                    from: 0.0,
+                    to: 0.0,
+                    start: Instant::now(),
+                },
                 look,
                 at,
                 placed: saved.is_some(),
@@ -782,16 +902,30 @@ impl Stickies {
             }
             card.layer
                 .move_to((card.at.x * px).round() as f32, (card.at.y * px).round() as f32)?;
+            let to = card.show.opacity();
+            if card.fade.to != to {
+                let start = Instant::now();
+                let from = card.fade.at(start);
+                gfx.fade(&card.layer, from, to, FADE_SECONDS)?;
+                card.fade = Fade { from, to, start };
+            }
         }
         Ok(())
     }
 
-    /// Tờ và phần dưới `point` (tờ trên cùng trước).
+    /// Tờ và phần dưới `point` (tờ trên cùng trước), `None` where the sheets let the mouse through.
     pub fn hit(&self, point: Point) -> Option<(String, Part)> {
-        self.cards
-            .iter()
-            .rev()
-            .find_map(|card| card.hit(point).map(|part| (card.id.clone(), part)))
+        let card = &self.cards[self.front(point)?];
+        card.hit(point).map(|part| (card.id.clone(), part))
+    }
+
+    /// Where each sheet is, its height and how it is seen. No words of it.
+    #[cfg(debug_assertions)]
+    pub fn debug(&self) -> serde_json::Value {
+        let sheets = self.cards.iter();
+        let sheets =
+            sheets.map(|card| serde_json::json!([card.at.x, card.at.y, card.height, format!("{:?}", card.show)]));
+        sheets.collect()
     }
 
     pub fn link(&self, id: &str, row: usize, link: usize) -> Option<&str> {
@@ -1170,11 +1304,16 @@ impl Card {
         work_of(&self.id).is_none()
     }
 
-    fn hit(&self, point: Point) -> Option<Part> {
+    fn contains(&self, point: Point) -> bool {
         let (x, y) = (point.x - self.at.x, point.y - self.at.y);
-        if !(0.0..=WIDTH).contains(&x) || !(0.0..=self.height).contains(&y) {
+        (0.0..=WIDTH).contains(&x) && (0.0..=self.height).contains(&y)
+    }
+
+    fn hit(&self, point: Point) -> Option<Part> {
+        if !self.contains(point) {
             return None;
         }
+        let (x, y) = (point.x - self.at.x, point.y - self.at.y);
         for ((bx, by, width, height), part) in [(self.close_rect(), Part::Close), (self.delete_rect(), Part::Delete)] {
             if part == Part::Delete && !self.can_delete() {
                 continue;
@@ -1561,6 +1700,7 @@ mod tests {
                 let _ = sent.send((reference, image));
             });
             let mut stickies = Stickies::new(&gfx, &dir, ready)?;
+            stickies.set_through(false);
             let store = NotesStore::load(&dir);
             let mut png = std::io::Cursor::new(Vec::new());
             image::RgbaImage::from_pixel(80, 40, image::Rgba([35, 91, 179, 255]))
@@ -1674,6 +1814,115 @@ mod tests {
         unsafe { DestroyWindow(hwnd)? };
         let _ = std::fs::remove_dir_all(dir);
         result
+    }
+
+    #[test]
+    fn a_sheet_lets_the_mouse_through_until_the_pointer_rests_on_its_head() -> Result<()> {
+        use tinyworld_backend::notes::Note;
+        use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WINDOW_EX_STYLE, WS_POPUP};
+        use windows::core::{PCWSTR, w};
+        // SAFETY: a hidden window of a class that comes with Windows; there is no name.
+        let hwnd = unsafe {
+            let (class, name) = (w!("STATIC"), PCWSTR::null());
+            let style = WINDOW_EX_STYLE::default();
+            CreateWindowExW(style, class, name, WS_POPUP, 0, 0, 640, 480, None, None, None, None)?
+        };
+        let gfx = Gfx::new(hwnd)?;
+        let dir = std::env::temp_dir().join(format!("tinyworld-sticky-through-{}", std::process::id()));
+        std::fs::create_dir_all(&dir)?;
+        let mut stickies = Stickies::new(&gfx, &dir, Arc::new(|_, _| {}))?;
+        let note = |id: &str| Note {
+            id: id.into(),
+            group: None,
+            title: "Title".into(),
+            text: "- [ ] one\n- [ ] two\n- [ ] three".into(),
+            pinned: false,
+            sticky: true,
+            created: 0,
+            updated: 0,
+        };
+        let state = NotesState {
+            notes: vec![note("a"), note("b")],
+            ..NotesState::default()
+        };
+        let bounds = Bounds {
+            left: 0.0,
+            right: 640.0,
+            top: 0.0,
+            floor: 480.0,
+        };
+        stickies.sync(&gfx, &state, &bounds)?;
+        stickies.place(&gfx, &bounds, 1.0)?;
+        let at = |stickies: &Stickies, y: f64| {
+            let at = stickies.at("a").unwrap();
+            Point {
+                x: at.x + Card::content_x() + 2.0,
+                y: at.y + y,
+            }
+        };
+        let (head, body) = (at(&stickies, 12.0), at(&stickies, HEAD + 6.0));
+        let shows = |stickies: &Stickies| [stickies.cards[0].show, stickies.cards[1].show];
+        let start = Instant::now();
+        let ms = |ms: u64| start + Duration::from_millis(ms);
+
+        // The paper is not in the way, the head is there to be clicked.
+        assert!(stickies.follow(Some(body), false, ms(0)));
+        assert_eq!(shows(&stickies), [Show::Aside, Show::Full]);
+        assert!(stickies.hit(body).is_none() && !stickies.scroll(body, -120.0));
+        assert_eq!(stickies.hit(head), Some(("a".into(), Part::Body)));
+        // The pointer passes over the head on its way to something behind the sheet.
+        stickies.follow(Some(head), false, ms(10));
+        assert_eq!(shows(&stickies), [Show::Full; 2]);
+        stickies.follow(Some(body), false, ms(100));
+        stickies.follow(Some(head), false, ms(150));
+        stickies.follow(Some(body), false, ms(340));
+        assert!(stickies.hit(body).is_none());
+
+        // It rests there: now the whole sheet can be used, until the pointer was gone for a moment.
+        stickies.follow(Some(head), false, ms(1000));
+        assert!(!stickies.follow(Some(head), false, ms(1100)), "nothing to draw");
+        assert!(stickies.follow(Some(head), false, ms(1200)));
+        assert!(!stickies.follow(Some(body), false, ms(1300)), "it stays as it is");
+        assert_eq!(stickies.hit(body), Some(("a".into(), Part::Check(0))));
+        stickies.follow(None, false, ms(1400));
+        stickies.follow(Some(body), false, ms(1500));
+        stickies.follow(None, false, ms(1600));
+        assert!(stickies.hit(body).is_some());
+        assert!(stickies.follow(None, false, ms(1900)));
+        assert!(stickies.hit(body).is_none());
+        assert_eq!(shows(&stickies), [Show::Full; 2]);
+
+        // A sheet that is dragged stays, wherever the pointer is.
+        stickies.wake("a");
+        stickies.follow(None, true, ms(3000));
+        stickies.follow(None, true, ms(9000));
+        assert!(stickies.hit(body).is_some());
+
+        // Turned off, all of them are as solid as they look.
+        stickies.set_through(false);
+        stickies.follow(None, false, ms(9999));
+        stickies.follow(Some(body), false, ms(10_100));
+        assert_eq!(shows(&stickies), [Show::Full; 2]);
+        assert!(stickies.hit(body).is_some());
+        drop((stickies, gfx));
+        // SAFETY: this thread made the window, and it is not used again.
+        unsafe { DestroyWindow(hwnd)? };
+        let _ = std::fs::remove_dir_all(dir);
+        Ok(())
+    }
+
+    #[test]
+    fn an_opacity_goes_on_from_where_it_is() {
+        let start = Instant::now();
+        let fade = Fade {
+            from: 0.8,
+            to: 0.2,
+            start,
+        };
+        let at = |part: f32| fade.at(start + Duration::from_secs_f32(FADE_SECONDS * part));
+        for (part, wanted) in [(0.0, 0.8), (0.5, 0.35), (1.0, 0.2), (9.0, 0.2)] {
+            assert!((at(part) - wanted).abs() < 0.001, "{part}");
+        }
     }
 
     #[test]

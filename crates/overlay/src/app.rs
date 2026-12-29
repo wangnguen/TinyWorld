@@ -804,6 +804,7 @@ impl App {
         let report = app.weather.current(current_settings.city.as_ref());
         app.with_ambience(|ambience, ctx| ambience.set_report(ctx, report));
         window::set_unseen(hwnd, current_settings.hide_from_share);
+        app.stickies.set_through(current_settings.notes_through);
         window::set_visible(hwnd, true);
         app.sync_stickies();
         app.redraw()?;
