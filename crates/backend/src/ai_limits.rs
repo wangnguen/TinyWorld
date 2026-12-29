@@ -48,7 +48,11 @@ const IDLE_MS: u64 = 10 * 60_000;
 const PATIENCE: Duration = Duration::from_secs(40);
 const GOODBYE: Duration = Duration::from_secs(3);
 /// The same when it only has to tell its version, for which the user waits.
+#[cfg(not(test))]
 const VERSION_PATIENCE: Duration = Duration::from_secs(3);
+/// The tests compare versions. A busy computer can take longer than 3 s to start the scripts that tell them.
+#[cfg(test)]
+const VERSION_PATIENCE: Duration = PATIENCE;
 /// Numbers older than this are not shown when the tool stops answering (seconds).
 const STALE: i64 = 60 * 60;
 
