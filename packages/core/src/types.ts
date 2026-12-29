@@ -264,8 +264,6 @@ export interface Settings {
   aiLimitNews: boolean;
   /** Shared, recorded and captured pictures of the screen are without the pets, pinned notes and the strip. */
   hideFromShare: boolean;
-  /** Notes on the screen let the mouse through, except for their title. */
-  notesThrough: boolean;
   /** Files held near a pet bring up boxes with what it can do with them. */
   fileDrop: boolean;
   /** What a pet writes on a picture when asked to. */

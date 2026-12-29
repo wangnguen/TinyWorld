@@ -26,7 +26,6 @@ impl App {
         let Some(origin) = self.stickies.at(&id) else {
             return;
         };
-        self.stickies.wake(&id);
         if let Err(e) = self.stickies.raise(&id) {
             log!("Không đưa được ghi chú dán lên trên: {e:#}");
         }
@@ -77,6 +76,7 @@ impl App {
                         Ok(()) => self.work_changed(),
                         Err(e) => log!("Could not take a task off the screen: {}", e.code),
                     },
+                    stickies::Part::Eye => self.stickies.toggle_through(&press.id),
                     stickies::Part::Link(row, link) => {
                         let opened =
                             (self.stickies.link(&press.id, row, link)).map(tinyworld_backend::shell::open_link);
@@ -100,6 +100,10 @@ impl App {
                     } else {
                         Ok(None)
                     }
+                }
+                stickies::Part::Eye => {
+                    self.stickies.toggle_through(&press.id);
+                    Ok(None)
                 }
                 stickies::Part::Check(line) => self.notes.patch(&press.id, |note| {
                     note.text = tinyworld_backend::notes::toggle_check(&note.text, line)

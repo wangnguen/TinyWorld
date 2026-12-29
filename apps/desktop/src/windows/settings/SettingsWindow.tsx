@@ -8,7 +8,6 @@ import {
   GaugeIcon,
   GlobeIcon,
   InfoIcon,
-  PinIcon,
   RunnerIcon,
   UnseenIcon,
   WindowsIcon,
@@ -355,20 +354,6 @@ function PetTab({
       <AiNewsSettings settings={settings} onChange={onChange} />
       <WorkSettings settings={settings} onChange={onChange} />
       <FilesSettings settings={settings} onChange={onChange} calls={filesCalls} />
-      <section className="field">
-        <h2 className="field__label">
-          <PinIcon />
-          {m.settings.sheets}
-        </h2>
-        <div className="toggles">
-          <Toggle
-            label={m.settings.sheetsToggle}
-            hint={m.settings.sheetsHint}
-            checked={settings.notesThrough}
-            onChange={(notesThrough) => onChange({ notesThrough })}
-          />
-        </div>
-      </section>
       <section className="field">
         <h2 className="field__label">
           <UnseenIcon />

@@ -143,10 +143,9 @@ games, presentations: a window covering the entire screen, not counting maximize
 and come back when fullscreen ends. While hidden (including when hidden from the tray) the app stops its
 loop entirely, and the pets wait where they were until they reappear.
 
-Notes and tasks pinned to the screen don't stand in the way: like the corners, a sheet fades under the cursor, and
-clicks and the wheel go to the window behind it. Rest the pointer on its title for a moment to use the sheet itself:
-scroll, tick, open links, drag it. It fades again the next time you come back to it. Turn off
-**Settings > Pets > Click through notes** to have the sheets always solid.
+Notes and tasks pinned to the screen have an eye beside the ✕. Press it when a sheet stands in the way: it then fades
+under the cursor like the corners, and clicks and the wheel go to the window behind it. The title still takes the mouse,
+to drag the sheet or to press the eye again.
 
 **Settings > Pets > Hide from viewers** (off by default) keeps the pets, pinned notes and the strip with the computer
 load out of screen sharing, recordings and screenshots, while you still see them. Your own screenshots lose them too.
