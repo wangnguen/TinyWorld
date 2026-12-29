@@ -176,14 +176,6 @@
   border-radius: 50%;
 }
 
-.work-due--today {
-  color: var(--gold);
-}
-
-.work-due--past {
-  color: var(--danger);
-}
-
 .work-new {
   padding: 0 var(--space-7);
   border-radius: var(--radius-999);
@@ -320,6 +312,56 @@
 
 .work-part--note textarea::placeholder {
   color: var(--color-slate-450);
+}
+
+.work-reply {
+  display: grid;
+  gap: var(--space-6);
+  margin-bottom: var(--space-12);
+}
+
+.work-reply textarea {
+  display: block;
+  width: 100%;
+  min-height: calc(3em + var(--space-16) + 2px);
+  max-height: 260px;
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-10);
+  outline: none;
+  background: var(--color-navy-925);
+  line-height: 1.5;
+  resize: none;
+  field-sizing: content;
+}
+
+.work-reply textarea:focus {
+  border-color: var(--accent);
+}
+
+.work-reply textarea::placeholder {
+  color: var(--color-slate-450);
+}
+
+.work-reply textarea:read-only {
+  opacity: 0.6;
+}
+
+.work-reply__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+}
+
+.work-reply__row small {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--font-size-12);
+}
+
+.work-reply__row .work-reply__error {
+  color: var(--danger);
 }
 
 /* The client on the left, the user on the right, as in a chat. */

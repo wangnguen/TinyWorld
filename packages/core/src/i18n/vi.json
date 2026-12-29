@@ -100,7 +100,11 @@
     "workAddress": "Địa chỉ này không phải trang OpenProject.",
     "workFailed": "Trang công việc đang lỗi (mã {status}), thử lại sau nhé.",
     "workOdd": "Trang công việc trả về dữ liệu lạ.",
-    "workVault": "Windows không cất hoặc không mở được dữ liệu công việc: {error}"
+    "workVault": "Windows không cất hoặc không mở được dữ liệu công việc: {error}",
+    "workReply": "Tài khoản của token không được comment ở task này.",
+    "workUnsure": "Chưa chắc comment đã tới nơi. Xem trong task trước khi gửi lại nhé.",
+    "workText": "Comment đang trống hoặc dài quá.",
+    "workGone": "Task này không còn mở nữa."
   },
   "pet": {
     "greetings": ["Chào", "Xin chào", "Ơ, cậu đây rồi!", "Đi đâu đấy?"],
@@ -1055,7 +1059,8 @@
       "network": "Mạng",
       "claude": "Claude Code",
       "codex": "Codex",
-      "antigravity": "Antigravity"
+      "antigravity": "Antigravity",
+      "work": "Task"
     },
     "layout": "Kiểu",
     "layouts": {
@@ -2315,7 +2320,7 @@
     "tab": "Công việc",
     "notesTab": "Ghi chú",
     "toggle": "Hiện task OpenProject trong Ghi chú",
-    "toggleHint": "Chỉ đọc, không sửa gì trên trang đó",
+    "toggleHint": "Chỉ đọc, trừ comment bạn tự gửi",
     "address": "Địa chỉ trang OpenProject",
     "addressPlaceholder": "https://openproject.example.com",
     "token": "Token",
@@ -2344,9 +2349,6 @@
     "empty": "Không có task nào đang mở.",
     "emptySearch": "Không thấy task nào khớp.",
     "pick": "Chọn một task để xem.",
-    "due": "Hạn {day}",
-    "overdue": "Quá hạn {day}",
-    "dueToday": "Hạn hôm nay",
     "fresh": "Mới",
     "unread": "{count} comment mới",
     "done": "Đã xong",
@@ -2364,6 +2366,15 @@
     "new": "Mới",
     "issues": "Issue của khách",
     "issue": "Issue #{number}",
-    "picture": "Ảnh trên web"
+    "picture": "Ảnh trên web",
+    "strip": "Hiện task trên dải thông số",
+    "stripHint": "Rê chuột vào để xem hết task, bấm một task để mở",
+    "reply": "Trả lời khách…",
+    "send": "Gửi",
+    "sending": "Đang gửi…",
+    "sendHint": "Khách sẽ thấy trên trang. Ctrl+Enter để gửi",
+    "count": "{count} mới",
+    "more": "và {count} task nữa",
+    "other": "Khác"
   }
 }

@@ -323,6 +323,18 @@ impl App {
         Ok(self.debug_state())
     }
 
+    /// Presses and lets go the left button at `x`, `y` (CSS pixels of the overlay), also while the screen is locked. The
+    /// real pointer stays where it is.
+    pub(crate) fn debug_click(&mut self, args: &Value) -> tinyworld_backend::error::AppResult<Value> {
+        let at = |key: &str| (args[key].as_f64().unwrap_or(0.0) * self.px()).round() as i32;
+        let (x, y, time) = (at("x"), at("y"), 0);
+        for input in [Input::Down { x, y, time }, Input::Up { x, y, time }] {
+            self.input(input)
+                .map_err(tinyworld_backend::error::AppError::internal)?;
+        }
+        Ok(self.debug_state())
+    }
+
     /// Bản dev: làm gì đó với con thứ `index` (`debug_pet`): click, nhấc lên, kéo, thả, nói, buồn ngủ, bấm đúp.
     pub(crate) fn debug_pet(&mut self, args: &Value) -> tinyworld_backend::error::AppResult<Value> {
         use tinyworld_backend::error::AppError;

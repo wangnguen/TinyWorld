@@ -7,6 +7,8 @@ export const workApi = {
   setOptions: (options: WorkOptions) => call<WorkState>('set_work_options', { options }),
   /** Checks both with the server and keeps them. Without a token the one that is kept is used. */
   connect: (address: string, token: string | null) => call<WorkState>('connect_work', { address, token }),
+  /** Writes `text` as a comment of the user on the server. Never sent again by itself. */
+  reply: (id: number, text: string) => call<WorkState>('reply_work', { id, text }),
   /** Reads the server now; `onChanged` tells when that is done. */
   read: () => call<void>('read_work'),
   /** Deletes the token, the tasks and the notes on them. */

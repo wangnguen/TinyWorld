@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 
 import { errorMessage, fill, fold, type WorkLabel, type WorkTask } from '@tinyworld/core';
 
@@ -6,7 +6,7 @@ import { SteadyText } from '@/components/ui/SteadyText';
 import { useLang, useMessages } from '@/shared/i18n';
 
 import type { WorkBook } from '../hooks/useWork';
-import { dueDay, moment } from '../utils/days';
+import { moment } from '../utils/days';
 import { TaskMarkdown, WebLink } from './TaskMarkdown';
 
 /** The tasks of the user: a list on the left, and everything about the chosen one on the right. */
@@ -84,6 +84,7 @@ export function WorkPage({ book }: { book: WorkBook }) {
             onSee={() => book.see(task.id)}
             onPin={(pinned) => book.pin(task.id, pinned)}
             onNote={(note) => book.setNote(task.id, note)}
+            reply={<Reply task={task.id} book={book} />}
           />
         ) : (
           <p className="notes__empty">{m.pick}</p>
@@ -102,15 +103,6 @@ function Mark({ label }: { label: WorkLabel }) {
       {label.name}
     </span>
   );
-}
-
-function Due({ due }: { due: string | null }) {
-  const m = useMessages().work;
-  const lang = useLang();
-  if (!due) return null;
-  const { day, when } = dueDay(due, lang);
-  const text = when === 'today' ? m.dueToday : fill(when === 'past' ? m.overdue : m.due, { day });
-  return <span className={`work-due work-due--${when}`}>{text}</span>;
 }
 
 function TaskRow({ task, active, onPick }: { task: WorkTask; active: boolean; onPick: () => void }) {
@@ -132,7 +124,6 @@ function TaskRow({ task, active, onPick }: { task: WorkTask; active: boolean; on
       <span className="work-row__facts">
         <Mark label={task.priority} />
         <Mark label={task.status} />
-        <Due due={task.due} />
       </span>
     </button>
   );
@@ -144,17 +135,26 @@ function TaskView({
   onSee,
   onPin,
   onNote,
+  reply,
 }: {
   task: WorkTask;
   closed: boolean;
   onSee: () => void;
   onPin: (pinned: boolean) => void;
   onNote: (note: string) => void;
+  /** Where the user answers. */
+  reply: ReactNode;
 }) {
   const m = useMessages().work;
   const lang = useLang();
   // What was new when the task was opened stays marked while the user reads it.
   const [seen] = useState(task.seen);
+  // Somebody who comes for a new comment need not look for it below a long text.
+  const chat = useRef<HTMLElement>(null);
+  const goToChat = useEffectEvent(() => {
+    if (task.unread > 0) chat.current?.scrollIntoView({ block: 'start' });
+  });
+  useEffect(() => goToChat(), []);
   const comments = [...task.comments].reverse();
   const isNew = task.fresh || task.unread > 0;
 
@@ -191,7 +191,6 @@ function TaskView({
       <div className="work-task__facts">
         <Mark label={task.priority} />
         <Mark label={closed ? { name: m.done, color: 'var(--ok)' } : task.status} />
-        <Due due={task.due} />
       </div>
       {task.issues.length > 0 && (
         <section className="work-part work-part--issues">
@@ -221,10 +220,11 @@ function TaskView({
         <h3>{m.text}</h3>
         {task.text.trim() ? <TaskMarkdown text={task.text} /> : <p className="work-part__none">{m.noText}</p>}
       </section>
-      <section className="work-part">
+      <section ref={chat} className="work-part">
         <h3>
           {m.comments} <small>{comments.length}</small>
         </h3>
+        {!closed && reply}
         {comments.length === 0 && <p className="work-part__none">{m.noComments}</p>}
         <ul className="work-chat">
           {comments.map((comment) => (
@@ -240,5 +240,42 @@ function TaskView({
         </ul>
       </section>
     </article>
+  );
+}
+
+/** Writes a comment on the server. Enter is a new line, since the client reads what is sent. */
+function Reply({ task, book }: { task: number; book: WorkBook }) {
+  const m = useMessages().work;
+  const text = book.drafts[task] ?? '';
+  const busy = book.sending === task;
+  const problem = book.unsent?.id === task ? book.unsent.message : null;
+  return (
+    <form
+      className="work-reply"
+      onSubmit={(event) => {
+        event.preventDefault();
+        book.send(task);
+      }}
+    >
+      <textarea
+        rows={2}
+        aria-label={m.reply}
+        placeholder={m.reply}
+        value={text}
+        readOnly={busy}
+        onChange={(event) => book.setDraft(task, event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
+          event.preventDefault();
+          book.send(task);
+        }}
+      />
+      <div className="work-reply__row">
+        <small className={problem ? 'work-reply__error' : undefined}>{problem ?? m.sendHint}</small>
+        <button type="submit" className="notes__add" disabled={book.sending !== null || !text.trim()}>
+          <SteadyText among={[m.send, m.sending]}>{busy ? m.sending : m.send}</SteadyText>
+        </button>
+      </div>
+    </form>
   );
 }

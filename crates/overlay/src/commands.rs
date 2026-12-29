@@ -226,6 +226,13 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
                 ok(work.view())
             });
         }
+        "reply_work" => {
+            let work = services.work.clone();
+            return later(&services, writer, id, async move {
+                work.reply(arg(&args, "id")?, &arg::<String>(&args, "text")?).await?;
+                ok(work.view())
+            });
+        }
         "read_work" => {
             services.work.read_soon();
             ok(())
@@ -495,6 +502,8 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
         "debug_focus" => app.debug_focus(&args),
         #[cfg(debug_assertions)]
         "debug_files" => app.debug_files(&args),
+        #[cfg(debug_assertions)]
+        "debug_click" => app.debug_click(&args),
         #[cfg(debug_assertions)]
         "debug_rebuild" => app.debug_rebuild(),
         other => Err(AppError::bad_request(format!("Không có command {other}."))),

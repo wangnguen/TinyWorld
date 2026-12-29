@@ -100,7 +100,11 @@
     "workAddress": "There is no OpenProject at this address.",
     "workFailed": "Your work site has a problem (code {status}), try again later.",
     "workOdd": "Your work site sent unexpected data.",
-    "workVault": "Windows couldn't keep or open the work data: {error}"
+    "workVault": "Windows couldn't keep or open the work data: {error}",
+    "workReply": "The account of this token may not comment on this task.",
+    "workUnsure": "The comment may or may not have arrived. Look at the task before you send it again.",
+    "workText": "The comment is empty or too long.",
+    "workGone": "This task is not open any more."
   },
   "pet": {
     "greetings": ["Hi", "Hello", "Oh, there you are!", "Where are you going?"],
@@ -1062,7 +1066,8 @@
       "network": "Network",
       "claude": "Claude Code",
       "codex": "Codex",
-      "antigravity": "Antigravity"
+      "antigravity": "Antigravity",
+      "work": "Tasks"
     },
     "layout": "Layout",
     "layouts": {
@@ -2322,7 +2327,7 @@
     "tab": "Work",
     "notesTab": "Notes",
     "toggle": "Show OpenProject tasks in Notes",
-    "toggleHint": "Only reads, never changes anything on that site",
+    "toggleHint": "Only reads, except for the comments you send",
     "address": "Address of your OpenProject",
     "addressPlaceholder": "https://openproject.example.com",
     "token": "Token",
@@ -2351,9 +2356,6 @@
     "empty": "No open tasks.",
     "emptySearch": "No task matches.",
     "pick": "Choose a task to see it.",
-    "due": "Due {day}",
-    "overdue": "Overdue {day}",
-    "dueToday": "Due today",
     "fresh": "New",
     "unread": "{count} new",
     "done": "Done",
@@ -2371,6 +2373,15 @@
     "new": "New",
     "issues": "Issues of the client",
     "issue": "Issue #{number}",
-    "picture": "Picture on the web"
+    "picture": "Picture on the web",
+    "strip": "Show the tasks on the strip",
+    "stripHint": "Point at it to see all tasks, click one to open it",
+    "reply": "Answer the client…",
+    "send": "Send",
+    "sending": "Sending…",
+    "sendHint": "The client will see it on the site. Ctrl+Enter sends",
+    "count": "{count} new",
+    "more": "and {count} more",
+    "other": "Other"
   }
 }

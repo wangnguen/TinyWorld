@@ -2,6 +2,7 @@
 //! encrypted for the Windows account of the user (DPAPI). Another account or another computer cannot read either.
 
 use crate::error::{AppError, AppResult};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use windows::Win32::Foundation::{ERROR_NOT_FOUND, HLOCAL, LocalFree};
 use windows::Win32::Security::Credentials::{
     CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CREDENTIALW, CredDeleteW, CredFree, CredReadW, CredWriteW,
@@ -18,8 +19,15 @@ pub struct Login {
     pub token: String,
 }
 
+/// One at a time: the Credential Manager can lose what is saved while another thread saves or deletes something else.
+fn alone() -> MutexGuard<'static, ()> {
+    static BUSY: Mutex<()> = Mutex::new(());
+    BUSY.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// The login saved as `target`, `None` when there is none.
 pub fn login(target: &str) -> AppResult<Option<Login>> {
+    let _alone = alone();
     let mut found: *mut CREDENTIALW = std::ptr::null_mut();
     // SAFETY: `found` takes the address of what Windows allocates; it is freed below.
     if let Err(e) = unsafe { CredReadW(&HSTRING::from(target), CRED_TYPE_GENERIC, None, &mut found) } {
@@ -64,12 +72,14 @@ pub fn save_login(target: &str, login: &Login) -> AppResult<()> {
         UserName: PWSTR(user.as_ptr().cast_mut()),
         ..Default::default()
     };
+    let _alone = alone();
     // SAFETY: everything the credential points to lives until the end of this function, and Windows only reads it.
     unsafe { CredWriteW(&credential, 0) }.map_err(|e| failed(&e))
 }
 
 /// Deletes the login saved as `target`; fine when there is none.
 pub fn forget_login(target: &str) -> AppResult<()> {
+    let _alone = alone();
     // SAFETY: the name lives until the call returns.
     match unsafe { CredDeleteW(&HSTRING::from(target), CRED_TYPE_GENERIC, None) } {
         Err(e) if !is_missing(&e) => Err(failed(&e)),

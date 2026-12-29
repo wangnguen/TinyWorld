@@ -10,13 +10,15 @@ use tinyworld_backend::i18n::{self, Lang};
 use tinyworld_backend::notes::{Note, NoteGroup, NotesState};
 use tinyworld_backend::work::{News, Shown};
 
+/// Links to issues on a sheet. The page in the Notes window has all of them.
+const ISSUES: usize = 4;
 /// The strip of a sheet whose priority has no color.
 const NO_COLOR: &str = "#8ab4ff";
 
 impl App {
     /// The work site was read. Nothing is told that the user turned off (`Work::read`).
     pub(super) fn work_read(&mut self, news: Vec<News>) {
-        self.sync_stickies();
+        self.show_work();
         self.ambience.work_news(news);
         self.flush_ambience();
     }
@@ -24,7 +26,14 @@ impl App {
     /// The user changed something about the tasks: the windows and the sheets follow.
     pub(crate) fn work_changed(&mut self) {
         self.ipc.event(WORK_CHANGED, Value::Null, None);
+        self.show_work();
+    }
+
+    /// Brings the sheets and the strip up to date. The Notes window stays ready as long as there are tasks to click.
+    fn show_work(&mut self) {
         self.sync_stickies();
+        self.count_tasks();
+        self.ipc.keep_notes(self.work.ready(), &i18n::t("notes.title"));
     }
 
     /// The user looks at the task `id` in the Notes window.
@@ -38,8 +47,9 @@ impl App {
     /// Opens the Work page of the Notes window, at the task `id` if there is one.
     pub(super) fn open_work(&mut self, id: Option<u64>) {
         self.work_focus = Some(id);
-        self.open_notes();
+        // First: a window that was out of sight has the task by the time it shows.
         self.ipc.event(WORK_FOCUS, Value::Null, Some(ipc::NOTES));
+        self.open_notes();
     }
 
     /// The Work page should be shown (`open_work`), told once: `{ "task": <id or null> }`, or null.
@@ -89,27 +99,18 @@ fn sheet(shown: &Shown) -> String {
         lines.push(format!("**{}**", escaped(&task.priority.name)));
     }
     lines.push(escaped(&task.status.name));
-    if let Some(due) = &task.due {
-        lines.push(escaped(&i18n::tf("work.due", &[("day", &day(due))])));
-    }
     if shown.fresh {
         lines.push(format!("**{}**", i18n::t("work.fresh")));
     } else if shown.unread > 0 {
         lines.push(format!("**{}**", i18n::tf("work.unread", &[("count", &shown.unread)])));
     }
-    lines.join("\n")
-}
-
-/// `2027-01-05` as people of the language write it: `05/01` or `01/05`.
-fn day(due: &str) -> String {
-    let mut parts = due.split('-').skip(1);
-    match (parts.next(), parts.next()) {
-        (Some(month), Some(day)) => match i18n::current() {
-            Lang::Vi => format!("{day}/{month}"),
-            Lang::En => format!("{month}/{day}"),
-        },
-        _ => due.to_owned(),
+    lines.push(String::new());
+    for issue in task.issues.iter().take(ISSUES) {
+        let label = i18n::tf("work.issue", &[("number", &issue.number)]);
+        lines.push(format!("[{label}]({})", issue.url));
     }
+    lines.push(format!("[{}]({})", i18n::t("work.open"), shown.url));
+    lines.join("\n")
 }
 
 /// `text` in one line and without any meaning in Markdown.
@@ -127,7 +128,7 @@ fn escaped(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tinyworld_backend::work::{Label, Task};
+    use tinyworld_backend::work::{Issue, Label, Task};
 
     fn shown(title: &str, unread: usize, fresh: bool) -> Shown {
         Shown {
@@ -144,10 +145,12 @@ mod tests {
                     color: Some("#ff922b".into()),
                 },
                 urgency: 3,
-                due: Some("2027-01-05".into()),
                 text: "secret".into(),
                 comments: Vec::new(),
-                issues: Vec::new(),
+                issues: vec![Issue {
+                    url: "https://git.example/a/b/issues/88".into(),
+                    number: 88,
+                }],
                 updated: String::new(),
                 by_me: false,
             },
@@ -180,8 +183,10 @@ mod tests {
         assert_eq!(state.groups[0].color, "#ff922b");
         let lines: Vec<&str> = note.text.lines().collect();
         assert_eq!(lines[..4], ["\\- \\[x\\] a\\_b", "", "**High**", "In progress"]);
-        assert!(lines[4].contains("05") && lines[5].contains('2'));
+        assert!(lines[4].contains('2'));
+        assert_eq!(lines[6], "[Issue #88](https://git.example/a/b/issues/88)");
+        assert!(lines[7].ends_with("](https://op.example/work_packages/12)"));
         assert!(!note.text.contains("secret") && !note.text.contains("mine"));
-        assert_eq!(sheet(&shown("a\nb", 0, false)).lines().count(), 5);
+        assert_eq!(sheet(&shown("a\nb", 0, false)).lines().count(), 7);
     }
 }

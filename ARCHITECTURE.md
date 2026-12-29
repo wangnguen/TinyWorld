@@ -131,13 +131,15 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
   `agy login` in a console window and asks again once that is closed. A limit is shown when the tool tells it, so what a
   plan has is not written down here: Antigravity has a week for each group of models and, with a larger plan, also five
   hours. The strip shows the group of its own models.
-- **Work** (`crates/backend/src/work.rs`, `work/`): reads the open tasks of the user from an OpenProject server, with
-  GET requests only. `tracker.rs` asks for comments only when a task changed since the last reading, follows no
+- **Work** (`crates/backend/src/work.rs`, `work/`): reads the open tasks of the user from an OpenProject server. The only
+  thing it sends is a comment the user writes on a task (`Work::reply`), once and never again by itself. `tracker.rs` asks for comments only when a task changed since the last reading, follows no
   redirects, and sends the token to no address but the one it was given for. `text.rs` turns the HTML that the editor of
   the server leaves in its text into Markdown. Who wrote a comment is only kept as "the user" or "somebody else". Errors
   never hold the address, so it does not end up in the log. The user connects in Settings (`features/work`), and the
-  Notes window then has a Work page beside the notes. A pinned task is a sheet of paper on the screen without its text,
-  and a pet that tells news says only numbers, because others may see the screen. A click on either opens the task.
+  Notes window then has a Work page beside the notes. That window stays ready out of sight (`Ipc::keep_notes`), so that a
+  task is there at once. A pinned task is a sheet of paper on the screen without its text,
+  and a pet that tells news says only numbers, because others may see the screen. A click on either opens the task. The
+  strip on the taskbar can have the tasks too, with a card that lists them by priority (`vitals_panel.rs`).
 - **Chat** (`crates/assistant/src/chat.rs`, `gemini.rs`, `apps/desktop/src/windows/chat/`): a React window (`chat.html`)
   in the Tauri process, built hidden ahead of time (see above) and only hidden again when it closes; the page
   reloads then, so the next chat starts fresh, and the chatting pet walks again. The chat window builds the

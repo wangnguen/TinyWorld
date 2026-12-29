@@ -18,6 +18,7 @@ const app = vi.hoisted(() => ({
   see: vi.fn(async () => {}),
   pin: vi.fn(async () => {}),
   saveNote: vi.fn(async () => {}),
+  reply: vi.fn(),
   openLink: vi.fn(async () => {}),
 }));
 vi.mock('../api', () => ({
@@ -41,7 +42,6 @@ const task = (id: number, more: Partial<WorkTask> = {}): WorkTask => ({
   project: '',
   status: { name: 'Open', color: '#00aa00' },
   priority: { name: 'High', color: '#ff0000' },
-  due: null,
   text: '',
   comments: [],
   issues: [],
@@ -87,6 +87,7 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.spyOn(document, 'hasFocus').mockReturnValue(true);
   app.focus = null;
+  document.body.append(host);
   root = createRoot(host);
 });
 afterEach(async () => {
@@ -108,8 +109,10 @@ test('a task shows who wrote what, the latest first, and marks what is new', asy
   expect(app.see).not.toHaveBeenCalled();
   expect(rows()[0]!.textContent).toContain('1 new');
 
+  const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
   await act(async () => rows()[0]!.click());
   expect(app.see).toHaveBeenCalledWith(12);
+  expect(scrolled).toHaveBeenCalledOnce();
   const items = () => [...host.querySelectorAll('.work-chat__item')];
   expect(items().map((item) => item.querySelector('strong')!.textContent)).toEqual([m.client, m.me, m.client]);
   expect(items().map((item) => item.className.includes('--mine'))).toEqual([false, true, false]);
@@ -162,6 +165,47 @@ test('a note is saved after a pause, and what is typed is not replaced by older 
   await act(async () => window.dispatchEvent(new Event('beforeunload')));
   expect(app.saveNote).toHaveBeenLastCalledWith(12, 'abc');
   vi.useRealTimers();
+});
+
+test('an answer is sent once, and its text stays when that fails', async () => {
+  app.state = state([task(12), task(13)], [task(9, { note: 'x' })]);
+  app.focus = { task: 12 };
+  await show();
+  const box = () => host.querySelector<HTMLTextAreaElement>('.work-reply textarea')!;
+  const button = () => host.querySelector<HTMLButtonElement>('.work-reply button')!;
+  const enter = (ctrlKey: boolean) =>
+    act(async () => box().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey, bubbles: true })));
+  expect(button().disabled).toBe(true);
+  await act(async () => type(box(), 'Xong rồi'));
+  await enter(false);
+  expect(app.reply).not.toHaveBeenCalled();
+
+  app.reply.mockRejectedValueOnce({ code: 'WORK_UNSURE', message: 'maybe' });
+  await enter(true);
+  expect(app.reply).toHaveBeenCalledExactlyOnceWith(12, 'Xong rồi');
+  expect(box().value).toBe('Xong rồi');
+  expect(host.querySelector('.work-reply__error')!.textContent).toBe('maybe');
+
+  let sent: (state: WorkState) => void = () => {};
+  app.reply.mockReturnValueOnce(new Promise<WorkState>((resolve) => (sent = resolve)));
+  await act(async () => button().click());
+  expect(button().disabled && box().readOnly).toBe(true);
+  await enter(true);
+  expect(app.reply).toHaveBeenCalledTimes(2);
+  const mine = { id: 5, at: '2027-01-05T02:00:00Z', text: 'Xong rồi', mine: true };
+  await act(async () => sent(state([task(12, { comments: [mine] }), task(13)])));
+  expect(box().value).toBe('');
+  expect(host.querySelector('.work-chat__item--mine')!.textContent).toContain('Xong rồi');
+
+  // Each task has a draft of its own, and a closed one takes no answer.
+  await act(async () => type(box(), 'a'));
+  await act(async () => rows()[1]!.click());
+  expect(box().value).toBe('');
+  await act(async () => rows()[0]!.click());
+  expect(box().value).toBe('a');
+  await act(async () => app.changed());
+  await act(async () => rows()[2]!.click());
+  expect(box()).toBeNull();
 });
 
 test('tasks are found by number, title and note, and only open ones can be pinned', async () => {

@@ -179,7 +179,7 @@ export type MusicShow = 'call' | 'auto';
 
 /** A value on the strip with the load of the computer, in the order they stand there. */
 export type VitalsItem =
-  'cpu' | 'ram' | 'gpu' | 'heat' | 'vram' | 'fps' | 'network' | 'claude' | 'codex' | 'antigravity';
+  'cpu' | 'ram' | 'gpu' | 'heat' | 'vram' | 'fps' | 'network' | 'claude' | 'codex' | 'antigravity' | 'work';
 export type VitalsLayout = 'line' | 'column';
 /** The free room of the taskbar, a corner of the screen, or where the user dragged the strip. */
 export type VitalsPlace = 'taskbar' | 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight' | 'custom';

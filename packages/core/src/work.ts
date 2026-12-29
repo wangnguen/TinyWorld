@@ -28,8 +28,6 @@ export interface WorkTask {
   project: string;
   status: WorkLabel;
   priority: WorkLabel;
-  /** The day it is due, `YYYY-MM-DD`. */
-  due: string | null;
   /** Markdown. */
   text: string;
   /** The oldest first. */
