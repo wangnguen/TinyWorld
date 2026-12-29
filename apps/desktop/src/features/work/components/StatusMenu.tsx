@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
-import { errorMessage, type WorkLabel, type WorkStatuses } from '@tinyworld/core';
+import { errorMessage, type WorkLabel, type WorkStatus } from '@tinyworld/core';
 
 import { useMessages } from '@/shared/i18n';
 
@@ -9,24 +9,27 @@ import { Mark } from './Mark';
 /** The status of a task, and what the server lets the user change it to. */
 export function StatusMenu({
   status,
+  version,
   disabled,
-  onOpen,
+  onAsk,
   onPick,
 }: {
   status: WorkLabel;
+  /** Of the task: the server may allow something else after a change. */
+  version: number;
   disabled: boolean;
-  onOpen: () => Promise<WorkStatuses>;
-  /** `version` comes with the statuses. */
-  onPick: (version: number, id: number) => Promise<void>;
+  /** Asks the server, which takes it most of a second. */
+  onAsk: () => Promise<WorkStatus[]>;
+  onPick: (id: number) => Promise<void>;
 }) {
   const m = useMessages().work;
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const [found, setFound] = useState<WorkStatuses | null>(null);
+  const [found, setFound] = useState<WorkStatus[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  /** An answer that comes after the menu was closed belongs to nothing. */
+  /** Only the answer to the last question counts. */
   const asked = useRef(0);
 
   useEffect(() => {
@@ -38,26 +41,35 @@ export function StatusMenu({
     return () => document.removeEventListener('pointerdown', close);
   }, [open]);
 
-  const toggle = () => {
+  const ask = () => {
     asked.current += 1;
     const turn = asked.current;
-    setOpen(!open);
-    if (open) return;
-    setFound(null);
-    setProblem(null);
-    onOpen().then(
+    onAsk().then(
       (statuses) => {
-        if (asked.current === turn) setFound(statuses);
+        if (asked.current !== turn) return;
+        setFound(statuses);
+        setProblem(null);
       },
       (e: unknown) => {
         if (asked.current === turn) setProblem(errorMessage(e));
       },
     );
   };
-  const pick = (version: number, id: number) => {
+  // Before the user opens the menu, so that nobody has to wait for it.
+  const prepare = useEffectEvent(() => {
+    if (!disabled) ask();
+  });
+  useEffect(() => prepare(), [version]);
+
+  const toggle = () => {
+    setOpen(!open);
+    setProblem(null);
+    if (!open) ask();
+  };
+  const pick = (id: number) => {
     setBusy(true);
     setProblem(null);
-    onPick(version, id).then(
+    onPick(id).then(
       () => {
         setBusy(false);
         setOpen(false);
@@ -69,7 +81,7 @@ export function StatusMenu({
     );
   };
 
-  const hint = found ? (found.statuses.length === 0 ? m.statusFixed : null) : m.statusLoading;
+  const hint = found ? (found.length === 0 ? m.statusFixed : null) : m.statusLoading;
   return (
     <div
       ref={box}
@@ -100,14 +112,14 @@ export function StatusMenu({
         <div className="work-status__menu" role="menu" aria-label={m.status} aria-busy={busy}>
           <div className="work-status__list">
             {hint && !problem && <p>{hint}</p>}
-            {found?.statuses.map((one) => (
+            {found?.map((one) => (
               <button
                 key={one.id}
                 type="button"
                 role="menuitemradio"
-                aria-checked={one.current}
-                disabled={busy || one.current}
-                onClick={() => pick(found.version, one.id)}
+                aria-checked={one.name === status.name}
+                disabled={busy || one.name === status.name}
+                onClick={() => pick(one.id)}
               >
                 <Mark label={one} />
                 {one.closed && <small>{m.statusCloses}</small>}

@@ -103,9 +103,10 @@ export function WorkPage({ book }: { book: WorkBook }) {
             status={
               <StatusMenu
                 status={state.done.includes(task) ? { name: m.done, color: 'var(--ok)' } : task.status}
+                version={task.version}
                 disabled={state.done.includes(task)}
-                onOpen={() => book.statuses(task.id)}
-                onPick={(version, status) => book.setStatus(task.id, version, status)}
+                onAsk={() => book.askStatuses(task)}
+                onPick={(status) => book.setStatus(task, status)}
               />
             }
             reply={<Reply task={task.id} book={book} />}

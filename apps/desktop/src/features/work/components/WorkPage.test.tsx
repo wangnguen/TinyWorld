@@ -50,6 +50,7 @@ const task = (id: number, more: Partial<WorkTask> = {}): WorkTask => ({
   text: '',
   comments: [],
   issues: [],
+  version: 1,
   url: `https://op.example/work_packages/${id}`,
   note: '',
   seen: 0,
@@ -89,6 +90,7 @@ const type = (input: HTMLInputElement | HTMLTextAreaElement, value: string) => {
 };
 
 beforeEach(() => {
+  app.statuses.mockResolvedValue([]);
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.spyOn(document, 'hasFocus').mockReturnValue(true);
   app.focus = null;
@@ -247,23 +249,25 @@ test('pictures go to the server first, and only once', async () => {
 test('the status is changed to one that the server allows', async () => {
   app.state = state([task(12)], [task(9, { note: 'x' })]);
   app.focus = { task: 12 };
+  app.statuses.mockRejectedValue({ code: 'OFFLINE', message: 'no network' });
   await show();
   const now = () => host.querySelector<HTMLButtonElement>('.work-status__now')!;
   const menu = () => host.querySelector('.work-status__menu');
   const choices = () => [...host.querySelectorAll<HTMLButtonElement>('.work-status__menu button')];
   expect(now().textContent).toBe('Open');
-  app.statuses.mockRejectedValueOnce({ code: 'OFFLINE', message: 'no network' });
+  expect(app.statuses, 'before the menu is opened').toHaveBeenCalledOnce();
   await act(async () => now().click());
+  expect(app.statuses).toHaveBeenCalledTimes(2);
   expect(menu()!.textContent).toBe('no network');
   await act(async () => now().click());
   expect(menu()).toBeNull();
 
   const statuses = [
-    { id: 1, name: 'Open', color: null, closed: false, current: true },
-    { id: 2, name: 'In review', color: '#0000ff', closed: false, current: false },
-    { id: 3, name: 'Closed', color: null, closed: true, current: false },
+    { id: 1, name: 'Open', color: null, closed: false },
+    { id: 2, name: 'In review', color: '#0000ff', closed: false },
+    { id: 3, name: 'Closed', color: null, closed: true },
   ];
-  app.statuses.mockResolvedValue({ version: 4, statuses });
+  app.statuses.mockResolvedValue(statuses);
   await act(async () => now().click());
   expect(app.statuses).toHaveBeenLastCalledWith(12);
   expect(choices().map((one) => one.textContent)).toEqual(['Open', 'In review', `Closed${m.statusCloses}`]);
@@ -272,15 +276,32 @@ test('the status is changed to one that the server allows', async () => {
   // Somebody was faster: the menu says so and stays.
   app.setStatus.mockRejectedValueOnce({ code: 'WORK_CHANGED', message: 'just changed' });
   await act(async () => choices()[1]!.click());
-  expect(app.setStatus).toHaveBeenCalledExactlyOnceWith(12, 4, 2);
+  expect(app.setStatus).toHaveBeenCalledExactlyOnceWith(12, 'Open', 2);
   expect(host.querySelector('.work-status__problem')!.textContent).toBe('just changed');
-  app.setStatus.mockResolvedValueOnce(state([task(12, { status: { name: 'In review', color: '#0000ff' } })]));
+  const reviewed = { status: { name: 'In review', color: '#0000ff' }, version: 2 };
+  app.state = state([task(12, reviewed), task(13)]);
+  app.setStatus.mockResolvedValueOnce(app.state);
   await act(async () => choices()[1]!.click());
   expect(menu()).toBeNull();
   expect(now().textContent).toBe('In review');
 
-  app.statuses.mockResolvedValue({ version: 5, statuses: [] });
+  // The task changed, so the server was asked again. After that the menu is there at once.
+  expect(app.statuses).toHaveBeenCalledTimes(4);
+  app.statuses.mockReturnValue(new Promise(() => {}));
   await act(async () => now().click());
+  expect(choices().map((one) => one.disabled)).toEqual([false, true, false]);
+  await act(async () => now().click());
+  await act(async () => rows()[1]!.click());
+  await act(async () => now().click());
+  expect(menu()!.textContent, 'another task').toBe(m.statusLoading);
+  await act(async () => rows()[0]!.click());
+  await act(async () => now().click());
+  expect(choices()).toHaveLength(3);
+  expect(app.statuses).toHaveBeenCalledTimes(5);
+
+  app.statuses.mockResolvedValue([]);
+  app.state = state([task(12, { ...reviewed, version: 3 })]);
+  await act(async () => app.changed());
   expect(menu()!.textContent).toBe(m.statusFixed);
   await act(async () => void document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })));
   expect(menu()).toBeNull();

@@ -6,21 +6,11 @@ export interface WorkLabel {
   color: string | null;
 }
 
-/** A status that a task can get. */
+/** A status that a task can get. `get_work_statuses` tells all of them, none when the user may not change it. */
 export interface WorkStatus extends WorkLabel {
   id: number;
   /** A task with it is not open any more. */
   closed: boolean;
-  /** The task has it now. */
-  current: boolean;
-}
-
-/** Answer of `get_work_statuses`. */
-export interface WorkStatuses {
-  /** Goes up with every change of the task on the server. */
-  version: number;
-  /** Empty when the user may not change it. */
-  statuses: WorkStatus[];
 }
 
 export interface WorkComment {
@@ -50,6 +40,8 @@ export interface WorkTask {
   /** The oldest first. */
   comments: WorkComment[];
   issues: WorkIssue[];
+  /** Goes up with most changes on the server. */
+  version: number;
   /** Its page on the server. */
   url: string;
   /** What the user wrote about it, only on this computer. */

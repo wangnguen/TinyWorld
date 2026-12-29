@@ -2,15 +2,15 @@
 //! pictures, or another status. Nothing else is ever changed on the server. Errors never hold the address, so that it
 //! cannot end up in the log.
 
-use super::{Choice, Choices, Comment, Label, Task, text};
+use super::{Choice, Comment, Label, Task, text};
 use crate::error::{AppError, AppResult};
 use crate::i18n;
 use reqwest::header::{ACCEPT, CONTENT_TYPE};
 use reqwest::{Client, Response, StatusCode, Url};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::collections::HashSet;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 /// Codes of the errors that the user can do something about.
@@ -118,34 +118,62 @@ impl Tracker {
     /// The open tasks of the user `me`. `before` is what was read last: with many tasks, comments are only asked for when a
     /// task changed.
     pub async fn tasks(&self, me: u64, before: &[Task]) -> AppResult<Vec<Task>> {
-        let packages = self.packages().await?;
-        let priorities = levels(self.get("/api/v3/priorities", &[]).await)?;
-        let statuses = levels(self.get("/api/v3/statuses", &[]).await)?;
+        let (packages, priorities, statuses) = tokio::try_join!(
+            self.packages(),
+            async { levels(self.get("/api/v3/priorities", &[]).await) },
+            async { levels(self.get("/api/v3/statuses", &[]).await) },
+        )?;
         let origin = self.origin();
         let many = packages.len() > ALWAYS_MAX;
-        let mut tasks = Vec::with_capacity(packages.len());
-        for package in packages {
-            let mut task = package.task(&priorities, &statuses, &origin);
-            let known = before.iter().find(|known| known.id == task.id);
-            match known {
-                Some(known) if many && !task.updated.is_empty() && known.updated == task.updated => {
-                    task.comments.clone_from(&known.comments);
-                    task.by_me = known.by_me;
+        let known = |task: &Task| before.iter().find(|known| known.id == task.id);
+        let mut tasks: Vec<Task> = (packages.into_iter())
+            .map(|package| package.task(&priorities, &statuses, &origin))
+            .collect();
+        let changed = |task: &&Task| {
+            let same = |known: &Task| !task.updated.is_empty() && known.updated == task.updated;
+            !many || !known(task).is_some_and(same)
+        };
+        let wanted: Vec<u64> = tasks.iter().filter(changed).map(|task| task.id).collect();
+        let mut read = self.comments_on(&wanted, me).await?;
+        for task in &mut tasks {
+            let known = known(task);
+            match read.remove(&task.id) {
+                Some(Ok((comments, by_me))) => (task.comments, task.by_me) = (comments, by_me),
+                // Only this task is in trouble. It is asked again the next time.
+                Some(Err(_)) => {
+                    task.updated.clear();
+                    task.comments = known.map(|known| known.comments.clone()).unwrap_or_default();
                 }
-                _ => match self.comments(task.id, me).await {
-                    Ok((comments, by_me)) => (task.comments, task.by_me) = (comments, by_me),
-                    Err(e) if e.code == offline().code => return Err(e),
-                    // Only this task is in trouble. It is asked again the next time.
-                    Err(_) => {
-                        task.updated.clear();
-                        task.comments = known.map(|known| known.comments.clone()).unwrap_or_default();
+                None => {
+                    if let Some(known) = known {
+                        task.comments.clone_from(&known.comments);
+                        task.by_me = known.by_me;
                     }
-                },
+                }
             }
             task.find_issues();
-            tasks.push(task);
         }
         Ok(tasks)
+    }
+
+    /// What `comments` returns for each of `tasks`, asked for four at a time. The server takes a while for each.
+    async fn comments_on(&self, tasks: &[u64], me: u64) -> AppResult<HashMap<u64, AppResult<(Vec<Comment>, bool)>>> {
+        let next = AtomicUsize::new(0);
+        let some = || async {
+            let mut read = Vec::new();
+            while let Some(&task) = tasks.get(next.fetch_add(1, Ordering::Relaxed)) {
+                let comments = self.comments(task, me).await;
+                if let Err(e) = &comments
+                    && e.code == offline().code
+                {
+                    return Err(offline());
+                }
+                read.push((task, comments));
+            }
+            Ok(read)
+        };
+        let (a, b, c, d) = tokio::try_join!(some(), some(), some(), some())?;
+        Ok([a, b, c, d].into_iter().flatten().collect())
     }
 
     async fn packages(&self) -> AppResult<Vec<Package>> {
@@ -216,17 +244,14 @@ impl Tracker {
         Ok(format!("{}/api/v3/attachments/{id}/content", self.folder()))
     }
 
-    /// What the status of `task` can be changed to.
-    pub async fn statuses(&self, task: u64) -> AppResult<Choices> {
-        let gone = |e: AppError| if e.code == BAD_ADDRESS { no_status() } else { e };
-        let path = format!("/api/v3/work_packages/{task}");
-        let package = self.get(&path, &[]).await.map_err(gone)?;
-        let version = package["lockVersion"].as_u64().ok_or_else(odd)?;
-        let now = package.pointer("/_links/status/href").and_then(Value::as_str);
-        // A form only tells what could be changed. It changes nothing itself.
-        let body = json!({ "lockVersion": version }).to_string();
-        let asked = self.ask(&format!("{path}/form"), &[], Ask::Post(&body)).await;
-        let (status, answer) = asked.map_err(|e| if e.code == UNSURE { offline() } else { e })?;
+    /// What the status of `task` can be changed to, and the one it has. `version` is the one that was read last: when the
+    /// task changed since then, the server is asked for the new one first.
+    pub async fn statuses(&self, task: u64, version: u64) -> AppResult<Vec<Choice>> {
+        let (mut status, mut answer) = self.form(task, version).await?;
+        if status == StatusCode::CONFLICT {
+            let (version, _) = self.now(task).await?;
+            (status, answer) = self.form(task, version).await?;
+        }
         match status.as_u16() {
             403 | 404 => return Err(no_status()),
             409 => return Err(changed()),
@@ -248,21 +273,33 @@ impl Tracker {
                         color: color(status),
                     },
                     closed: status["isClosed"] == true,
-                    current: now.is_some() && status.pointer("/_links/self/href").and_then(Value::as_str) == now,
                 };
                 Some((status["position"].as_u64().unwrap_or(u64::MAX), choice))
             })
             .collect();
         found.sort_by_key(|(position, _)| *position);
-        Ok(Choices {
-            version,
-            statuses: found.into_iter().map(|(_, choice)| choice).collect(),
-        })
+        Ok(found.into_iter().map(|(_, choice)| choice).collect())
     }
 
-    /// Gives `task` the status `status`, once and never again by itself. `version` comes from `statuses`: the server refuses
-    /// when somebody changed the task since then. Returns the status it has now, or `None` when the answer does not tell.
-    pub async fn set_status(&self, task: u64, version: u64, status: u64) -> AppResult<Option<Label>> {
+    /// Asks what could be changed in `task`. That changes nothing itself.
+    async fn form(&self, task: u64, version: u64) -> AppResult<(StatusCode, Vec<u8>)> {
+        let path = format!("/api/v3/work_packages/{task}/form");
+        let body = json!({ "lockVersion": version }).to_string();
+        let asked = self.ask(&path, &[], Ask::Post(&body)).await;
+        asked.map_err(|e| if e.code == UNSURE { offline() } else { e })
+    }
+
+    /// The version of `task` on the server and the name of its status.
+    pub async fn now(&self, task: u64) -> AppResult<(u64, String)> {
+        let gone = |e: AppError| if e.code == BAD_ADDRESS { no_status() } else { e };
+        let path = format!("/api/v3/work_packages/{task}");
+        let package = Package::deserialize(self.get(&path, &[]).await.map_err(gone)?).map_err(|_| odd())?;
+        Ok((package.lock_version, package.links.status.title.unwrap_or_default()))
+    }
+
+    /// Gives `task` the status `status`, once and never again by itself. The server refuses with `CHANGED` when the task is
+    /// not the `version` any more. Returns the status and the version it has now, or `None` when the answer does not tell.
+    pub async fn set_status(&self, task: u64, version: u64, status: u64) -> AppResult<Option<(Label, u64)>> {
         let href = format!("{}/api/v3/statuses/{status}", self.folder());
         let body = json!({ "lockVersion": version, "_links": { "status": { "href": href } } }).to_string();
         let path = format!("/api/v3/work_packages/{task}");
@@ -277,9 +314,12 @@ impl Tracker {
         }
         let package: Value = serde_json::from_slice(&answer).unwrap_or_default();
         let name = package.pointer("/_links/status/title").and_then(Value::as_str);
-        Ok(name.map(|name| Label {
-            name: name.to_owned(),
-            color: package.pointer("/_embedded/status").and_then(color),
+        Ok(name.map(|name| {
+            let label = Label {
+                name: name.to_owned(),
+                color: package.pointer("/_embedded/status").and_then(color),
+            };
+            (label, package["lockVersion"].as_u64().unwrap_or(0))
         }))
     }
 
@@ -436,7 +476,7 @@ fn no_status() -> AppError {
     AppError::new(NO_ACCESS, i18n::t("errors.workStatus"))
 }
 
-fn changed() -> AppError {
+pub fn changed() -> AppError {
     AppError::new(CHANGED, i18n::t("errors.workChanged"))
 }
 
@@ -510,6 +550,8 @@ struct Package {
     description: Option<Words>,
     #[serde(default)]
     updated_at: Option<String>,
+    #[serde(default)]
+    lock_version: u64,
     #[serde(rename = "_links")]
     links: Links,
 }
@@ -563,6 +605,7 @@ impl Package {
             comments: Vec::new(),
             issues: Vec::new(),
             updated: self.updated_at.unwrap_or_default(),
+            version: self.lock_version,
             by_me: false,
         }
     }
@@ -608,61 +651,65 @@ fn user_id(link: &str) -> Option<u64> {
 pub(super) mod tests {
     use super::*;
     use std::io::{BufRead, BufReader, Read, Write};
-    use std::net::{Ipv4Addr, TcpListener};
-    use std::sync::{Arc, Mutex};
+    use std::net::{Ipv4Addr, TcpListener, TcpStream};
+    use std::sync::{Arc, Condvar, Mutex};
 
     /// A server on this computer that gives `answer` the path and the way the token came, and sends the status and the
     /// body it returns. Remembers the paths. For what is sent to it the path is `POST <path> <body>` or `PATCH …`.
-    pub fn serve(answer: impl Fn(&str, &str) -> (u16, String) + Send + 'static) -> (String, Arc<Mutex<Vec<String>>>) {
+    pub fn serve(
+        answer: impl Fn(&str, &str) -> (u16, String) + Send + Sync + 'static,
+    ) -> (String, Arc<Mutex<Vec<String>>>) {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         let address = format!("http://{}", listener.local_addr().unwrap());
         let asked = Arc::new(Mutex::new(Vec::new()));
-        let log = asked.clone();
+        let (log, answer) = (asked.clone(), Arc::new(answer));
         std::thread::spawn(move || {
             for stream in listener.incoming() {
-                let mut stream = stream.unwrap();
-                let mut reader = BufReader::new(stream.try_clone().unwrap());
-                let head: Vec<String> = (reader.by_ref().lines())
-                    .map_while(Result::ok)
-                    .take_while(|line| !line.is_empty())
-                    .collect();
-                let Some(first) = head.first() else { continue };
-                let header = |name: &str| {
-                    let of = |line: &String| {
-                        let (found, value) = line.split_once(": ")?;
-                        found.eq_ignore_ascii_case(name).then(|| value.to_owned())
-                    };
-                    head.iter().find_map(of)
-                };
-                let mut path = first.split(' ').nth(1).unwrap().to_owned();
-                let method = first.split(' ').next().unwrap();
-                if method != "GET" {
-                    let kind = header("content-type").unwrap();
-                    assert!(kind == "application/json" || kind == format!("multipart/form-data; boundary={BOUNDARY}"));
-                    let mut sent = vec![0; header("content-length").unwrap().parse().unwrap()];
-                    reader.read_exact(&mut sent).unwrap();
-                    path = format!("{method} {path} {}", String::from_utf8_lossy(&sent));
-                }
-                let token = header("authorization").unwrap_or_default();
-                let (status, body) = match path.as_str() {
-                    // What every OpenProject tells somebody without a token (`Tracker::check`).
-                    "/api/v3" if token.is_empty() => {
-                        (401, format!(r#"{{"errorIdentifier":"{OURS}errors:Unauthenticated"}}"#))
-                    }
-                    path => {
-                        log.lock().unwrap().push(path.to_owned());
-                        answer(path, &token)
-                    }
-                };
-                let _ = write!(
-                    stream,
-                    "HTTP/1.1 {status} X\r\nLocation: https://elsewhere.example/\r\nContent-Length: {}\r\n\
-                     Connection: close\r\n\r\n{body}",
-                    body.len()
-                );
+                let (stream, log, answer) = (stream.unwrap(), log.clone(), answer.clone());
+                std::thread::spawn(move || serve_one(stream, &log, &*answer));
             }
         });
         (address, asked)
+    }
+
+    fn serve_one(mut stream: TcpStream, log: &Mutex<Vec<String>>, answer: &dyn Fn(&str, &str) -> (u16, String)) {
+        let mut reader = BufReader::new(stream.try_clone().unwrap());
+        let head: Vec<String> = (reader.by_ref().lines())
+            .map_while(Result::ok)
+            .take_while(|line| !line.is_empty())
+            .collect();
+        let Some(first) = head.first() else { return };
+        let header = |name: &str| {
+            let of = |line: &String| {
+                let (found, value) = line.split_once(": ")?;
+                found.eq_ignore_ascii_case(name).then(|| value.to_owned())
+            };
+            head.iter().find_map(of)
+        };
+        let mut path = first.split(' ').nth(1).unwrap().to_owned();
+        let method = first.split(' ').next().unwrap();
+        if method != "GET" {
+            let kind = header("content-type").unwrap();
+            assert!(kind == "application/json" || kind == format!("multipart/form-data; boundary={BOUNDARY}"));
+            let mut sent = vec![0; header("content-length").unwrap().parse().unwrap()];
+            reader.read_exact(&mut sent).unwrap();
+            path = format!("{method} {path} {}", String::from_utf8_lossy(&sent));
+        }
+        let token = header("authorization").unwrap_or_default();
+        let (status, body) = match path.as_str() {
+            // What every OpenProject tells somebody without a token (`Tracker::check`).
+            "/api/v3" if token.is_empty() => (401, format!(r#"{{"errorIdentifier":"{OURS}errors:Unauthenticated"}}"#)),
+            path => {
+                log.lock().unwrap().push(path.to_owned());
+                answer(path, &token)
+            }
+        };
+        let _ = write!(
+            stream,
+            "HTTP/1.1 {status} X\r\nLocation: https://elsewhere.example/\r\nContent-Length: {}\r\n\
+             Connection: close\r\n\r\n{body}",
+            body.len()
+        );
     }
 
     pub fn package(id: u64, priority: &str, updated: &str) -> Value {
@@ -768,7 +815,7 @@ pub(super) mod tests {
                 })
             };
             let package = json!({
-                "id": 11, "lockVersion": 4,
+                "id": 11, "subject": "Task", "lockVersion": 4,
                 "_links": {"status": {"href": "/op/api/v3/statuses/7", "title": "Closed"}},
                 "_embedded": {"status": status(12, "Closed", 9, true)},
             });
@@ -781,33 +828,43 @@ pub(super) mod tests {
             let two =
                 json!({"_embedded": {"errors": [{"message": "Hours are missing."}, {"message": "So is a version."}]}});
             match path {
+                path if path.contains("/16/form ") => (404, "{}".into()),
+                // This task is at version 4.
+                path if path.contains("/form ") && !path.contains(r#""lockVersion":4"#) => (409, "{}".into()),
                 path if path.contains("/form ") => (200, form(!path.contains("/12/")).to_string()),
                 path if path.starts_with("PATCH") && path.contains(r#""lockVersion":3"#) => (409, "{}".into()),
                 path if path.starts_with("PATCH") && path.contains("/13 ") => (422, two.to_string()),
                 path if path.starts_with("PATCH") && path.contains("/14 ") => (502, "<html>".into()),
                 path if path.starts_with("PATCH") && path.contains("/15 ") => (200, String::new()),
-                path if path.ends_with("/16") => (404, "{}".into()),
                 _ => (200, package.to_string()),
             }
         });
         let tracker = Tracker::new(&format!("{address}/op"), "t").unwrap();
-        let choices = tracker.statuses(11).await.unwrap();
-        assert_eq!(choices.version, 4);
-        let told: Vec<_> = (choices.statuses.iter())
-            .map(|one| (one.id, one.label.name.as_str(), one.closed, one.current))
+        let choices = tracker.statuses(11, 4).await.unwrap();
+        assert_eq!(asked.lock().unwrap().len(), 1, "one question is enough");
+        let told: Vec<_> = (choices.iter())
+            .map(|one| (one.id, one.label.name.as_str(), one.closed))
             .collect();
         assert_eq!(
             told,
-            [(7, "New", false, true), (12, "Closed", true, false)],
+            [(7, "New", false), (12, "Closed", true)],
             "in the order of the server"
         );
-        assert_eq!(choices.statuses[0].label.color.as_deref(), Some("#33aa33"));
-        assert!(tracker.statuses(12).await.unwrap().statuses.is_empty(), "not writable");
-        assert_eq!(tracker.statuses(16).await.unwrap_err().code, NO_ACCESS);
+        assert_eq!(choices[0].label.color.as_deref(), Some("#33aa33"));
+        assert_eq!(
+            tracker.statuses(11, 3).await.unwrap(),
+            choices,
+            "the task changed meanwhile"
+        );
+        assert!(tracker.statuses(12, 4).await.unwrap().is_empty(), "not writable");
+        assert_eq!(tracker.statuses(16, 4).await.unwrap_err().code, NO_ACCESS);
         assert!(!asked.lock().unwrap().iter().any(|path| path.starts_with("PATCH")));
 
-        let now = tracker.set_status(11, 4, 12).await.unwrap().unwrap();
-        assert_eq!((now.name.as_str(), now.color.as_deref()), ("Closed", Some("#33aa33")));
+        let (now, version) = tracker.set_status(11, 4, 12).await.unwrap().unwrap();
+        assert_eq!(
+            (now.name.as_str(), now.color.as_deref(), version),
+            ("Closed", Some("#33aa33"), 4)
+        );
         assert_eq!(
             *asked.lock().unwrap().last().unwrap(),
             r#"PATCH /op/api/v3/work_packages/11 {"_links":{"status":{"href":"/op/api/v3/statuses/12"}},"lockVersion":4}"#
@@ -936,6 +993,33 @@ pub(super) mod tests {
         let asked = asked.lock().unwrap();
         let comments: Vec<_> = asked.iter().filter(|path| path.contains("activities")).collect();
         assert_eq!(comments, ["/api/v3/work_packages/2/activities"]);
+    }
+
+    #[tokio::test]
+    async fn the_comments_of_several_tasks_are_asked_for_at_the_same_time() {
+        let several = Arc::new((Mutex::new(0), Condvar::new()));
+        let coming = several.clone();
+        let (address, _) = serve(move |path, _| {
+            let all: Vec<Value> = (1..=6).map(|id| package(id, "High", "a")).collect();
+            match path.split('?').next().unwrap() {
+                "/api/v3/work_packages" => (200, list(&all, all.len())),
+                "/api/v3/priorities" | "/api/v3/statuses" => (200, levels_body()),
+                _ => {
+                    // No answer before the fourth question.
+                    *coming.0.lock().unwrap() += 1;
+                    coming.1.notify_all();
+                    let asked = coming.0.lock().unwrap();
+                    let patience = Duration::from_secs(10);
+                    let waited = coming.1.wait_timeout_while(asked, patience, |asked| *asked < 4);
+                    let late = waited.unwrap().1.timed_out();
+                    (if late { 500 } else { 200 }, activities())
+                }
+            }
+        });
+        let tracker = Tracker::new(&address, "t").unwrap();
+        let tasks = tracker.tasks(7, &[]).await.unwrap();
+        let told: Vec<_> = tasks.iter().map(|task| (task.id, task.comments.len())).collect();
+        assert_eq!(told, [1, 2, 3, 4, 5, 6].map(|id| (id, 3)), "in the order of the server");
     }
 
     #[tokio::test]
