@@ -6,6 +6,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import '@/windows/notes/notes.css';
+import '@/windows/notes/work.css';
 
 import { NotesWindow } from '@/windows/notes/NotesWindow';
 

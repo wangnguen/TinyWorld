@@ -135,7 +135,9 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
   GET requests only. `tracker.rs` asks for comments only when a task changed since the last reading, follows no
   redirects, and sends the token to no address but the one it was given for. `text.rs` turns the HTML that the editor of
   the server leaves in its text into Markdown. Who wrote a comment is only kept as "the user" or "somebody else". Errors
-  never hold the address, so it does not end up in the log. No window uses this yet.
+  never hold the address, so it does not end up in the log. The user connects in Settings (`features/work`), and the
+  Notes window then has a Work page beside the notes. A pinned task is a sheet of paper on the screen without its text,
+  and a pet that tells news says only numbers, because others may see the screen. A click on either opens the task.
 - **Chat** (`crates/assistant/src/chat.rs`, `gemini.rs`, `apps/desktop/src/windows/chat/`): a React window (`chat.html`)
   in the Tauri process, built hidden ahead of time (see above) and only hidden again when it closes; the page
   reloads then, so the next chat starts fresh, and the chatting pet walks again. The chat window builds the
@@ -230,6 +232,7 @@ A frame change redraws the surface. Moving a pet only updates the visual offset 
 | `src/drop_target.rs`                                | Takes files dragged from other programs with OLE. The overlay lets the mouse through, except while files are held near a pet                                                                                                                                                       |
 | `src/file_scene.rs`, `file_scene/`                  | Drawing for files: the boxes, the sheet of paper and the card with the work. It exists only while there are files                                                                                                                                                                  |
 | `src/app/ai.rs`, `src/hook.rs`                      | News from Claude Code and Codex. Their hooks (`../backend/src/ai_hooks.rs`) run `tinyworld.exe --ai-news <tool>`, which finds the window of the tool (`ai_news.rs`) and passes the news on to the overlay with `WM_COPYDATA`; `ai_alerts.rs` decides when a limit is worth telling |
+| `src/app/work.rs`                                   | The work site: sheets of paper for pinned tasks, what a pet says about news, and the way to the task in the Notes window                                                                                                                                                           |
 | `src/tray.rs`, `tray/menu.rs`                       | Tray icon and its menu, a small window of its own, on their own thread                                                                                                                                                                                                             |
 | `src/gfx.rs`, `window.rs`, `screens.rs`             | Direct2D, DirectComposition, overlay windows and monitor enumeration                                                                                                                                                                                                               |
 

@@ -1050,15 +1050,15 @@ h2 {
   transition: width 0.5s linear;
 }
 
-.hint--error {
-  color: var(--danger);
-}
-
 /* Dòng chữ nhỏ giải thích dưới tiêu đề mục. */
 .hint {
   margin: 0;
   color: var(--muted);
   font-size: var(--font-size-13);
+}
+
+.hint--error {
+  color: var(--danger);
 }
 
 .hint--small {
@@ -1266,6 +1266,46 @@ h2 {
 /* Điều khiển thêm của công tắc đang bật (số phút, giờ), thẳng hàng với chữ. */
 .toggle__extra {
   margin: var(--space-8) 0 var(--space-2) 36px;
+}
+
+/* The connection to the work site (WorkSettings.tsx). */
+.work-setup,
+.work-setup__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+}
+
+.work-setup__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.work-setup__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-size: var(--font-size-13);
+}
+
+.work-setup__text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.work-setup__text small:not(.hint--error) {
+  color: var(--muted);
+}
+
+.work-setup__text .hint--error {
+  white-space: normal;
+}
+
+.work-setup__forget {
+  color: var(--danger);
 }
 
 /* A row that offers several choices instead of an on/off switch. */

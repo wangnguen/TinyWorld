@@ -35,7 +35,8 @@ const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${Math.ran
 /** Pinned first, then most recently edited. */
 const byPin = (a: Note, b: Note) => Number(b.pinned) - Number(a.pinned) || b.updated - a.updated;
 
-export function Notes({ lang }: { lang: Lang }) {
+/** `hidden`: another page of the window is in sight. `onFocus`: a note on the screen asks for this one. */
+export function Notes({ lang, hidden, onFocus }: { lang: Lang; hidden: boolean; onFocus: () => void }) {
   const m = useMessages();
   const [state, setState] = useState<NotesState | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
@@ -97,6 +98,7 @@ export function Notes({ lang }: { lang: Lang }) {
     };
   }, [applyRemoved]);
 
+  const onAsked = useEffectEvent(() => onFocus());
   // A sticky note can open the editor at launch or while the window is open.
   useEffect(() => {
     const focus = () => {
@@ -107,6 +109,7 @@ export function Notes({ lang }: { lang: Lang }) {
           setFilter('all');
           setQuery('');
           setEditing(id);
+          onAsked();
         })
         .catch(() => {});
     };
@@ -209,9 +212,10 @@ export function Notes({ lang }: { lang: Lang }) {
 
   // Use current handlers for the window-wide Ctrl+N and Ctrl+F shortcuts.
   const onNewNote = useEffectEvent(() => addNote());
+  const isHidden = useEffectEvent(() => hidden);
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || isHidden()) return;
       const key = event.key.toLowerCase();
       if (key === 'n') {
         event.preventDefault();
@@ -287,7 +291,11 @@ export function Notes({ lang }: { lang: Lang }) {
   }, [state, filter, query]);
 
   if (!state) {
-    return <main className="notes">{error && <p className="notes__error">{error}</p>}</main>;
+    return (
+      <main className="notes" hidden={hidden}>
+        {error && <p className="notes__error">{error}</p>}
+      </main>
+    );
   }
   const groupOf = (note: Note) => state.groups.find((g) => g.id === note.group) ?? null;
   const ungrouped = state.notes.filter((n) => n.group === null).length;
@@ -303,7 +311,7 @@ export function Notes({ lang }: { lang: Lang }) {
       : [[null, shown]];
 
   return (
-    <main className="notes">
+    <main className="notes" hidden={hidden}>
       <header className="notes__head">
         <h1>{m.notes.title}</h1>
         <input

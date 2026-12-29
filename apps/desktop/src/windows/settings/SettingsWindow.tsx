@@ -26,6 +26,7 @@ import { HealthSettings } from '@/features/health';
 import { PetPicker, PetPreview } from '@/features/pets';
 import { UpdateCard, UpdateCheck, useUpdate } from '@/features/update';
 import { VitalsSettings } from '@/features/vitals';
+import { WorkSettings } from '@/features/work';
 import { CornerDecor, NightScene, PineDecor, WorldSettings } from '@/features/world';
 import { guessLang, LangContext, useMessages } from '@/shared/i18n';
 import { settingsApi } from '@/shared/settings/api';
@@ -351,6 +352,7 @@ function PetTab({
       <AssistantSettings settings={settings} onChange={onChange} />
       <VitalsSettings settings={settings} onChange={onChange} calls={vitalsCalls} />
       <AiNewsSettings settings={settings} onChange={onChange} />
+      <WorkSettings />
       <FilesSettings settings={settings} onChange={onChange} calls={filesCalls} />
       <section className="field">
         <h2 className="field__label">
