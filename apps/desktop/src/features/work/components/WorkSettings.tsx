@@ -61,12 +61,11 @@ export function WorkSettings({
     );
   };
   const quiet = !options.on || !connected;
-  const { vitals, vitalsItems } = settings;
   // They share the strip with the load of the computer. Where that is off, the tasks stand there alone.
+  const onStrip = settings.vitalsItems.includes('work');
   const showOnStrip = (on: boolean) => {
-    const others = vitals ? vitalsItems.filter((item) => item !== 'work') : [];
-    if (on) onChange({ vitals: true, vitalsItems: [...others, 'work'] });
-    else onChange(others.length > 0 ? { vitalsItems: others } : { vitals: false });
+    const others = settings.vitalsItems.filter((item) => item !== 'work');
+    onChange({ vitalsItems: on ? [...others, 'work'] : others });
   };
 
   return (
@@ -85,9 +84,9 @@ export function WorkSettings({
         <Toggle
           label={m.strip}
           hint={m.stripHint}
-          checked={vitals && vitalsItems.includes('work')}
+          checked={onStrip}
           // It can always be taken off the strip.
-          disabled={quiet && !(vitals && vitalsItems.includes('work'))}
+          disabled={quiet && !onStrip}
           onChange={showOnStrip}
         />
       </div>

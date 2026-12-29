@@ -2383,7 +2383,7 @@
     "statusCloses": "closes the task",
     "picture": "Picture on the web",
     "strip": "Show the tasks on the strip",
-    "stripHint": "Point at it to see all tasks, click one to open it",
+    "stripHint": "They stay when the computer load is turned off. Point at it to see all tasks, click one to open it",
     "reply": "Answer the client…",
     "send": "Send",
     "sending": "Sending…",

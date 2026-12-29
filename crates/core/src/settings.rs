@@ -570,7 +570,8 @@ pub struct Settings {
     /// Shortcut for the Tasks box while `assistant` is on; `None` is off.
     #[serde(deserialize_with = "read_quick_key")]
     pub quick_key: Option<QuickKey>,
-    /// Strip on the screen with the load of the computer and the limits of the AI tools.
+    /// Strip on the screen with the load of the computer and the limits of the AI tools. The tasks among `vitals_items`
+    /// stand there also without them.
     pub vitals: bool,
     #[serde(deserialize_with = "read_vitals_items")]
     pub vitals_items: Vec<VitalsItem>,
@@ -669,6 +670,10 @@ impl Settings {
             }
         }
         let mut vitals_items = self.vitals_items;
+        // The tasks do not count: turned on, the strip has to tell something else too.
+        if vitals_items.iter().all(|item| *item == VitalsItem::Work) {
+            vitals_items.extend(VitalsItem::FIRST);
+        }
         vitals_items.sort_unstable();
         vitals_items.dedup();
         Self {
@@ -700,11 +705,7 @@ impl Settings {
             } else {
                 default.bedtime
             },
-            vitals_items: if vitals_items.is_empty() {
-                default.vitals_items
-            } else {
-                vitals_items
-            },
+            vitals_items,
             lang: self.language.resolve(),
             ..self
         }
@@ -758,6 +759,12 @@ mod tests {
         let odd = r#"{"vitalsItems":[],"vitalsLayout":"circle","vitalsPlace":7,"vitalsBack":null}"#;
         let odd = serde_json::from_str::<Settings>(odd).unwrap().sanitized();
         assert_eq!(odd.vitals_items, VitalsItem::FIRST, "an empty strip tells nothing");
+        let tasks = serde_json::from_str::<Settings>(r#"{"vitalsItems":["work"]}"#).unwrap();
+        let (tasks, first) = (tasks.sanitized().vitals_items, VitalsItem::FIRST.len());
+        assert_eq!(
+            (&tasks[..first], &tasks[first..]),
+            (&VitalsItem::FIRST[..], &[VitalsItem::Work][..])
+        );
         assert_eq!(
             (odd.vitals_layout, odd.vitals_place, odd.vitals_back),
             Default::default()

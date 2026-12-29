@@ -90,19 +90,14 @@ test('everything is deleted only after a second click', async () => {
   expect(host.querySelector('.work-setup__form')).not.toBeNull();
 });
 
-test('the tasks join what is on the strip, or stand there alone', async () => {
+test('the tasks come and go on the strip without changing the rest', async () => {
   app.state = { ...fresh, options: { ...options, on: true }, address: 'https://op.example' };
   const box = () => host.querySelectorAll<HTMLInputElement>('.checkbox')[1]!;
   await show(settings(false, ['cpu', 'claude']));
   await act(async () => box().click());
-  expect(onChange).toHaveBeenLastCalledWith({ vitals: true, vitalsItems: ['work'] });
-  await show(settings(true, ['work']));
-  await act(async () => box().click());
-  expect(onChange).toHaveBeenLastCalledWith({ vitals: false });
-  await show(settings(true, ['cpu', 'claude']));
-  await act(async () => box().click());
-  expect(onChange).toHaveBeenLastCalledWith({ vitals: true, vitalsItems: ['cpu', 'claude', 'work'] });
-  await show(settings(true, ['cpu', 'claude', 'work']));
+  expect(onChange).toHaveBeenLastCalledWith({ vitalsItems: ['cpu', 'claude', 'work'] });
+  await show(settings(false, ['cpu', 'claude', 'work']));
+  expect(box().checked, 'also while the rest is off').toBe(true);
   await act(async () => box().click());
   expect(onChange).toHaveBeenLastCalledWith({ vitalsItems: ['cpu', 'claude'] });
 

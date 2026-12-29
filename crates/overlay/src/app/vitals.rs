@@ -57,9 +57,12 @@ impl Readings {
     }
 }
 
+/// What the strip shows. The tasks stay when the user turns off everything else.
 fn look(settings: Settings) -> Look {
+    let mut items = settings.vitals_items;
+    items.retain(|item| settings.vitals || *item == VitalsItem::Work);
     Look {
-        items: settings.vitals_items,
+        items,
         layout: settings.vitals_layout,
         place: settings.vitals_place,
         back: settings.vitals_back,
@@ -85,7 +88,7 @@ pub(super) struct VitalsPress {
 
 impl App {
     fn vitals_on(&self) -> bool {
-        !self.hidden && self.settings.get().vitals
+        !self.hidden && !look(self.settings.get()).items.is_empty()
     }
 
     /// Reads only what the strip shows, and nothing for it while it is off or the overlay is hidden. The limits are also
@@ -168,7 +171,7 @@ impl App {
         self.draw_vitals_logged();
     }
 
-    /// The button beside a pet and the tray menu show and hide the strip.
+    /// The button beside a pet and the tray menu show and hide the strip, except for the tasks.
     pub(super) fn toggle_vitals(&mut self) {
         let mut settings = self.settings.get();
         settings.vitals = !settings.vitals;
@@ -382,5 +385,26 @@ impl App {
         // No longer for the drag alone.
         self.watch_vitals();
         self.refresh_click_through();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use VitalsItem::{Claude, Cpu, Work};
+
+    #[test]
+    fn the_tasks_stay_when_the_rest_is_turned_off() {
+        let shown = |vitals, items: &[VitalsItem]| {
+            look(Settings {
+                vitals,
+                vitals_items: items.to_vec(),
+                ..Settings::default()
+            })
+            .items
+        };
+        assert_eq!(shown(true, &[Cpu, Claude, Work]), [Cpu, Claude, Work]);
+        assert_eq!(shown(false, &[Cpu, Claude, Work]), [Work]);
+        assert!(shown(false, &[Cpu, Claude]).is_empty());
     }
 }

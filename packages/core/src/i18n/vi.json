@@ -2376,7 +2376,7 @@
     "statusCloses": "đóng task",
     "picture": "Ảnh trên web",
     "strip": "Hiện task trên dải thông số",
-    "stripHint": "Rê chuột vào để xem hết task, bấm một task để mở",
+    "stripHint": "Tắt thông số máy thì task vẫn còn. Rê chuột vào để xem hết, bấm một task để mở",
     "reply": "Trả lời khách…",
     "send": "Gửi",
     "sending": "Đang gửi…",

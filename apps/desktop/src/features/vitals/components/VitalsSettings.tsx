@@ -40,7 +40,9 @@ export function VitalsSettings({
   useEffect(() => {
     if (calls > 0) section.current?.scrollIntoView({ block: 'start' });
   }, [calls]);
-  const { vitalsItems: items } = settings;
+  const { vitals, vitalsItems: items } = settings;
+  // They stand on the strip also when the rest is off, so its look still matters.
+  const tasks = items.includes('work');
   // The strip has its own look there.
   const onTaskbar = settings.vitalsPlace === 'taskbar';
   return (
@@ -50,9 +52,9 @@ export function VitalsSettings({
         {m.title}
       </h2>
       <div className="toggles">
-        <Toggle label={m.toggle} hint={m.hint} checked={settings.vitals} onChange={(vitals) => onChange({ vitals })} />
+        <Toggle label={m.toggle} hint={m.hint} checked={vitals} onChange={(vitals) => onChange({ vitals })} />
       </div>
-      <Fold open={settings.vitals}>
+      <Fold open={vitals || tasks}>
         <div className="sub-field">
           <div className="vitals-look">
             <span>{m.show}</span>
@@ -65,8 +67,8 @@ export function VitalsSettings({
                     type="button"
                     aria-pressed={on}
                     className={on ? 'segment segment--active' : 'segment'}
-                    // Something has to stay on the strip.
-                    disabled={on && items.length === 1}
+                    // Turned on, the strip has something else than the tasks too.
+                    disabled={item !== 'work' && (!vitals || (on && items.length === (tasks ? 2 : 1)))}
                     onClick={() =>
                       onChange({ vitalsItems: ITEMS.filter((other) => items.includes(other) !== (other === item)) })
                     }

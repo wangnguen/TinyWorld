@@ -146,7 +146,8 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
   Notes window then has a Work page beside the notes. That window stays ready out of sight (`Ipc::keep_notes`), so that a
   task is there at once. A pinned task is a sheet of paper on the screen without its text,
   and a pet that tells news says only numbers, because others may see the screen. A click on either opens the task. The
-  strip on the taskbar can have the tasks too, with a card that lists them by priority (`vitals_panel.rs`).
+  strip on the taskbar can have the tasks too, with a card that lists them by priority (`vitals_panel.rs`). They stay
+  there when the user turns off the rest of the strip.
 - **Chat** (`crates/assistant/src/chat.rs`, `gemini.rs`, `apps/desktop/src/windows/chat/`): a React window (`chat.html`)
   in the Tauri process, built hidden ahead of time (see above) and only hidden again when it closes; the page
   reloads then, so the next chat starts fresh, and the chatting pet walks again. The chat window builds the
