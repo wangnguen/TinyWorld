@@ -4,8 +4,10 @@
 //! small window of its own (`ShelfStrip`). The open tasks of the work site can stand on it too, with a card of their own.
 //! Or it stands on the screen, in a corner or where the user dragged it; there a plain click goes on to what lies below.
 //! `bits` and `rows` decide what the two say, `paint_strip` and `paint_card` draw that, only when something changed.
+//! Titles of tasks that are too long run (`Running`) on a layer of their own above the card.
 
 use crate::gfx::{Canvas, Color, Gfx, Layer, scale};
+use crate::marquee::{self, marquee};
 use crate::sim::terrain::Bounds;
 use crate::sim::{Point, Rect};
 use crate::strip_window::StripWindow;
@@ -1007,9 +1009,35 @@ struct ShelfStrip {
     look: Option<Instant>,
 }
 
+/// The title of a task that is too long for its row.
+struct Running {
+    id: u64,
+    title: String,
+    layout: IDWriteTextLayout,
+    /// Of the whole title, and where it runs: left end, top of the row and width. In CSS pixels, like the card.
+    width: f32,
+    room: (f32, f32, f32),
+    /// Since when it is there to be read.
+    since: Option<Instant>,
+}
+
+impl Running {
+    /// Screen pixels it has drifted to the left.
+    fn shift(&self, now: Instant, px: f64) -> i32 {
+        let since = self.since.unwrap_or(now);
+        let elapsed = now.saturating_duration_since(since).as_secs_f64();
+        (marquee(self.width, self.room.2, elapsed) * px).round() as i32
+    }
+}
+
 pub struct VitalsPanel {
     strip: Layer,
     card: Layer,
+    /// Above the card, with nothing but the titles that run.
+    titles: Layer,
+    running: Vec<Running>,
+    /// Where they were drawn last.
+    shifts: Vec<i32>,
     /// Made when the strip first goes to the taskbar.
     shelf_strip: Option<ShelfStrip>,
     on_shelf: bool,
@@ -1051,10 +1079,13 @@ impl VitalsPanel {
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
         let nowhere = Point { x: 0.0, y: 0.0 };
-        let (strip, card) = hidden_layers(gfx)?;
+        let [strip, card, titles] = hidden_layers(gfx)?;
         Ok(Self {
             strip,
             card,
+            titles,
+            running: Vec::new(),
+            shifts: Vec::new(),
             shelf_strip: None,
             on_shelf: false,
             path,
@@ -1090,7 +1121,7 @@ impl VitalsPanel {
 
     /// The same on a new graphics device.
     pub fn rebuild(&mut self, gfx: &Gfx) -> Result<()> {
-        (self.strip, self.card) = hidden_layers(gfx)?;
+        [self.strip, self.card, self.titles] = hidden_layers(gfx)?;
         if let Some(shelf) = &mut self.shelf_strip {
             shelf.window.set_visible(false);
             shelf.drawn = Some(gfx.window_layer(shelf.window.hwnd())?);
@@ -1285,10 +1316,24 @@ impl VitalsPanel {
         let mut changed = self.drawn_card != next;
         if changed {
             let size = |css: f64| (css * px).ceil() as u32;
-            self.card
-                .resize(gfx, size(width(&self.rows)), size(height(&self.rows)))?;
+            let (wide, tall) = (size(width(&self.rows)), size(height(&self.rows)));
+            self.card.resize(gfx, wide, tall)?;
             let (rows, hot) = (&self.rows, self.hot);
-            self.card.draw(|canvas| paint_card(canvas, gfx, rows, hot, px as f32))?;
+            let mut running = Vec::new();
+            self.card.draw(|canvas| {
+                running = paint_card(canvas, gfx, rows, hot, px as f32)?;
+                Ok(())
+            })?;
+            // A title goes on running when something else on the card changed.
+            for title in &mut running {
+                let before = (self.running.iter()).find(|old| old.id == title.id && old.title == title.title);
+                title.since = before.and_then(|old| old.since);
+            }
+            if !running.is_empty() {
+                self.titles.resize(gfx, wide, tall)?;
+            }
+            self.running = running;
+            self.shifts.clear();
             self.drawn_card = next;
         }
         let wide = width(&self.rows);
@@ -1298,17 +1343,39 @@ impl VitalsPanel {
         }
         changed |= at != self.card_at;
         (self.card_at, self.card_wide) = (at, wide);
-        self.card
-            .move_to((at.x * px).round() as f32, (at.y * px).round() as f32)?;
-        if !self.card_shown {
-            self.card_shown = true;
-            // The pets walk right where it opens above the taskbar.
-            gfx.bring_to_front(&self.card)?;
-            self.card.set_visible(true)?;
-            gfx.fade_in(&self.card, FADE_SECONDS)?;
-            changed = true;
+        let opens = !std::mem::replace(&mut self.card_shown, true);
+        for layer in [&mut self.card, &mut self.titles] {
+            layer.move_to((at.x * px).round() as f32, (at.y * px).round() as f32)?;
+            if opens {
+                // The pets walk right where it opens above the taskbar.
+                gfx.bring_to_front(layer)?;
+                gfx.fade_in(layer, FADE_SECONDS)?;
+            }
         }
-        Ok(changed)
+        self.card.set_visible(true)?;
+        self.titles.set_visible(!self.running.is_empty())?;
+        let ran = self.run(Instant::now())?;
+        Ok(changed || opens || ran)
+    }
+
+    /// Moves the titles that are too long for their rows, while the card is open. Returns whether the screen has to
+    /// change.
+    pub fn run(&mut self, now: Instant) -> Result<bool> {
+        let Some((.., px)) = self.drawn_card.as_ref().filter(|_| self.card_shown) else {
+            return Ok(false);
+        };
+        let px = *px;
+        for title in &mut self.running {
+            title.since.get_or_insert(now);
+        }
+        let shifts: Vec<i32> = self.running.iter().map(|title| title.shift(now, px)).collect();
+        if shifts == self.shifts {
+            return Ok(false);
+        }
+        self.titles
+            .draw(|canvas| paint_running(canvas, &self.running, &shifts, px as f32))?;
+        self.shifts = shifts;
+        Ok(true)
     }
 
     fn hide_card(&mut self) -> Result<bool> {
@@ -1317,6 +1384,9 @@ impl VitalsPanel {
             return Ok(false);
         }
         self.card.set_visible(false)?;
+        self.titles.set_visible(false)?;
+        // They start again when it opens the next time.
+        self.running.iter_mut().for_each(|title| title.since = None);
         Ok(true)
     }
 
@@ -1435,6 +1505,7 @@ impl VitalsPanel {
             "rooms": self.rooms,
             "card": self.card_shown.then(|| [self.card_at.x, self.card_at.y, width(&self.rows), height(&self.rows)]),
             "rows": self.rows.iter().map(Row::words).collect::<Vec<_>>(),
+            "running": self.shifts,
         })
     }
 
@@ -1491,12 +1562,13 @@ fn icons(again: bool) -> impl Iterator<Item = (Part, &'static str)> {
         .filter(move |(part, _)| again || *part != Part::Refresh)
 }
 
-/// For the strip and, above it, the card.
-fn hidden_layers(gfx: &Gfx) -> Result<(Layer, Layer)> {
-    let (mut strip, mut card) = (gfx.layer(None)?, gfx.layer(None)?);
-    strip.set_visible(false)?;
-    card.set_visible(false)?;
-    Ok((strip, card))
+/// For the strip, above it the card, and above that the titles that run.
+fn hidden_layers(gfx: &Gfx) -> Result<[Layer; 3]> {
+    let mut layers = [gfx.layer(None)?, gfx.layer(None)?, gfx.layer(None)?];
+    for layer in &mut layers {
+        layer.set_visible(false)?;
+    }
+    Ok(layers)
 }
 
 fn within(point: Point, at: Point, (width, height): (f64, f64)) -> bool {
@@ -1846,8 +1918,8 @@ fn paint_strip(canvas: &Canvas, laid: &Laid, strip: &DrawnStrip) -> Result<()> {
     Ok(())
 }
 
-/// Draws the card at `k` screen pixels per CSS pixel.
-fn paint_card(canvas: &Canvas, gfx: &Gfx, rows: &[Row], hot: Option<Part>, k: f32) -> Result<()> {
+/// Draws the card at `k` screen pixels per CSS pixel. Returns the titles that are too long for it, for `paint_running`.
+fn paint_card(canvas: &Canvas, gfx: &Gfx, rows: &[Row], hot: Option<Part>, k: f32) -> Result<Vec<Running>> {
     let width = width(rows) as f32;
     let track = canvas.brush(TRACK)?;
     canvas.transform(&scale(k, k));
@@ -1856,7 +1928,7 @@ fn paint_card(canvas: &Canvas, gfx: &Gfx, rows: &[Row], hot: Option<Part>, k: f3
     let strong = gfx.text_format(FONT * k, 600, LINE * k)?;
     let (left, right) = (PAD as f32, width - PAD as f32);
     // Words and icons come last, on whole screen pixels so that they stay sharp.
-    let (mut words, mut pictures) = (Vec::new(), Vec::new());
+    let (mut words, mut pictures, mut running) = (Vec::new(), Vec::new(), Vec::new());
     // `text` from `x` on (`Start`), up to it (`End`) or around it. Returns the width.
     enum At {
         Start(f32),
@@ -1946,7 +2018,19 @@ fn paint_card(canvas: &Canvas, gfx: &Gfx, rows: &[Row], hot: Option<Part>, k: f3
                 let end = right - write(about, *news, tone, At::End(right), 90.0, middle)? - 8.0;
                 let from = left + 14.0;
                 let from = from + write(&format!("#{id}"), false, SOFT, At::Start(from), 60.0, middle)? + 6.0;
-                write(title, *news, TEXT, At::Start(from), end - from, middle)?;
+                let (layout, size, _) = gfx.layout(title, if *news { &strong } else { &plain }, f32::MAX)?;
+                if size <= (end - from) * k {
+                    write(title, *news, TEXT, At::Start(from), end - from, middle)?;
+                } else {
+                    running.push(Running {
+                        id: *id,
+                        title: title.clone(),
+                        layout,
+                        width: size / k,
+                        room: (from, top, end - from),
+                        since: None,
+                    });
+                }
             }
             Row::Group(name) => _ = write(name, false, TEXT, At::Start(left), right - left, middle)?,
             Row::Note(text) => _ = write(text, false, SOFT, At::Start(left), right - left, middle)?,
@@ -1963,6 +2047,22 @@ fn paint_card(canvas: &Canvas, gfx: &Gfx, rows: &[Row], hot: Option<Part>, k: f3
     }
     for (icon, x, y) in pictures {
         canvas.svg(icon, (x * k).round(), (y * k).round(), ICON * k)?;
+    }
+    Ok(running)
+}
+
+/// Draws each title as far to the left as `shifts` says, and after it the same title that follows.
+fn paint_running(canvas: &Canvas, running: &[Running], shifts: &[i32], k: f32) -> Result<()> {
+    let ink = canvas.brush(TEXT)?;
+    for (title, shift) in running.iter().zip(shifts) {
+        let (left, top, width) = title.room;
+        let x = (left * k).round();
+        let y = ((top + (TASK_ROW as f32 - LINE) / 2.0) * k).round();
+        canvas.push_clip(x, (top * k).round(), (width * k).floor(), (TASK_ROW as f32 * k).round());
+        for x in [x, x + ((title.width + marquee::GAP) * k).round()] {
+            canvas.text(&title.layout, x - *shift as f32, y, &ink);
+        }
+        canvas.pop_clip();
     }
     Ok(())
 }
@@ -2741,6 +2841,78 @@ mod tests {
         Ok(())
     }
 
+    /// Like the name of a song in the music corner.
+    #[test]
+    fn a_title_that_is_too_long_runs_while_the_card_is_open() -> Result<()> {
+        use windows::Win32::UI::WindowsAndMessaging::DestroyWindow;
+        let hwnd = window_for_graphics()?;
+        let gfx = Gfx::new(hwnd)?;
+        let look = Look {
+            place: VitalsPlace::Custom,
+            ..look(&[Work])
+        };
+        let mut tasks = tasks();
+        tasks[0].title = "Trang chủ".into();
+        tasks[2].title = "Thêm cột ngày giao và cột người nhận vào bảng xuất Excel của trang đơn hàng".into();
+        let mut panel = VitalsPanel::new(&gfx, PathBuf::from("no such folder/vitals.json"))?;
+        panel.places.screen = Some((0.0, 0.0, 100.0, STRIP_HEIGHT));
+        panel.on_tasks = true;
+        let place = |panel: &mut VitalsPanel, tasks: &[Brief], open, hot| {
+            let facts = Facts {
+                tasks: Some(tasks),
+                ..facts(&look, None, None, Lang::Vi)
+            };
+            panel.place(&gfx, Some(&facts), &SCREEN, 1.5)?;
+            panel.peek(open, open, hot);
+            panel.place(&gfx, Some(&facts), &SCREEN, 1.5)
+        };
+        place(&mut panel, &tasks, false, None)?;
+        assert!(!panel.run(Instant::now())?, "closed");
+
+        place(&mut panel, &tasks, true, None)?;
+        let ids: Vec<u64> = panel.running.iter().map(|title| title.id).collect();
+        assert_eq!((ids, &panel.shifts[..]), (vec![13], &[0][..]), "the others fit");
+        let start = panel.running[0].since.unwrap();
+        let at = |seconds: f64| start + Duration::from_secs_f64(seconds);
+        assert!(!panel.run(at(1.0))?, "first it can be read");
+        let later = at(marquee::PAUSE + 2.0);
+        assert!(panel.run(later)? && !panel.run(later)?, "drawn once for each place");
+        assert_eq!(panel.shifts, [(2.0 * marquee::SPEED * 1.5) as i32]);
+
+        // The pointer comes to it: it neither starts again nor is it lost for a click.
+        let task = Some(Part::Work(Some(13)));
+        place(&mut panel, &tasks, true, task)?;
+        assert_eq!(panel.running[0].since, Some(start));
+        assert_eq!(panel.shifts.len(), 1, "drawn along with the card");
+        let row = PAD_Y + HEAD + 2.0 * TITLE + 2.0 * TASK_ROW + 5.0;
+        assert_eq!(
+            panel.part(Point {
+                x: 100.0,
+                y: STRIP_HEIGHT + GAP + row
+            }),
+            task
+        );
+        tasks[2].title.push_str(" và trang kho");
+        place(&mut panel, &tasks, true, task)?;
+        assert!(
+            panel.running[0].since > Some(start),
+            "another title starts from its beginning"
+        );
+
+        let before = panel.running[0].since;
+        place(&mut panel, &tasks, false, None)?;
+        assert!(!panel.run(at(60.0))?, "nothing to draw once it is closed");
+        place(&mut panel, &tasks, true, None)?;
+        assert!(
+            panel.running[0].since > before,
+            "from the beginning when it opens again"
+        );
+        drop((panel, gfx));
+        // SAFETY: this thread made the window, and it is not used again.
+        unsafe { DestroyWindow(hwnd)? };
+        Ok(())
+    }
+
     /// The numbers change every second, also while the pointer is on a task.
     #[test]
     fn the_strip_and_its_card_stay_still_while_the_numbers_change() -> Result<()> {
@@ -3014,8 +3186,13 @@ mod tests {
             let strip = Offscreen::new(area.0, area.1)?.paint(|canvas| paint_strip(canvas, &laid, &drawn))?;
             save("strip", area, strip)?;
             let area = (size(width(&rows)), size(height(&rows)));
-            let card =
-                Offscreen::new(area.0, area.1)?.paint(|canvas| paint_card(canvas, &gfx, &rows, hot, k as f32))?;
+            let card = Offscreen::new(area.0, area.1)?.paint(|canvas| {
+                let running = paint_card(canvas, &gfx, &rows, hot, k as f32)?;
+                // The long titles six seconds after the card opened.
+                let shift = |title: &Running| (marquee(title.width, title.room.2, 6.0) * k).round() as i32;
+                let shifts: Vec<i32> = running.iter().map(shift).collect();
+                paint_running(canvas, &running, &shifts, k as f32)
+            })?;
             save("card", area, card)?;
         }
         drop(gfx);

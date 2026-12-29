@@ -27,6 +27,7 @@ mod ghost;
 mod hook;
 mod interaction;
 mod ipc;
+mod marquee;
 mod member;
 mod music_corner;
 mod music_list;

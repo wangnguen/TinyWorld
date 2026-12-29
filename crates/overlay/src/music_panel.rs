@@ -9,6 +9,7 @@
 //! song can wait a few seconds for the app to report the new one.
 
 use crate::gfx::{Color, Gfx, Group, Layer, scale};
+use crate::marquee::{self, marquee};
 use crate::sim::terrain::Bounds;
 use crate::sim::{Point, Rect, js_round};
 use anyhow::Result;
@@ -49,12 +50,8 @@ const PAD: f32 = 10.0;
 const TITLE_Y: f32 = 6.0;
 const TITLE_SIZE: f32 = 12.0;
 const TITLE_LINE: f32 = 16.0;
-/// Khung tên bài rộng chừng này; tên dài hơn thì chạy chữ: đứng yên `MARQUEE_PAUSE` giây, trôi sang trái
-/// `MARQUEE_SPEED` px/giây, bản sau theo sát cách `MARQUEE_GAP`, hết một vòng thì lặp lại.
+/// The room for the title. A longer one runs (`crate::marquee`).
 const TITLE_WIDTH: f32 = CORNER_BUTTONS[0].1 - CORNER_R - 6.0 - PAD;
-const MARQUEE_PAUSE: f64 = 1.5;
-const MARQUEE_SPEED: f64 = 28.0;
-const MARQUEE_GAP: f32 = 36.0;
 const TIME_SIZE: f32 = 10.0;
 const TIME_LINE: f32 = 13.0;
 const TIME_WIDTH: f32 = 32.0;
@@ -475,7 +472,7 @@ impl MusicPanel {
         )?;
         if resized || self.title_drawn != Some(shift) {
             self.title_drawn = Some(shift);
-            let cycle = (title.width + MARQUEE_GAP) * k;
+            let cycle = (title.width + marquee::GAP) * k;
             let scrolling = title.width > TITLE_WIDTH;
             self.title_layer.draw(|canvas| {
                 let ink = canvas.brush(INK)?;
@@ -602,18 +599,6 @@ impl MusicPanel {
             Ok(())
         })
     }
-}
-
-/// Chữ dài `width` (CSS pixel) đã trôi sang trái bao nhiêu sau `elapsed` giây: vừa khung thì không trôi; dài hơn thì
-/// đứng yên `MARQUEE_PAUSE` rồi trôi đều tới khi bản sau vào đúng chỗ bản đầu, lặp lại.
-fn marquee(width: f32, available: f32, elapsed: f64) -> f64 {
-    if width <= available {
-        return 0.0;
-    }
-    let cycle = f64::from(width + MARQUEE_GAP);
-    let period = MARQUEE_PAUSE + cycle / MARQUEE_SPEED;
-    let phase = elapsed.max(0.0) % period;
-    ((phase - MARQUEE_PAUSE).max(0.0) * MARQUEE_SPEED).min(cycle)
 }
 
 /// Hình trên nút (SVG 16×16, màu `ink`). Chuỗi cố định, không có gì người dùng nhập.
@@ -794,24 +779,6 @@ mod tests {
         );
         assert_eq!(fraction(SEEK_LEFT - 20.0, SEEK_LEFT, SEEK_RIGHT), 0.0);
         assert_eq!(fraction(SEEK_RIGHT + 20.0, SEEK_LEFT, SEEK_RIGHT), 1.0);
-    }
-
-    #[test]
-    fn ten_dai_thi_chay_chu_lap_lai_ten_ngan_dung_yen() {
-        assert_eq!(
-            marquee(TITLE_WIDTH - 1.0, TITLE_WIDTH, 5.0),
-            0.0,
-            "vừa khung thì đứng yên"
-        );
-        let width = TITLE_WIDTH + 100.0;
-        assert_eq!(marquee(width, TITLE_WIDTH, 1.0), 0.0, "đứng yên một lúc rồi mới chạy");
-        let moved = marquee(width, TITLE_WIDTH, MARQUEE_PAUSE + 2.0);
-        assert!((moved - 2.0 * MARQUEE_SPEED).abs() < 1e-6);
-        let period = MARQUEE_PAUSE + f64::from(width + MARQUEE_GAP) / MARQUEE_SPEED;
-        assert!(
-            (marquee(width, TITLE_WIDTH, period + MARQUEE_PAUSE + 2.0) - moved).abs() < 1e-6,
-            "hết vòng thì lặp lại"
-        );
     }
 
     #[test]
