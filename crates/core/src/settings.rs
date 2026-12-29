@@ -314,6 +314,8 @@ pub enum VitalsItem {
     Claude,
     Codex,
     Antigravity,
+    /// The open tasks of the work site.
+    Work,
 }
 
 impl VitalsItem {
@@ -327,9 +329,14 @@ impl VitalsItem {
         Self::Antigravity,
     ];
 
-    /// About the computer, not about a tool.
+    /// About the computer.
     pub fn is_machine(self) -> bool {
         self < Self::Claude
+    }
+
+    /// What is left of the plan of a tool.
+    pub fn is_limit(self) -> bool {
+        !self.is_machine() && self != Self::Work
     }
 }
 

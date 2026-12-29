@@ -7,7 +7,19 @@ import { ChipIcon } from '@/components/ui/icons';
 import { Toggle } from '@/components/ui/Toggle';
 import { useMessages } from '@/shared/i18n';
 
-const ITEMS: VitalsItem[] = ['cpu', 'ram', 'gpu', 'heat', 'vram', 'fps', 'network', 'claude', 'codex', 'antigravity'];
+const ITEMS: VitalsItem[] = [
+  'cpu',
+  'ram',
+  'gpu',
+  'heat',
+  'vram',
+  'fps',
+  'network',
+  'claude',
+  'codex',
+  'antigravity',
+  'work',
+];
 const LAYOUTS = ['line', 'column'] as const;
 const PLACES = ['taskbar', 'topLeft', 'topRight', 'bottomLeft', 'bottomRight'] as const;
 const BACKS = ['clear', 'soft', 'solid'] as const;

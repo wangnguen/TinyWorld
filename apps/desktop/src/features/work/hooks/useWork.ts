@@ -18,21 +18,23 @@ export function useWork(onFocus: () => void) {
   const [picked, setPicked] = useState<number | null>(null);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Answers that are typed but not sent, by task. */
+  const [drafts, setDrafts] = useState<Record<number, string>>({});
+  const [sending, setSending] = useState<number | null>(null);
+  const [unsent, setUnsent] = useState<{ id: number; message: string } | null>(null);
   /** Notes that are typed but not saved yet. */
   const unsaved = useRef(new Map<number, string>());
   const timer = useRef<number | null>(null);
 
-  const load = useCallback(() => {
-    workApi.get().then(
-      (next) => {
-        // What the user is typing is newer than what comes from the app.
-        const typed = (task: WorkTask) => ({ ...task, note: unsaved.current.get(task.id) ?? task.note });
-        rememberReady(isReady(next));
-        setState({ ...next, tasks: next.tasks.map(typed), done: next.done.map(typed) });
-      },
-      (e: unknown) => setError(errorMessage(e)),
-    );
+  const show = useCallback((next: WorkState) => {
+    // What the user is typing is newer than what comes from the app.
+    const typed = (task: WorkTask) => ({ ...task, note: unsaved.current.get(task.id) ?? task.note });
+    rememberReady(isReady(next));
+    setState({ ...next, tasks: next.tasks.map(typed), done: next.done.map(typed) });
   }, []);
+  const load = useCallback(() => {
+    workApi.get().then(show, (e: unknown) => setError(errorMessage(e)));
+  }, [show]);
 
   const focus = useEffectEvent(() => {
     workApi.takeFocus().then(
@@ -88,6 +90,25 @@ export function useWork(onFocus: () => void) {
     timer.current = window.setTimeout(save, SAVE_MS);
   };
 
+  const send = (id: number) => {
+    const text = drafts[id] ?? '';
+    if (sending !== null || !text.trim()) return;
+    setSending(id);
+    setUnsent(null);
+    workApi.reply(id, text).then(
+      (next) => {
+        setSending(null);
+        setDrafts((now) => ({ ...now, [id]: '' }));
+        show(next);
+      },
+      (e: unknown) => {
+        setSending(null);
+        // The text stays, for another try.
+        setUnsent({ id, message: errorMessage(e) });
+      },
+    );
+  };
+
   const run = (action: Promise<void>) => {
     action.then(
       () => setError(null),
@@ -105,6 +126,13 @@ export function useWork(onFocus: () => void) {
     picked,
     pick: setPicked,
     setNote,
+    drafts,
+    setDraft: (id: number, text: string) => setDrafts((now) => ({ ...now, [id]: text })),
+    /** The task whose answer is on its way. */
+    sending,
+    /** Why an answer was not sent. */
+    unsent,
+    send,
     see: (id: number) => run(workApi.see(id)),
     pin: (id: number, pinned: boolean) => run(workApi.pin(id, pinned)),
     read: () => {

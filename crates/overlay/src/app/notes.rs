@@ -76,6 +76,13 @@ impl App {
                         Ok(()) => self.work_changed(),
                         Err(e) => log!("Could not take a task off the screen: {}", e.code),
                     },
+                    stickies::Part::Link(row, link) => {
+                        let opened =
+                            (self.stickies.link(&press.id, row, link)).map(tinyworld_backend::shell::open_link);
+                        if let Some(Err(e)) = opened {
+                            log!("Could not open a link of a task: {}", e.code);
+                        }
+                    }
                     _ => self.open_work(Some(task)),
                 }
                 self.refresh_click_through();

@@ -352,7 +352,7 @@ function PetTab({
       <AssistantSettings settings={settings} onChange={onChange} />
       <VitalsSettings settings={settings} onChange={onChange} calls={vitalsCalls} />
       <AiNewsSettings settings={settings} onChange={onChange} />
-      <WorkSettings />
+      <WorkSettings settings={settings} onChange={onChange} />
       <FilesSettings settings={settings} onChange={onChange} calls={filesCalls} />
       <section className="field">
         <h2 className="field__label">

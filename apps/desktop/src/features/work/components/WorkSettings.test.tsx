@@ -3,7 +3,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-import { messages, type WorkState } from '@tinyworld/core';
+import { messages, type Settings, type WorkState } from '@tinyworld/core';
 
 import { LangContext } from '@/shared/i18n';
 
@@ -24,11 +24,13 @@ const type = (input: HTMLInputElement, value: string) => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
   input.dispatchEvent(new Event('input', { bubbles: true }));
 };
-const show = () =>
+const settings = (vitals: boolean, vitalsItems: Settings['vitalsItems']) => ({ vitals, vitalsItems }) as Settings;
+const onChange = vi.fn();
+const show = (now = settings(false, ['cpu'])) =>
   act(async () =>
     root.render(
       <LangContext.Provider value="en">
-        <WorkSettings />
+        <WorkSettings settings={now} onChange={onChange} />
       </LangContext.Provider>,
     ),
   );
@@ -49,8 +51,8 @@ afterEach(async () => {
 test('it is off at first, and nothing can be told before there is a connection', async () => {
   await show();
   const boxes = () => [...host.querySelectorAll<HTMLInputElement>('.checkbox')];
-  expect(boxes().map((box) => box.checked)).toEqual([false, true, true, true]);
-  expect(boxes().map((box) => box.disabled)).toEqual([false, true, true, true]);
+  expect(boxes().map((box) => box.checked)).toEqual([false, false, true, true, true]);
+  expect(boxes().map((box) => box.disabled)).toEqual([false, true, true, true, true]);
   await act(async () => boxes()[0]!.click());
   expect(app.setOptions).toHaveBeenCalledWith({ ...options, on: true });
   expect(boxes()[1]!.disabled).toBe(true);
@@ -86,6 +88,23 @@ test('everything is deleted only after a second click', async () => {
   await act(async () => button(m.forgetAsk)!.click());
   expect(app.forget).toHaveBeenCalledOnce();
   expect(host.querySelector('.work-setup__form')).not.toBeNull();
+});
+
+test('the tasks join what is on the strip, or stand there alone', async () => {
+  app.state = { ...fresh, options: { ...options, on: true }, address: 'https://op.example' };
+  const box = () => host.querySelectorAll<HTMLInputElement>('.checkbox')[1]!;
+  await show(settings(false, ['cpu', 'claude']));
+  await act(async () => box().click());
+  expect(onChange).toHaveBeenLastCalledWith({ vitals: true, vitalsItems: ['work'] });
+  await show(settings(true, ['work']));
+  await act(async () => box().click());
+  expect(onChange).toHaveBeenLastCalledWith({ vitals: false });
+  await show(settings(true, ['cpu', 'claude']));
+  await act(async () => box().click());
+  expect(onChange).toHaveBeenLastCalledWith({ vitals: true, vitalsItems: ['cpu', 'claude', 'work'] });
+  await show(settings(true, ['cpu', 'claude', 'work']));
+  await act(async () => box().click());
+  expect(onChange).toHaveBeenLastCalledWith({ vitalsItems: ['cpu', 'claude'] });
 });
 
 test('minutes are taken when they are typed in full, and stay within the limits', async () => {

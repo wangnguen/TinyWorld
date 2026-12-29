@@ -1,5 +1,5 @@
 //! The tasks of the user on an OpenProject server, for the Work page of the Notes window. Off until the user gives an
-//! address and a token, and then only read: nothing is ever changed on the server.
+//! address and a token. The tasks are only read; the one thing that is sent is a comment the user writes on one of them.
 //!
 //! What is read belongs to somebody's work, so it stays on this computer. It is kept in `work.bin`, encrypted for the
 //! Windows account together with the address and the notes of the user on the tasks, and the token is in the Credential
@@ -11,6 +11,7 @@ mod vault;
 
 use crate::error::{AppError, AppResult};
 use crate::events::{Event, Host};
+use crate::i18n;
 use crate::storage::write_atomic;
 use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
@@ -70,8 +71,6 @@ pub struct Task {
     pub priority: Label,
     /// The higher, the more urgent; 0 when the priority is not known.
     pub urgency: u32,
-    /// The day it is due, `YYYY-MM-DD`.
-    pub due: Option<String>,
     /// Markdown.
     pub text: String,
     /// The oldest first.
@@ -97,9 +96,17 @@ impl Task {
         self.issues = found;
     }
 
-    /// The number of the latest comment, 0 without any.
+    /// The number of the latest comment of others, 0 without any.
     fn newest(&self) -> u64 {
-        self.comments.iter().map(|comment| comment.id).max().unwrap_or(0)
+        let others = self.comments.iter().filter(|comment| !comment.mine);
+        others.map(|comment| comment.id).max().unwrap_or(0)
+    }
+
+    /// Whether others wrote something since the task was as `before`. One of the user may be `before` already
+    /// (`Work::reply`) while an earlier one of others is not.
+    fn has_more_than(&self, before: &Self) -> bool {
+        let known = |id: u64| before.comments.iter().any(|comment| comment.id == id);
+        self.comments.iter().any(|comment| !comment.mine && !known(comment.id))
     }
 
     /// How many comments of others came after the comment `seen`.
@@ -158,7 +165,7 @@ struct Saved {
     me: u64,
     /// When the tasks were read (seconds since 1970).
     read_at: Option<u64>,
-    /// The most urgent first, then by the day they are due.
+    /// The most urgent first.
     tasks: Vec<Task>,
     /// Tasks that are closed or somebody else's now, but have a note of the user.
     done: Vec<Task>,
@@ -196,6 +203,17 @@ pub struct Shown {
     pub unread: usize,
     pub fresh: bool,
     pub pinned: bool,
+}
+
+/// A task in one line, for the strip on the taskbar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Brief {
+    pub id: u64,
+    pub title: String,
+    pub priority: Label,
+    pub status: String,
+    pub unread: usize,
+    pub fresh: bool,
 }
 
 /// Everything the windows show, matches `WorkState` in packages/core.
@@ -245,7 +263,7 @@ impl Saved {
                     mine.fresh = true;
                     news.push(News::Task(task.id));
                 }
-                Some(known) if task.unread(known.newest()) > 0 => {
+                Some(known) if task.has_more_than(known) => {
                     news.push(News::Comments(task.id, task.unread(mine.seen).max(1)));
                 }
                 Some(known) if known.status.name != task.status.name && !task.by_me => {
@@ -333,6 +351,29 @@ impl Work {
             .collect()
     }
 
+    /// All open tasks, the most urgent first. `None` while they are not read.
+    pub fn brief(&self) -> Option<Vec<Brief>> {
+        let saved = self.lock();
+        let ready = saved.options.on && saved.read_at.is_some();
+        let brief = |task: &Task| {
+            let own = saved.own.get(&task.id).cloned().unwrap_or_default();
+            Brief {
+                id: task.id,
+                title: task.title.clone(),
+                priority: task.priority.clone(),
+                status: task.status.name.clone(),
+                unread: task.unread(own.seen),
+                fresh: own.fresh,
+            }
+        };
+        ready.then(|| saved.tasks.iter().map(brief).collect())
+    }
+
+    /// The user turned this on and connected.
+    pub fn ready(&self) -> bool {
+        self.pause().is_some()
+    }
+
     pub fn set_options(&self, options: Options) -> AppResult<()> {
         let mut saved = self.lock();
         let options = Options {
@@ -391,6 +432,38 @@ impl Work {
             next.own.insert(id, own);
         }
         if next != *saved {
+            self.put(&mut saved, next)?;
+        }
+        Ok(())
+    }
+
+    /// Sends `text` to the server as a comment of the user on the open task `id`, where everybody in the project sees it.
+    pub async fn reply(&self, id: u64, text: &str) -> AppResult<()> {
+        let text = text.trim();
+        if text.is_empty() || text.chars().count() > NOTE_MAX {
+            return Err(AppError::bad_request(i18n::t("errors.workText")));
+        }
+        let (address, me) = {
+            let saved = self.lock();
+            if !saved.options.on || !saved.tasks.iter().any(|task| task.id == id) {
+                return Err(AppError::bad_request(i18n::t("errors.workGone")));
+            }
+            (saved.address.clone(), saved.me)
+        };
+        let tracker = Tracker::new(&address, &self.token(&address)?)?;
+        let sent = tracker.comment(id, me, text).await;
+        // Also after an error: it may have arrived.
+        self.wake.notify_one();
+        let Some(comment) = sent? else {
+            return Ok(());
+        };
+        let mut saved = self.lock();
+        let mut next = saved.clone();
+        let same = (&next.address, next.me) == (&address, me);
+        if let Some(task) = next.tasks.iter_mut().find(|task| same && task.id == id)
+            && task.comments.iter().all(|known| known.id != comment.id)
+        {
+            task.comments.push(comment);
             self.put(&mut saved, next)?;
         }
         Ok(())
@@ -569,14 +642,7 @@ fn open(path: &Path) -> Saved {
 }
 
 fn sort(tasks: &mut [Task]) {
-    tasks.sort_by_cached_key(|task| {
-        (
-            Reverse(task.urgency),
-            task.due.is_none(),
-            task.due.clone(),
-            Reverse(task.id),
-        )
-    });
+    tasks.sort_by_key(|task| Reverse((task.urgency, task.id)));
 }
 
 fn now() -> u64 {
@@ -645,7 +711,7 @@ mod tests {
         (address, number)
     }
 
-    fn task(id: u64, urgency: u32, due: Option<&str>) -> Task {
+    fn task(id: u64, urgency: u32) -> Task {
         Task {
             id,
             title: String::new(),
@@ -653,7 +719,6 @@ mod tests {
             status: Label::default(),
             priority: Label::default(),
             urgency,
-            due: due.map(str::to_owned),
             text: String::new(),
             comments: Vec::new(),
             issues: Vec::new(),
@@ -708,6 +773,65 @@ mod tests {
         assert_eq!(*again.lock(), Saved::default());
         assert!(!dir.0.join(FILE).exists());
         assert_eq!(again.connect(&address, None).await.unwrap_err().code, BAD_TOKEN);
+    }
+
+    #[tokio::test]
+    async fn an_answer_stands_in_the_task_at_once_and_hides_nothing_of_others() {
+        let dir = Folder::new("reply");
+        let more = Arc::new(AtomicU64::new(0));
+        let written = more.clone();
+        let (address, asked) = serve(move |path, _| {
+            let by = |id: u64, user: u64| {
+                format!(
+                    r#"{{"id":{id},"createdAt":"","comment":{{"raw":"c{id}"}},"_links":{{"user":{{"href":"/api/v3/users/{user}"}}}}}}"#
+                )
+            };
+            let written = written.load(Ordering::Relaxed);
+            let body = match path.split('?').next().unwrap() {
+                path if path.starts_with("POST") => return (201, by(6, 7)),
+                "/api/v3/users/me" => r#"{"id":7}"#.into(),
+                "/api/v3/priorities" | "/api/v3/statuses" => list(&[], 0),
+                "/api/v3/work_packages" => list(&[package(1, "High", &written.to_string())], 1),
+                _ if written == 0 => list(&[serde_json::from_str(&by(4, 9)).unwrap()], 1),
+                _ => list(
+                    &[by(4, 9), by(5, 9), by(6, 7)].map(|one| serde_json::from_str(&one).unwrap()),
+                    3,
+                ),
+            };
+            (200, body)
+        });
+        let work = dir.work();
+        work.connect(&address, Some("good")).await.unwrap();
+        assert!(work.brief().is_none(), "nothing was read yet");
+        work.read().await.unwrap();
+        for (id, text) in [(1, " \n "), (2, "no such task")] {
+            assert!(work.reply(id, text).await.is_err());
+        }
+        assert!(!asked.lock().unwrap().iter().any(|path| path.starts_with("POST")));
+        work.reply(1, " xong ").await.unwrap();
+        assert!(
+            asked
+                .lock()
+                .unwrap()
+                .last()
+                .unwrap()
+                .ends_with(r#"{"comment":{"raw":"xong"}}"#)
+        );
+        let comments = |work: &Work| -> Vec<_> {
+            let task = work.view().tasks[0].task.clone();
+            task.comments.iter().map(|comment| (comment.id, comment.mine)).collect()
+        };
+        assert_eq!(comments(&work), [(4, false), (6, true)]);
+        work.see(1).unwrap();
+
+        // Somebody else wrote just before the user did.
+        more.store(1, Ordering::Relaxed);
+        assert_eq!(work.read().await.unwrap(), [News::Comments(1, 1)]);
+        assert_eq!(comments(&work), [(4, false), (5, false), (6, true)]);
+        let brief = work.brief().unwrap();
+        assert_eq!((brief[0].id, brief[0].unread, brief[0].fresh), (1, 1, false));
+        work.set_options(Options { on: false, ..ON }).unwrap();
+        assert!(work.brief().is_none() && work.reply(1, "off").await.is_err());
     }
 
     #[tokio::test]
@@ -793,7 +917,7 @@ mod tests {
                 color: None,
             },
             comments: comments.iter().map(|(id, mine)| comment(*id, *mine)).collect(),
-            ..task(id, 1, None)
+            ..task(id, 1)
         };
         let (first, news) = Saved::default().after(vec![with(1, "New", &[(5, false)]), with(2, "New", &[])], 10);
         assert!(news.is_empty(), "the first reading");
@@ -843,25 +967,21 @@ mod tests {
             news
         };
         let ids = |shown: &[Shown]| shown.iter().map(|shown| shown.task.id).collect::<Vec<_>>();
-        read(vec![task(1, 1, None), task(2, 1, None), task(3, 1, None)]);
+        read(vec![task(1, 1), task(2, 1), task(3, 1)]);
         work.set_note(1, "keep").unwrap();
         work.pin(1, true).unwrap();
         work.pin(2, true).unwrap();
         work.set_note(9, "no such task").unwrap();
         assert_eq!(ids(&work.pinned()), [2, 1]);
-        read(vec![task(3, 1, None)]);
+        read(vec![task(3, 1)]);
         assert_eq!((ids(&work.view().tasks), ids(&work.view().done)), (vec![3], vec![1]));
         assert!(work.pinned().is_empty());
-        assert_eq!(
-            read(vec![task(3, 1, None), task(1, 1, None)]),
-            [News::Task(1)],
-            "back again"
-        );
+        assert_eq!(read(vec![task(3, 1), task(1, 1)]), [News::Task(1)], "back again");
         assert_eq!(work.view().tasks[1].note, "keep");
         assert!(work.view().done.is_empty() && work.view().tasks[1].fresh);
         work.see(1).unwrap();
         assert!(!work.view().tasks[1].fresh);
-        read(vec![task(3, 1, None)]);
+        read(vec![task(3, 1)]);
         work.set_note(1, " ").unwrap();
         assert!(work.view().done.is_empty());
         assert_eq!(work.lock().own.len(), 1);
@@ -887,16 +1007,10 @@ mod tests {
     }
 
     #[test]
-    fn the_most_urgent_comes_first_then_what_is_due() {
-        let mut tasks = [
-            task(1, 1, Some("2027-01-01")),
-            task(2, 3, None),
-            task(3, 3, Some("2027-02-01")),
-            task(4, 3, Some("2027-01-15")),
-            task(5, 3, None),
-        ];
+    fn the_most_urgent_comes_first_then_the_latest() {
+        let mut tasks = [task(1, 1), task(2, 3), task(3, 3), task(4, 3), task(5, 3)];
         sort(&mut tasks);
-        assert_eq!(tasks.map(|task| task.id), [4, 3, 5, 2, 1]);
+        assert_eq!(tasks.map(|task| task.id), [5, 4, 3, 2, 1]);
     }
 
     /// Reads a real server with a login of the Credential Manager and saves nothing. Prints numbers only, never the text:
@@ -913,7 +1027,6 @@ mod tests {
         println!("{} tasks, first reading {:?}", tasks.len(), start.elapsed());
         sort(&mut tasks);
         let count = |wanted: fn(&Task) -> bool| tasks.iter().filter(|task| wanted(task)).count();
-        println!("with a day they are due: {}", count(|task| task.due.is_some()));
         println!(
             "with the color of the priority: {}",
             count(|task| task.priority.color.is_some())

@@ -1,9 +1,9 @@
 //! The load of the computer (`tinyworld_backend::vitals`) and what is left of the plans of the AI tools
 //! (`tinyworld_backend::ai_limits`): a strip, and a card with the details that opens while the pointer rests on the strip
 //! (`Peek`) and hangs on it. The strip stands in the free room of the taskbar (`Shelf`), where it covers nothing, in a
-//! small window of its own (`ShelfStrip`). Or it stands on the screen, in a corner or where the user dragged it; there a
-//! plain click goes on to what lies below. `bits` and `rows` decide what the two say, `paint_strip`
-//! and `paint_card` draw that, only when something changed.
+//! small window of its own (`ShelfStrip`). The open tasks of the work site can stand on it too, with a card of their own.
+//! Or it stands on the screen, in a corner or where the user dragged it; there a plain click goes on to what lies below.
+//! `bits` and `rows` decide what the two say, `paint_strip` and `paint_card` draw that, only when something changed.
 
 use crate::gfx::{Canvas, Color, Gfx, Layer, scale};
 use crate::sim::terrain::Bounds;
@@ -23,6 +23,7 @@ use tinyworld_backend::settings::{VitalsBack, VitalsItem, VitalsLayout, VitalsPl
 use tinyworld_backend::storage::write_atomic;
 use tinyworld_backend::taskbar::Taskbar;
 use tinyworld_backend::vitals::Vitals;
+use tinyworld_backend::work::Brief;
 use windows::Win32::Graphics::Direct2D::D2D1_ROUNDED_RECT;
 use windows::Win32::Graphics::DirectComposition::IDCompositionTarget;
 use windows::Win32::Graphics::DirectWrite::{
@@ -64,6 +65,11 @@ const PILL_PAD: f64 = 7.0;
 const PILL_GAP: f64 = 2.0;
 
 const WIDTH: f64 = 262.0;
+/// The card with the tasks has whole titles in it.
+const TASKS_WIDTH: f64 = 350.0;
+const TASK_ROW: f64 = 20.0;
+/// Tasks on the card. The Notes window has all of them.
+const TASKS: usize = 24;
 const RADIUS: f32 = 9.0;
 /// Between the strip and the card.
 const GAP: f64 = 4.0;
@@ -113,6 +119,9 @@ pub const REST: Duration = Duration::from_millis(350);
 pub const LONG_REST: Duration = Duration::from_millis(700);
 pub const SHORT_REST: Duration = Duration::from_millis(100);
 const LEAVE: Duration = Duration::from_millis(300);
+/// How long it rests on something else of the strip before the open card is about that. On the way to the card the pointer
+/// may pass by.
+const TURN: Duration = Duration::from_millis(250);
 
 /// How often to look whether the taskbar covers the strip.
 const LOOK_AGAIN: Duration = Duration::from_millis(250);
@@ -199,8 +208,10 @@ pub enum Part {
     /// Choose what the strip shows.
     Settings,
     SignIn(Tool),
-    /// Ask the tools again.
+    /// Ask again for what the card is about.
     Refresh,
+    /// Show this task in the Notes window, or all of them.
+    Work(Option<u64>),
 }
 
 /// One value on the strip.
@@ -211,7 +222,17 @@ struct Bit {
     /// The value gets at least the room of this one, so that the strip keeps its width from reading to reading.
     room: &'static str,
     tone: Tone,
-    sign_in: Option<Tool>,
+    click: Option<Part>,
+}
+
+impl Bit {
+    fn is_button(&self) -> bool {
+        matches!(self.click, Some(Part::SignIn(_)))
+    }
+
+    fn is_work(&self) -> bool {
+        matches!(self.click, Some(Part::Work(_)))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -245,6 +266,19 @@ enum Row {
     },
     /// The models that the limits below count.
     Group(String),
+    /// The priority of the tasks below, with its color on the server and how many they are.
+    Level {
+        name: String,
+        color: Option<u32>,
+        count: usize,
+    },
+    Task {
+        id: u64,
+        title: String,
+        /// What is new in it, or else its status.
+        about: String,
+        news: bool,
+    },
     Note(String),
     Divider,
 }
@@ -259,7 +293,8 @@ impl Row {
     fn height(&self) -> f64 {
         match self {
             Self::Head { .. } => HEAD,
-            Self::Title { .. } => TITLE,
+            Self::Title { .. } | Self::Level { .. } => TITLE,
+            Self::Task { .. } => TASK_ROW,
             Self::Button { .. } => BUTTON_ROW,
             Self::Divider => DIVIDER,
             _ => ROW,
@@ -282,6 +317,8 @@ impl Row {
             } => format!("{name} | {value} | {more}"),
             Self::Button { label, .. } => format!("[{label}]"),
             Self::Group(name) => format!("{name}:"),
+            Self::Level { name, count, .. } => format!("{name} {count}:"),
+            Self::Task { id, title, about, .. } => format!("#{id} {title} | {about}"),
             Self::Note(text) => text.clone(),
             Self::Divider => "-".into(),
         }
@@ -313,7 +350,12 @@ impl Look {
 
     /// Shows a tool.
     pub fn limits(&self) -> bool {
-        self.items.iter().any(|item| !item.is_machine())
+        self.items.iter().any(|item| item.is_limit())
+    }
+
+    /// Shows the open tasks.
+    pub fn tasks(&self) -> bool {
+        self.items.contains(&VitalsItem::Work)
     }
 }
 
@@ -425,6 +467,8 @@ pub struct Facts<'a> {
     /// `None` until the first reading.
     pub vitals: Option<&'a Vitals>,
     pub limits: Option<&'a [Limits]>,
+    /// The most urgent first. `None` while there are none to show.
+    pub tasks: Option<&'a [Brief]>,
     /// Unix seconds.
     pub now: i64,
 }
@@ -438,7 +482,7 @@ fn bits(facts: &Facts) -> (Vec<Bit>, usize) {
         value: String::new(),
         room: "",
         tone: Tone::Quiet,
-        sign_in: None,
+        click: None,
     };
     if facts.look.machine() {
         match facts.vitals {
@@ -458,6 +502,16 @@ fn bits(facts: &Facts) -> (Vec<Bit>, usize) {
             .iter()
             .map(|limits| limit_bit(limits, facts.now, lang)),
     );
+    if let Some(tasks) = facts.tasks {
+        let news = tasks.iter().any(|task| task.fresh || task.unread > 0);
+        bits.push(Bit {
+            label: lang.t("vitals.items.work"),
+            value: tasks.len().to_string(),
+            room: "00",
+            tone: if news { Tone::Low } else { Tone::Plain },
+            click: Some(Part::Work(None)),
+        });
+    }
     if bits.is_empty() {
         bits.push(words(match facts.limits {
             None if facts.look.limits() => lang.t("vitals.reading"),
@@ -477,7 +531,7 @@ fn machine_bits(item: VitalsItem, vitals: &Vitals, lang: Lang, bits: &mut Vec<Bi
             value,
             room,
             tone,
-            sign_in: None,
+            click: None,
         });
     };
     let mut load = |label: &str, percent: Option<f64>| {
@@ -514,7 +568,7 @@ fn machine_bits(item: VitalsItem, vitals: &Vitals, lang: Lang, bits: &mut Vec<Bi
             add(DOWN.into(), speed(vitals.down, lang), "00.0 MB/s", Tone::Plain);
             add("↑".into(), speed(vitals.up, lang), "00.0 MB/s", Tone::Plain);
         }
-        VitalsItem::Claude | VitalsItem::Codex | VitalsItem::Antigravity => {}
+        VitalsItem::Claude | VitalsItem::Codex | VitalsItem::Antigravity | VitalsItem::Work => {}
     }
 }
 
@@ -533,7 +587,7 @@ fn keep_room(full: &mut Vec<String>, bits: &mut [Bit]) {
 
 /// The limit of a tool that is used up first.
 fn limit_bit(limits: &Limits, now: i64, lang: Lang) -> Bit {
-    let (value, room, tone, sign_in) = match &limits.state {
+    let (value, room, tone, click) = match &limits.state {
         State::Ready { windows, .. } => {
             let least = main_limits(windows).min_by(|a, b| a.left.total_cmp(&b.left));
             let left = least.map_or(100.0, |window| window.left);
@@ -547,7 +601,7 @@ fn limit_bit(limits: &Limits, now: i64, lang: Lang) -> Bit {
             };
             (value, "00%", Tone::left(left), None)
         }
-        State::SignedOut => (lang.t("vitals.signIn"), "", Tone::Link, Some(limits.tool)),
+        State::SignedOut => (lang.t("vitals.signIn"), "", Tone::Link, Some(Part::SignIn(limits.tool))),
         State::Waiting | State::SigningIn => ("…".to_owned(), "00%", Tone::Quiet, None),
         State::NoPlan => ("API".to_owned(), "", Tone::Quiet, None),
         State::Failed => ("?".to_owned(), "", Tone::Quiet, None),
@@ -557,7 +611,7 @@ fn limit_bit(limits: &Limits, now: i64, lang: Lang) -> Bit {
         value,
         room,
         tone,
-        sign_in,
+        click,
     }
 }
 
@@ -570,9 +624,12 @@ fn main_limits(windows: &[Window]) -> impl Iterator<Item = &Window> {
         .filter(move |window| main.is_some_and(|main| main.model == window.model))
 }
 
-/// The rows of the card.
-fn rows(facts: &Facts) -> Vec<Row> {
+/// The rows of the card, which is about the tasks alone (`on_tasks`) or about everything else.
+fn rows(facts: &Facts, on_tasks: bool) -> Vec<Row> {
     let (about_machine, about_limits) = (facts.look.machine(), facts.look.limits());
+    if let Some(tasks) = facts.tasks.filter(|_| on_tasks || !(about_machine || about_limits)) {
+        return task_rows(tasks, facts.lang);
+    }
     let title = match (about_machine, about_limits) {
         (true, true) => "vitals.title",
         (_, false) => "vitals.machine",
@@ -590,6 +647,47 @@ fn rows(facts: &Facts) -> Vec<Row> {
     }
     if about_limits {
         limit_rows(facts, &mut rows);
+    }
+    rows
+}
+
+/// All tasks, below the name of their priority.
+fn task_rows(tasks: &[Brief], lang: Lang) -> Vec<Row> {
+    let mut rows = vec![Row::Head {
+        title: lang.t("work.title"),
+        again: true,
+    }];
+    if tasks.is_empty() {
+        rows.push(Row::Note(lang.t("work.empty")));
+    }
+    let mut level = None;
+    for task in tasks.iter().take(TASKS) {
+        if level != Some(&task.priority) {
+            level = Some(&task.priority);
+            let name = match task.priority.name.as_str() {
+                "" => lang.t("work.other"),
+                name => name.to_owned(),
+            };
+            let hex = task.priority.color.as_ref().and_then(|color| color.strip_prefix('#'));
+            rows.push(Row::Level {
+                name,
+                color: hex.and_then(|hex| u32::from_str_radix(hex, 16).ok()),
+                count: tasks.iter().filter(|other| other.priority == task.priority).count(),
+            });
+        }
+        rows.push(Row::Task {
+            id: task.id,
+            title: task.title.clone(),
+            about: match task.unread {
+                _ if task.fresh => lang.t("work.fresh"),
+                0 => task.status.clone(),
+                count => lang.tf("work.count", &[("count", &count)]),
+            },
+            news: task.fresh || task.unread > 0,
+        });
+    }
+    if tasks.len() > TASKS {
+        rows.push(Row::Note(lang.tf("work.more", &[("count", &(tasks.len() - TASKS))])));
     }
     rows
 }
@@ -852,6 +950,13 @@ fn height(rows: &[Row]) -> f64 {
     2.0 * PAD_Y + rows.iter().map(Row::height).sum::<f64>()
 }
 
+fn width(rows: &[Row]) -> f64 {
+    match rows.iter().any(|row| matches!(row, Row::Task { .. })) {
+        true => TASKS_WIDTH,
+        false => WIDTH,
+    }
+}
+
 /// Left, top, right and bottom of a value on the strip.
 type Room = (f64, f64, f64, f64);
 
@@ -921,6 +1026,10 @@ pub struct VitalsPanel {
     open: bool,
     /// The pointer is on the strip.
     over: bool,
+    /// The card is about the tasks.
+    on_tasks: bool,
+    /// Since when the pointer rests on something the open card is not about.
+    turning: Option<Instant>,
     card_shown: bool,
     card_at: Point,
     rows: Vec<Row>,
@@ -955,6 +1064,8 @@ impl VitalsPanel {
             rooms: Vec::new(),
             open: false,
             over: false,
+            on_tasks: false,
+            turning: None,
             card_shown: false,
             card_at: nowhere,
             rows: Vec::new(),
@@ -1163,17 +1274,18 @@ impl VitalsPanel {
     }
 
     fn place_card(&mut self, gfx: &Gfx, facts: &Facts, bounds: &Bounds, px: f64) -> Result<bool> {
-        self.rows = rows(facts);
+        self.rows = rows(facts, self.on_tasks);
         let next = Some((self.rows.clone(), self.hot, px));
         let mut changed = self.drawn_card != next;
         if changed {
             let size = |css: f64| (css * px).ceil() as u32;
-            self.card.resize(gfx, size(WIDTH), size(height(&self.rows)))?;
+            self.card
+                .resize(gfx, size(width(&self.rows)), size(height(&self.rows)))?;
             let (rows, hot) = (&self.rows, self.hot);
             self.card.draw(|canvas| paint_card(canvas, gfx, rows, hot, px as f32))?;
             self.drawn_card = next;
         }
-        let at = beside(self.at, self.size, height(&self.rows), bounds);
+        let at = beside(self.at, self.size, (width(&self.rows), height(&self.rows)), bounds);
         changed |= at != self.card_at;
         self.card_at = at;
         self.card
@@ -1226,7 +1338,7 @@ impl VitalsPanel {
 
     /// The open card, which lies in front of the pets.
     pub fn on_card(&self, point: Point) -> bool {
-        self.card_shown && within(point, self.card_at, (WIDTH, height(&self.rows)))
+        self.card_shown && within(point, self.card_at, (width(&self.rows), height(&self.rows)))
     }
 
     /// Whether the strip or its open card is there.
@@ -1240,16 +1352,42 @@ impl VitalsPanel {
             x: self.card_at.x,
             y: self.card_at.y - GAP,
         };
-        self.card_shown && within(point, top, (WIDTH, height + 2.0 * GAP))
+        self.card_shown && within(point, top, (width(&self.rows), height + 2.0 * GAP))
+    }
+
+    /// The value of the strip at `point`.
+    fn bit(&self, point: Point) -> Option<&Bit> {
+        let (x, y) = (point.x - self.at.x, point.y - self.at.y);
+        let mut rooms = self.rooms.iter();
+        let bit = rooms.position(|room| (room.0..=room.2).contains(&x) && (room.1..=room.3).contains(&y))?;
+        self.bits.get(bit)
+    }
+
+    /// The card is about the tasks when it opens while the pointer rests on them, and else about everything else.
+    /// Returns whether the open card has to change.
+    pub fn turn(&mut self, point: Option<Point>, now: Instant) -> bool {
+        let bit = point
+            .filter(|point| self.on_strip(*point))
+            .and_then(|point| self.bit(point));
+        let Some(on_tasks) = bit.map(Bit::is_work).filter(|on_tasks| *on_tasks != self.on_tasks) else {
+            self.turning = None;
+            return false;
+        };
+        if self.open && now.saturating_duration_since(*self.turning.get_or_insert(now)) < TURN {
+            return false;
+        }
+        (self.turning, self.on_tasks) = (None, on_tasks);
+        self.open
+    }
+
+    pub fn on_tasks(&self) -> bool {
+        self.on_tasks
     }
 
     /// What a click on `point` does.
     pub fn part(&self, point: Point) -> Option<Part> {
         if self.on_strip(point) {
-            let (x, y) = (point.x - self.at.x, point.y - self.at.y);
-            let mut rooms = self.rooms.iter();
-            let bit = rooms.position(|room| (room.0..=room.2).contains(&x) && (room.1..=room.3).contains(&y))?;
-            return self.bits[bit].sign_in.map(Part::SignIn);
+            return self.bit(point)?.click;
         }
         if !self.on_card(point) {
             return None;
@@ -1261,11 +1399,12 @@ impl VitalsPanel {
         })?;
         match &self.rows[row] {
             Row::Head { again, .. } => {
-                let from_end = (self.card_at.x + WIDTH - PAD / 2.0 - point.x) / ICON_ROOM;
+                let from_end = (self.card_at.x + width(&self.rows) - PAD / 2.0 - point.x) / ICON_ROOM;
                 let icon = (from_end >= 0.0).then_some(from_end as usize)?;
                 icons(*again).nth(icon).map(|(part, _)| part)
             }
             Row::Button { part, .. } => Some(*part),
+            Row::Task { id, .. } => Some(Part::Work(Some(*id))),
             _ => None,
         }
     }
@@ -1284,7 +1423,7 @@ impl VitalsPanel {
             "size": self.size,
             "strip": strip,
             "rooms": self.rooms,
-            "card": self.card_shown.then(|| [self.card_at.x, self.card_at.y, WIDTH, height(&self.rows)]),
+            "card": self.card_shown.then(|| [self.card_at.x, self.card_at.y, width(&self.rows), height(&self.rows)]),
             "rows": self.rows.iter().map(Row::words).collect::<Vec<_>>(),
         })
     }
@@ -1395,14 +1534,14 @@ fn corner(look: &Look, (width, height): (f64, f64), bounds: &Bounds) -> Point {
     Point { x, y }
 }
 
-/// The place of a card of this height: below the strip, or above it where there is no room. From the left edge of the
+/// The place of a card of this size: below the strip, or above it where there is no room. From the left edge of the
 /// screen to the right one the card moves from the left end of the strip to its right end, so that it always fits.
-fn beside(strip: Point, (width, tall): (f64, f64), height: f64, bounds: &Bounds) -> Point {
+fn beside(strip: Point, (width, tall): (f64, f64), (wide, height): (f64, f64), bounds: &Bounds) -> Point {
     let way = (bounds.right - bounds.left - width).max(1.0);
     let share = ((strip.x - bounds.left) / way).clamp(0.0, 1.0);
     let below = strip.y + tall + GAP;
     Point {
-        x: strip.x + (width - WIDTH) * share,
+        x: strip.x + (width - wide) * share,
         y: if below + height <= bounds.floor {
             below
         } else {
@@ -1453,7 +1592,7 @@ fn measure(gfx: &Gfx, bits: &[Bit], k: f32) -> Result<Vec<Measured>> {
             let (label, label_width, _) = gfx.layout(&bit.label, &plain, f32::MAX)?;
             let (value, value_width, _) = gfx.layout(&bit.value, &strong, f32::MAX)?;
             let (_, room, _) = gfx.layout(bit.room, &strong, f32::MAX)?;
-            let pad = if bit.sign_in.is_some() { PILL_PAD } else { 0.0 };
+            let pad = if bit.is_button() { PILL_PAD } else { 0.0 };
             Ok(Measured {
                 label,
                 label_width: css(label_width),
@@ -1673,7 +1812,7 @@ fn paint_strip(canvas: &Canvas, laid: &Laid, strip: &DrawnStrip) -> Result<()> {
             canvas.fill_rounded(&pill, &*canvas.brush(Color::hex(0x0f1930, 0.72))?);
         }
         let (rest, lit) = if light_taskbar { PILL_LIGHT } else { PILL_DARK };
-        let hot = strip.hot.is_some() && strip.hot == bit.sign_in.map(Part::SignIn);
+        let hot = strip.hot.is_some() && strip.hot == bit.click;
         canvas.fill_rounded(&pill, &*canvas.brush(if hot { lit } else { rest })?);
     }
     // Words go on whole screen pixels so that they stay sharp.
@@ -1697,7 +1836,7 @@ fn paint_strip(canvas: &Canvas, laid: &Laid, strip: &DrawnStrip) -> Result<()> {
 
 /// Draws the card at `k` screen pixels per CSS pixel.
 fn paint_card(canvas: &Canvas, gfx: &Gfx, rows: &[Row], hot: Option<Part>, k: f32) -> Result<()> {
-    let width = WIDTH as f32;
+    let width = width(rows) as f32;
     let track = canvas.brush(TRACK)?;
     canvas.transform(&scale(k, k));
     plate(canvas, (width, height(rows) as f32), RADIUS, CARD_BACK)?;
@@ -1779,6 +1918,24 @@ fn paint_card(canvas: &Canvas, gfx: &Gfx, rows: &[Row], hot: Option<Part>, k: f3
                 canvas.fill_rounded(&rounded(left, y, right - left, tall, 7.0), &fill);
                 write(label, true, TEXT, At::Middle(width / 2.0), right - left, y + tall / 2.0)?;
             }
+            Row::Level { name, color, count } => {
+                let color = color.map_or(SOFT, |color| Color::hex(color, 1.0));
+                canvas.fill_circle(left + 4.0, middle, 4.0, &*canvas.brush(color)?);
+                write(name, true, TEXT, At::Start(left + 14.0), right - left - 44.0, middle)?;
+                write(&count.to_string(), false, SOFT, At::End(right), 30.0, middle)?;
+            }
+            Row::Task { id, title, about, news } => {
+                let middle = top + TASK_ROW as f32 / 2.0;
+                if hot == Some(Part::Work(Some(*id))) {
+                    let back = rounded(left - 5.0, top + 0.5, right - left + 10.0, TASK_ROW as f32 - 1.0, 5.0);
+                    canvas.fill_rounded(&back, &*canvas.brush(HOT)?);
+                }
+                let tone = if *news { Tone::Low.text() } else { SOFT };
+                let end = right - write(about, *news, tone, At::End(right), 90.0, middle)? - 8.0;
+                let from = left + 14.0;
+                let from = from + write(&format!("#{id}"), false, SOFT, At::Start(from), 60.0, middle)? + 6.0;
+                write(title, *news, TEXT, At::Start(from), end - from, middle)?;
+            }
             Row::Group(name) => _ = write(name, false, TEXT, At::Start(left), right - left, middle)?,
             Row::Note(text) => _ = write(text, false, SOFT, At::Start(left), right - left, middle)?,
             Row::Divider => {
@@ -1820,6 +1977,7 @@ mod tests {
     use super::*;
     use tinyworld_backend::ai_limits::{SESSION_MINUTES, Tool};
     use tinyworld_backend::vitals::Gpu;
+    use tinyworld_backend::work::Label;
 
     const NOW: i64 = 1_798_300_000;
 
@@ -1910,7 +2068,7 @@ mod tests {
         limits
     }
 
-    use VitalsItem::{Antigravity, Claude, Codex, Cpu, Fps, Gpu as Card, Heat, Network, Ram, Vram};
+    use VitalsItem::{Antigravity, Claude, Codex, Cpu, Fps, Gpu as Card, Heat, Network, Ram, Vram, Work};
 
     const BOTH: &[VitalsItem] = &[Cpu, Ram, Card, Fps, Claude, Codex];
     const MACHINE: &[VitalsItem] = &[Cpu];
@@ -1934,12 +2092,13 @@ mod tests {
             shelf: None,
             vitals,
             limits,
+            tasks: None,
             now: NOW,
         }
     }
 
     fn said(items: &[VitalsItem], vitals: Option<&Vitals>, limits: Tools, lang: Lang) -> Vec<String> {
-        rows(&facts(&look(items), vitals, limits, lang))
+        rows(&facts(&look(items), vitals, limits, lang), false)
             .iter()
             .map(Row::words)
             .collect()
@@ -2220,7 +2379,7 @@ mod tests {
     fn the_card_hangs_on_the_strip_wherever_that_is() {
         for width in [120.0, 300.0] {
             let at = |x, y| {
-                let at = beside(Point { x, y }, (width, STRIP_HEIGHT), 250.0, &SCREEN);
+                let at = beside(Point { x, y }, (width, STRIP_HEIGHT), (WIDTH, 250.0), &SCREEN);
                 (at.x, at.y)
             };
             let (end, below) = (1000.0 - width, STRIP_HEIGHT + GAP);
@@ -2442,6 +2601,134 @@ mod tests {
         })
     }
 
+    fn tasks() -> Vec<Brief> {
+        let task = |id: u64, title: &str, priority: &str, color: &str, unread, fresh| Brief {
+            id,
+            title: title.into(),
+            priority: Label {
+                name: priority.into(),
+                color: (!color.is_empty()).then(|| color.into()),
+            },
+            status: "In progress".into(),
+            unread,
+            fresh,
+        };
+        vec![
+            task(
+                12,
+                "Nút lưu ở trang đơn hàng bấm hai lần thì tạo hai đơn",
+                "Immediate",
+                "#f03e3e",
+                2,
+                false,
+            ),
+            task(14, "Trang đăng nhập bị lệch", "High", "#ff922b", 0, true),
+            task(
+                13,
+                "Thêm cột ngày giao vào bảng xuất Excel",
+                "High",
+                "#ff922b",
+                0,
+                false,
+            ),
+            task(9, "Dọn các dòng chữ không còn dùng", "", "", 0, false),
+        ]
+    }
+
+    #[test]
+    fn the_tasks_stand_below_their_priority_on_a_card_of_their_own() {
+        let (tasks, limits) = (tasks(), limits());
+        let look = look(&[Claude, Work]);
+        let with = |tasks| Facts {
+            tasks,
+            ..facts(&look, None, Some(&limits), Lang::Vi)
+        };
+        let words = |facts: &Facts, on_tasks| -> Vec<String> { rows(facts, on_tasks).iter().map(Row::words).collect() };
+        let facts = with(Some(&tasks[..]));
+        assert_eq!(
+            words(&facts, true),
+            [
+                "Công việc",
+                "Immediate 1:",
+                "#12 Nút lưu ở trang đơn hàng bấm hai lần thì tạo hai đơn | 2 mới",
+                "High 2:",
+                "#14 Trang đăng nhập bị lệch | Mới",
+                "#13 Thêm cột ngày giao vào bảng xuất Excel | In progress",
+                "Khác 1:",
+                "#9 Dọn các dòng chữ không còn dùng | In progress",
+            ]
+        );
+        assert_eq!(words(&facts, false)[0], "Hạn mức AI");
+        let task_bit = |facts: &Facts| bits(facts).0.pop().unwrap();
+        assert_eq!(
+            (task_bit(&facts).value.as_str(), task_bit(&facts).tone),
+            ("4", Tone::Low)
+        );
+        assert_eq!(task_bit(&with(Some(&tasks[2..]))).tone, Tone::Plain, "nothing new");
+        assert_eq!(
+            words(&with(Some(&[])), true),
+            ["Công việc", "Không có task nào đang mở."]
+        );
+        // Turned off while its card was open.
+        assert_eq!(words(&with(None), true)[0], "Hạn mức AI");
+        assert!(!task_bit(&with(None)).is_work());
+
+        let many: Vec<Brief> = (0..TASKS as u64 + 3)
+            .map(|id| Brief { id, ..tasks[2].clone() })
+            .collect();
+        assert_eq!(words(&with(Some(&many)), true).last().unwrap(), "và 3 task nữa");
+    }
+
+    #[test]
+    fn the_card_follows_a_pointer_that_rests_on_the_tasks() -> Result<()> {
+        use windows::Win32::UI::WindowsAndMessaging::DestroyWindow;
+        let hwnd = window_for_graphics()?;
+        let gfx = Gfx::new(hwnd)?;
+        let (tasks, limits) = (tasks(), limits());
+        let mut look = look(&[Claude, Codex, Work]);
+        look.place = VitalsPlace::Custom;
+        let facts = Facts {
+            tasks: Some(&tasks),
+            ..facts(&look, None, Some(&limits), Lang::En)
+        };
+        let mut panel = VitalsPanel::new(&gfx, PathBuf::from("no such folder/vitals.json"))?;
+        panel.places.screen = Some((0.0, 0.0, 100.0, STRIP_HEIGHT));
+        panel.place(&gfx, Some(&facts), &SCREEN, 1.0)?;
+        let on = |x, y| Some(Point { x, y });
+        let (claude, work) = (on(panel.rooms[0].0 + 2.0, 9.0), on(panel.rooms[2].0 + 2.0, 9.0));
+        assert_eq!(panel.part(work.unwrap()), Some(Part::Work(None)));
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        assert!(
+            !panel.turn(work, at(0)) && panel.on_tasks(),
+            "nothing to draw while it is closed"
+        );
+        panel.peek(true, true, None);
+        panel.place(&gfx, Some(&facts), &SCREEN, 1.0)?;
+
+        // The first task is below the head and its priority.
+        let task = on(60.0, STRIP_HEIGHT + GAP + PAD_Y + HEAD + TITLE + 5.0).unwrap();
+        assert_eq!(panel.part(task), Some(Part::Work(Some(12))));
+        assert!(
+            panel.contains(Point {
+                x: WIDTH + 20.0,
+                ..task
+            }),
+            "it is wider"
+        );
+        // On the way to the card.
+        assert!(!panel.turn(claude, at(1000)) && !panel.turn(claude, at(1200)));
+        assert!(!panel.turn(Some(task), at(1210)) && panel.on_tasks());
+        // Resting there.
+        assert!(!panel.turn(claude, at(2000)) && panel.turn(claude, at(2300)) && !panel.on_tasks());
+        assert!(panel.place(&gfx, Some(&facts), &SCREEN, 1.0)?);
+        assert_eq!(panel.part(task), None);
+        drop((panel, gfx));
+        // SAFETY: this thread made the window, and it is not used again.
+        unsafe { DestroyWindow(hwnd)? };
+        Ok(())
+    }
+
     /// Finds everything that can be clicked, and nothing while it is closed.
     #[test]
     fn a_click_finds_its_part() -> Result<()> {
@@ -2464,7 +2751,7 @@ mod tests {
         assert_eq!(panel.part(on(panel.rooms[0].0 + 2.0, 9.0)), None);
 
         let row = |i: usize| {
-            let above: f64 = rows(&facts)[..i].iter().map(Row::height).sum();
+            let above: f64 = rows(&facts, false)[..i].iter().map(Row::height).sum();
             STRIP_HEIGHT + GAP + PAD_Y + above + 5.0
         };
         assert_eq!(panel.part(on(50.0, row(1))), None, "closed");
@@ -2562,6 +2849,8 @@ mod tests {
         nobody.iter_mut().for_each(|limits| limits.state = State::SignedOut);
         let only = vec![nobody[2].clone()];
         let sign_in = Some(Part::SignIn(Tool::Codex));
+        let (tasks, on_task) = (tasks(), Some(Part::Work(Some(14))));
+        let with_work: &[VitalsItem] = &[Cpu, Ram, Claude, Codex, Antigravity, Work];
         let column = |items, back| Look {
             layout: VitalsLayout::Column,
             back,
@@ -2624,6 +2913,15 @@ mod tests {
             ),
             ("nobody-150", look(tools), &nobody, Lang::Vi, sign_in, 1.5),
             (
+                "shelf-tasks-100",
+                on_taskbar(with_work),
+                &limits,
+                Lang::Vi,
+                on_task,
+                1.0,
+            ),
+            ("tasks-150", look(with_work), &limits, Lang::Vi, on_task, 1.5),
+            (
                 "clear-nobody-150",
                 column(tools, VitalsBack::Clear),
                 &nobody,
@@ -2632,7 +2930,10 @@ mod tests {
                 1.5,
             ),
         ] {
-            let facts = facts(&look, Some(&vitals), Some(limits), lang);
+            let facts = Facts {
+                tasks: look.tasks().then_some(&tasks[..]),
+                ..facts(&look, Some(&vitals), Some(limits), lang)
+            };
             let (bits, machine) = bits(&facts);
             let shelf = OnShelf {
                 height: if name.contains("low") { 30.0 } else { 48.0 },
@@ -2650,7 +2951,7 @@ mod tests {
                 px: k,
             };
             let laid = lay_strip(&gfx, &mut drawn)?;
-            let rows = rows(&facts);
+            let rows = rows(&facts, true);
             let size = |css: f64| (css * k).ceil() as u32;
             let save = |part: &str, (width, height): (u32, u32), pixels: Vec<u8>| {
                 let file = folder.join(format!("{part}-{name}.png"));
@@ -2659,7 +2960,7 @@ mod tests {
             let area = (size(laid.size.0), size(laid.size.1));
             let strip = Offscreen::new(area.0, area.1)?.paint(|canvas| paint_strip(canvas, &laid, &drawn))?;
             save("strip", area, strip)?;
-            let area = (size(WIDTH), size(height(&rows)));
+            let area = (size(width(&rows)), size(height(&rows)));
             let card =
                 Offscreen::new(area.0, area.1)?.paint(|canvas| paint_card(canvas, &gfx, &rows, hot, k as f32))?;
             save("card", area, card)?;

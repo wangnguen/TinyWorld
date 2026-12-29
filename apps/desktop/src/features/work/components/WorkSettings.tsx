@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { errorMessage, fill, WORK_MINUTES, type WorkOptions, type WorkState } from '@tinyworld/core';
+import { errorMessage, fill, WORK_MINUTES, type Settings, type WorkOptions, type WorkState } from '@tinyworld/core';
 
 import { TaskIcon } from '@/components/ui/icons';
 import { SteadyText } from '@/components/ui/SteadyText';
@@ -22,7 +22,13 @@ const OFF: WorkState = {
 };
 
 /** The connection to an OpenProject server, how often it is read, and what a pet tells about it. */
-export function WorkSettings() {
+export function WorkSettings({
+  settings,
+  onChange,
+}: {
+  settings: Settings;
+  onChange: (patch: Partial<Settings>) => void;
+}) {
   const m = useMessages().work;
   const [state, setState] = useState<WorkState>(OFF);
   const [error, setError] = useState<string | null>(null);
@@ -54,6 +60,13 @@ export function WorkSettings() {
     );
   };
   const quiet = !options.on || !connected;
+  const { vitals, vitalsItems } = settings;
+  // They share the strip with the load of the computer. Where that is off, the tasks stand there alone.
+  const showOnStrip = (on: boolean) => {
+    const others = vitals ? vitalsItems.filter((item) => item !== 'work') : [];
+    if (on) onChange({ vitals: true, vitalsItems: [...others, 'work'] });
+    else onChange(others.length > 0 ? { vitalsItems: others } : { vitals: false });
+  };
 
   return (
     <section className="field">
@@ -68,6 +81,13 @@ export function WorkSettings() {
             <Minutes key={options.minutes} value={options.minutes} onChange={(minutes) => change({ minutes })} />
           </div>
         </Toggle>
+        <Toggle
+          label={m.strip}
+          hint={m.stripHint}
+          checked={vitals && vitalsItems.includes('work')}
+          disabled={quiet}
+          onChange={showOnStrip}
+        />
       </div>
       <p className="hint">{m.tell}</p>
       <div className="toggles">

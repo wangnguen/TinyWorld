@@ -12,11 +12,14 @@ use tinyworld_backend::ai_limits::{self, Limits, Tool};
 use tinyworld_backend::settings::{Settings, VitalsItem, VitalsPlace};
 use tinyworld_backend::taskbar::{self, Taskbar};
 use tinyworld_backend::vitals::{self, Vitals};
+use tinyworld_backend::work::Brief;
 
 /// The last readings and the threads that send them.
 pub(super) struct Readings {
     vitals: Option<Vitals>,
     limits: Option<Vec<Limits>>,
+    /// The open tasks of the work site, `None` while they are not read.
+    tasks: Option<Vec<Brief>>,
     vitals_watch: vitals::Watch,
     limits_watch: ai_limits::Watch,
     /// `None` until the first reading, `Some(None)` where the strip cannot stand on the taskbar.
@@ -36,6 +39,7 @@ impl Readings {
         Self {
             vitals: None,
             limits: None,
+            tasks: None,
             vitals_watch,
             limits_watch,
             taskbar: None,
@@ -158,6 +162,12 @@ impl App {
         self.draw_vitals()
     }
 
+    /// The tasks of the work site changed, or what the user did with them.
+    pub(super) fn count_tasks(&mut self) {
+        self.readings.tasks = self.work.brief();
+        self.draw_vitals_logged();
+    }
+
     /// The button beside a pet and the tray menu show and hide the strip.
     pub(super) fn toggle_vitals(&mut self) {
         let mut settings = self.settings.get();
@@ -189,6 +199,7 @@ impl App {
             shelf: self.readings.shelf.as_ref(),
             vitals: self.readings.vitals.as_ref(),
             limits: limits.as_deref(),
+            tasks: self.readings.tasks.as_deref().filter(|_| look.tasks()),
             now: jiff::Timestamp::now().as_second(),
         });
         let (bounds, px) = (self.world.bounds(), self.px());
@@ -262,9 +273,9 @@ impl App {
         let over = point.is_some_and(|point| self.vitals_panel.on_strip(point));
         // No card in the way while the strip is dragged.
         let strip = (over && self.vitals_press.is_none()).then_some(()).map(|_| match part {
-            Some(_) => SHORT_REST,
-            None if on_shelf => REST,
-            None => LONG_REST,
+            Some(Part::SignIn(_)) => SHORT_REST,
+            _ if on_shelf => REST,
+            _ => LONG_REST,
         });
         let inside = self.vitals_press.is_some() || point.is_some_and(|point| self.vitals_panel.contains(point));
         let (now, pressed) = (Instant::now(), self.cursor.is_some_and(|c| c.pressed));
@@ -272,7 +283,8 @@ impl App {
         let hot = part.filter(|_| self.vitals_press.as_ref().is_none_or(|press| !press.moved));
         self.vitals_panel.stay_above(now);
         let over = (over && !self.vitals_peek.lets_through()) || self.vitals_press.is_some();
-        if self.vitals_panel.peek(open, over, hot) {
+        let turned = self.vitals_panel.turn(point, now);
+        if self.vitals_panel.peek(open, over, hot) || turned {
             self.draw_vitals()?;
             self.refresh_click_through();
         }
@@ -351,7 +363,12 @@ impl App {
                 Some(Part::Close) => self.vitals_peek.close(),
                 Some(Part::Settings) => self.open_settings_at("vitals"),
                 Some(Part::SignIn(tool)) => self.readings.limits_watch.sign_in(tool),
+                Some(Part::Refresh) if self.vitals_panel.on_tasks() => self.work.read_soon(),
                 Some(Part::Refresh) => self.readings.limits_watch.refresh(),
+                Some(Part::Work(task)) => {
+                    self.vitals_peek.close();
+                    self.open_work(task);
+                }
                 // On the taskbar a click does nothing: the card opens under a pointer that rests on the strip.
                 None if !self.vitals_panel.on_strip(press.start) || self.vitals_panel.on_shelf() => {}
                 None => _ = self.pass_below_vitals(press.start, || window::click(Button::Left)),

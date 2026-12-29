@@ -1,13 +1,13 @@
-//! Reads the tasks of the user from an OpenProject server (API v3). There are only GET requests here: nothing is ever
-//! changed on the server. Errors never hold the address, so that it cannot end up in the log.
+//! Reads the tasks of the user from an OpenProject server (API v3), and sends the comments the user writes here. Nothing
+//! else is ever changed on the server. Errors never hold the address, so that it cannot end up in the log.
 
 use super::{Comment, Label, Task, text};
 use crate::error::{AppError, AppResult};
 use crate::i18n;
-use reqwest::header::ACCEPT;
+use reqwest::header::{ACCEPT, CONTENT_TYPE};
 use reqwest::{Client, StatusCode, Url};
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -16,6 +16,8 @@ use std::time::Duration;
 pub const BAD_TOKEN: &str = "WORK_TOKEN";
 pub const NO_ACCESS: &str = "WORK_ACCESS";
 pub const BAD_ADDRESS: &str = "WORK_ADDRESS";
+/// Nobody knows whether the comment arrived.
+pub const UNSURE: &str = "WORK_UNSURE";
 
 const TIMEOUT: Duration = Duration::from_secs(20);
 const TOKEN_MAX: usize = 512;
@@ -137,25 +139,63 @@ impl Tracker {
         Ok((comments(&activities, me, &self.origin()), last_by(&activities, me)))
     }
 
+    /// Writes `text` (Markdown) as a comment of the user on `task`. It is sent once and never again by itself. Returns the
+    /// comment as the server keeps it, or `None` when its answer does not tell.
+    pub async fn comment(&self, task: u64, me: u64, text: &str) -> AppResult<Option<Comment>> {
+        let path = format!("/api/v3/work_packages/{task}/activities");
+        let body = json!({ "comment": { "raw": with_breaks(text) } }).to_string();
+        let (status, answer) = self.ask(&path, &[], Some(&body)).await?;
+        match status.as_u16() {
+            200..=299 => {}
+            401 => return Err(bad_token()),
+            403 | 404 => return Err(AppError::new(NO_ACCESS, i18n::t("errors.workReply"))),
+            500.. => return Err(unsure()),
+            _ => return Err(refusal(status).unwrap_or_else(odd)),
+        }
+        let activity: Option<Value> = serde_json::from_slice(&answer).ok();
+        Ok(activity.and_then(|activity| comment(&activity, me, &self.origin())))
+    }
+
     /// The server without the folder that OpenProject may be in: the links on its pages start there.
     fn origin(&self) -> String {
         Url::parse(&self.address).map_or_else(|_| self.address.clone(), |url| url.origin().ascii_serialization())
     }
 
     async fn get(&self, path: &str, query: &[(&str, &str)]) -> AppResult<Value> {
+        let (status, body) = self.ask(path, query, None).await?;
+        if let Some(e) = refusal(status) {
+            return Err(e);
+        }
+        serde_json::from_slice(&body).map_err(|_| match body.trim_ascii_start().first() {
+            Some(b'<') => bad_address(),
+            _ => odd(),
+        })
+    }
+
+    /// Asks for `path`, or sends `body` there. A request that was refused for the way the token came did nothing, so it is
+    /// made again the other way.
+    async fn ask(&self, path: &str, query: &[(&str, &str)], body: Option<&str>) -> AppResult<(StatusCode, Vec<u8>)> {
         let url = format!("{}{path}", self.address);
         let mut as_key = self.as_key.load(Ordering::Relaxed);
         let response = loop {
-            let request = self
-                .client
-                .get(&url)
+            let request = match body {
+                Some(body) => (self.client.post(&url))
+                    .header(CONTENT_TYPE, "application/json")
+                    .body(body.to_owned()),
+                None => self.client.get(&url),
+            };
+            let request = request
                 .query(query)
                 .header(ACCEPT, "application/hal+json, application/json");
             let request = match as_key {
                 true => request.basic_auth("apikey", Some(&self.token)),
                 false => request.bearer_auth(&self.token),
             };
-            let response = request.send().await.map_err(|_| offline())?;
+            // Without an answer something that was sent may have arrived all the same.
+            let response = request.send().await.map_err(|e| match body {
+                Some(_) if !e.is_connect() => unsure(),
+                _ => offline(),
+            })?;
             if response.status() != StatusCode::UNAUTHORIZED || as_key {
                 break response;
             }
@@ -165,15 +205,30 @@ impl Tracker {
         if status != StatusCode::UNAUTHORIZED {
             self.as_key.store(as_key, Ordering::Relaxed);
         }
-        if let Some(e) = refusal(status) {
-            return Err(e);
+        let answer = response.bytes().await;
+        match body {
+            // The status tells enough.
+            Some(_) => Ok((status, answer.map(Vec::from).unwrap_or_default())),
+            None => Ok((status, answer.map_err(|_| offline())?.into())),
         }
-        let body = response.bytes().await.map_err(|_| offline())?;
-        serde_json::from_slice(&body).map_err(|_| match body.trim_ascii_start().first() {
-            Some(b'<') => bad_address(),
-            _ => odd(),
-        })
     }
+}
+
+/// `text` with its line breaks marked, which Markdown would take for spaces.
+fn with_breaks(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().map(str::trim_end).collect();
+    let mut out = String::with_capacity(text.len());
+    for (i, line) in lines.iter().enumerate() {
+        out.push_str(line);
+        if let Some(next) = lines.get(i + 1) {
+            out.push_str(if line.is_empty() || next.is_empty() {
+                "\n"
+            } else {
+                "  \n"
+            });
+        }
+    }
+    out
 }
 
 /// The address of the server from what the user typed or copied from the browser. Only HTTPS, except on this computer.
@@ -219,6 +274,10 @@ fn refusal(status: StatusCode) -> Option<AppError> {
 
 fn offline() -> AppError {
     AppError::offline(i18n::t("errors.workOffline"))
+}
+
+fn unsure() -> AppError {
+    AppError::new(UNSURE, i18n::t("errors.workUnsure"))
 }
 
 pub fn bad_token() -> AppError {
@@ -282,11 +341,6 @@ struct Package {
     description: Option<Words>,
     #[serde(default)]
     updated_at: Option<String>,
-    #[serde(default)]
-    due_date: Option<String>,
-    /// Milestones have one day instead of a start and an end.
-    #[serde(default)]
-    date: Option<String>,
     #[serde(rename = "_links")]
     links: Links,
 }
@@ -333,7 +387,6 @@ impl Package {
             status: self.links.status.label(statuses).0,
             priority,
             urgency,
-            due: self.due_date.or(self.date),
             text: text::clean(
                 &self.description.and_then(|words| words.raw).unwrap_or_default(),
                 origin,
@@ -348,16 +401,19 @@ impl Package {
 
 /// The comments among the activities of a task, the oldest first. Who wrote them is only kept as `mine`.
 fn comments(activities: &Value, me: u64, origin: &str) -> Vec<Comment> {
-    let comment = |activity: &Value| {
-        let text = text::clean(activity.pointer("/comment/raw")?.as_str()?, origin);
-        (!text.is_empty()).then(|| Comment {
-            id: activity["id"].as_u64().unwrap_or(0),
-            at: activity["createdAt"].as_str().unwrap_or_default().to_owned(),
-            mine: author(activity) == Some(me),
-            text,
-        })
-    };
-    elements(activities).into_iter().flatten().filter_map(comment).collect()
+    let found = elements(activities).into_iter().flatten();
+    found.filter_map(|activity| comment(activity, me, origin)).collect()
+}
+
+/// The comment in `activity`, if there is one.
+fn comment(activity: &Value, me: u64, origin: &str) -> Option<Comment> {
+    let text = text::clean(activity.pointer("/comment/raw")?.as_str()?, origin);
+    (!text.is_empty()).then(|| Comment {
+        id: activity["id"].as_u64().unwrap_or(0),
+        at: activity["createdAt"].as_str().unwrap_or_default().to_owned(),
+        mine: author(activity) == Some(me),
+        text,
+    })
 }
 
 /// Whether the last of the activities is one of `me`.
@@ -382,13 +438,12 @@ fn user_id(link: &str) -> Option<u64> {
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
-    use serde_json::json;
-    use std::io::{BufRead, BufReader, Write};
+    use std::io::{BufRead, BufReader, Read, Write};
     use std::net::{Ipv4Addr, TcpListener};
     use std::sync::{Arc, Mutex};
 
     /// A server on this computer that gives `answer` the path and the way the token came, and sends the status and the
-    /// body it returns. Remembers the paths.
+    /// body it returns. Remembers the paths. For what is sent to it the path is `POST <path> <body>`.
     pub fn serve(answer: impl Fn(&str, &str) -> (u16, String) + Send + 'static) -> (String, Arc<Mutex<Vec<String>>>) {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         let address = format!("http://{}", listener.local_addr().unwrap());
@@ -397,15 +452,27 @@ pub(super) mod tests {
         std::thread::spawn(move || {
             for stream in listener.incoming() {
                 let mut stream = stream.unwrap();
-                let mut lines = BufReader::new(stream.try_clone().unwrap())
-                    .lines()
-                    .map_while(Result::ok);
-                let Some(first) = lines.next() else { continue };
-                let path = first.split(' ').nth(1).unwrap().to_owned();
-                let token = lines
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let head: Vec<String> = (reader.by_ref().lines())
+                    .map_while(Result::ok)
                     .take_while(|line| !line.is_empty())
-                    .find_map(|line| Some(line.split_once("uthorization: ")?.1.to_owned()));
-                let (status, body) = answer(&path, &token.unwrap_or_default());
+                    .collect();
+                let Some(first) = head.first() else { continue };
+                let header = |name: &str| {
+                    let of = |line: &String| {
+                        let (found, value) = line.split_once(": ")?;
+                        found.eq_ignore_ascii_case(name).then(|| value.to_owned())
+                    };
+                    head.iter().find_map(of)
+                };
+                let mut path = first.split(' ').nth(1).unwrap().to_owned();
+                if first.starts_with("POST") {
+                    assert_eq!(header("content-type").unwrap(), "application/json");
+                    let mut sent = vec![0; header("content-length").unwrap().parse().unwrap()];
+                    reader.read_exact(&mut sent).unwrap();
+                    path = format!("POST {path} {}", String::from_utf8(sent).unwrap());
+                }
+                let (status, body) = answer(&path, &header("authorization").unwrap_or_default());
                 log.lock().unwrap().push(path);
                 let _ = write!(
                     stream,
@@ -420,7 +487,7 @@ pub(super) mod tests {
 
     pub fn package(id: u64, priority: &str, updated: &str) -> Value {
         json!({
-            "id": id, "subject": format!(" Task {id} "), "updatedAt": updated, "dueDate": "2027-01-05",
+            "id": id, "subject": format!(" Task {id} "), "updatedAt": updated,
             "description": {"format": "markdown", "raw": "one<br>two https://github.com/acme/web/issues/88"},
             "_links": {"status": {"title": "New"}, "priority": {"title": priority}, "project": {"title": "Web"}},
         })
@@ -449,6 +516,41 @@ pub(super) mod tests {
             {"name": "New", "position": 1, "color": "#1A67A3"},
         ]);
         list(levels.as_array().unwrap(), 3)
+    }
+
+    #[tokio::test]
+    async fn a_comment_is_sent_once_and_told_as_the_server_keeps_it() {
+        let (address, asked) = serve(|path, token| match path {
+            _ if token != "Basic YXBpa2V5OnQwa2Vu" => (401, "{}".into()),
+            path if path.contains("/12/") => (403, "{}".into()),
+            path if path.contains("/13/") => (502, "<html>".into()),
+            path if path.contains("/14/") => (201, String::new()),
+            _ => {
+                let activity = json!({
+                    "id": 5, "createdAt": "2027-01-05T02:00:00Z", "comment": {"raw": "Xong  \nnhé"},
+                    "_links": {"user": {"href": "/api/v3/users/7"}},
+                });
+                (201, activity.to_string())
+            }
+        });
+        let tracker = Tracker::new(&address, "t0ken").unwrap();
+        let sent = tracker.comment(11, 7, "Xong\nnhé").await.unwrap().unwrap();
+        assert_eq!((sent.id, sent.mine), (5, true));
+        let wanted = r#"POST /api/v3/work_packages/11/activities {"comment":{"raw":"Xong  \nnhé"}}"#;
+        assert_eq!(*asked.lock().unwrap(), [wanted, wanted], "refused the first time");
+        assert_eq!(tracker.comment(12, 7, "a").await.unwrap_err().code, NO_ACCESS);
+        assert_eq!(tracker.comment(13, 7, "a").await.unwrap_err().code, UNSURE);
+        assert_eq!(tracker.comment(14, 7, "a").await.unwrap(), None, "sent, but not told");
+        assert_eq!(asked.lock().unwrap().len(), 5);
+        let nobody = Tracker::new("http://127.0.0.1:1", "t0ken").unwrap();
+        let offline = nobody.comment(11, 7, "a").await.unwrap_err();
+        assert_eq!(offline.code, super::offline().code, "it never left");
+    }
+
+    #[test]
+    fn line_breaks_are_kept() {
+        assert_eq!(with_breaks("a\r\nb \n\nc\n- d"), "a  \nb\n\nc  \n- d");
+        assert_eq!(with_breaks("a"), "a");
     }
 
     #[test]
@@ -517,7 +619,6 @@ pub(super) mod tests {
         assert_eq!((task.title.as_str(), task.project.as_str()), ("Task 11", "Web"));
         assert_eq!(task.text, "one\ntwo https://github.com/acme/web/issues/88");
         assert_eq!((task.issues.len(), task.issues[0].number), (1, 88));
-        assert_eq!(task.due.as_deref(), Some("2027-01-05"));
         assert_eq!((task.priority.color.as_deref(), task.urgency), (Some("#ff922b"), 3));
         assert_eq!(task.status.color.as_deref(), Some("#1a67a3"));
         assert_eq!((tasks[1].priority.color.as_deref(), tasks[1].urgency), (None, 0));
