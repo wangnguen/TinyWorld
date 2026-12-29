@@ -7,31 +7,39 @@ import { fill, NOTE_LIMITS } from '@tinyworld/core';
 import { useMessages } from '@/shared/i18n';
 import { settingsApi } from '@/shared/settings/api';
 
-import { storeClipboardImage } from '../utils/imageExtensions';
-import { applyLink, noteExtensions, removeLink } from '../utils/noteEditor';
-import { NoteEmojiPanel } from './NoteEmojiPanel';
+import { EmojiPanel } from './EmojiPanel';
+import { applyLink, editorExtensions, removeLink } from './extensions';
+import { clipboardPng, type Pictures } from './pictures';
 
-/** Edit rich text in Tiptap and persist it as Markdown. */
+/** Edits rich text in Tiptap and tells it as Markdown. `value` is what it starts with. */
 export function RichEditor({
   value,
   placeholder,
+  label,
   title,
+  autoFocus = false,
+  pictures,
   onChange,
 }: {
   value: string;
   placeholder: string;
-  title: ReactNode;
+  /** What a screen reader calls the text field. */
+  label?: string;
+  title?: ReactNode;
+  autoFocus?: boolean;
+  /** Keeps the pictures that are pasted. */
+  pictures: Pictures;
   onChange: (markdown: string) => void;
 }) {
   const m = useMessages();
   const [error, setError] = useState<'image' | 'table' | null>(null);
   const editor = useEditor({
-    extensions: noteExtensions(placeholder, () => setError('table')),
+    extensions: editorExtensions(placeholder, pictures.View, () => setError('table')),
     content: value,
     contentType: 'markdown',
-    autofocus: 'end',
+    autofocus: autoFocus && 'end',
     // Avoid false spelling errors from English dictionaries on Vietnamese text.
-    editorProps: { attributes: { spellcheck: 'false' } },
+    editorProps: { attributes: { spellcheck: 'false', ...(label && { 'aria-label': label }) } },
     onUpdate: ({ editor }) => {
       // Clear the size warning once edits are accepted again.
       setError((current) => (current === 'table' ? null : current));
@@ -39,6 +47,7 @@ export function RichEditor({
     },
   });
 
+  const { store } = pictures;
   useEffect(() => {
     if (!editor) return;
     const paste = (event: ClipboardEvent) => {
@@ -59,7 +68,7 @@ export function RichEditor({
       void (async () => {
         try {
           const refs: string[] = [];
-          for (const image of images) refs.push(await storeClipboardImage(image));
+          for (const image of images) refs.push(await store(await clipboardPng(image)));
           if (editor.isDestroyed) return;
           const length =
             Array.from(editor.getMarkdown()).length + refs.reduce((size, ref) => size + ref.length + 12, 0);
@@ -80,7 +89,7 @@ export function RichEditor({
     const dom = editor.view.dom;
     dom.addEventListener('paste', paste, true);
     return () => dom.removeEventListener('paste', paste, true);
-  }, [editor]);
+  }, [editor, store]);
 
   // A plain click edits link text. Ctrl-click opens the browser.
   useEffect(() => {
@@ -544,7 +553,7 @@ function EmojiPicker({ editor }: { editor: Editor }) {
         </svg>
       </button>
       {open && (
-        <NoteEmojiPanel
+        <EmojiPanel
           onPick={(emoji) => {
             editor.chain().focus().insertContentAt(insertAt.current, emoji).run();
             setOpen(false);

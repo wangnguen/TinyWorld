@@ -15,7 +15,7 @@ Read [Contributing](CONTRIBUTING.md) for branch names, Conventional Commits and 
 
 - Entry points in `apps/desktop/src/app/` mount the four windows. Compose features in `windows/`.
 - Use `@/features/<name>` from a window. Use relative paths within a feature and keep dependencies between features out of the feature layer.
-- Shared UI lives in `components/ui/`. Common modules live in `shared/`, including the Tauri transport. Keep domain commands in each feature's API.
+- Shared UI lives in `components/ui/`, and the text editor of the notes and of answers to tasks in `components/editor/`. Common modules live in `shared/`, including the Tauri transport. Keep domain commands in each feature's API.
 - Keep windows still: a change must not move what the user pressed or what stands beside it. Use `SteadyPage`, `Fold` and `SteadyText` from `components/ui/` (`styles/steady.css`), and leave a choice that does not apply in its place, disabled.
 - The React Compiler keeps components from drawing again without need. It skips a component with `try`/`finally`, `||=` or `??=` in its functions, so avoid those there.
 - Import `styles/tokens.css` once per entry point. Keep styles specific to a window beside that window.

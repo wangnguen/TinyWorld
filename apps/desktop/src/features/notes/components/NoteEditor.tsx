@@ -2,13 +2,16 @@ import { useRef, useState } from 'react';
 
 import { fill, NOTE_LIMITS, type Lang, type Note, type NoteGroup } from '@tinyworld/core';
 
+import { RichEditor } from '@/components/editor/RichEditor';
 import { useMessages } from '@/shared/i18n';
 
+import { notesApi } from '../api';
 import { DeleteNoteButton, PinIcon, StickButton } from './NoteActions';
-import { RichEditor } from './RichEditor';
+import { NoteImageView } from './NoteImage';
 import { stamp } from './stamp';
 
 const CREATE_GROUP_OPTION = 'create-group';
+const PICTURES = { store: notesApi.storeNoteImage, View: NoteImageView };
 
 /** Finish editing with Escape, Ctrl+Enter, Done or an outside click. */
 export function NoteEditor({
@@ -68,6 +71,8 @@ export function NoteEditor({
         <RichEditor
           value={note.text}
           placeholder={m.notes.textPlaceholder}
+          autoFocus
+          pictures={PICTURES}
           onChange={(text) => onPatch({ text: Array.from(text).slice(0, NOTE_LIMITS.text).join('') })}
           title={
             <input

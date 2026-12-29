@@ -4,7 +4,7 @@ import { fold } from '@tinyworld/core';
 
 import { fill, useLang, useMessages } from '@/shared/i18n';
 
-import { supportedEmoji } from '../utils/emojiSupport';
+import { supportedEmoji } from './emojiSupport';
 
 type Emoji = (typeof import('emojibase-data/en/compact.json').default)[number];
 type EmojiMessages = typeof import('emojibase-data/en/messages.json').default;
@@ -19,7 +19,7 @@ let drawable: Promise<((hexcode: string) => boolean) | null> | undefined;
 const loadDrawable = () =>
   (drawable ??= import('emojibase-data/versions/emoji.json').then((versions) => supportedEmoji(versions.default)));
 
-export function NoteEmojiPanel({ onPick }: { onPick: (unicode: string) => void }) {
+export function EmojiPanel({ onPick }: { onPick: (unicode: string) => void }) {
   const lang = useLang();
   const t = useMessages().notes.emojiPicker;
   const [catalog, setCatalog] = useState<{ lang: typeof lang; emojis: Emoji[]; groups: EmojiMessages['groups'] }>();
