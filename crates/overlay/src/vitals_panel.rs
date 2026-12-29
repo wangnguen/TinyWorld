@@ -75,6 +75,8 @@ const NUMBER: f32 = 60.0;
 const STATE: f32 = 90.0;
 /// Seconds until a title below the pointer runs. Its beginning could already be read.
 const SOON: f64 = 0.3;
+/// CSS pixels per second. Somebody who points at a title wants to read the rest of it.
+const SPEED: f64 = 40.0;
 /// Tasks on the card. The Notes window has all of them.
 const TASKS: usize = 24;
 const RADIUS: f32 = 9.0;
@@ -1365,7 +1367,7 @@ impl VitalsPanel {
         };
         let since = *title.since.get_or_insert(now);
         let elapsed = now.saturating_duration_since(since).as_secs_f64() + marquee::PAUSE - SOON;
-        let shift = (marquee(title.width, title.room.2, elapsed) * px).round() as i32;
+        let shift = (marquee(title.width, title.room.2, elapsed, SPEED) * px).round() as i32;
         if self.shift == Some(shift) {
             return Ok(false);
         }
@@ -2890,7 +2892,7 @@ mod tests {
         assert!(panel.shift == Some(0) && !panel.run(at(SOON - 0.1))?);
         let later = at(SOON + 2.0);
         assert!(panel.run(later)? && !panel.run(later)?, "drawn once for each place");
-        assert_eq!(panel.shift, Some((2.0 * marquee::SPEED * 1.5) as i32));
+        assert_eq!(panel.shift, Some((2.0 * SPEED * 1.5) as i32));
         let row = PAD_Y + HEAD + 2.0 * TITLE + 2.0 * TASK_ROW + 5.0;
         let below = Point {
             x: 100.0,
@@ -3218,7 +3220,7 @@ mod tests {
             save("card", area, card)?;
             if let Some(title) = running {
                 let area = (size(f64::from(title.room.2)), size(TASK_ROW));
-                let shift = (marquee(title.width, title.room.2, 8.0) * k).round() as i32;
+                let shift = (marquee(title.width, title.room.2, 8.0, SPEED) * k).round() as i32;
                 let title =
                     Offscreen::new(area.0, area.1)?.paint(|canvas| paint_running(canvas, &title, shift, k as f32))?;
                 save("title", area, title)?;

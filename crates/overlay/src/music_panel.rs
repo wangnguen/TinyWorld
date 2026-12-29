@@ -464,7 +464,7 @@ impl MusicPanel {
         let Some(title) = &self.title else {
             return Ok(());
         };
-        let shift = (marquee(title.width, TITLE_WIDTH, now - title.since) * px).round() as i64;
+        let shift = (marquee(title.width, TITLE_WIDTH, now - title.since, marquee::SPEED) * px).round() as i64;
         let resized = self.title_layer.resize(
             gfx,
             (f64::from(TITLE_WIDTH) * px).ceil() as u32,
