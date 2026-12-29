@@ -204,10 +204,9 @@ impl App {
         if self.actions.set_hot(hot) {
             self.redraw_soon();
         }
-        // Something else is being dragged over the sheets, or a pet stands in front.
-        let free = !blocked && !self.cursor.is_some_and(|c| c.pressed) && under.is_none();
-        let used = self.sticky_press.is_some();
-        if self.stickies.follow(cursor.filter(|_| free), used, now) {
+        // Not while a sheet is dragged or a pet stands in front.
+        let free = !blocked && self.sticky_press.is_none() && under.is_none();
+        if self.stickies.follow(cursor.filter(|_| free)) {
             self.refresh_click_through();
             self.redraw_soon();
         }

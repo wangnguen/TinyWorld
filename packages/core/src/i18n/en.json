@@ -316,9 +316,6 @@
     "share": "Screen sharing",
     "shareToggle": "Hide from viewers",
     "shareHint": "Pets, pinned notes and the strip are left out when the screen is shared, recorded or captured",
-    "sheets": "Pinned notes",
-    "sheetsToggle": "Click through notes",
-    "sheetsHint": "A note fades under the pointer, so you can click what is behind it. Point at its title to use the note",
     "startup": "Start with Windows",
     "startupHint": "Open TinyWorld when you sign in to Windows"
   },

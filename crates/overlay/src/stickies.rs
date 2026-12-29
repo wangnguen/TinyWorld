@@ -6,9 +6,8 @@
 //! Kéo tờ giấy để dời chỗ (lưu ở `stickies.json`, không đổi lúc sửa của ghi chú); bấm ô tích là tích; bấm × là gỡ xuống;
 //! bấm chỗ khác là mở cửa sổ Ghi chú ở đúng ghi chú đó (`app.rs`).
 //!
-//! The sheets do not stand in the way (`Stickies::set_through`, on by default): only the head of a sheet takes the mouse.
-//! The rest lets it through to the window behind, and fades while the pointer is there. A sheet whose head the pointer
-//! rests on is `awake` and can be used as a whole until the pointer has left it.
+//! The eye on a sheet keeps it out of the way: then only its head takes the mouse. The rest lets it through to the window
+//! behind, and fades while the pointer is there.
 
 use crate::gfx::{Color, Gfx, Group, Layer, rect};
 use crate::sim::Point;
@@ -19,7 +18,7 @@ use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use tinyworld_backend::notes::{NotesState, check_item, is_note_image_reference, read_note_image};
 use windows::Win32::Graphics::Direct2D::{D2D1_INTERPOLATION_MODE_LINEAR, D2D1_ROUNDED_RECT, ID2D1Bitmap1};
 use windows::Win32::Graphics::DirectWrite::{
@@ -39,7 +38,6 @@ const PAD: f64 = 9.0;
 const HEADER: f64 = 20.0;
 const CLOSE: f64 = 16.0;
 const BUTTON_GAP: f64 = 6.0;
-const BUTTONS_WIDTH: f64 = 2.0 * CLOSE + BUTTON_GAP + 4.0;
 const RADIUS: f64 = 8.0;
 const SHADOW: f64 = 3.0;
 const FONT: f32 = 12.5;
@@ -81,14 +79,13 @@ const DONE: Color = Color::hex(0x5fbf8a, 1.0);
 const LINK: Color = Color::hex(0x235bb3, 1.0);
 const LINK_HOT: Color = Color::hex(0x154382, 1.0);
 const FADE_SECONDS: f32 = 0.15;
+/// The eye: open on a sheet that stays as it is, crossed out on one that fades below the pointer.
+const EYE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><g fill="none" stroke="#2a2340" stroke-width="1.25" stroke-linejoin="round"><path d="M1.8 8C3.4 5.3 5.4 4 8 4s4.6 1.3 6.2 4c-1.6 2.7-3.6 4-6.2 4S3.4 10.7 1.8 8z"/><circle cx="8" cy="8" r="1.9"/></g></svg>"##;
+const EYE_OFF: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><g fill="none" stroke="#2a2340" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"><path d="M1.8 8C3.4 5.3 5.4 4 8 4s4.6 1.3 6.2 4c-1.6 2.7-3.6 4-6.2 4S3.4 10.7 1.8 8z"/><path d="M3.6 13 12.4 3"/></g></svg>"##;
 /// The part at the top that always takes the mouse: the strip and the line with the title and the buttons.
 const HEAD: f64 = BORDER + STRIP + 4.0 + HEADER;
 /// How much is seen of a sheet with the pointer on it, as with the music corner.
 const ASIDE: f32 = 0.2;
-/// How long the pointer rests on the head before the whole sheet takes the mouse, and is gone before it no longer does.
-/// On the way to something behind the sheet it may pass over the head.
-const REST: Duration = Duration::from_millis(200);
-const LEAVE: Duration = Duration::from_millis(300);
 
 /// Một dòng của tờ giấy (Markdown đã rút gọn).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -117,6 +114,7 @@ pub enum Part {
     Body,
     Close,
     Delete,
+    Eye,
     /// Ô tích ở dòng này của chữ gốc.
     Check(usize),
     Link(usize, usize),
@@ -535,9 +533,37 @@ impl Fade {
     }
 }
 
+/// What `stickies.json` keeps of a sheet: where it is, and `true` when it lets the mouse through.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+enum Place {
+    Solid(f64, f64),
+    Through(f64, f64, bool),
+}
+
+impl Place {
+    fn new(at: Point, through: bool) -> Self {
+        let (x, y) = (at.x.round(), at.y.round());
+        if through {
+            Self::Through(x, y, true)
+        } else {
+            Self::Solid(x, y)
+        }
+    }
+
+    fn read(self) -> (Point, bool) {
+        match self {
+            Self::Solid(x, y) => (Point { x, y }, false),
+            Self::Through(x, y, through) => (Point { x, y }, through),
+        }
+    }
+}
+
 struct Card {
     id: String,
     layer: Layer,
+    /// The mouse goes through all but the head.
+    through: bool,
     show: Show,
     fade: Fade,
     look: Look,
@@ -550,8 +576,9 @@ struct Card {
     rows: Vec<Row>,
     /// Đã dàn chữ cho chừng này pixel màn hình mỗi CSS pixel.
     built: Option<f64>,
-    /// Lần vẽ trước: phần đang sáng, pixel màn hình mỗi CSS pixel, đang hỏi "Xoá?", chỗ cuộn.
-    drawn: Option<(Option<Part>, f64, bool, f64)>,
+    /// The last drawing: the part that was lit, screen pixels for each CSS pixel, whether it asked "Xoá?", how far it was
+    /// scrolled, and whether the mouse went through.
+    drawn: Option<(Option<Part>, f64, bool, f64, bool)>,
     /// Chữ bắt đầu ở `top`, hết ở `content` (CSS pixel, chưa cuộn); dài hơn tờ giấy thì lăn chuột để cuộn `scroll`.
     top: f64,
     content: f64,
@@ -644,17 +671,10 @@ pub struct Stickies {
     group: Group,
     cards: Vec<Card>,
     hot: Option<(String, Part)>,
-    /// Chỗ đặt từng tờ theo mã ghi chú (`stickies.json`).
-    places: HashMap<String, (f64, f64)>,
+    /// By the id of the note (`stickies.json`).
+    places: HashMap<String, Place>,
     data_dir: PathBuf,
     images: Images,
-    /// The sheets let the mouse through.
-    through: bool,
-    /// The sheet that takes the mouse as a whole, and since when the pointer is gone from it.
-    awake: Option<String>,
-    left: Option<Instant>,
-    /// The sheet whose head the pointer rests on, and since when.
-    rest: Option<(String, Instant)>,
 }
 
 impl Stickies {
@@ -662,7 +682,7 @@ impl Stickies {
     pub fn new(gfx: &Gfx, data_dir: &Path, ready: ImageReady) -> Result<Self> {
         let places = std::fs::read(data_dir.join("stickies.json"))
             .ok()
-            .and_then(|bytes| serde_json::from_slice::<HashMap<String, (f64, f64)>>(&bytes).ok())
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
         Ok(Self {
             group: gfx.group()?,
@@ -675,62 +695,35 @@ impl Stickies {
                 data_dir: data_dir.to_owned(),
                 ready,
             },
-            through: true,
-            awake: None,
-            left: None,
-            rest: None,
         })
     }
 
-    /// Whether the sheets let the mouse through. `follow` does the rest.
-    pub fn set_through(&mut self, through: bool) {
-        self.through = through;
-    }
-
-    /// The user uses the sheet `id`: it takes the mouse as a whole.
-    pub fn wake(&mut self, id: &str) {
-        (self.awake, self.left, self.rest) = (Some(id.to_owned()), None, None);
-    }
-
-    /// Whether `card` takes the mouse at `point`, which is on it.
-    fn solid(&self, card: &Card, point: Point) -> bool {
-        !self.through || self.awake.as_ref() == Some(&card.id) || point.y - card.at.y < HEAD
+    /// The eye of the sheet `id` was pressed.
+    pub fn toggle_through(&mut self, id: &str) {
+        if let Some(card) = self.cards.iter_mut().find(|card| card.id == id) {
+            card.through = !card.through;
+            self.save_places();
+        }
     }
 
     /// The front sheet that takes the mouse at `point`.
     fn front(&self, point: Point) -> Option<usize> {
-        (self.cards.iter()).rposition(|card| card.contains(point) && self.solid(card, point))
+        (self.cards.iter()).rposition(|card| card.contains(point) && card.solid(point))
     }
 
-    /// Follows the pointer: decides which sheet takes the mouse, and how each is seen. `point` is `None` while the pointer
-    /// has nothing to do with the sheets. `used`: the mouse button is down on the one that is `awake`. Returns whether
-    /// something changed.
-    pub fn follow(&mut self, point: Option<Point>, used: bool, now: Instant) -> bool {
-        let before = self.awake.clone();
-        let over = |card: &Card| point.is_some_and(|point| card.contains(point));
-        if let Some(id) = &self.awake {
-            if used || self.cards.iter().any(|card| card.id == *id && over(card)) {
-                self.left = None;
-            } else if now.saturating_duration_since(*self.left.get_or_insert(now)) >= LEAVE {
-                (self.awake, self.left) = (None, None);
-            }
-        }
+    /// Fades the sheets that let the mouse through where the pointer is. `point` is `None` while it has nothing to do with
+    /// them. Returns whether something changed.
+    pub fn follow(&mut self, point: Option<Point>) -> bool {
         let front = point.and_then(|point| self.front(point));
-        let front = front.map(|card| self.cards[card].id.clone());
-        let rest = self.rest.take();
-        if let Some(id) = front.clone().filter(|id| self.awake.as_ref() != Some(id)) {
-            let since = rest.filter(|(rest, _)| *rest == id).map_or(now, |(_, since)| since);
-            if now.saturating_duration_since(since) >= REST {
-                self.wake(&id);
+        let mut changed = false;
+        for (index, card) in self.cards.iter_mut().enumerate() {
+            let over = point.is_some_and(|point| card.contains(point) && !card.solid(point));
+            // One that lies below the sheet in use is not in the way of anything.
+            let show = if over && front.is_none_or(|front| front < index) {
+                Show::Aside
             } else {
-                self.rest = Some((id, since));
-            }
-        }
-        let mut changed = before != self.awake;
-        for card in &mut self.cards {
-            let id = Some(&card.id);
-            let used = !self.through || self.awake.as_ref() == id || front.as_ref() == id;
-            let show = if over(card) && !used { Show::Aside } else { Show::Full };
+                Show::Full
+            };
             changed |= show != card.show;
             card.show = show;
         }
@@ -816,7 +809,10 @@ impl Stickies {
                 continue;
             }
             // Chưa có chỗ đã lưu: tìm chỗ trống lúc đã biết chiều cao (`place`).
-            let saved = self.places.get(&note.id).map(|&(x, y)| Point { x, y });
+            let (saved, through) = match self.places.get(&note.id) {
+                Some(place) => (Some(place.read().0), place.read().1),
+                None => (None, false),
+            };
             let at = saved.unwrap_or(Point {
                 x: bounds.right - WIDTH - MARGIN,
                 y: bounds.top + MARGIN,
@@ -827,6 +823,7 @@ impl Stickies {
             self.cards.push(Card {
                 id: note.id.clone(),
                 layer,
+                through,
                 show: Show::Full,
                 fade: Fade {
                     from: 0.0,
@@ -895,7 +892,7 @@ impl Stickies {
                 (WIDTH * px).ceil() as u32,
                 ((card.height + SHADOW) * px).ceil() as u32,
             )?;
-            let look = Some((hot, px, card.confirm_delete, card.scroll));
+            let look = Some((hot, px, card.confirm_delete, card.scroll, card.through));
             if resized || card.drawn != look {
                 card.drawn = look;
                 card.draw(hot, px)?;
@@ -995,7 +992,7 @@ impl Stickies {
             .cards
             .iter()
             .filter(|c| c.placed)
-            .map(|c| (c.id.clone(), (c.at.x.round(), c.at.y.round())))
+            .map(|c| (c.id.clone(), Place::new(c.at, c.through)))
             .collect();
         let path = self.data_dir.join("stickies.json");
         let result = serde_json::to_vec(&self.places)
@@ -1063,7 +1060,8 @@ impl Card {
         let (layout, width, _) = gfx.layout(&label, &small, (WIDTH * px) as f32)?;
         self.delete_label = Some((layout, f64::from(width) / px));
         // Tiêu đề một dòng, dài quá thì "…".
-        let title_width = Self::content_width() - BUTTONS_WIDTH;
+        let buttons = self.buttons_width();
+        let title_width = Self::content_width() - buttons;
         self.title = if self.look.title.is_empty() {
             None
         } else {
@@ -1081,14 +1079,14 @@ impl Card {
             }
             Some(layout)
         };
-        // Không có tiêu đề: chữ bắt đầu ngay hàng đầu, chừa chỗ cho hai nút bên phải.
+        // Không có tiêu đề: chữ bắt đầu ngay hàng đầu, chừa chỗ cho các nút bên phải.
         let header_y = BORDER + STRIP + 4.0;
         let top = if self.title.is_some() {
             header_y + HEADER
         } else {
             header_y + 1.0
         };
-        let beside_buttons = |y: f64| if y < header_y + HEADER { BUTTONS_WIDTH } else { 0.0 };
+        let beside_buttons = |y: f64| if y < header_y + HEADER { buttons } else { 0.0 };
         let mut y = top;
         let mut rows = Vec::new();
         let lines = lines_of(&self.look.text);
@@ -1102,7 +1100,7 @@ impl Card {
         // Dàn hết chữ; tờ giấy cao tối đa MAX_HEIGHT, phần dưới xem bằng cách lăn chuột (`scroll`).
         for line in &lines {
             if let Line::Table(table) = line {
-                // Bảng không lách cạnh hai nút trên cùng: các hàng phải cùng bề ngang.
+                // Bảng không lách cạnh các nút trên cùng: các hàng phải cùng bề ngang.
                 y = y.max(header_y + HEADER);
                 for (index, cells) in table.iter().enumerate() {
                     let row = Self::table_row(gfx, cells, index == 0, index + 1 == table.len(), y, px, (&body, &bold))?;
@@ -1205,7 +1203,7 @@ impl Card {
         Ok(())
     }
 
-    /// Phần chữ nhìn thấy (từ trên xuống, CSS pixel của tờ giấy). Đã cuộn thì chữ không chui lên cạnh hai nút trên cùng.
+    /// Phần chữ nhìn thấy (từ trên xuống, CSS pixel của tờ giấy). Đã cuộn thì chữ không chui lên cạnh các nút trên cùng.
     fn view(&self) -> (f64, f64) {
         let top = if self.scroll > 0.0 {
             self.top.max(BORDER + STRIP + 4.0 + HEADER)
@@ -1287,9 +1285,15 @@ impl Card {
         })
     }
 
-    /// Nút thùng rác bên trái nút ×; đang hỏi "Xoá?" thì rộng ra theo chữ.
-    fn delete_rect(&self) -> (f64, f64, f64, f64) {
+    /// Beside the ×, at the same place on every sheet.
+    fn eye_rect(&self) -> (f64, f64, f64, f64) {
         let (x, y, width, height) = self.close_rect();
+        (x - width - BUTTON_GAP, y, width, height)
+    }
+
+    /// The bin beside the eye. It grows to the left with the words while it asks "Xoá?".
+    fn delete_rect(&self) -> (f64, f64, f64, f64) {
+        let (x, y, width, height) = self.eye_rect();
         let wide = self
             .delete_label
             .as_ref()
@@ -1304,6 +1308,16 @@ impl Card {
         work_of(&self.id).is_none()
     }
 
+    fn buttons_width(&self) -> f64 {
+        let buttons = if self.can_delete() { 3.0 } else { 2.0 };
+        buttons * (CLOSE + BUTTON_GAP) - BUTTON_GAP + 4.0
+    }
+
+    /// Whether it takes the mouse at `point`, which is on it.
+    fn solid(&self, point: Point) -> bool {
+        !self.through || point.y - self.at.y < HEAD
+    }
+
     fn contains(&self, point: Point) -> bool {
         let (x, y) = (point.x - self.at.x, point.y - self.at.y);
         (0.0..=WIDTH).contains(&x) && (0.0..=self.height).contains(&y)
@@ -1314,7 +1328,12 @@ impl Card {
             return None;
         }
         let (x, y) = (point.x - self.at.x, point.y - self.at.y);
-        for ((bx, by, width, height), part) in [(self.close_rect(), Part::Close), (self.delete_rect(), Part::Delete)] {
+        let buttons = [
+            (self.close_rect(), Part::Close),
+            (self.eye_rect(), Part::Eye),
+            (self.delete_rect(), Part::Delete),
+        ];
+        for ((bx, by, width, height), part) in buttons {
             if part == Part::Delete && !self.can_delete() {
                 continue;
             }
@@ -1415,6 +1434,11 @@ impl Card {
             let arm = radius * 0.42;
             canvas.line((s(mx - arm), s(my - arm)), (s(mx + arm), s(my + arm)), &ink, 1.6 * k);
             canvas.line((s(mx + arm), s(my - arm)), (s(mx - arm), s(my + arm)), &ink, 1.6 * k);
+            let (ex, ey, ew, _) = self.eye_rect();
+            if hot == Some(Part::Eye) {
+                canvas.fill_circle(s(ex + ew / 2.0), s(ey + ew / 2.0), s(ew / 2.0), &light);
+            }
+            canvas.svg(if self.through { EYE_OFF } else { EYE }, s(ex), s(ey), s(ew))?;
             let (tx, ty, tw, th) = self.delete_rect();
             if let Some((label, label_width)) = self.delete_label.as_ref().filter(|_| self.confirm_delete) {
                 // Đã bấm thùng rác một lần: nút đỏ "Xoá?", bấm lần nữa là xoá.
@@ -1527,6 +1551,7 @@ impl Card {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
 
     fn text(t: &str) -> Line {
         Line::Text {
@@ -1700,7 +1725,6 @@ mod tests {
                 let _ = sent.send((reference, image));
             });
             let mut stickies = Stickies::new(&gfx, &dir, ready)?;
-            stickies.set_through(false);
             let store = NotesStore::load(&dir);
             let mut png = std::io::Cursor::new(Vec::new());
             image::RgbaImage::from_pixel(80, 40, image::Rgba([35, 91, 179, 255]))
@@ -1733,8 +1757,12 @@ mod tests {
             let card = &stickies.cards[0];
             let row = &card.rows[0];
             assert!(card.rows.iter().any(|row| row.image.is_some()));
-            for ((x, y, width, height), part) in [(card.delete_rect(), Part::Delete), (card.close_rect(), Part::Close)]
-            {
+            let buttons = [
+                (card.delete_rect(), Part::Delete),
+                (card.eye_rect(), Part::Eye),
+                (card.close_rect(), Part::Close),
+            ];
+            for ((x, y, width, height), part) in buttons {
                 let point = Point {
                     x: card.at.x + x + width / 2.0,
                     y: card.at.y + y + height / 2.0,
@@ -1817,7 +1845,7 @@ mod tests {
     }
 
     #[test]
-    fn a_sheet_lets_the_mouse_through_until_the_pointer_rests_on_its_head() -> Result<()> {
+    fn the_eye_keeps_a_sheet_out_of_the_way() -> Result<()> {
         use tinyworld_backend::notes::Note;
         use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WINDOW_EX_STYLE, WS_POPUP};
         use windows::core::{PCWSTR, w};
@@ -1862,48 +1890,45 @@ mod tests {
         };
         let (head, body) = (at(&stickies, 12.0), at(&stickies, HEAD + 6.0));
         let shows = |stickies: &Stickies| [stickies.cards[0].show, stickies.cards[1].show];
-        let start = Instant::now();
-        let ms = |ms: u64| start + Duration::from_millis(ms);
 
-        // The paper is not in the way, the head is there to be clicked.
-        assert!(stickies.follow(Some(body), false, ms(0)));
+        // A sheet stays as it is until its eye is pressed.
+        assert!(!stickies.follow(Some(body)));
+        assert_eq!(stickies.hit(body), Some(("a".into(), Part::Check(0))));
+
+        // Then the paper is not in the way, and the head is still there to be clicked. The other sheet does not change.
+        stickies.toggle_through("a");
+        assert!(stickies.follow(Some(body)));
+        assert!(!stickies.follow(Some(body)), "nothing to draw");
         assert_eq!(shows(&stickies), [Show::Aside, Show::Full]);
         assert!(stickies.hit(body).is_none() && !stickies.scroll(body, -120.0));
+        assert!(stickies.follow(Some(head)));
+        assert_eq!(shows(&stickies), [Show::Full; 2]);
         assert_eq!(stickies.hit(head), Some(("a".into(), Part::Body)));
-        // The pointer passes over the head on its way to something behind the sheet.
-        stickies.follow(Some(head), false, ms(10));
+        assert!(stickies.follow(Some(body)) && stickies.follow(None));
         assert_eq!(shows(&stickies), [Show::Full; 2]);
-        stickies.follow(Some(body), false, ms(100));
-        stickies.follow(Some(head), false, ms(150));
-        stickies.follow(Some(body), false, ms(340));
-        assert!(stickies.hit(body).is_none());
 
-        // It rests there: now the whole sheet can be used, until the pointer was gone for a moment.
-        stickies.follow(Some(head), false, ms(1000));
-        assert!(!stickies.follow(Some(head), false, ms(1100)), "nothing to draw");
-        assert!(stickies.follow(Some(head), false, ms(1200)));
-        assert!(!stickies.follow(Some(body), false, ms(1300)), "it stays as it is");
+        // Another sheet in front of it is used as ever.
+        let place = stickies.at("a").unwrap();
+        stickies.move_to("b", place, &bounds);
+        assert!(!stickies.follow(Some(body)));
+        assert_eq!(stickies.hit(body), Some(("b".into(), Part::Check(0))));
+
+        // It is remembered, and a file from before the eye can be read.
+        let mut again = Stickies::new(&gfx, &dir, Arc::new(|_, _| {}))?;
+        again.sync(&gfx, &state, &bounds)?;
+        assert_eq!(again.cards.iter().map(|c| c.through).collect::<Vec<_>>(), [true, false]);
+        std::fs::write(dir.join("stickies.json"), r#"{"a":[30.0,40.0],"b":[50.0,60.0,true]}"#)?;
+        let mut again = Stickies::new(&gfx, &dir, Arc::new(|_, _| {}))?;
+        again.sync(&gfx, &state, &bounds)?;
+        assert_eq!(again.at("a"), Some(Point { x: 30.0, y: 40.0 }));
+        assert_eq!(again.cards.iter().map(|c| c.through).collect::<Vec<_>>(), [false, true]);
+
+        // Pressed again, the sheet is as solid as it looks.
+        stickies.toggle_through("a");
+        stickies.raise("a")?;
+        assert!(!stickies.follow(Some(body)));
         assert_eq!(stickies.hit(body), Some(("a".into(), Part::Check(0))));
-        stickies.follow(None, false, ms(1400));
-        stickies.follow(Some(body), false, ms(1500));
-        stickies.follow(None, false, ms(1600));
-        assert!(stickies.hit(body).is_some());
-        assert!(stickies.follow(None, false, ms(1900)));
-        assert!(stickies.hit(body).is_none());
-        assert_eq!(shows(&stickies), [Show::Full; 2]);
-
-        // A sheet that is dragged stays, wherever the pointer is.
-        stickies.wake("a");
-        stickies.follow(None, true, ms(3000));
-        stickies.follow(None, true, ms(9000));
-        assert!(stickies.hit(body).is_some());
-
-        // Turned off, all of them are as solid as they look.
-        stickies.set_through(false);
-        stickies.follow(None, false, ms(9999));
-        stickies.follow(Some(body), false, ms(10_100));
-        assert_eq!(shows(&stickies), [Show::Full; 2]);
-        assert!(stickies.hit(body).is_some());
+        drop(again);
         drop((stickies, gfx));
         // SAFETY: this thread made the window, and it is not used again.
         unsafe { DestroyWindow(hwnd)? };
