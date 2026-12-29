@@ -133,9 +133,12 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
   hours. The strip shows the group of its own models.
 - **Work** (`crates/backend/src/work.rs`, `work/`): reads the open tasks of the user from an OpenProject server. It only
   sends what the user does with a task: a comment (`Work::reply`), the pictures in it (`Work::picture`) and another status
-  (`Work::set_status`), once and never again by itself. The server refuses a status when somebody changed the task since
-  the user saw the list (`lockVersion`). `tracker.rs` reads the comments every time, because the server does not mark a
-  task as changed when a comment is edited; with more than 40 tasks it only reads those that changed. It follows no
+  (`Work::set_status`), once and never again by itself. A status is only changed when it still is the one the user saw:
+  the server refuses a change of a task that is not the last one that was read (`lockVersion`), which is then read again.
+  A reading that began before something was sent is thrown away. The server needs most of a second to tell which statuses
+  are allowed, so the page asks for them when a task is opened. `tracker.rs` reads the comments every time, four tasks at
+  once, because the server does not mark a task as changed when a comment is edited; with more than 40 tasks it only
+  reads those that changed. It follows no
   redirects, and sends the token to no address but the one it was given for, after an OpenProject answered there
   without it. The same comment again, after nobody knew whether it arrived, is only sent when it is not there. `text.rs` turns the HTML that the editor of
   the server leaves in its text into Markdown. Who wrote a comment is only kept as "the user" or "somebody else". Errors

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 
-import { errorMessage, type WorkState, type WorkTask } from '@tinyworld/core';
+import { errorMessage, type WorkState, type WorkStatus, type WorkTask } from '@tinyworld/core';
 
 import { workApi } from '../api';
 import { lastReady, rememberReady } from '../utils/lastReady';
@@ -32,6 +32,8 @@ export function useWork(onFocus: () => void) {
   /** Notes that are typed but not saved yet. */
   const unsaved = useRef(new Map<number, string>());
   const timer = useRef<number | null>(null);
+  /** What the status of a task can be changed to, asked for once for each version of the task. */
+  const statuses = useRef(new Map<number, { version: number; answer: Promise<WorkStatus[]> }>());
 
   const show = useCallback((next: WorkState) => {
     // What the user is typing is newer than what comes from the app.
@@ -124,6 +126,18 @@ export function useWork(onFocus: () => void) {
       );
   };
 
+  const askStatuses = ({ id, version }: WorkTask) => {
+    const known = statuses.current.get(id);
+    if (known?.version === version) return known.answer;
+    const answer = workApi.statuses(id);
+    statuses.current.set(id, { version, answer });
+    // Asked again the next time.
+    answer.catch(() => {
+      if (statuses.current.get(id)?.answer === answer) statuses.current.delete(id);
+    });
+    return answer;
+  };
+
   const run = (action: Promise<void>) => {
     action.then(
       () => setError(null),
@@ -150,8 +164,8 @@ export function useWork(onFocus: () => void) {
     /** How many answers were sent, by task. */
     sent,
     send,
-    statuses: workApi.statuses,
-    setStatus: (id: number, version: number, status: number) => workApi.setStatus(id, version, status).then(show),
+    askStatuses,
+    setStatus: (task: WorkTask, status: number) => workApi.setStatus(task.id, task.status.name, status).then(show),
     see: (id: number) => run(workApi.see(id)),
     pin: (id: number, pinned: boolean) => run(workApi.pin(id, pinned)),
     /** The user comes to look: what was edited on the web should be here too. */

@@ -267,8 +267,8 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
         "set_work_status" => {
             let work = services.work.clone();
             return later(&services, writer, id, async move {
-                work.set_status(arg(&args, "id")?, arg(&args, "version")?, arg(&args, "status")?)
-                    .await?;
+                let seen: String = arg(&args, "seen")?;
+                work.set_status(arg(&args, "id")?, &seen, arg(&args, "status")?).await?;
                 ok(work.view())
             });
         }

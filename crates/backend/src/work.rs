@@ -35,8 +35,6 @@ const MINUTES: (u16, u16) = (1, 240);
 const NOTE_MAX: usize = crate::notes::MAX_TEXT;
 /// The largest picture in a comment, like one in a note.
 const PICTURE_MAX: usize = crate::notes::MAX_IMAGE_BYTES;
-/// How long an answer that was sent waits for a reading to end.
-const A_MOMENT: Duration = Duration::from_secs(5);
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
 /// Closed tasks with a note of the user that are kept, the latest first.
 const DONE_MAX: usize = 100;
@@ -91,6 +89,8 @@ pub struct Task {
     pub updated: String,
     /// The user made the last change, and need not hear about it.
     pub by_me: bool,
+    /// Goes up with most changes on the server, which only takes a change of what is there now.
+    pub version: u64,
 }
 
 impl Task {
@@ -133,17 +133,6 @@ pub struct Choice {
     pub label: Label,
     /// A task with it is not open any more.
     pub closed: bool,
-    /// The task has it now.
-    pub current: bool,
-}
-
-/// What the status of a task can be changed to, matches `WorkStatuses` in packages/core.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Choices {
-    /// Goes up with every change of the task on the server.
-    pub version: u64,
-    /// Empty when the user may not change it.
-    pub statuses: Vec<Choice>,
 }
 
 /// What the user chose in Settings, matches `WorkOptions` in packages/core.
@@ -338,6 +327,8 @@ pub struct Work {
     wake: Notify,
     /// How many times everything was deleted here: a connection that was asked for before is not wanted any more.
     forgotten: AtomicU64,
+    /// How many times something was sent: a reading that began before does not know it.
+    sent: AtomicU64,
     /// The last answer, when nobody knows whether it arrived.
     unsure: Mutex<Option<Unsure>>,
 }
@@ -363,6 +354,7 @@ impl Work {
             reading: tokio::sync::Mutex::default(),
             wake: Notify::new(),
             forgotten: AtomicU64::new(0),
+            sent: AtomicU64::new(0),
             unsure: Mutex::default(),
             path,
         }
@@ -526,13 +518,10 @@ impl Work {
                 after,
             });
         }
-        // Also after an error: it may have arrived.
-        self.wake.notify_one();
+        self.was_sent();
         let Some(comment) = sent? else {
             return Ok(());
         };
-        // A reading that began before does not know the comment and would take it away again until the next one.
-        let _reading = tokio::time::timeout(A_MOMENT, self.reading.lock()).await;
         self.amend(&account, id, |task| {
             if task.comments.iter().all(|known| known.id != comment.id) {
                 task.comments.push(comment);
@@ -549,22 +538,47 @@ impl Work {
     }
 
     /// Asks the server what the status of the open task `id` can be changed to.
-    pub async fn statuses(&self, id: u64) -> AppResult<Choices> {
-        self.server_of(id)?.0.statuses(id).await
+    pub async fn statuses(&self, id: u64) -> AppResult<Vec<Choice>> {
+        let (tracker, _) = self.server_of(id)?;
+        let (version, _) = self.now(id)?;
+        tracker.statuses(id, version).await
     }
 
-    /// Gives the open task `id` the status `status` on the server, unless somebody changed the task after `version`.
-    pub async fn set_status(&self, id: u64, version: u64, status: u64) -> AppResult<()> {
-        // A reading that began before would bring the old status back.
-        let _reading = self.reading.lock().await;
+    /// Gives the open task `id` the status `status` on the server, unless it has another one by now than `seen`, the one
+    /// that the user saw.
+    pub async fn set_status(&self, id: u64, seen: &str, status: u64) -> AppResult<()> {
         let (tracker, account) = self.server_of(id)?;
-        let sent = tracker.set_status(id, version, status).await;
-        // Also after an error: it may have arrived, or somebody else changed the task.
-        self.wake.notify_one();
+        let (version, now) = self.now(id)?;
+        if now != seen {
+            return Err(tracker::changed());
+        }
+        let mut sent = tracker.set_status(id, version, status).await;
+        if sent.as_ref().is_err_and(|e| e.code == tracker::CHANGED) {
+            // The server did nothing. It also counts a comment as a change, which is no reason to give up.
+            sent = match tracker.now(id).await {
+                Ok((version, now)) if now == seen => tracker.set_status(id, version, status).await,
+                Ok(_) => sent,
+                Err(e) => Err(e),
+            };
+        }
+        self.was_sent();
         match sent? {
-            Some(label) => self.amend(&account, id, |task| task.status = label),
+            Some((label, version)) => self.amend(&account, id, |task| (task.status, task.version) = (label, version)),
             None => Ok(()),
         }
+    }
+
+    /// The version and the status of the open task `id` when it was read last.
+    fn now(&self, id: u64) -> AppResult<(u64, String)> {
+        let saved = self.lock();
+        let task = saved.tasks.iter().find(|task| task.id == id).ok_or_else(gone)?;
+        Ok((task.version, task.status.name.clone()))
+    }
+
+    /// Something was sent, or may have arrived although there was an error: reads the server again.
+    fn was_sent(&self) {
+        self.sent.fetch_add(1, Ordering::Relaxed);
+        self.wake.notify_one();
     }
 
     /// The server with the open task `id`, and the account there: its address and the user.
@@ -572,7 +586,7 @@ impl Work {
         let account = {
             let saved = self.lock();
             if !saved.options.on || !saved.tasks.iter().any(|task| task.id == id) {
-                return Err(AppError::bad_request(i18n::t("errors.workGone")));
+                return Err(gone());
             }
             (saved.address.clone(), saved.me)
         };
@@ -644,10 +658,15 @@ impl Work {
     /// before stay.
     async fn read(&self) -> AppResult<Vec<News>> {
         let _reading = self.reading.lock().await;
+        let sent = self.sent.load(Ordering::Relaxed);
         let before = self.lock().clone();
         let tracker = Tracker::new(&before.address, &self.token(&before.address)?)?;
         let tasks = tracker.tasks(before.me, &before.tasks).await?;
         let mut saved = self.lock();
+        // It would take away again what the user sent meanwhile. The next reading follows at once (`was_sent`).
+        if self.sent.load(Ordering::Relaxed) != sent {
+            return Ok(Vec::new());
+        }
         // Disconnected or turned off meanwhile.
         if (&saved.address, saved.me) != (&before.address, before.me) || !saved.options.on {
             return Ok(Vec::new());
@@ -756,6 +775,11 @@ pub fn spawn(runtime: &Handle, work: Arc<Work>, host: Arc<dyn Host>) {
             }
         }
     });
+}
+
+/// The task was closed meanwhile, or is somebody else's now.
+fn gone() -> AppError {
+    AppError::bad_request(i18n::t("errors.workGone"))
 }
 
 /// The token of `EARLIER`. Tests must not find the one on the computer they run on.
@@ -876,6 +900,7 @@ mod tests {
             issues: Vec::new(),
             updated: String::new(),
             by_me: false,
+            version: 0,
         }
     }
 
@@ -1061,9 +1086,10 @@ mod tests {
         let dir = Folder::new("forgotten");
         let (ask, asked) = mpsc::channel();
         let (go, wait) = mpsc::channel::<()>();
+        let wait = Mutex::new(wait);
         let (address, _) = serve(move |_, _| {
             ask.send(()).unwrap();
-            wait.recv().unwrap();
+            wait.lock().unwrap().recv().unwrap();
             (200, r#"{"id":7}"#.into())
         });
         let work = Arc::new(dir.work());
@@ -1080,42 +1106,107 @@ mod tests {
         assert!(work.view().address.is_empty() && work.token(&address).is_err());
     }
 
+    /// A server with task 1, its version and its status. A change needs the right version. The list of tasks waits while
+    /// somebody else holds `Task1::slow`.
+    #[derive(Default)]
+    struct Task1 {
+        now: Mutex<(u64, &'static str)>,
+        slow: tokio::sync::Mutex<()>,
+    }
+
+    fn server_of_one(one: &Arc<Task1>) -> (String, Arc<Mutex<Vec<String>>>) {
+        let one = one.clone();
+        serve(move |path, _| {
+            let mut now = one.now.lock().unwrap();
+            if path.starts_with("PATCH") {
+                if !path.contains(&format!(r#""lockVersion":{}}}"#, now.0)) {
+                    return (409, "{}".into());
+                }
+                *now = (now.0 + 1, "In review");
+            }
+            let mut task = package(1, "High", "same");
+            task["lockVersion"] = now.0.into();
+            task["_links"]["status"]["title"] = now.1.into();
+            drop(now);
+            let body = match path.split('?').next().unwrap() {
+                "/api/v3/users/me" => r#"{"id":7}"#.into(),
+                "/api/v3/priorities" | "/api/v3/statuses" => list(&[], 0),
+                "/api/v3/work_packages" => {
+                    let _wait = one.slow.blocking_lock();
+                    list(&[task], 1)
+                }
+                path if path.ends_with("activities") => activities(),
+                _ => task.to_string(),
+            };
+            (200, body)
+        })
+    }
+
     #[tokio::test]
     async fn a_new_status_shows_at_once_and_is_no_news() {
         let dir = Folder::new("status");
-        let done = Arc::new(AtomicU64::new(0));
-        let written = done.clone();
-        let (address, asked) = serve(move |path, _| {
-            let mut one = package(1, "High", "same");
-            if path.starts_with("PATCH") {
-                written.store(1, Ordering::Relaxed);
-            }
-            if written.load(Ordering::Relaxed) == 1 {
-                one["_links"]["status"]["title"] = "In review".into();
-            }
-            let body = match path.split('?').next().unwrap() {
-                path if path.starts_with("PATCH") => one.to_string(),
-                "/api/v3/users/me" => r#"{"id":7}"#.into(),
-                "/api/v3/priorities" | "/api/v3/statuses" => list(&[], 0),
-                "/api/v3/work_packages" => list(&[one], 1),
-                _ => activities(),
-            };
-            (200, body)
-        });
+        let one = Arc::new(Task1::default());
+        *one.now.lock().unwrap() = (1, "New");
+        let (address, asked) = server_of_one(&one);
         let work = dir.work();
         work.connect(&address, Some("good")).await.unwrap();
         work.read().await.unwrap();
         let status = || work.view().tasks[0].task.status.name.clone();
         assert_eq!(status(), "New");
-        assert!(work.set_status(2, 0, 5).await.is_err() && work.statuses(2).await.is_err());
+        assert!(work.set_status(2, "New", 5).await.is_err() && work.statuses(2).await.is_err());
         assert!(work.picture(1, b"GIF89a").await.is_err());
+        let refused = work.set_status(1, "Open", 5).await.unwrap_err();
+        assert_eq!(refused.code, tracker::CHANGED, "not what the user saw");
         assert!(
             !asked.lock().unwrap().iter().any(|path| !path.starts_with('/')),
             "nothing was sent"
         );
-        work.set_status(1, 0, 5).await.unwrap();
-        assert_eq!(status(), "In review");
+
+        // Somebody wrote a comment meanwhile.
+        one.now.lock().unwrap().0 = 5;
+        work.set_status(1, "New", 5).await.unwrap();
+        assert_eq!((status().as_str(), work.now(1).unwrap().0), ("In review", 6));
         assert!(work.read().await.unwrap().is_empty(), "the user knows");
+
+        // Somebody gave it another status meanwhile.
+        *one.now.lock().unwrap() = (8, "Closed");
+        let refused = work.set_status(1, "In review", 5).await.unwrap_err();
+        assert_eq!(refused.code, tracker::CHANGED);
+        assert_eq!(*one.now.lock().unwrap(), (8, "Closed"), "it stays");
+    }
+
+    #[tokio::test]
+    async fn a_status_neither_waits_for_a_reading_nor_is_lost_in_it() {
+        let dir = Folder::new("meanwhile");
+        let one = Arc::new(Task1::default());
+        *one.now.lock().unwrap() = (1, "New");
+        let (address, asked) = server_of_one(&one);
+        let work = Arc::new(dir.work());
+        work.connect(&address, Some("good")).await.unwrap();
+        work.read().await.unwrap();
+        asked.lock().unwrap().clear();
+
+        let slow = one.slow.lock().await;
+        let other = work.clone();
+        let reading = tokio::spawn(async move { other.read().await });
+        while !asked
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|path| path.starts_with("/api/v3/work_packages?"))
+        {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        // The answer to the reading is ready, with the old status.
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        work.set_status(1, "New", 5).await.unwrap();
+        assert!(!reading.is_finished());
+        drop(slow);
+        assert!(reading.await.unwrap().unwrap().is_empty());
+        assert_eq!(work.now(1).unwrap(), (2, "In review".into()));
+        tokio::time::timeout(Duration::from_secs(1), work.wake.notified())
+            .await
+            .expect("it is read again at once");
     }
 
     #[tokio::test]

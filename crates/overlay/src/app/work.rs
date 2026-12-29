@@ -153,6 +153,7 @@ mod tests {
                 }],
                 updated: String::new(),
                 by_me: false,
+                version: 0,
             },
             url: "https://op.example/work_packages/12".into(),
             note: "mine".into(),
