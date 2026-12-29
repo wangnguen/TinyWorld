@@ -71,6 +71,7 @@ impl App {
                 "volume": self.music_volume.as_ref().and_then(|(_, v)| *v),
             },
             "vitals": self.vitals_panel.debug(),
+            "stickies": self.stickies.debug(),
             "files": self.files_state(),
             "pets": pets,
         })

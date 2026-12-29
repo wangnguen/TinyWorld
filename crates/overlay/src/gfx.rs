@@ -376,13 +376,19 @@ impl Gfx {
     /// Lớp hiện dần lên trong `seconds` giây (như `animation: ... ease-out` của CSS). DWM tự chạy animation, app
     /// không phải thức dậy vẽ.
     pub fn fade_in(&self, layer: &Layer, seconds: f32) -> Result<()> {
+        self.fade(layer, 0.0, 1.0, seconds)
+    }
+
+    /// The same between any two opacities.
+    pub fn fade(&self, layer: &Layer, from: f32, to: f32, seconds: f32) -> Result<()> {
         self.changed.set(true);
+        let more = to - from;
         // SAFETY: the curve has one part and ends after it, and the visual keeps its own reference to the animation.
         unsafe {
             let animation = self.device.CreateAnimation()?;
-            // Độ đục 1 - (1 - t/T)², chậm dần về cuối.
-            animation.AddCubic(0.0, 0.0, 2.0 / seconds, -1.0 / (seconds * seconds), 0.0)?;
-            animation.End(f64::from(seconds), 1.0)?;
+            // `from` + `more` · (1 - (1 - t/T)²): slower towards the end.
+            animation.AddCubic(0.0, from, 2.0 * more / seconds, -more / (seconds * seconds), 0.0)?;
+            animation.End(f64::from(seconds), to)?;
             let visual: IDCompositionVisual3 = layer.visual.cast()?;
             visual.SetOpacity(&animation)?;
         }
