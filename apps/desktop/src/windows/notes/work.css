@@ -90,15 +90,16 @@
   scrollbar-gutter: stable;
 }
 
-.work ul {
+/* The lists of the page itself, and not those in a text or in the editor. */
+.work__list ul,
+.work-part > ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.work .md ul {
-  margin: 0 0 var(--space-6);
-  padding-left: var(--space-20);
+/* The chat is a list itself, in which others would get hollow marks. */
+.work-chat .md ul:not(.contains-task-list) {
   list-style: disc;
 }
 
@@ -158,6 +159,7 @@
 .work-task__facts {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-4) var(--space-12);
   color: var(--text-2);
   font-size: var(--font-size-12);
@@ -174,6 +176,111 @@
   width: 9px;
   height: 9px;
   border-radius: 50%;
+}
+
+/* The status in the task, a button that opens what it can be changed to. */
+.work-status {
+  position: relative;
+}
+
+.work-status__now {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  height: 24px;
+  padding: 0 var(--space-8);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-999);
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+}
+
+.work-status__now:hover:not(:disabled) {
+  background: #1a2a4d;
+}
+
+.work-status__now:disabled {
+  cursor: default;
+}
+
+.work-status__now svg {
+  width: 9px;
+  height: 6px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.work-status__now:disabled svg {
+  visibility: hidden;
+}
+
+.work-status__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 3;
+  width: 240px;
+  padding: var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-10);
+  background: var(--card);
+  box-shadow: 0 8px 20px var(--color-black-a45);
+}
+
+.work-status__list {
+  display: grid;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.work-status__menu p {
+  margin: 0;
+  padding: var(--space-6) var(--space-8);
+  color: var(--muted);
+}
+
+.work-status__menu .work-status__problem {
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+.work-status__menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  min-height: 30px;
+  padding: var(--space-4) var(--space-8);
+  border: none;
+  border-radius: var(--radius-7);
+  background: none;
+  color: var(--text);
+  font-size: var(--font-size-13);
+  text-align: left;
+}
+
+.work-status__menu button:hover:not(:disabled) {
+  background: #1d3564;
+}
+
+.work-status__menu button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.work-status__menu button[aria-checked='true'] {
+  background: #1a2a4d;
+  opacity: 1;
+}
+
+.work-status__menu small {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--font-size-12);
 }
 
 .work-new {
@@ -320,31 +427,54 @@
   margin-bottom: var(--space-12);
 }
 
-.work-reply textarea {
-  display: block;
-  width: 100%;
-  min-height: calc(3em + var(--space-16) + 2px);
-  max-height: 260px;
-  padding: var(--space-8) var(--space-12);
+.work-reply__box {
+  display: grid;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-10);
-  outline: none;
   background: var(--color-navy-925);
-  line-height: 1.5;
-  resize: none;
-  field-sizing: content;
 }
 
-.work-reply textarea:focus {
+.work-reply__box:focus-within {
   border-color: var(--accent);
 }
 
-.work-reply textarea::placeholder {
-  color: var(--color-slate-450);
+.work-reply__box[inert] {
+  opacity: 0.6;
 }
 
-.work-reply textarea:read-only {
-  opacity: 0.6;
+/* The editor of the notes (components/editor), without the frame around its tools. */
+.work-reply .rich {
+  min-width: 0;
+}
+
+.work-reply .rich__tools {
+  margin: 0;
+  border-width: 0 0 1px;
+  border-radius: var(--radius-9) var(--radius-9) 0 0;
+  box-shadow: none;
+}
+
+/* What a tool opens is as wide as the tools at most, and not cut off beside them. */
+.work-reply .rich__menu-anchor {
+  position: static;
+}
+
+/* Narrow enough for one row in a window of the usual size. */
+.work-reply .rich__tool {
+  width: 26px;
+}
+
+.work-reply .rich__link {
+  width: min(300px, 100%);
+}
+
+.work-reply .rich__content {
+  max-height: 260px;
+}
+
+.work-reply .rich__content .tiptap {
+  min-height: calc(4.5em + var(--space-16));
+  padding: var(--space-8) var(--space-12);
 }
 
 .work-reply__row {

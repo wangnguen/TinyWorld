@@ -85,6 +85,23 @@ where
     std::thread::spawn(move || writer.reply(id, task()));
 }
 
+/// The picture that was pasted into an editor, as PNG.
+fn picture(args: &Value) -> AppResult<Vec<u8>> {
+    let data: String = arg(args, "data")?;
+    if data.len() > MAX_IMAGE_BYTES.div_ceil(3) * 4 {
+        return Err(bad_picture());
+    }
+    let png = STANDARD.decode(data).map_err(|_| bad_picture())?;
+    if png.len() > MAX_IMAGE_BYTES {
+        return Err(bad_picture());
+    }
+    Ok(png)
+}
+
+fn bad_picture() -> AppError {
+    AppError::bad_request(i18n::t("errors.noteImage"))
+}
+
 /// Backups go to Documents\TinyWorld, beside the exported notes.
 fn backup_folder() -> AppResult<PathBuf> {
     crate::snip::documents().ok_or_else(|| AppError::internal(i18n::t("errors.backupFolder")))
@@ -233,6 +250,28 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
                 ok(work.view())
             });
         }
+        // Before the answer that shows the picture: returns its path on the server.
+        "add_work_picture" => {
+            let work = services.work.clone();
+            return later(&services, writer, id, async move {
+                let task: u64 = arg(&args, "id")?;
+                ok(work.picture(task, &picture(&args)?).await?)
+            });
+        }
+        "get_work_statuses" => {
+            let work = services.work.clone();
+            return later(&services, writer, id, async move {
+                ok(work.statuses(arg(&args, "id")?).await?)
+            });
+        }
+        "set_work_status" => {
+            let work = services.work.clone();
+            return later(&services, writer, id, async move {
+                work.set_status(arg(&args, "id")?, arg(&args, "version")?, arg(&args, "status")?)
+                    .await?;
+                ok(work.view())
+            });
+        }
         "read_work" => {
             services.work.read_soon();
             ok(())
@@ -257,15 +296,7 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
             let notes = services.notes.clone();
             return blocking(writer, id, move || {
                 if store {
-                    let data: String = arg(&args, "data")?;
-                    let invalid = || AppError::bad_request(i18n::t("errors.noteImage"));
-                    if data.len() > MAX_IMAGE_BYTES.div_ceil(3) * 4 {
-                        return Err(invalid());
-                    }
-                    let png = STANDARD.decode(data).map_err(|_| invalid())?;
-                    if png.len() > MAX_IMAGE_BYTES {
-                        return Err(invalid());
-                    }
+                    let png = picture(&args)?;
                     let mut reader =
                         image::ImageReader::with_format(std::io::Cursor::new(&png), image::ImageFormat::Png);
                     let mut limits = image::Limits::default();
@@ -273,7 +304,7 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
                     limits.max_image_height = Some(MAX_IMAGE_SIDE);
                     limits.max_alloc = Some(32 * 1024 * 1024);
                     reader.limits(limits);
-                    reader.decode().map_err(|_| invalid())?;
+                    reader.decode().map_err(|_| bad_picture())?;
                     ok(notes.store_image(&png)?)
                 } else {
                     let reference: String = arg(&args, "reference")?;

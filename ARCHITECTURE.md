@@ -131,8 +131,11 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
   `agy login` in a console window and asks again once that is closed. A limit is shown when the tool tells it, so what a
   plan has is not written down here: Antigravity has a week for each group of models and, with a larger plan, also five
   hours. The strip shows the group of its own models.
-- **Work** (`crates/backend/src/work.rs`, `work/`): reads the open tasks of the user from an OpenProject server. The only
-  thing it sends is a comment the user writes on a task (`Work::reply`), once and never again by itself. `tracker.rs` asks for comments only when a task changed since the last reading, follows no
+- **Work** (`crates/backend/src/work.rs`, `work/`): reads the open tasks of the user from an OpenProject server. It only
+  sends what the user does with a task: a comment (`Work::reply`), the pictures in it (`Work::picture`) and another status
+  (`Work::set_status`), once and never again by itself. The server refuses a status when somebody changed the task since
+  the user saw the list (`lockVersion`). `tracker.rs` reads the comments every time, because the server does not mark a
+  task as changed when a comment is edited; with more than 40 tasks it only reads those that changed. It follows no
   redirects, and sends the token to no address but the one it was given for. `text.rs` turns the HTML that the editor of
   the server leaves in its text into Markdown. Who wrote a comment is only kept as "the user" or "somebody else". Errors
   never hold the address, so it does not end up in the log. The user connects in Settings (`features/work`), and the

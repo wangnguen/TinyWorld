@@ -1,7 +1,8 @@
-//! Reads the tasks of the user from an OpenProject server (API v3), and sends the comments the user writes here. Nothing
-//! else is ever changed on the server. Errors never hold the address, so that it cannot end up in the log.
+//! Reads the tasks of the user from an OpenProject server (API v3), and sends what the user does here: a comment with its
+//! pictures, or another status. Nothing else is ever changed on the server. Errors never hold the address, so that it
+//! cannot end up in the log.
 
-use super::{Comment, Label, Task, text};
+use super::{Choice, Choices, Comment, Label, Task, text};
 use crate::error::{AppError, AppResult};
 use crate::i18n;
 use reqwest::header::{ACCEPT, CONTENT_TYPE};
@@ -16,14 +17,25 @@ use std::time::Duration;
 pub const BAD_TOKEN: &str = "WORK_TOKEN";
 pub const NO_ACCESS: &str = "WORK_ACCESS";
 pub const BAD_ADDRESS: &str = "WORK_ADDRESS";
-/// Nobody knows whether the comment arrived.
+/// Nobody knows whether what was sent arrived.
 pub const UNSURE: &str = "WORK_UNSURE";
+/// Somebody else was faster.
+pub const CHANGED: &str = "WORK_CHANGED";
+/// The rules of the server do not allow it.
+pub const REFUSED: &str = "WORK_REFUSED";
 
 const TIMEOUT: Duration = Duration::from_secs(20);
 const TOKEN_MAX: usize = 512;
 const PAGE: &str = "100";
 /// More open tasks than this many pages hold are left out.
 const PAGES_MAX: usize = 5;
+/// The comments of up to this many tasks are read every time. The server does not mark a task as changed when a comment on
+/// it is edited or deleted.
+const ALWAYS_MAX: usize = 40;
+/// The longest reason of the server that is shown.
+const REASON_MAX: usize = 300;
+/// Between the parts of an upload.
+const BOUNDARY: &str = "----TinyWorld7d1c5b0e94f24a6fb3a8";
 /// Open tasks that are assigned to the owner of the token, in every project.
 const MINE: &str = r#"[{"assignee":{"operator":"=","values":["me"]}},{"status":{"operator":"o","values":[]}}]"#;
 /// A fixed order, so that no task falls between two pages.
@@ -46,6 +58,16 @@ pub struct Tracker {
     token: String,
     /// The server wants the token the way of an API key.
     as_key: AtomicBool,
+}
+
+/// How the server is asked.
+enum Ask<'a> {
+    Read,
+    /// Sends JSON.
+    Post(&'a str),
+    Patch(&'a str),
+    /// Sends the parts of a form, with `BOUNDARY` between them.
+    Upload(&'a [u8]),
 }
 
 impl Tracker {
@@ -75,18 +97,20 @@ impl Tracker {
         self.get("/api/v3/users/me", &[]).await?["id"].as_u64().ok_or_else(odd)
     }
 
-    /// The open tasks of the user `me`. `before` is what was read last: comments are only asked for when a task changed.
+    /// The open tasks of the user `me`. `before` is what was read last: with many tasks, comments are only asked for when a
+    /// task changed.
     pub async fn tasks(&self, me: u64, before: &[Task]) -> AppResult<Vec<Task>> {
         let packages = self.packages().await?;
         let priorities = levels(self.get("/api/v3/priorities", &[]).await)?;
         let statuses = levels(self.get("/api/v3/statuses", &[]).await)?;
         let origin = self.origin();
+        let many = packages.len() > ALWAYS_MAX;
         let mut tasks = Vec::with_capacity(packages.len());
         for package in packages {
             let mut task = package.task(&priorities, &statuses, &origin);
             let known = before.iter().find(|known| known.id == task.id);
             match known {
-                Some(known) if !task.updated.is_empty() && known.updated == task.updated => {
+                Some(known) if many && !task.updated.is_empty() && known.updated == task.updated => {
                     task.comments.clone_from(&known.comments);
                     task.by_me = known.by_me;
                 }
@@ -143,8 +167,8 @@ impl Tracker {
     /// comment as the server keeps it, or `None` when its answer does not tell.
     pub async fn comment(&self, task: u64, me: u64, text: &str) -> AppResult<Option<Comment>> {
         let path = format!("/api/v3/work_packages/{task}/activities");
-        let body = json!({ "comment": { "raw": with_breaks(text) } }).to_string();
-        let (status, answer) = self.ask(&path, &[], Some(&body)).await?;
+        let body = json!({ "comment": { "raw": text } }).to_string();
+        let (status, answer) = self.ask(&path, &[], Ask::Post(&body)).await?;
         match status.as_u16() {
             200..=299 => {}
             401 => return Err(bad_token()),
@@ -156,13 +180,103 @@ impl Tracker {
         Ok(activity.and_then(|activity| comment(&activity, me, &self.origin())))
     }
 
+    /// Adds the picture `png` to `task`, for a comment that shows it. Returns its path on the server.
+    pub async fn picture(&self, task: u64, png: &[u8]) -> AppResult<String> {
+        // Finds out how the server wants the token, so that a large picture is not sent twice.
+        self.me().await?;
+        let path = format!("/api/v3/work_packages/{task}/attachments");
+        let (status, answer) = self.ask(&path, &[], Ask::Upload(&upload("image.png", png))).await?;
+        match status.as_u16() {
+            200..=299 => {}
+            401 => return Err(bad_token()),
+            403 | 404 => return Err(AppError::new(NO_ACCESS, i18n::t("errors.workPicture"))),
+            500.. => return Err(unsure()),
+            _ => return Err(refused(status, &answer)),
+        }
+        let picture: Value = serde_json::from_slice(&answer).map_err(|_| odd())?;
+        let id = picture["id"].as_u64().ok_or_else(odd)?;
+        Ok(format!("{}/api/v3/attachments/{id}/content", self.folder()))
+    }
+
+    /// What the status of `task` can be changed to.
+    pub async fn statuses(&self, task: u64) -> AppResult<Choices> {
+        let gone = |e: AppError| if e.code == BAD_ADDRESS { no_status() } else { e };
+        let path = format!("/api/v3/work_packages/{task}");
+        let package = self.get(&path, &[]).await.map_err(gone)?;
+        let version = package["lockVersion"].as_u64().ok_or_else(odd)?;
+        let now = package.pointer("/_links/status/href").and_then(Value::as_str);
+        // A form only tells what could be changed. It changes nothing itself.
+        let body = json!({ "lockVersion": version }).to_string();
+        let asked = self.ask(&format!("{path}/form"), &[], Ask::Post(&body)).await;
+        let (status, answer) = asked.map_err(|e| if e.code == UNSURE { offline() } else { e })?;
+        match status.as_u16() {
+            403 | 404 => return Err(no_status()),
+            409 => return Err(changed()),
+            _ => {}
+        }
+        if let Some(e) = refusal(status) {
+            return Err(e);
+        }
+        let form: Value = serde_json::from_slice(&answer).map_err(|_| odd())?;
+        let field = form.pointer("/_embedded/schema/status").ok_or_else(odd)?;
+        let allowed = field.pointer("/_embedded/allowedValues").and_then(Value::as_array);
+        let mut found: Vec<(u64, Choice)> = (allowed.into_iter().flatten())
+            .filter(|_| field["writable"] != false)
+            .filter_map(|status| {
+                let choice = Choice {
+                    id: status["id"].as_u64()?,
+                    label: Label {
+                        name: status["name"].as_str()?.to_owned(),
+                        color: color(status),
+                    },
+                    closed: status["isClosed"] == true,
+                    current: now.is_some() && status.pointer("/_links/self/href").and_then(Value::as_str) == now,
+                };
+                Some((status["position"].as_u64().unwrap_or(u64::MAX), choice))
+            })
+            .collect();
+        found.sort_by_key(|(position, _)| *position);
+        Ok(Choices {
+            version,
+            statuses: found.into_iter().map(|(_, choice)| choice).collect(),
+        })
+    }
+
+    /// Gives `task` the status `status`, once and never again by itself. `version` comes from `statuses`: the server refuses
+    /// when somebody changed the task since then. Returns the status it has now, or `None` when the answer does not tell.
+    pub async fn set_status(&self, task: u64, version: u64, status: u64) -> AppResult<Option<Label>> {
+        let href = format!("{}/api/v3/statuses/{status}", self.folder());
+        let body = json!({ "lockVersion": version, "_links": { "status": { "href": href } } }).to_string();
+        let path = format!("/api/v3/work_packages/{task}");
+        let (code, answer) = self.ask(&path, &[], Ask::Patch(&body)).await?;
+        match code.as_u16() {
+            200..=299 => {}
+            401 => return Err(bad_token()),
+            403 | 404 => return Err(no_status()),
+            409 => return Err(changed()),
+            500.. => return Err(unsure()),
+            _ => return Err(refused(code, &answer)),
+        }
+        let package: Value = serde_json::from_slice(&answer).unwrap_or_default();
+        let name = package.pointer("/_links/status/title").and_then(Value::as_str);
+        Ok(name.map(|name| Label {
+            name: name.to_owned(),
+            color: package.pointer("/_embedded/status").and_then(color),
+        }))
+    }
+
     /// The server without the folder that OpenProject may be in: the links on its pages start there.
     fn origin(&self) -> String {
         Url::parse(&self.address).map_or_else(|_| self.address.clone(), |url| url.origin().ascii_serialization())
     }
 
+    /// The folder that OpenProject is in, empty without one.
+    fn folder(&self) -> String {
+        Url::parse(&self.address).map_or_else(|_| String::new(), |url| url.path().trim_end_matches('/').to_owned())
+    }
+
     async fn get(&self, path: &str, query: &[(&str, &str)]) -> AppResult<Value> {
-        let (status, body) = self.ask(path, query, None).await?;
+        let (status, body) = self.ask(path, query, Ask::Read).await?;
         if let Some(e) = refusal(status) {
             return Err(e);
         }
@@ -172,17 +286,20 @@ impl Tracker {
         })
     }
 
-    /// Asks for `path`, or sends `body` there. A request that was refused for the way the token came did nothing, so it is
-    /// made again the other way.
-    async fn ask(&self, path: &str, query: &[(&str, &str)], body: Option<&str>) -> AppResult<(StatusCode, Vec<u8>)> {
+    /// Asks for `path`, or sends something there. A request that was refused for the way the token came did nothing, so it
+    /// is made again the other way.
+    async fn ask(&self, path: &str, query: &[(&str, &str)], ask: Ask<'_>) -> AppResult<(StatusCode, Vec<u8>)> {
         let url = format!("{}{path}", self.address);
         let mut as_key = self.as_key.load(Ordering::Relaxed);
         let response = loop {
-            let request = match body {
-                Some(body) => (self.client.post(&url))
-                    .header(CONTENT_TYPE, "application/json")
-                    .body(body.to_owned()),
-                None => self.client.get(&url),
+            let json = "application/json";
+            let request = match ask {
+                Ask::Read => self.client.get(&url),
+                Ask::Post(body) => (self.client.post(&url).header(CONTENT_TYPE, json)).body(body.to_owned()),
+                Ask::Patch(body) => (self.client.patch(&url).header(CONTENT_TYPE, json)).body(body.to_owned()),
+                Ask::Upload(parts) => (self.client.post(&url))
+                    .header(CONTENT_TYPE, format!("multipart/form-data; boundary={BOUNDARY}"))
+                    .body(parts.to_owned()),
             };
             let request = request
                 .query(query)
@@ -192,9 +309,10 @@ impl Tracker {
                 false => request.bearer_auth(&self.token),
             };
             // Without an answer something that was sent may have arrived all the same.
-            let response = request.send().await.map_err(|e| match body {
-                Some(_) if !e.is_connect() => unsure(),
-                _ => offline(),
+            let response = request.send().await.map_err(|e| match ask {
+                Ask::Read => offline(),
+                _ if e.is_connect() => offline(),
+                _ => unsure(),
             })?;
             if response.status() != StatusCode::UNAUTHORIZED || as_key {
                 break response;
@@ -206,29 +324,22 @@ impl Tracker {
             self.as_key.store(as_key, Ordering::Relaxed);
         }
         let answer = response.bytes().await;
-        match body {
+        match ask {
+            Ask::Read => Ok((status, answer.map_err(|_| offline())?.into())),
             // The status tells enough.
-            Some(_) => Ok((status, answer.map(Vec::from).unwrap_or_default())),
-            None => Ok((status, answer.map_err(|_| offline())?.into())),
+            _ => Ok((status, answer.map(Vec::from).unwrap_or_default())),
         }
     }
 }
 
-/// `text` with its line breaks marked, which Markdown would take for spaces.
-fn with_breaks(text: &str) -> String {
-    let lines: Vec<&str> = text.lines().map(str::trim_end).collect();
-    let mut out = String::with_capacity(text.len());
-    for (i, line) in lines.iter().enumerate() {
-        out.push_str(line);
-        if let Some(next) = lines.get(i + 1) {
-            out.push_str(if line.is_empty() || next.is_empty() {
-                "\n"
-            } else {
-                "  \n"
-            });
-        }
-    }
-    out
+/// The form that uploads the file `name`. OpenProject wants the name first, as JSON.
+fn upload(name: &str, data: &[u8]) -> Vec<u8> {
+    let head = format!(
+        "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"metadata\"\r\nContent-Type: application/json\r\n\r\n{}\r\n\
+         --{BOUNDARY}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\nContent-Type: image/png\r\n\r\n",
+        json!({ "fileName": name })
+    );
+    [head.as_bytes(), data, format!("\r\n--{BOUNDARY}--\r\n").as_bytes()].concat()
 }
 
 /// The address of the server from what the user typed or copied from the browser. Only HTTPS, except on this computer.
@@ -270,6 +381,28 @@ fn refusal(status: StatusCode) -> Option<AppError> {
             &[("status", &code)],
         ))),
     }
+}
+
+/// The server understood but does not want to, and says why. That is only shown to the user and never logged.
+fn refused(status: StatusCode, answer: &[u8]) -> AppError {
+    let body: Value = serde_json::from_slice(answer).unwrap_or_default();
+    let reasons: Vec<&str> = match body.pointer("/_embedded/errors").and_then(Value::as_array) {
+        Some(several) => several.iter().filter_map(|e| e["message"].as_str()).collect(),
+        None => body["message"].as_str().into_iter().collect(),
+    };
+    let reason: String = reasons.join(" ").trim().chars().take(REASON_MAX).collect();
+    if reason.is_empty() {
+        return refusal(status).unwrap_or_else(odd);
+    }
+    AppError::new(REFUSED, i18n::tf("errors.workRefused", &[("reason", &reason)]))
+}
+
+fn no_status() -> AppError {
+    AppError::new(NO_ACCESS, i18n::t("errors.workStatus"))
+}
+
+fn changed() -> AppError {
+    AppError::new(CHANGED, i18n::t("errors.workChanged"))
 }
 
 fn offline() -> AppError {
@@ -314,10 +447,7 @@ fn levels(answer: AppResult<Value>) -> AppResult<Vec<Level>> {
     let level = |level: &Value| {
         Some(Level {
             name: level["name"].as_str()?.to_owned(),
-            color: level["color"]
-                .as_str()
-                .filter(|color| is_color(color))
-                .map(str::to_ascii_lowercase),
+            color: color(level),
             position: level["position"]
                 .as_u64()
                 .and_then(|p| u32::try_from(p).ok())
@@ -327,8 +457,12 @@ fn levels(answer: AppResult<Value>) -> AppResult<Vec<Level>> {
     Ok(elements(&body).into_iter().flatten().filter_map(level).collect())
 }
 
-fn is_color(color: &str) -> bool {
-    (color.strip_prefix('#')).is_some_and(|hex| hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()))
+/// The color of a priority or a status.
+fn color(level: &Value) -> Option<String> {
+    let color = level["color"].as_str()?;
+    let hex = color.strip_prefix('#')?;
+    let good = hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit());
+    good.then(|| color.to_ascii_lowercase())
 }
 
 /// A task as the server tells it.
@@ -443,7 +577,7 @@ pub(super) mod tests {
     use std::sync::{Arc, Mutex};
 
     /// A server on this computer that gives `answer` the path and the way the token came, and sends the status and the
-    /// body it returns. Remembers the paths. For what is sent to it the path is `POST <path> <body>`.
+    /// body it returns. Remembers the paths. For what is sent to it the path is `POST <path> <body>` or `PATCH …`.
     pub fn serve(answer: impl Fn(&str, &str) -> (u16, String) + Send + 'static) -> (String, Arc<Mutex<Vec<String>>>) {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         let address = format!("http://{}", listener.local_addr().unwrap());
@@ -466,11 +600,13 @@ pub(super) mod tests {
                     head.iter().find_map(of)
                 };
                 let mut path = first.split(' ').nth(1).unwrap().to_owned();
-                if first.starts_with("POST") {
-                    assert_eq!(header("content-type").unwrap(), "application/json");
+                let method = first.split(' ').next().unwrap();
+                if method != "GET" {
+                    let kind = header("content-type").unwrap();
+                    assert!(kind == "application/json" || kind == format!("multipart/form-data; boundary={BOUNDARY}"));
                     let mut sent = vec![0; header("content-length").unwrap().parse().unwrap()];
                     reader.read_exact(&mut sent).unwrap();
-                    path = format!("POST {path} {}", String::from_utf8(sent).unwrap());
+                    path = format!("{method} {path} {}", String::from_utf8_lossy(&sent));
                 }
                 let (status, body) = answer(&path, &header("authorization").unwrap_or_default());
                 log.lock().unwrap().push(path);
@@ -534,7 +670,7 @@ pub(super) mod tests {
             }
         });
         let tracker = Tracker::new(&address, "t0ken").unwrap();
-        let sent = tracker.comment(11, 7, "Xong\nnhé").await.unwrap().unwrap();
+        let sent = tracker.comment(11, 7, "Xong  \nnhé").await.unwrap().unwrap();
         assert_eq!((sent.id, sent.mine), (5, true));
         let wanted = r#"POST /api/v3/work_packages/11/activities {"comment":{"raw":"Xong  \nnhé"}}"#;
         assert_eq!(*asked.lock().unwrap(), [wanted, wanted], "refused the first time");
@@ -547,10 +683,103 @@ pub(super) mod tests {
         assert_eq!(offline.code, super::offline().code, "it never left");
     }
 
-    #[test]
-    fn line_breaks_are_kept() {
-        assert_eq!(with_breaks("a\r\nb \n\nc\n- d"), "a  \nb\n\nc  \n- d");
-        assert_eq!(with_breaks("a"), "a");
+    #[tokio::test]
+    async fn a_picture_is_added_to_its_task() {
+        let (address, asked) = serve(|path, _| match path {
+            "/tracker/api/v3/users/me" => (200, r#"{"id":7}"#.into()),
+            path if path.contains("/12/") => (403, "{}".into()),
+            path if path.contains("/13/") => (422, r#"{"message":"File is too large."}"#.into()),
+            _ => (201, r#"{"id":31}"#.into()),
+        });
+        let tracker = Tracker::new(&format!("{address}/tracker"), "t").unwrap();
+        let path = tracker.picture(11, b"\x89PNG data").await.unwrap();
+        assert_eq!(path, "/tracker/api/v3/attachments/31/content");
+        let sent = asked.lock().unwrap()[1].clone();
+        assert!(
+            sent.starts_with("POST /tracker/api/v3/work_packages/11/attachments --"),
+            "{sent}"
+        );
+        let parts: Vec<&str> = sent.split(&format!("--{BOUNDARY}")).collect();
+        assert_eq!(parts.len(), 4, "{sent}");
+        assert!(
+            parts[1].contains("name=\"metadata\"") && parts[1].ends_with("\r\n\r\n{\"fileName\":\"image.png\"}\r\n")
+        );
+        assert!(parts[2].contains("name=\"file\"; filename=\"image.png\"") && parts[2].ends_with("PNG data\r\n"));
+        assert_eq!(parts[3], "--\r\n");
+        assert_eq!(tracker.picture(12, b"").await.unwrap_err().code, NO_ACCESS);
+        let large = tracker.picture(13, b"").await.unwrap_err();
+        assert!(
+            large.code == REFUSED && large.message.contains("File is too large."),
+            "{large}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_status_is_changed_only_from_what_the_user_saw() {
+        let (address, asked) = serve(|path, _| {
+            let status = |id: u64, name: &str, position: u64, closed: bool| {
+                json!({
+                    "id": id, "name": name, "position": position, "isClosed": closed, "color": "#33AA33",
+                    "_links": {"self": {"href": format!("/op/api/v3/statuses/{id}")}},
+                })
+            };
+            let package = json!({
+                "id": 11, "lockVersion": 4,
+                "_links": {"status": {"href": "/op/api/v3/statuses/7", "title": "Closed"}},
+                "_embedded": {"status": status(12, "Closed", 9, true)},
+            });
+            let form = |writable: bool| {
+                let allowed = [status(12, "Closed", 9, true), status(7, "New", 1, false)];
+                json!({"_embedded": {"schema": {"status": {
+                    "writable": writable, "_embedded": {"allowedValues": allowed},
+                }}}})
+            };
+            let two =
+                json!({"_embedded": {"errors": [{"message": "Hours are missing."}, {"message": "So is a version."}]}});
+            match path {
+                path if path.contains("/form ") => (200, form(!path.contains("/12/")).to_string()),
+                path if path.starts_with("PATCH") && path.contains(r#""lockVersion":3"#) => (409, "{}".into()),
+                path if path.starts_with("PATCH") && path.contains("/13 ") => (422, two.to_string()),
+                path if path.starts_with("PATCH") && path.contains("/14 ") => (502, "<html>".into()),
+                path if path.starts_with("PATCH") && path.contains("/15 ") => (200, String::new()),
+                path if path.ends_with("/16") => (404, "{}".into()),
+                _ => (200, package.to_string()),
+            }
+        });
+        let tracker = Tracker::new(&format!("{address}/op"), "t").unwrap();
+        let choices = tracker.statuses(11).await.unwrap();
+        assert_eq!(choices.version, 4);
+        let told: Vec<_> = (choices.statuses.iter())
+            .map(|one| (one.id, one.label.name.as_str(), one.closed, one.current))
+            .collect();
+        assert_eq!(
+            told,
+            [(7, "New", false, true), (12, "Closed", true, false)],
+            "in the order of the server"
+        );
+        assert_eq!(choices.statuses[0].label.color.as_deref(), Some("#33aa33"));
+        assert!(tracker.statuses(12).await.unwrap().statuses.is_empty(), "not writable");
+        assert_eq!(tracker.statuses(16).await.unwrap_err().code, NO_ACCESS);
+        assert!(!asked.lock().unwrap().iter().any(|path| path.starts_with("PATCH")));
+
+        let now = tracker.set_status(11, 4, 12).await.unwrap().unwrap();
+        assert_eq!((now.name.as_str(), now.color.as_deref()), ("Closed", Some("#33aa33")));
+        assert_eq!(
+            *asked.lock().unwrap().last().unwrap(),
+            r#"PATCH /op/api/v3/work_packages/11 {"_links":{"status":{"href":"/op/api/v3/statuses/12"}},"lockVersion":4}"#
+        );
+        assert_eq!(tracker.set_status(11, 3, 12).await.unwrap_err().code, CHANGED);
+        let refused = tracker.set_status(13, 4, 12).await.unwrap_err();
+        assert!(
+            refused.message.contains("Hours are missing. So is a version."),
+            "{refused}"
+        );
+        assert_eq!(tracker.set_status(14, 4, 12).await.unwrap_err().code, UNSURE);
+        assert_eq!(
+            tracker.set_status(15, 4, 12).await.unwrap(),
+            None,
+            "changed, but not told"
+        );
     }
 
     #[test]
@@ -634,14 +863,35 @@ pub(super) mod tests {
         let saved = serde_json::to_string(&tasks).unwrap();
         assert!(!saved.contains("Somebody"), "names are not kept");
 
-        // Nothing changed but the second task: only its comments are asked for again.
+        // Somebody edited a comment, which leaves no mark on the task.
         asked.lock().unwrap().clear();
         let mut before = tasks.clone();
-        before[1].updated = "older".into();
+        before[0].comments[0].text = "Before the edit".into();
         assert_eq!(tracker.tasks(7, &before).await.unwrap(), tasks);
         let asked = asked.lock().unwrap();
+        assert_eq!(asked.iter().filter(|path| path.contains("activities")).count(), 2);
+    }
+
+    #[tokio::test]
+    async fn with_many_tasks_only_the_changed_ones_are_read_again() {
+        let many = ALWAYS_MAX as u64 + 1;
+        let (address, asked) = serve(move |path, _| {
+            let all: Vec<Value> = (1..=many).map(|id| package(id, "High", "a")).collect();
+            match path.split('?').next().unwrap() {
+                "/api/v3/work_packages" => (200, list(&all, all.len())),
+                "/api/v3/priorities" | "/api/v3/statuses" => (200, levels_body()),
+                _ => (200, activities()),
+            }
+        });
+        let tracker = Tracker::new(&address, "t").unwrap();
+        let mut before = tracker.tasks(7, &[]).await.unwrap();
+        assert_eq!(before.len() as u64, many);
+        asked.lock().unwrap().clear();
+        before[1].updated = "older".into();
+        tracker.tasks(7, &before).await.unwrap();
+        let asked = asked.lock().unwrap();
         let comments: Vec<_> = asked.iter().filter(|path| path.contains("activities")).collect();
-        assert_eq!(comments, ["/api/v3/work_packages/12/activities"]);
+        assert_eq!(comments, ["/api/v3/work_packages/2/activities"]);
     }
 
     #[tokio::test]

@@ -4,12 +4,18 @@ import { errorMessage, type WorkState, type WorkTask } from '@tinyworld/core';
 
 import { workApi } from '../api';
 import { lastReady, rememberReady } from '../utils/lastReady';
+import { forgetPasted, withPictures } from '../utils/pasted';
 
 /** A note is saved when the user stops typing for this long. */
 const SAVE_MS = 400;
+/** What was read less than this many seconds ago is not read again when the user comes to look. */
+const RECENT_S = 15;
 
 /** The Work page is there once the user turned it on and connected. */
 const isReady = (state: WorkState) => state.options.on && state.address !== '';
+
+/** Whether Markdown from the editor, which writes `&nbsp;` for an empty line, shows nothing. */
+export const isBlank = (text: string) => !text.replaceAll('&nbsp;', '').trim();
 
 /** The tasks for the Notes window. `onFocus`: a sheet on the screen or a pet asks for the page. */
 export function useWork(onFocus: () => void) {
@@ -21,7 +27,8 @@ export function useWork(onFocus: () => void) {
   /** Answers that are typed but not sent, by task. */
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [sending, setSending] = useState<number | null>(null);
-  const [unsent, setUnsent] = useState<{ id: number; message: string } | null>(null);
+  const [unsent, setUnsent] = useState<{ id: number; message: string | null } | null>(null);
+  const [sent, setSent] = useState<Record<number, number>>({});
   /** Notes that are typed but not saved yet. */
   const unsaved = useRef(new Map<number, string>());
   const timer = useRef<number | null>(null);
@@ -92,21 +99,29 @@ export function useWork(onFocus: () => void) {
 
   const send = (id: number) => {
     const text = drafts[id] ?? '';
-    if (sending !== null || !text.trim()) return;
+    if (sending !== null || isBlank(text)) return;
     setSending(id);
     setUnsent(null);
-    workApi.reply(id, text).then(
-      (next) => {
-        setSending(null);
-        setDrafts((now) => ({ ...now, [id]: '' }));
-        show(next);
-      },
-      (e: unknown) => {
-        setSending(null);
-        // The text stays, for another try.
-        setUnsent({ id, message: errorMessage(e) });
-      },
-    );
+    withPictures(id, text, (png) => workApi.addPicture(id, png))
+      .then((ready) => (ready === null ? null : workApi.reply(id, ready.replace(/(?:\s|&nbsp;)+$/, ''))))
+      .then(
+        (next) => {
+          setSending(null);
+          if (next === null) {
+            setUnsent({ id, message: null });
+            return;
+          }
+          forgetPasted(text);
+          setDrafts((now) => ({ ...now, [id]: '' }));
+          setSent((now) => ({ ...now, [id]: (now[id] ?? 0) + 1 }));
+          show(next);
+        },
+        (e: unknown) => {
+          setSending(null);
+          // The text stays, for another try.
+          setUnsent({ id, message: errorMessage(e) });
+        },
+      );
   };
 
   const run = (action: Promise<void>) => {
@@ -130,11 +145,20 @@ export function useWork(onFocus: () => void) {
     setDraft: (id: number, text: string) => setDrafts((now) => ({ ...now, [id]: text })),
     /** The task whose answer is on its way. */
     sending,
-    /** Why an answer was not sent. */
+    /** Why an answer was not sent. Without a message a picture in it was lost. */
     unsent,
+    /** How many answers were sent, by task. */
+    sent,
     send,
+    statuses: workApi.statuses,
+    setStatus: (id: number, version: number, status: number) => workApi.setStatus(id, version, status).then(show),
     see: (id: number) => run(workApi.see(id)),
     pin: (id: number, pinned: boolean) => run(workApi.pin(id, pinned)),
+    /** The user comes to look: what was edited on the web should be here too. */
+    refresh: () => {
+      if (!state || !isReady(state) || Date.now() / 1000 - (state.readAt ?? 0) < RECENT_S) return;
+      workApi.read().catch((e: unknown) => console.warn('Could not read the tasks:', e));
+    },
     read: () => {
       setReading(true);
       run(workApi.read());

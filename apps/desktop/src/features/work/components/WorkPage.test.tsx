@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import type { Editor } from '@tiptap/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { messages, type WorkState, type WorkTask } from '@tinyworld/core';
@@ -8,6 +9,7 @@ import { messages, type WorkState, type WorkTask } from '@tinyworld/core';
 import { LangContext } from '@/shared/i18n';
 
 import { useWork } from '../hooks/useWork';
+import { storePasted } from '../utils/pasted';
 import { WorkPage } from './WorkPage';
 
 const m = messages('en').work;
@@ -19,13 +21,16 @@ const app = vi.hoisted(() => ({
   pin: vi.fn(async () => {}),
   saveNote: vi.fn(async () => {}),
   reply: vi.fn(),
+  addPicture: vi.fn(),
+  statuses: vi.fn(),
+  setStatus: vi.fn(),
+  read: vi.fn(async () => {}),
   openLink: vi.fn(async () => {}),
 }));
 vi.mock('../api', () => ({
   workApi: {
     ...app,
     get: async () => structuredClone(app.state),
-    read: async () => {},
     takeFocus: async () => app.focus,
     onChanged: async (callback: () => void) => {
       app.changed = callback;
@@ -167,45 +172,134 @@ test('a note is saved after a pause, and what is typed is not replaced by older 
   vi.useRealTimers();
 });
 
+/** The editor of the answer. Tiptap keeps itself on the element that it fills. */
+const box = () => host.querySelector<HTMLElement & { editor: Editor }>('.work-reply .tiptap')!;
+const send = () => host.querySelector<HTMLButtonElement>('.work-reply__row button')!;
+const write = (text: string) =>
+  act(async () => void box().editor.commands.insertContent(text, { contentType: 'markdown' }));
+const enter = (ctrlKey: boolean) =>
+  act(async () => box().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey, bubbles: true })));
+
 test('an answer is sent once, and its text stays when that fails', async () => {
   app.state = state([task(12), task(13)], [task(9, { note: 'x' })]);
   app.focus = { task: 12 };
   await show();
-  const box = () => host.querySelector<HTMLTextAreaElement>('.work-reply textarea')!;
-  const button = () => host.querySelector<HTMLButtonElement>('.work-reply button')!;
-  const enter = (ctrlKey: boolean) =>
-    act(async () => box().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey, bubbles: true })));
-  expect(button().disabled).toBe(true);
-  await act(async () => type(box(), 'Xong rồi'));
+  expect(send().disabled).toBe(true);
+  await act(async () => void box().editor.commands.enter());
+  expect(send().disabled, 'an empty line is no answer').toBe(true);
+  await act(async () => void box().editor.commands.clearContent(true));
+  await write('Xong **rồi**');
   await enter(false);
   expect(app.reply).not.toHaveBeenCalled();
 
   app.reply.mockRejectedValueOnce({ code: 'WORK_UNSURE', message: 'maybe' });
   await enter(true);
-  expect(app.reply).toHaveBeenCalledExactlyOnceWith(12, 'Xong rồi');
-  expect(box().value).toBe('Xong rồi');
+  // Without the empty line at the end.
+  expect(app.reply).toHaveBeenCalledExactlyOnceWith(12, 'Xong **rồi**');
+  expect(box().textContent).toBe('Xong rồi');
   expect(host.querySelector('.work-reply__error')!.textContent).toBe('maybe');
 
   let sent: (state: WorkState) => void = () => {};
   app.reply.mockReturnValueOnce(new Promise<WorkState>((resolve) => (sent = resolve)));
-  await act(async () => button().click());
-  expect(button().disabled && box().readOnly).toBe(true);
+  await act(async () => send().click());
+  expect(send().disabled && box().closest('[inert]') !== null).toBe(true);
   await enter(true);
   expect(app.reply).toHaveBeenCalledTimes(2);
   const mine = { id: 5, at: '2027-01-05T02:00:00Z', text: 'Xong rồi', mine: true };
   await act(async () => sent(state([task(12, { comments: [mine] }), task(13)])));
-  expect(box().value).toBe('');
+  expect(box().textContent).toBe('');
   expect(host.querySelector('.work-chat__item--mine')!.textContent).toContain('Xong rồi');
 
   // Each task has a draft of its own, and a closed one takes no answer.
-  await act(async () => type(box(), 'a'));
+  await write('- a');
   await act(async () => rows()[1]!.click());
-  expect(box().value).toBe('');
+  expect(box().textContent).toBe('');
   await act(async () => rows()[0]!.click());
-  expect(box().value).toBe('a');
+  expect(box().querySelector('li')!.textContent).toBe('a');
   await act(async () => app.changed());
   await act(async () => rows()[2]!.click());
   expect(box()).toBeNull();
+});
+
+test('pictures go to the server first, and only once', async () => {
+  app.state = state([task(12)]);
+  app.focus = { task: 12 };
+  await show();
+  const name = await storePasted('UE5H');
+  await write(`Xem ![](${name}) nhé`);
+  expect(box().querySelector('img')!.src).toBe('data:image/png;base64,UE5H');
+  app.addPicture.mockResolvedValue('/api/v3/attachments/31/content');
+  app.reply.mockRejectedValueOnce({ code: 'OFFLINE', message: 'no network' });
+  await enter(true);
+  app.reply.mockResolvedValueOnce(app.state);
+  await enter(true);
+  expect(app.addPicture).toHaveBeenCalledExactlyOnceWith(12, 'UE5H');
+  expect(app.reply).toHaveBeenCalledTimes(2);
+  expect(app.reply).toHaveBeenLastCalledWith(12, 'Xem ![](/api/v3/attachments/31/content) nhé');
+
+  // A picture of a note is only on this computer.
+  await write(`![](notes-images/${'a'.repeat(64)}.png)`);
+  await enter(true);
+  expect(host.querySelector('.work-reply__error')!.textContent).toBe(m.pictureLost);
+  expect(app.reply).toHaveBeenCalledTimes(2);
+});
+
+test('the status is changed to one that the server allows', async () => {
+  app.state = state([task(12)], [task(9, { note: 'x' })]);
+  app.focus = { task: 12 };
+  await show();
+  const now = () => host.querySelector<HTMLButtonElement>('.work-status__now')!;
+  const menu = () => host.querySelector('.work-status__menu');
+  const choices = () => [...host.querySelectorAll<HTMLButtonElement>('.work-status__menu button')];
+  expect(now().textContent).toBe('Open');
+  app.statuses.mockRejectedValueOnce({ code: 'OFFLINE', message: 'no network' });
+  await act(async () => now().click());
+  expect(menu()!.textContent).toBe('no network');
+  await act(async () => now().click());
+  expect(menu()).toBeNull();
+
+  const statuses = [
+    { id: 1, name: 'Open', color: null, closed: false, current: true },
+    { id: 2, name: 'In review', color: '#0000ff', closed: false, current: false },
+    { id: 3, name: 'Closed', color: null, closed: true, current: false },
+  ];
+  app.statuses.mockResolvedValue({ version: 4, statuses });
+  await act(async () => now().click());
+  expect(app.statuses).toHaveBeenLastCalledWith(12);
+  expect(choices().map((one) => one.textContent)).toEqual(['Open', 'In review', `Closed${m.statusCloses}`]);
+  expect(choices().map((one) => one.disabled)).toEqual([true, false, false]);
+
+  // Somebody was faster: the menu says so and stays.
+  app.setStatus.mockRejectedValueOnce({ code: 'WORK_CHANGED', message: 'just changed' });
+  await act(async () => choices()[1]!.click());
+  expect(app.setStatus).toHaveBeenCalledExactlyOnceWith(12, 4, 2);
+  expect(host.querySelector('.work-status__problem')!.textContent).toBe('just changed');
+  app.setStatus.mockResolvedValueOnce(state([task(12, { status: { name: 'In review', color: '#0000ff' } })]));
+  await act(async () => choices()[1]!.click());
+  expect(menu()).toBeNull();
+  expect(now().textContent).toBe('In review');
+
+  app.statuses.mockResolvedValue({ version: 5, statuses: [] });
+  await act(async () => now().click());
+  expect(menu()!.textContent).toBe(m.statusFixed);
+  await act(async () => void document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+  expect(menu()).toBeNull();
+});
+
+test('who comes back to the window sees what was edited on the web', async () => {
+  app.state = { ...state([task(12)], [task(9)]), readAt: Math.floor(Date.now() / 1000) - 60 };
+  vi.mocked(document.hasFocus).mockReturnValue(false);
+  await show();
+  expect(app.read, 'nobody looks').not.toHaveBeenCalled();
+  vi.mocked(document.hasFocus).mockReturnValue(true);
+  await act(async () => window.dispatchEvent(new Event('focus')));
+  expect(app.read).toHaveBeenCalledOnce();
+  app.state = { ...state([task(12)], [task(9)]), readAt: Math.floor(Date.now() / 1000) };
+  await act(async () => app.changed());
+  await act(async () => window.dispatchEvent(new Event('focus')));
+  expect(app.read, 'just read').toHaveBeenCalledOnce();
+  await act(async () => rows()[1]!.click());
+  expect(host.querySelector<HTMLButtonElement>('.work-status__now')!.disabled).toBe(true);
 });
 
 test('tasks are found by number, title and note, and only open ones can be pinned', async () => {
