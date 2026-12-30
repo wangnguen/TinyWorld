@@ -32,7 +32,7 @@ const HOUR: Duration = Duration::from_secs(3600);
 const BACKOFF_START: Duration = Duration::from_secs(30);
 const BACKOFF_MAX: Duration = Duration::from_secs(30 * 60);
 /// Chờ Google trả lời tối đa chừng này.
-const TIMEOUT: Duration = Duration::from_secs(60);
+const TIMEOUT: Duration = Duration::from_secs(90);
 /// Câu gợi ý: hỏi lỗi thì chừng này sau mới hỏi lại; giữ tối đa chừng này câu, mỗi câu tối đa chừng này
 /// ký tự.
 const SUGGEST_RETRY: Duration = Duration::from_secs(3600);
