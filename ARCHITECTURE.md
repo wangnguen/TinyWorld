@@ -149,6 +149,15 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
   and a pet that tells news says only numbers, because others may see the screen. A click on either opens the task. The
   strip on the taskbar can have the tasks too, with a card that lists them by priority (`vitals_panel.rs`). They stay
   there when the user turns off the rest of the strip.
+- **Tasks on the phone** (`crates/backend/src/work/phone.rs`, `telegram.rs`, `paper.rs`, `print.rs`): off until the user
+  gives the token of a Telegram bot of their own and a password. The bot answers one person, who is known by a code of six
+  digits that Settings shows for ten minutes; others hear nothing. Messages hold only numbers and words of the app. A task
+  comes as a PDF that is encrypted with AES-256 before it leaves the computer. The password never goes through Telegram
+  and is in the Credential Manager like the token. Pictures are only read when they were added to a task on the work site;
+  when the site keeps them elsewhere, one redirect is followed without the token. Every PDF is deleted from the chat after
+  a day, as long as the app runs, or when the user disconnects. The phone can only look: nothing it sends reaches the work
+  site. News goes there only while the computer is locked or was not touched for five minutes. `print.rs` lets
+  DirectWrite set the text and puts the letters it used into the PDF.
 - **Chat** (`crates/assistant/src/chat.rs`, `gemini.rs`, `apps/desktop/src/windows/chat/`): a React window (`chat.html`)
   in the Tauri process, built hidden ahead of time (see above) and only hidden again when it closes; the page
   reloads then, so the next chat starts fresh, and the chatting pet walks again. The chat window builds the
@@ -202,8 +211,8 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
     running session is not saved. The daily quests are part of `tackle.json`.
   - `ai-limits.json`: the limits of the AI tools that a pet told to be almost used up and when they start again,
     so that it tells each only once.
-  - `work.bin`: the address of the work site and the tasks read from it, encrypted for the Windows account
-    (`work/vault.rs`). The token is in the Credential Manager of Windows. Backups leave both out.
+  - `work.bin`: the address of the work site, the tasks read from it and which phone is connected, encrypted for the
+    Windows account (`work/vault.rs`). The tokens and the password for the PDFs are in the Credential Manager of Windows. Backups leave all of it out.
   - `tidied.json`: where the files of folders that a pet tidied were before, to put them back.
   - `vitals.json`: where the user dragged the strip with the load of the computer, on the taskbar and on the screen.
   - `before-restore\`: the data a restored backup replaced. `crates/backend/src/backup.rs` writes backups as a plain zip,

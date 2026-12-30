@@ -2,10 +2,15 @@
 //! address and a token. The tasks are only read. What is sent is what the user does with one of them: a comment, with
 //! pictures or without, and another status.
 //!
-//! What is read belongs to somebody's work, so it stays on this computer. It is kept in `work.bin`, encrypted for the
+//! What is read belongs to somebody's work, so it stays on this computer, unless the user asks for it on their phone
+//! (`phone`). It is kept in `work.bin`, encrypted for the
 //! Windows account together with the address and the notes of the user on the tasks, and the token is in the Credential
 //! Manager of Windows. Neither goes into a backup, an export or the log.
 
+mod paper;
+mod phone;
+mod print;
+mod telegram;
 mod text;
 mod tracker;
 mod vault;
@@ -189,6 +194,7 @@ struct Saved {
     /// Tasks that are closed or somebody else's now, but have a note of the user.
     done: Vec<Task>,
     own: BTreeMap<u64, Own>,
+    phone: phone::Phone,
 }
 
 /// What a pet can tell after a reading. Only numbers: others may see what a pet says.
@@ -251,6 +257,7 @@ pub struct View {
     spare: bool,
     tasks: Vec<Shown>,
     done: Vec<Shown>,
+    phone: phone::View,
 }
 
 impl Saved {
@@ -333,6 +340,11 @@ pub struct Work {
     sent: AtomicU64,
     /// The last answer, when nobody knows whether it arrived.
     unsure: Mutex<Option<Unsure>>,
+    /// Where Telegram is.
+    telegram: String,
+    live: Mutex<phone::Live>,
+    /// There is something to tell the phone, or another bot.
+    phone_wake: Notify,
 }
 
 #[derive(PartialEq, Eq)]
@@ -358,6 +370,9 @@ impl Work {
             forgotten: AtomicU64::new(0),
             sent: AtomicU64::new(0),
             unsure: Mutex::default(),
+            telegram: telegram::SERVER.to_owned(),
+            live: Mutex::default(),
+            phone_wake: Notify::new(),
             path,
         }
     }
@@ -371,6 +386,7 @@ impl Work {
             spare: saved.address.is_empty() && earlier().is_some(),
             tasks: saved.tasks.iter().map(|task| saved.shown(task)).collect(),
             done: saved.done.iter().map(|task| saved.shown(task)).collect(),
+            phone: self.phone_view(&saved),
             address: saved.address,
         }
     }
@@ -427,6 +443,7 @@ impl Work {
             };
             self.put(&mut saved, next)?;
             self.wake.notify_one();
+            self.phone_wake.notify_one();
         }
         Ok(())
     }
@@ -648,6 +665,7 @@ impl Work {
                 address,
                 me,
                 options: saved.options,
+                phone: saved.phone.clone(),
                 ..Saved::default()
             };
             self.put(&mut saved, next)?;
@@ -711,6 +729,7 @@ impl Work {
         self.forgotten.fetch_add(1, Ordering::Relaxed);
         *self.unsure() = None;
         vault::forget_login(&self.target)?;
+        self.forget_phone_secrets()?;
         // The last one is there when the computer went off while the file was written.
         for path in [&self.path, &self.path.with_file_name(BROKEN), &unfinished(&self.path)] {
             match std::fs::remove_file(path) {
@@ -748,6 +767,7 @@ impl Work {
 
 /// Reads the server again and again on `runtime` as long as the app runs, and tells `host` after each time.
 pub fn spawn(runtime: &Handle, work: Arc<Work>, host: Arc<dyn Host>) {
+    runtime.spawn(phone::run(work.clone(), host.clone()));
     runtime.spawn(async move {
         let mut failing = "";
         loop {
@@ -771,6 +791,7 @@ pub fn spawn(runtime: &Handle, work: Arc<Work>, host: Arc<dyn Host>) {
                     Vec::new()
                 }
             };
+            work.tell_phone(&news, phone::is_away());
             host.emit(Event::Work(news));
             tokio::select! {
                 () = tokio::time::sleep(pause) => {}
@@ -829,7 +850,7 @@ fn now() -> u64 {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::tracker::BAD_TOKEN;
     use super::tracker::tests::{activities, list, package, serve};
     use super::*;
@@ -838,10 +859,10 @@ mod tests {
     use std::sync::mpsc;
 
     /// A data folder that goes away with the token in it.
-    struct Folder(PathBuf);
+    pub struct Folder(pub PathBuf);
 
     impl Folder {
-        fn new(name: &str) -> Self {
+        pub fn new(name: &str) -> Self {
             let dir = std::env::temp_dir().join(format!("tinyworld-work-{}-{name}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
             fs::create_dir_all(&dir).unwrap();
@@ -849,7 +870,7 @@ mod tests {
         }
 
         /// Turned on, but not connected yet.
-        fn work(&self) -> Work {
+        pub fn work(&self) -> Work {
             let work = Work::load(&self.0);
             work.set_options(ON).unwrap();
             work
@@ -872,7 +893,7 @@ mod tests {
     };
 
     /// A server with one task, whose number can be changed, for user `me`.
-    fn server(me: u64) -> (String, Arc<AtomicU64>) {
+    pub fn server(me: u64) -> (String, Arc<AtomicU64>) {
         let number = Arc::new(AtomicU64::new(1));
         let now = number.clone();
         let (address, _) = serve(move |path, token| {

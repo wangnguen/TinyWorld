@@ -1308,6 +1308,19 @@ h2 {
   color: var(--danger);
 }
 
+.work-phone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  padding-top: var(--space-10);
+}
+
+.work-phone__code {
+  font-size: 20px;
+  letter-spacing: 0.2em;
+  user-select: text;
+}
+
 /* A row that offers several choices instead of an on/off switch. */
 .toggle__choices {
   margin: var(--space-8) 0 var(--space-2);

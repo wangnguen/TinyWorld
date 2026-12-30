@@ -66,6 +66,17 @@ export interface WorkOptions {
   tellStatus: boolean;
 }
 
+/** The Telegram bot that shows the tasks on the phone of the user, matches `View` in crates/backend/src/work/phone.rs. */
+export interface WorkPhone {
+  /** Its name, empty until there is one. */
+  bot: string;
+  /** To be sent to the bot from the phone. Null once it is paired, or when it is too old. */
+  code: string | null;
+  paired: boolean;
+  /** Why the bot does not answer. */
+  problem: string | null;
+}
+
 /** Answer of `get_work` and of every command that changes it. */
 export interface WorkState {
   options: WorkOptions;
@@ -81,6 +92,7 @@ export interface WorkState {
   tasks: WorkTask[];
   /** Closed tasks with a note of the user. */
   done: WorkTask[];
+  phone: WorkPhone;
 }
 
 /** Limits of `WorkOptions.minutes`, like `MINUTES` in work.rs. */

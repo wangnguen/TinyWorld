@@ -67,6 +67,7 @@ const state = (tasks: WorkTask[], done: WorkTask[] = []): WorkState => ({
   spare: false,
   tasks,
   done,
+  phone: { bot: '', code: null, paired: false, problem: null },
 });
 
 const host = document.createElement('div');

@@ -518,7 +518,7 @@ fn screen_kept_on() -> bool {
 
 /// The Windows session is locked; `false` if Windows does not tell.
 #[cfg(windows)]
-fn session_locked() -> bool {
+pub fn session_locked() -> bool {
     use windows_sys::Win32::System::RemoteDesktop::{
         WTS_CURRENT_SERVER_HANDLE, WTS_CURRENT_SESSION, WTS_SESSIONSTATE_LOCK, WTSFreeMemory, WTSINFOEXW,
         WTSQuerySessionInformationW, WTSSessionInfoEx,
@@ -551,7 +551,7 @@ fn session_locked() -> bool {
 }
 
 #[cfg(not(windows))]
-fn session_locked() -> bool {
+pub fn session_locked() -> bool {
     false
 }
 

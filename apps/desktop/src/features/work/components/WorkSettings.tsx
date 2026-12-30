@@ -9,6 +9,7 @@ import { useLang, useMessages } from '@/shared/i18n';
 
 import { workApi } from '../api';
 import { moment } from '../utils/days';
+import { PhoneSettings } from './PhoneSettings';
 
 /** Before the app answers, like `Options::default` in work.rs. */
 const OFF: WorkState = {
@@ -19,6 +20,7 @@ const OFF: WorkState = {
   spare: false,
   tasks: [],
   done: [],
+  phone: { bot: '', code: null, paired: false, problem: null },
 };
 
 /** The connection to an OpenProject server, how often it is read, and what a pet tells about it. */
@@ -113,6 +115,9 @@ export function WorkSettings({
           disabled={quiet}
           onChange={(tellStatus) => change({ tellStatus })}
         />
+      </div>
+      <div className="toggles">
+        <PhoneSettings state={state} disabled={quiet} onState={setState} />
       </div>
       <p className="hint">{m.privacy}</p>
       {error && <p className="hint hint--error">{error}</p>}

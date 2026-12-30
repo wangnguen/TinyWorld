@@ -19,6 +19,13 @@ export const workApi = {
   read: () => call<void>('read_work'),
   /** Deletes the token, the tasks and the notes on them. */
   forget: () => call<WorkState>('forget_work'),
+  /** Checks the token of a Telegram bot and keeps it with the password for the PDFs. The bot then waits for a code. */
+  connectPhone: (token: string, password: string) => call<WorkState>('connect_phone', { token, password }),
+  newPhoneCode: () => call<WorkState>('new_phone_code'),
+  /** Sends a PDF without anything of the work, to see whether the phone opens it. */
+  tryPhone: () => call<void>('try_phone'),
+  /** Deletes the token and the password, and the PDFs in the chat. */
+  forgetPhone: () => call<WorkState>('forget_phone'),
   /** The user looks at the task: nothing in it is new any more. */
   see: (id: number) => call<void>('see_work', { id }),
   pin: (id: number, pinned: boolean) => call<void>('pin_work', { id, pinned }),
