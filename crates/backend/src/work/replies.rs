@@ -134,7 +134,20 @@ pub fn home(home: &Home) -> Reply {
     Reply::with(html, rows)
 }
 
-/// The keys below the chat. What they write begins with the picture (`Key`).
+/// One emoji alone in a message is large and moves on every phone. Others only move for those who pay Telegram.
+pub fn waiting() -> Reply {
+    Reply::text("⏳".to_owned())
+}
+
+/// `reply` with confetti.
+pub fn festive(reply: Reply) -> Reply {
+    Reply {
+        effect: Some("5046509860389126442"),
+        ..reply
+    }
+}
+
+/// The keys below the chat, with a hand that waves. What they write begins with the picture (`Key`).
 pub fn keys() -> Reply {
     let key = |(picture, name): (&str, &str)| format!("{picture} {}", i18n::t(name));
     let keys = [
@@ -144,7 +157,7 @@ pub fn keys() -> Reply {
     ];
     Reply {
         keys: keys.map(key).to_vec(),
-        ..Reply::text(format!("⌨️ {}", bold(&i18n::t("phone.home.ready"))))
+        ..Reply::text("👋".to_owned())
     }
 }
 

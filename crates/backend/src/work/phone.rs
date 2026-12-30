@@ -435,7 +435,16 @@ impl Work {
     /// The first page, with the keys that stay below the chat. A message can only have the one or the other.
     async fn start(&self, bot: &Bot, chat: i64) -> AppResult<()> {
         self.answer(bot, chat, None, &replies::keys()).await?;
-        self.answer(bot, chat, None, &self.home()).await
+        self.answer(bot, chat, None, &replies::festive(self.home())).await
+    }
+
+    /// Shows something that moves until `making` is done.
+    async fn wait_for(&self, bot: &Bot, chat: i64, making: impl Future<Output = AppResult<()>>) -> AppResult<()> {
+        let sign = bot.say(chat, &replies::waiting()).await?;
+        self.remember(chat, &[sign])?;
+        let made = making.await;
+        self.delete(bot, chat, &[sign]).await?;
+        made
     }
 
     /// The last reading of the work site failed.
@@ -507,17 +516,20 @@ impl Work {
                 .answer(bot, chat, None, &replies::sorry(&i18n::t("errors.workGone")))
                 .await;
         }
-        let _ = bot.busy(chat).await;
         let under = replies::pdf(&wanted);
-        let pictures = self.pictures(&wanted).await;
-        let make = move |password: &str| paper::tasks(&wanted, read_at, &pictures, password);
-        match self.locked(make).await {
-            Ok(pdf) => self.send(bot, chat, &name, &pdf, &under).await,
-            Err(e) => {
-                log!("Could not make a PDF for the phone: {}", e.code);
-                self.answer(bot, chat, None, &replies::sorry(&e.message)).await
+        let making = async {
+            let _ = bot.busy(chat).await;
+            let pictures = self.pictures(&wanted).await;
+            let make = move |password: &str| paper::tasks(&wanted, read_at, &pictures, password);
+            match self.locked(make).await {
+                Ok(pdf) => self.send(bot, chat, &name, &pdf, &under).await,
+                Err(e) => {
+                    log!("Could not make a PDF for the phone: {}", e.code);
+                    self.answer(bot, chat, None, &replies::sorry(&e.message)).await
+                }
             }
-        }
+        };
+        self.wait_for(bot, chat, making).await
     }
 
     async fn send_sample(&self, bot: &Bot, chat: i64) -> AppResult<()> {
@@ -922,7 +934,9 @@ mod tests {
                 "answerCallbackQuery",
                 "answerCallbackQuery",
                 "sendMessage",
+                "sendMessage",
                 "sendDocument",
+                "deleteMessages",
                 "sendMessage"
             ],
             "the same wish is answered once"
@@ -936,7 +950,7 @@ mod tests {
                 assert!(!open.contains(secret), "{secret}");
             }
         }
-        let (locked, form) = pdf(&done[4].1);
+        let (locked, form) = pdf(&done[5].1);
         assert!(
             form.contains("filename=\"1.pdf\"") && form.contains("\r\n\r\n70\r\n"),
             "{form}"
@@ -1133,9 +1147,17 @@ mod tests {
         let done = chat.done();
         assert_eq!(
             methods(&done),
-            ["sendDocument", "deleteMessage", "deleteMessage", "sendMessage"]
+            [
+                "sendMessage",
+                "sendDocument",
+                "deleteMessages",
+                "deleteMessage",
+                "deleteMessage",
+                "sendMessage"
+            ],
+            "the hourglass goes when the PDF is there"
         );
-        assert!(text(&done[3].1).contains(&i18n::tf("phone.cleared", &[("count", &2)])));
+        assert!(text(&done[5].1).contains(&i18n::tf("phone.cleared", &[("count", &2)])));
         assert!(work.lock().phone.sent.is_empty());
 
         chat.write(ME, "/read");
