@@ -84,6 +84,8 @@ pub struct Reply {
     pub rows: Rows,
     /// Keys that stay below the chat from now on and write what stands on them. Only without `rows`.
     pub keys: Vec<String>,
+    /// The number of an animation that plays once over the chat when the message comes.
+    pub effect: Option<&'static str>,
 }
 
 impl Reply {
@@ -92,6 +94,7 @@ impl Reply {
             html,
             rows: Rows::new(),
             keys: Vec::new(),
+            effect: None,
         }
     }
 
@@ -188,7 +191,20 @@ impl Bot {
 
     /// Sends a message and returns its number. Only numbers and words of the app go in there.
     pub async fn say(&self, chat: i64, reply: &Reply) -> AppResult<i64> {
-        let sent = self.call("sendMessage", &reply.message(chat), TIMEOUT).await?;
+        let mut message = reply.message(chat);
+        let mut sent = Err(failed(0));
+        if let Some(effect) = reply.effect {
+            message["message_effect_id"] = effect.into();
+            sent = self.call("sendMessage", &message, TIMEOUT).await;
+            if let Some(message) = message.as_object_mut() {
+                message.remove("message_effect_id");
+            }
+        }
+        let sent = match sent {
+            // It matters more that the message comes than how.
+            Err(e) if e.code != "OFFLINE" => self.call("sendMessage", &message, TIMEOUT).await?,
+            sent => sent?,
+        };
         sent["message_id"].as_i64().ok_or_else(|| failed(0))
     }
 
@@ -431,6 +447,22 @@ pub(super) mod tests {
         let gone = Bot::new("http://127.0.0.1:9", TOKEN).unwrap();
         let refused = gone.name().await.unwrap_err();
         assert!(refused.code == "OFFLINE" && !refused.to_string().contains("AAaa"));
+    }
+
+    #[tokio::test]
+    async fn a_message_comes_without_its_effect_when_that_is_refused() {
+        let (server, sent) = serve(
+            |_, body| match String::from_utf8_lossy(body).contains("message_effect_id") {
+                true => (400, Value::Null),
+                false => (200, json!({ "message_id": 9 })),
+            },
+        );
+        let mut reply = Reply::text("a".into());
+        reply.effect = Some("1");
+        let bot = Bot::new(&server, TOKEN).unwrap();
+        assert_eq!(bot.say(7, &reply).await.unwrap(), 9);
+        assert_eq!(sent.lock().unwrap().len(), 2);
+        bot.edit(7, 9, &reply).await.unwrap();
     }
 
     #[test]

@@ -2457,7 +2457,6 @@
       "quick": "Quick access",
       "keys": "The three keys below the chat are always there. Send the number of a task to get its PDF.",
       "type": "Number of a task, such as 1234",
-      "ready": "The quick keys are ready",
       "loud": "News: on",
       "quiet": "News: off",
       "sample": "Test PDF",
