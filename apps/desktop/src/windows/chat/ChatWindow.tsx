@@ -207,7 +207,10 @@ export function ChatWindow() {
         // When a long conversation times out, mark the next turn as a fresh start.
         add('restart', m.chat.restart);
       } else {
-        add('note', isAppError(e) && e.code === 'OFFLINE' ? m.chat.offline : errorMessage(e));
+        // Only the app's own sentences are shown; anything else is technical.
+        if (!isAppError(e)) console.warn('Could not send the question:', errorMessage(e));
+        const known = isAppError(e) ? e.message : m.chat.trouble;
+        add('note', isAppError(e) && e.code === 'OFFLINE' ? m.chat.offline : known);
       }
     } finally {
       if (activeRequest.current === active) {
