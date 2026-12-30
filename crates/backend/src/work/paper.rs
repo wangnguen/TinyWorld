@@ -614,6 +614,7 @@ pub(super) mod tests {
             at: at.into(),
             text: text.into(),
             mine,
+            anchor: String::new(),
         };
         Shown {
             task: Task {

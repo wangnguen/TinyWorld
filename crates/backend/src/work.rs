@@ -75,6 +75,8 @@ pub struct Comment {
     pub text: String,
     /// Written by the user and not by somebody else. Who that is, is not kept.
     pub mine: bool,
+    /// Where it stands on the page with the activity of the task, as in `…/activity#comment-80`. Empty until the server told.
+    pub anchor: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -949,6 +951,7 @@ pub(crate) mod tests {
             at: String::new(),
             text: "text".into(),
             mine,
+            anchor: String::new(),
         }
     }
 

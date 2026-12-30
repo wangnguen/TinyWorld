@@ -572,6 +572,27 @@
   color: var(--color-blue-200);
 }
 
+.work-link {
+  margin-left: auto;
+  padding: 0 var(--space-5);
+  border: none;
+  border-radius: var(--radius-6);
+  background: none;
+  color: var(--muted);
+  font-size: inherit;
+  white-space: nowrap;
+}
+
+.work-link:hover {
+  background: rgb(255 255 255 / 10%);
+  color: var(--text);
+}
+
+.work-link--done,
+.work-link--done:hover {
+  color: var(--ok);
+}
+
 .work-chat__item--mine .work-chat__who strong {
   color: var(--color-mint-400);
 }
