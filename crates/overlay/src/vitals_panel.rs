@@ -609,14 +609,14 @@ fn keep_room(full: &mut Vec<String>, bits: &mut [Bit]) {
     }
 }
 
-/// The limit of a tool that is used up first.
+/// What the strip tells of a tool (see `strip_limit`).
 fn limit_bit(limits: &Limits, now: i64, lang: Lang) -> Bit {
     let (value, room, tone, click) = match &limits.state {
         State::Ready { windows, .. } => {
-            let least = main_limits(windows).min_by(|a, b| a.left.total_cmp(&b.left));
-            let left = least.map_or(100.0, |window| window.left);
+            let shown = strip_limit(windows);
+            let left = shown.map_or(100.0, |window| window.left);
             // With nothing left it matters when there is something again.
-            let resets = least
+            let resets = shown
                 .and_then(|window| window.resets)
                 .filter(|at| left <= 0.0 && *at > now);
             let value = match resets {
@@ -637,6 +637,15 @@ fn limit_bit(limits: &Limits, now: i64, lang: Lang) -> Bit {
         tone,
         click,
     }
+}
+
+/// The limit on the strip: the shortest one, so that of 5 hours, or of the week for a plan without it. When one is used up
+/// the tool stops whatever the others say, so then it is the one that is back last.
+fn strip_limit(windows: &[Window]) -> Option<&Window> {
+    main_limits(windows)
+        .filter(|window| window.left <= 0.0)
+        .max_by_key(|window| window.resets)
+        .or_else(|| main_limits(windows).min_by_key(|window| window.minutes))
 }
 
 /// The limits that matter for the tool as a whole: one that counts a single model only stops that model. Where each counts
@@ -2322,7 +2331,7 @@ mod tests {
     }
 
     #[test]
-    fn the_strip_tells_the_most_important_number_of_each() {
+    fn the_strip_tells_the_limit_of_five_hours() {
         let (mut vitals, mut limits) = (vitals(), limits());
         // A limit of one model does not stop the others.
         if let State::Ready { windows, .. } = &mut limits[0].state {
@@ -2339,10 +2348,16 @@ mod tests {
                 "GPU 92%",
                 "FPS 165",
                 "|",
-                "Claude 22%",
+                "Claude 94%",
                 "Codex 8%"
             ]
         );
+        // With the week used up, what is left of the 5 hours is of no use.
+        let mut week = limits.clone();
+        if let State::Ready { windows, .. } = &mut week[0].state {
+            windows[1].left = 0.0;
+        }
+        assert_eq!(strip(LIMITS, None, Some(&week))[1], "Claude ↻ 26h00m");
         if let State::Ready { windows, .. } = &mut limits[0].state {
             windows[0].left = 0.0;
         }
@@ -2469,9 +2484,9 @@ mod tests {
             of(one_group()),
             ["Antigravity | còn lại | đặt lại sau", "Tuần: 51% 6 ngày"]
         );
-        // The strip tells about its own models, whatever is left for the others.
-        for limits in [groups(), one_group()] {
-            assert_eq!(strip(&[Antigravity], None, Some(&[limits])), ["|", "Antigravity 51%"]);
+        // The strip tells about its own models, whatever is left for the others: the 5 hours, or the week without them.
+        for (limits, left) in [(groups(), "Antigravity 62%"), (one_group(), "Antigravity 51%")] {
+            assert_eq!(strip(&[Antigravity], None, Some(&[limits])), ["|", left]);
         }
         // A tool with limits for all models names the one that counts a single model.
         let opus = Window {
