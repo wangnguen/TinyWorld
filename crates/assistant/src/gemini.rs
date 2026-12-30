@@ -1,13 +1,14 @@
 //! Gọi Gemini qua endpoint mà trang gemini.google.com dùng lúc chưa đăng nhập, cho chat với pet (Phase 6):
 //! không cần key, cookie hay tài khoản, không chạy server, không mở cổng.
 //!
-//! Chỉ gửi phần tối thiểu Google cần: một POST với `f.req` là câu hỏi, thêm `rt=c` để Google gửi dần câu trả
-//! lời (khung chat hiện dần theo), không header hay tham số nào khác, không giả trình duyệt, không đọc trang
-//! Gemini. Trang thật gửi thêm nhiều thứ (build label, User-Agent,
-//! header chọn model, body 102 ô...), và chính những thứ đó hay hỏng khi Google đổi trang: 13/10/2026 header
-//! chọn 3.6 Flash làm mọi câu trả lời thành câu báo lỗi "Sorry, something went wrong", và build label đổi tên
-//! server. Không chọn model thì Google dùng model mặc định cho người chưa đăng nhập (lúc viết là 3.5
-//! Flash-Lite).
+//! Sends only what Google needs: one POST whose `f.req` is the question, `rt=c` so that the answer comes in growing pieces
+//! (the chat shows it as it arrives), and the User-Agent of a browser. Without that one Google answers with error 1007 and
+//! no text; the name of the app or a bare "Mozilla/5.0" does not help. There are no other headers or parameters, and the
+//! page of Gemini is not read. The real page sends much more (a build label, a header that chooses the model, a body with
+//! 102 fields...), and exactly those tend to break when Google changes the page: on 2026-10-13 the header for 3.6 Flash
+//! turned every answer into "Sorry, something went wrong", the build label renames the server, and
+//! `x-goog-ext-525001261-jspb` makes an answer take more than 100 seconds. Without a chosen model Google takes the default
+//! for people who are not signed in. An answer can take 11 to 65 seconds, because Google holds the request.
 //!
 //! Mỗi lần `chat` gửi đúng một request, không tự thử lại: `chat.rs` lo giới hạn tần suất. Câu trả lời có ảnh
 //! Google tìm được thì `thumbnail` tải ảnh thu nhỏ từ máy chủ ảnh của Google, không tải từ trang có ảnh.
@@ -20,6 +21,11 @@ use tinyworld_backend::log;
 /// câu, khoảng 5 giây).
 const GENERATE_URL: &str =
     "https://gemini.google.com/_/BardChatUi/data/assistant.lamda.BardFrontendService/StreamGenerate?rt=c";
+/// Google only answers a browser.
+const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) \
+                          Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0";
+/// How the answer begins when something went wrong at Google. It comes with status 200, like any other answer.
+const TROUBLE: &str = "I seem to be encountering an error";
 /// Thẻ HTML không có thẻ đóng.
 const VOID_TAGS: [&str; 3] = ["br", "hr", "img"];
 /// Thẻ HTML bỏ đi thì thay bằng xuống dòng, để chữ hai bên không dính nhau; thẻ khác bỏ hẳn.
@@ -117,10 +123,14 @@ pub struct Gemini {
 impl Gemini {
     /// `timeout`: chờ Google trả lời tối đa chừng này.
     pub fn new(timeout: Duration) -> Self {
-        let http = reqwest::Client::builder().timeout(timeout).build().unwrap_or_else(|e| {
-            log!("Không tạo được HTTP client cho chat: {e}");
-            reqwest::Client::new()
-        });
+        let http = reqwest::Client::builder()
+            .user_agent(USER_AGENT)
+            .timeout(timeout)
+            .build()
+            .unwrap_or_else(|e| {
+                log!("Không tạo được HTTP client cho chat: {e}");
+                reqwest::Client::new()
+            });
         Self { http }
     }
 
@@ -162,14 +172,14 @@ impl Gemini {
                 continue;
             }
             let text = parser.partial();
-            if !text.is_empty() && text != shown {
+            if !text.is_empty() && text != shown && !text.starts_with(TROUBLE) {
                 partial(&text);
                 shown = text;
             }
         }
         parser.line(&String::from_utf8_lossy(&pending));
         let reply = parser.finish();
-        if reply.text.is_empty() {
+        if reply.text.is_empty() || reply.text.starts_with(TROUBLE) {
             return Err(GeminiError::Empty);
         }
         Ok(reply)
@@ -849,7 +859,7 @@ mod tests {
             .build()
             .unwrap();
         runtime.block_on(async {
-            let gemini = Gemini::new(Duration::from_secs(60));
+            let gemini = Gemini::new(Duration::from_secs(90));
             let reply = gemini
                 .chat("What is 2 + 3? Answer with just the number.")
                 .await

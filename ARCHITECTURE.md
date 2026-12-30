@@ -163,7 +163,8 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
   reloads then, so the next chat starts fresh, and the chatting pet walks again. The chat window builds the
   message to send (the character's personality, the local time, the last 6 turns, `features/assistant/utils/prompt.ts`); the overlay
   checks the send limits (`Limiter`), then calls the endpoint gemini.google.com uses when signed out
-  (`gemini.rs`: sends only the question plus `rt=c`, no headers, no browser impersonation, no page scraping;
+  (`gemini.rs`: sends only the question plus `rt=c` and the User-Agent of a browser, without which Google answers with an
+  error, no other headers, no page scraping;
   Google picks the model). With `rt=c` Google sends the answer in growing pieces; each one goes to the chat
   window (`chat-partial` event), which types the answer out as it arrives; links, pictures, follow-up
   questions and the Copy button show once it is complete. Markdown answers are parsed into blocks
