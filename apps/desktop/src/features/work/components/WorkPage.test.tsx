@@ -60,7 +60,7 @@ const task = (id: number, more: Partial<WorkTask> = {}): WorkTask => ({
   ...more,
 });
 const state = (tasks: WorkTask[], done: WorkTask[] = []): WorkState => ({
-  options: { on: true, minutes: 5, tellTasks: true, tellComments: true, tellStatus: true },
+  options: { on: true, minutes: 5, tellTasks: true, tellComments: true, tellStatus: true, prefix: '' },
   address: 'https://op.example',
   readAt: 1_800_000_000,
   problem: null,
@@ -329,7 +329,8 @@ test('tasks are found by number, title and note, and only open ones can be pinne
   await show();
   expect(rows()).toHaveLength(3);
   await act(async () => type(host.querySelector<HTMLInputElement>('.notes__search')!, 'tim loi'));
-  expect(rows().map((row) => row.querySelector('small')!.textContent)).toEqual(['#13']);
+  expect(rows()).toHaveLength(1);
+  expect(host.querySelector('.work-item .work-number')!.textContent).toBe('#13');
   await act(async () => rows()[0]!.click());
   const pin = () => host.querySelector<HTMLButtonElement>('.work-pin')!;
   await act(async () => pin().click());
@@ -337,4 +338,20 @@ test('tasks are found by number, title and note, and only open ones can be pinne
   await act(async () => type(host.querySelector<HTMLInputElement>('.notes__search')!, '#9'));
   await act(async () => rows()[0]!.click());
   expect(pin().disabled).toBe(true);
+});
+
+test('a click on a number copies it with the letters in front, and opens nothing', async () => {
+  const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+  const now = state([task(12), task(13)]);
+  app.state = { ...now, options: { ...now.options, prefix: 'ABC-' } };
+  app.focus = { task: 12 };
+  await show();
+  const inList = () => host.querySelectorAll<HTMLButtonElement>('.work-item .work-number')[1]!;
+  await act(async () => inList().click());
+  expect(writeText).toHaveBeenLastCalledWith('ABC-13');
+  expect(inList().title).toBe(m.copied);
+  expect(rows()[1]!.getAttribute('aria-current'), 'the task is not opened').toBe('false');
+  await act(async () => host.querySelector<HTMLButtonElement>('.work-task__head .work-number')!.click());
+  expect(writeText).toHaveBeenLastCalledWith('ABC-12');
+  expect(app.openLink).not.toHaveBeenCalled();
 });

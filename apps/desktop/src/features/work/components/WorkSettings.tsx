@@ -13,7 +13,7 @@ import { PhoneSettings } from './PhoneSettings';
 
 /** Before the app answers, like `Options::default` in work.rs. */
 const OFF: WorkState = {
-  options: { on: false, minutes: 5, tellTasks: true, tellComments: true, tellStatus: true },
+  options: { on: false, minutes: 5, tellTasks: true, tellComments: true, tellStatus: true, prefix: '' },
   address: '',
   readAt: null,
   problem: null,
@@ -81,6 +81,7 @@ export function WorkSettings({
           <div className="work-setup">
             <Connection key={state.address} state={state} onState={setState} />
             <Minutes key={options.minutes} value={options.minutes} onChange={(minutes) => change({ minutes })} />
+            <Prefix key={`prefix ${options.prefix}`} value={options.prefix} onChange={(prefix) => change({ prefix })} />
           </div>
         </Toggle>
         <Toggle
@@ -245,6 +246,36 @@ function Minutes({ value, onChange }: { value: number; onChange: (minutes: numbe
         type="number"
         min={WORK_MINUTES.min}
         max={WORK_MINUTES.max}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        onBlur={done}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') done();
+        }}
+      />
+    </label>
+  );
+}
+
+/** What stands in front of the number of a task that is copied. Saved when the user leaves the field. */
+function Prefix({ value, onChange }: { value: string; onChange: (prefix: string) => void }) {
+  const m = useMessages().work;
+  const [text, setText] = useState(value);
+  const done = () => {
+    if (text.trim() !== value) onChange(text.trim());
+  };
+  return (
+    <label className="work-setup__row">
+      <span className="work-setup__text">
+        {m.prefix}
+        <small>{fill(m.prefixHint, { number: `${text.trim()}1234` })}</small>
+      </span>
+      <input
+        className="input input--prefix"
+        type="text"
+        spellCheck={false}
+        maxLength={20}
+        placeholder="ABC-"
         value={text}
         onChange={(event) => setText(event.target.value)}
         onBlur={done}

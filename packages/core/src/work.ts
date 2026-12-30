@@ -64,6 +64,8 @@ export interface WorkOptions {
   tellTasks: boolean;
   tellComments: boolean;
   tellStatus: boolean;
+  /** Stands in front of the number of a task that is copied, such as `ABC-`. */
+  prefix: string;
 }
 
 /** The Telegram bot that shows the tasks on the phone of the user, matches `View` in crates/backend/src/work/phone.rs. */
