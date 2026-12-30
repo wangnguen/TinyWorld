@@ -15,8 +15,7 @@
     "show": "Show pets",
     "fishing": "Go fishing",
     "fishingStop": "Stop fishing",
-    "focus": "Focus",
-    "focusStop": "Stop focusing",
+    "focus": "Focus…",
     "vitals": "Computer load",
     "settings": "Settings…",
     "quit": "Quit"

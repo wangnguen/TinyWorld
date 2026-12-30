@@ -1,5 +1,5 @@
 //! Buttons beside a pet: resting the pointer on a pet for about half a second shows round buttons on both sides: focus,
-//! music, screenshot and the load of the computer on the left, chat, notes and reminder on the right. Every button keeps its place whichever
+//! music, screenshot and settings on the left, chat, notes and reminder on the right. Every button keeps its place whichever
 //! way the pet looks. They hide once the pointer leaves both the pet and the buttons. Drawn like the temperature tag
 //! (`tag.rs`): cream fill, dark purple border and a drop shadow; the button under the pointer lights up. Near a screen edge
 //! both columns stand on the free side. The bubble is above the head and the tag hides meanwhile, so nothing overlaps.
@@ -19,14 +19,14 @@ pub enum Action {
     Screenshot,
     /// Gọi con này ra góc nghe nhạc.
     Music,
-    /// Opens the Focus tab of Settings, with the time to set or the clock that runs.
+    /// Starts a focus session with the times set last, or ends the one that runs.
     Focus,
-    /// Shows or hides the card with the load of the computer and the limits of the AI tools.
-    Vitals,
+    /// Opens Settings.
+    Settings,
 }
 
 /// The buttons on each side, from top to bottom.
-const LEFT: &[Action] = &[Action::Focus, Action::Music, Action::Screenshot, Action::Vitals];
+const LEFT: &[Action] = &[Action::Focus, Action::Music, Action::Screenshot, Action::Settings];
 const RIGHT: &[Action] = &[Action::Chat, Action::Notes, Action::Remind];
 /// Đường kính một nút (CSS pixel).
 const SIZE: f64 = 26.0;
@@ -44,8 +44,9 @@ const PAPER: Color = Color::hex(0xfffaf0, 1.0);
 const HOT: Color = Color::hex(0xffe08a, 1.0);
 const FADE_SECONDS: f32 = 0.12;
 
-/// Hình trên nút (SVG 16×16, nét tím đậm). Chuỗi cố định, không có gì người dùng nhập.
-fn icon_svg(action: Action) -> &'static str {
+/// The picture on a button (SVG 16×16, dark purple lines). Fixed strings, nothing of the user's gets in. `focusing`: a
+/// focus session runs, so its button shows that it ends it.
+fn icon_svg(action: Action, focusing: bool) -> &'static str {
     match action {
         // Bong bóng chat có ba chấm.
         Action::Chat => {
@@ -63,13 +64,17 @@ fn icon_svg(action: Action) -> &'static str {
         Action::Screenshot => {
             r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M5.2 4.4l1-1.7h3.6l1 1.7h1.7a1.4 1.4 0 0 1 1.4 1.4v5.8a1.4 1.4 0 0 1-1.4 1.4h-9a1.4 1.4 0 0 1-1.4-1.4V5.8a1.4 1.4 0 0 1 1.4-1.4z" fill="#c9f0dc" stroke="#2a2340" stroke-width="1.3" stroke-linejoin="round"/><circle cx="8" cy="8.7" r="2.4" fill="#fffaf0" stroke="#2a2340" stroke-width="1.3"/></svg>"##
         }
+        // Stopwatch with a stop sign.
+        Action::Focus if focusing => {
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="9.2" r="5" fill="#ffb3a6" stroke="#2a2340" stroke-width="1.3"/><path d="M6.4 1.8h3.2M8 1.8v2.2M12.2 4.2l.9.9" fill="none" stroke="#2a2340" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="6.1" y="7.3" width="3.8" height="3.8" rx=".6" fill="#2a2340"/></svg>"##
+        }
         // Stopwatch.
         Action::Focus => {
             r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="9.2" r="5" fill="#ffe3a0" stroke="#2a2340" stroke-width="1.3"/><path d="M6.4 1.8h3.2M8 1.8v2.2M12.2 4.2l.9.9M8 6.4v2.8l1.8 1.3" fill="none" stroke="#2a2340" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>"##
         }
-        // Gauge with a needle.
-        Action::Vitals => {
-            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M2.3 12.6a6.3 6.3 0 1 1 11.4 0z" fill="#ffc9dd" stroke="#2a2340" stroke-width="1.3" stroke-linejoin="round"/><path d="M8 10.2l2.7-3.6M4.6 9.4h.9M8 5.4v.9" fill="none" stroke="#2a2340" stroke-width="1.3" stroke-linecap="round"/><circle cx="8" cy="10.3" r="1.2" fill="#2a2340"/></svg>"##
+        // Gear.
+        Action::Settings => {
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M8 1.2v13.6M1.2 8h13.6M3.2 3.2l9.6 9.6M12.8 3.2l-9.6 9.6" fill="none" stroke="#2a2340" stroke-width="2.6" stroke-linecap="round"/><circle cx="8" cy="8" r="4.6" fill="#ffc9dd" stroke="#2a2340" stroke-width="1.3"/><circle cx="8" cy="8" r="1.7" fill="#fffaf0" stroke="#2a2340" stroke-width="1.3"/></svg>"##
         }
         // Đồng hồ báo thức có hai chuông.
         Action::Remind => {
@@ -84,6 +89,8 @@ pub struct PetActions {
     columns: [Column; 2],
     shown: bool,
     hot: Option<Action>,
+    /// A focus session runs.
+    focusing: bool,
 }
 
 /// The buttons on one side of the pet.
@@ -92,8 +99,8 @@ struct Column {
     actions: &'static [Action],
     /// Top left corner (CSS pixels) while the buttons show.
     origin: Option<Point>,
-    /// Lần vẽ trước: nút sáng và pixel màn hình cho một CSS pixel.
-    drawn: Option<(Option<Action>, f64)>,
+    /// Drawn last: the button that is lit, whether a focus session ran and the screen pixels of one CSS pixel.
+    drawn: Option<(Option<Action>, bool, f64)>,
 }
 
 /// Height of a column of `buttons` (CSS pixels).
@@ -143,6 +150,7 @@ impl PetActions {
             columns,
             shown: false,
             hot: None,
+            focusing: false,
         })
     }
 
@@ -174,7 +182,7 @@ impl PetActions {
             }
         }
         for (column, at) in self.columns.iter_mut().zip(spots(body, bounds)) {
-            column.place(gfx, at, self.hot, px)?;
+            column.place(gfx, at, self.hot, self.focusing, px)?;
         }
         Ok(())
     }
@@ -198,6 +206,11 @@ impl PetActions {
         self.hot = hot;
         changed
     }
+
+    /// A focus session runs, so its button ends it.
+    pub fn set_focusing(&mut self, focusing: bool) {
+        self.focusing = focusing;
+    }
 }
 
 /// `point` is on the column of this height at `origin` or within `SLACK` of it.
@@ -219,7 +232,7 @@ impl Column {
         })
     }
 
-    fn place(&mut self, gfx: &Gfx, at: Point, hot: Option<Action>, px: f64) -> Result<()> {
+    fn place(&mut self, gfx: &Gfx, at: Point, hot: Option<Action>, focusing: bool, px: f64) -> Result<()> {
         self.origin = Some(at);
         let hot = hot.filter(|action| self.actions.contains(action));
         let resized = self.layer.resize(
@@ -227,9 +240,10 @@ impl Column {
             (SIZE * px).ceil() as u32,
             ((height(self.actions.len()) + f64::from(SHADOW)) * px).ceil() as u32,
         )?;
-        if resized || self.drawn != Some((hot, px)) {
-            self.drawn = Some((hot, px));
-            self.draw(hot, px)?;
+        let look = (hot, focusing, px);
+        if resized || self.drawn != Some(look) {
+            self.drawn = Some(look);
+            self.draw(hot, focusing, px)?;
         }
         self.layer.move_to(
             (js_round(at.x) * px).round() as f32,
@@ -237,7 +251,7 @@ impl Column {
         )
     }
 
-    fn draw(&self, hot: Option<Action>, px: f64) -> Result<()> {
+    fn draw(&self, hot: Option<Action>, focusing: bool, px: f64) -> Result<()> {
         let k = px as f32;
         let r = (SIZE / 2.0) as f32;
         self.layer.draw(|canvas| {
@@ -257,7 +271,12 @@ impl Column {
             canvas.reset();
             for (i, action) in self.actions.iter().enumerate() {
                 let cy = i as f32 * (SIZE + SPACING) as f32 + r;
-                canvas.svg(icon_svg(*action), (r - ICON / 2.0) * k, (cy - ICON / 2.0) * k, ICON * k)?;
+                canvas.svg(
+                    icon_svg(*action, focusing),
+                    (r - ICON / 2.0) * k,
+                    (cy - ICON / 2.0) * k,
+                    ICON * k,
+                )?;
             }
             Ok(())
         })

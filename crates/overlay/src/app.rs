@@ -1340,13 +1340,7 @@ impl App {
             tray::Action::Fishing => {
                 self.toggle_fishing();
             }
-            tray::Action::Focus => {
-                if self.focus.timer().is_some() {
-                    self.stop_focus();
-                } else {
-                    self.start_focus();
-                }
-            }
+            tray::Action::Focus => self.open_settings_at("focus"),
             tray::Action::Vitals => self.toggle_vitals(),
             tray::Action::Toggle => {
                 self.overlay.set_user_hidden(!self.overlay.is_user_hidden());
