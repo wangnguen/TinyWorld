@@ -119,6 +119,18 @@ test('clearing a pending chat drops its reply and resets the next prompt', async
   expect(document.body.textContent).not.toContain('new-query-456');
 });
 
+test('a technical error is told in the words of the pet', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  api.sendChat.mockRejectedValueOnce(new Error('Google 1007'));
+  await enter('hi');
+  expect(document.body.textContent).toContain("I'm having a little trouble");
+  expect(document.body.textContent).not.toContain('Google');
+  api.sendChat.mockRejectedValueOnce({ code: 'UNAVAILABLE', message: 'try again in 30 seconds' });
+  await enter('hi again');
+  expect(document.body.textContent).toContain('try again in 30 seconds');
+  warn.mockRestore();
+});
+
 test('a finished task closes the window and joins the recent tasks', async () => {
   api.runCommand.mockResolvedValue(done);
   await openTasks();

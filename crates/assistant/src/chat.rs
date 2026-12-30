@@ -496,8 +496,21 @@ mod tests {
         let busy = wait_error(Wait::Backoff(secs(30)), Lang::En);
         assert_eq!(
             (busy.code, busy.message.as_str()),
-            ("UNAVAILABLE", "Google is busy, try again in 30 seconds")
+            ("UNAVAILABLE", "I'm having a little trouble, try again in 30 seconds")
         );
+        // The pet speaks for itself and never of Google.
+        for lang in [Lang::Vi, Lang::En] {
+            for key in [
+                "chatBackoff",
+                "chatTimeout",
+                "chatOffline",
+                "chatHourly",
+                "chatTooFast",
+                "chatBusy",
+            ] {
+                assert!(!lang.t(&format!("errors.{key}")).contains("Google"), "{key}");
+            }
+        }
     }
 
     #[test]

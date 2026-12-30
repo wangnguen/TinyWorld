@@ -24,8 +24,9 @@ const GENERATE_URL: &str =
 /// Google only answers a browser.
 const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) \
                           Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0";
-/// How the answer begins when something went wrong at Google. It comes with status 200, like any other answer.
-const TROUBLE: &str = "I seem to be encountering an error";
+/// How the answer begins when something went wrong at Google. It comes with status 200, like any other answer, and the user
+/// must never read it.
+const TROUBLES: [&str; 2] = ["I seem to be encountering an error", "Sorry, something went wrong"];
 /// Thẻ HTML không có thẻ đóng.
 const VOID_TAGS: [&str; 3] = ["br", "hr", "img"];
 /// Thẻ HTML bỏ đi thì thay bằng xuống dòng, để chữ hai bên không dính nhau; thẻ khác bỏ hẳn.
@@ -115,6 +116,16 @@ pub struct FollowUp {
     pub query: String,
 }
 
+/// `text` is an error of Google, not an answer.
+fn is_trouble(text: &str) -> bool {
+    TROUBLES.iter().any(|trouble| text.trim_start().starts_with(trouble))
+}
+
+/// `text` is an error of Google or the first letters of one, so it is too early to show it.
+fn may_be_trouble(text: &str) -> bool {
+    is_trouble(text) || TROUBLES.iter().any(|trouble| trouble.starts_with(text.trim()))
+}
+
 #[derive(Clone)]
 pub struct Gemini {
     http: reqwest::Client,
@@ -172,14 +183,14 @@ impl Gemini {
                 continue;
             }
             let text = parser.partial();
-            if !text.is_empty() && text != shown && !text.starts_with(TROUBLE) {
+            if !text.is_empty() && text != shown && !may_be_trouble(&text) {
                 partial(&text);
                 shown = text;
             }
         }
         parser.line(&String::from_utf8_lossy(&pending));
         let reply = parser.finish();
-        if reply.text.is_empty() || reply.text.starts_with(TROUBLE) {
+        if reply.text.is_empty() || is_trouble(&reply.text) {
             return Err(GeminiError::Empty);
         }
         Ok(reply)
@@ -610,6 +621,18 @@ fn unescape(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_error_of_google_is_no_answer() {
+        assert!(is_trouble(
+            "I seem to be encountering an error. Can I try something else for you?"
+        ));
+        assert!(is_trouble("\nSorry, something went wrong. Please try again."));
+        assert!(!is_trouble("I seem to be a pet."));
+        // While it arrives its first letters are not shown either.
+        assert!(may_be_trouble("I seem to") && may_be_trouble("Sorry, some"));
+        assert!(!may_be_trouble("I like fish") && !may_be_trouble("Sorry, I am asleep"));
+    }
 
     /// Một mục `wrb.fr` mang câu trả lời `text` của `model`.
     fn entry(model: &str, text: &str) -> serde_json::Value {
