@@ -116,7 +116,7 @@
       {
         "icon": "gauge",
         "title": "Computer load on the taskbar",
-        "text": "A small strip shows CPU, memory, graphics card, FPS and what is left of the limits of Claude Code, Codex and Antigravity. Point at it for details, drag it to move it. Off by default, turn it on with the gauge button beside a pet."
+        "text": "A small strip shows CPU, memory, graphics card, FPS and what is left of the limits of Claude Code, Codex and Antigravity. Point at it for details, drag it to move it. Off by default, turn it on with Computer load in the tray menu."
       },
       {
         "icon": "bell",
@@ -226,7 +226,7 @@
       },
       {
         "keys": ["Hover"],
-        "text": "Shows tasks, notes, reminder, music and computer load buttons beside the pet"
+        "text": "Shows tasks, notes, reminder, music, focus, screenshot and settings buttons beside the pet"
       },
       {
         "keys": ["Ctrl", "click"],

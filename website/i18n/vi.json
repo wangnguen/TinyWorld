@@ -116,7 +116,7 @@
       {
         "icon": "gauge",
         "title": "Thông số máy trên taskbar",
-        "text": "Dải nhỏ hiện CPU, RAM, card màn hình, FPS và hạn mức còn lại của Claude Code, Codex, Antigravity. Trỏ vào để xem chi tiết, kéo để đổi chỗ. Mặc định tắt, bật bằng nút đồng hồ đo cạnh pet."
+        "text": "Dải nhỏ hiện CPU, RAM, card màn hình, FPS và hạn mức còn lại của Claude Code, Codex, Antigravity. Trỏ vào để xem chi tiết, kéo để đổi chỗ. Mặc định tắt, bật bằng mục Thông số máy ở menu khay."
       },
       {
         "icon": "bell",
@@ -226,7 +226,7 @@
       },
       {
         "keys": ["Rê chuột"],
-        "text": "Hiện nút giao việc, ghi chú, hẹn giờ, nghe nhạc, thông số máy cạnh pet"
+        "text": "Hiện nút giao việc, ghi chú, hẹn giờ, nghe nhạc, tập trung, chụp màn hình, cài đặt cạnh pet"
       },
       {
         "keys": ["Ctrl", "bấm"],

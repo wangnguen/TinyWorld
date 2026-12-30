@@ -276,8 +276,8 @@ impl App {
             }
             Action::Notes => self.open_notes(),
             Action::Music => self.music_for(uid),
-            Action::Focus => self.open_settings_at("focus"),
-            Action::Vitals => self.toggle_vitals(),
+            Action::Focus => self.toggle_focus(),
+            Action::Settings => self.open_settings(),
             Action::Screenshot => {
                 // Hide the buttons first so they do not end up in the picture.
                 self.hide_actions();

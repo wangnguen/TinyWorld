@@ -300,7 +300,7 @@ impl Words {
                         "tray.fishing"
                     },
                 )?,
-                row(Action::Focus, if state.focus { "tray.focusStop" } else { "tray.focus" })?,
+                row(Action::Focus, "tray.focus")?,
                 row(Action::Vitals, "tray.vitals")?,
                 row(Action::Toggle, if state.hidden { "tray.show" } else { "tray.hide" })?,
                 row(Action::Pause, "tray.pause")?,
@@ -720,7 +720,6 @@ mod tests {
         paused: false,
         quiet: None,
         fishing: false,
-        focus: false,
         vitals: false,
         hidden: false,
     };
@@ -809,7 +808,6 @@ mod tests {
             paused: true,
             quiet: Some(1),
             fishing: true,
-            focus: true,
             vitals: true,
             hidden: true,
             ..STATE

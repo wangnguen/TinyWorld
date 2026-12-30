@@ -94,6 +94,14 @@ impl App {
     }
 
     /// Ends the session early. The round that was running brings nothing.
+    pub(super) fn toggle_focus(&mut self) {
+        if self.focus.timer().is_some() {
+            self.stop_focus();
+        } else {
+            self.start_focus();
+        }
+    }
+
     pub(crate) fn stop_focus(&mut self) {
         if self.focus.timer().is_none() {
             return;
@@ -128,7 +136,7 @@ impl App {
     fn focus_changed(&mut self) {
         self.seat_student();
         self.apply_quiet();
-        self.tray.set_focus(self.focus.timer().is_some());
+        self.actions.set_focusing(self.focus.timer().is_some());
         self.ipc.event(FOCUS_CHANGED, self.focus_state(), Some("settings"));
         self.redraw_soon();
     }
