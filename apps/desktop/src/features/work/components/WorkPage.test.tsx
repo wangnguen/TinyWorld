@@ -107,9 +107,9 @@ afterEach(async () => {
 
 test('a task shows who wrote what, the latest first, and marks what is new', async () => {
   const comments = [
-    { id: 1, at: '2027-01-04T02:00:00Z', text: 'old', mine: false },
-    { id: 2, at: '2027-01-05T02:00:00Z', text: 'mine', mine: true },
-    { id: 3, at: '2027-01-05T03:00:00Z', text: 'look ![shot](https://op.example/a.png)', mine: false },
+    { id: 1, at: '2027-01-04T02:00:00Z', text: 'old', mine: false, anchor: 'comment-1' },
+    { id: 2, at: '2027-01-05T02:00:00Z', text: 'mine', mine: true, anchor: 'comment-2' },
+    { id: 3, at: '2027-01-05T03:00:00Z', text: 'look ![shot](https://op.example/a.png)', mine: false, anchor: '' },
   ];
   const issues = [{ url: 'https://git.example/a/b/issues/7', number: 7 }];
   app.state = state([task(12, { comments, issues, seen: 2, unread: 1 }), task(13)]);
@@ -208,10 +208,16 @@ test('an answer is sent once, and its text stays when that fails', async () => {
   expect(send().disabled && box().closest('[inert]') !== null).toBe(true);
   await enter(true);
   expect(app.reply).toHaveBeenCalledTimes(2);
-  const mine = { id: 5, at: '2027-01-05T02:00:00Z', text: 'Xong rồi', mine: true };
+  const mine = { id: 5, at: '2027-01-05T02:00:00Z', text: 'Xong rồi', mine: true, anchor: 'comment-5' };
   await act(async () => sent(state([task(12, { comments: [mine] }), task(13)])));
   expect(box().textContent).toBe('');
   expect(host.querySelector('.work-chat__item--mine')!.textContent).toContain('Xong rồi');
+  // The client can be sent straight to it.
+  const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+  const link = () => host.querySelector<HTMLButtonElement>('.work-chat__item--mine .work-link')!;
+  await act(async () => link().click());
+  expect(writeText).toHaveBeenLastCalledWith('https://op.example/work_packages/12/activity#comment-5');
+  expect(link().className).toContain('work-link--done');
 
   // Each task has a draft of its own, and a closed one takes no answer.
   await write('- a');
@@ -354,4 +360,14 @@ test('a click on a number copies it with the letters in front, and opens nothing
   await act(async () => host.querySelector<HTMLButtonElement>('.work-task__head .work-number')!.click());
   expect(writeText).toHaveBeenLastCalledWith('ABC-12');
   expect(app.openLink).not.toHaveBeenCalled();
+});
+
+test('a comment whose place is not known yet leads to the comments of its task', async () => {
+  const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+  const comments = [{ id: 3, at: '2027-01-05T03:00:00Z', text: 'look', mine: false, anchor: '' }];
+  app.state = state([task(12, { comments })]);
+  app.focus = { task: 12 };
+  await show();
+  await act(async () => host.querySelector<HTMLButtonElement>('.work-link')!.click());
+  expect(writeText).toHaveBeenLastCalledWith('https://op.example/work_packages/12/activity');
 });

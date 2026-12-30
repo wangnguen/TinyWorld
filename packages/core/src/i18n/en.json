@@ -2357,6 +2357,8 @@
     "prefixHint": "A click on the number of a task copies {number}",
     "copy": "Copy {number}",
     "copied": "Copied",
+    "copyLink": "Copy link",
+    "copyLinkHint": "Copy the link to this comment, to send it to somebody",
     "tell": "A pet tells you about",
     "tellTasks": "New tasks",
     "tellTasksHint": "The client just gave them to you",

@@ -2350,6 +2350,8 @@
     "prefixHint": "Bấm vào số task sẽ copy ra {number}",
     "copy": "Copy {number}",
     "copied": "Đã copy",
+    "copyLink": "Copy link",
+    "copyLinkHint": "Copy link tới bình luận này để gửi cho người cần xem",
     "tell": "Pet báo khi",
     "tellTasks": "Có task mới",
     "tellTasksHint": "Khách vừa giao cho bạn",

@@ -21,6 +21,8 @@ export interface WorkComment {
   text: string;
   /** Written by the user and not by somebody else. */
   mine: boolean;
+  /** Where it stands on the page with the activity of the task. Empty until the server told. */
+  anchor: string;
 }
 
 /** An issue elsewhere that a task links to. */

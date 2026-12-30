@@ -651,17 +651,31 @@ impl Package {
 
 /// The comments among the activities of a task, the oldest first. Who wrote them is only kept as `mine`.
 fn comments(activities: &Value, me: u64, origin: &str) -> Vec<Comment> {
-    let found = elements(activities).into_iter().flatten();
-    found.filter_map(|activity| comment(activity, me, origin)).collect()
+    let found = elements(activities).into_iter().flatten().enumerate();
+    found
+        .filter_map(|(i, activity)| {
+            let mut comment = comment(activity, me, origin)?;
+            if comment.anchor.is_empty() {
+                // An older server counts all activities of the task.
+                comment.anchor = format!("activity-{}", i + 1);
+            }
+            Some(comment)
+        })
+        .collect()
 }
 
-/// The comment in `activity`, if there is one.
+/// The comment in `activity`, if there is one. Servers since 16.1 tell whether it is `internal`, and those find a comment by
+/// its id. Before that its place among all activities is needed, which a single one does not tell.
 fn comment(activity: &Value, me: u64, origin: &str) -> Option<Comment> {
     let text = text::clean(activity.pointer("/comment/raw")?.as_str()?, origin);
     (!text.is_empty()).then(|| Comment {
         id: activity["id"].as_u64().unwrap_or(0),
         at: activity["createdAt"].as_str().unwrap_or_default().to_owned(),
         mine: author(activity) == Some(me),
+        anchor: match (activity.get("internal"), activity["id"].as_u64()) {
+            (Some(_), Some(id)) => format!("comment-{id}"),
+            _ => String::new(),
+        },
         text,
     })
 }
@@ -786,6 +800,22 @@ pub(super) mod tests {
             {"name": "New", "position": 1, "color": "#1A67A3"},
         ]);
         list(levels.as_array().unwrap(), 3)
+    }
+
+    #[test]
+    fn a_comment_can_be_found_on_the_web() {
+        let anchors = |activities: &Value| -> Vec<String> {
+            let found = comments(activities, 7, "");
+            found.into_iter().map(|comment| comment.anchor).collect()
+        };
+        let mut told: Value = serde_json::from_str(&activities()).unwrap();
+        // The first activity is no comment, but counts.
+        assert_eq!(anchors(&told), ["activity-2", "activity-3", "activity-4"]);
+        for activity in told["_embedded"]["elements"].as_array_mut().unwrap() {
+            activity["internal"] = json!(false);
+            activity["id"] = json!(activity["id"].as_u64().unwrap() + 800);
+        }
+        assert_eq!(anchors(&told), ["comment-802", "comment-803", "comment-804"]);
     }
 
     #[tokio::test]

@@ -7,6 +7,7 @@ import { useLang, useMessages } from '@/shared/i18n';
 
 import type { WorkBook } from '../hooks/useWork';
 import { moment } from '../utils/days';
+import { CopyLink } from './CopyLink';
 import { CopyNumber } from './CopyNumber';
 import { Mark } from './Mark';
 import { Reply } from './Reply';
@@ -258,6 +259,7 @@ function TaskView({
                 <strong>{comment.mine ? m.me : m.client}</strong>
                 <time dateTime={comment.at}>{moment(new Date(comment.at), lang)}</time>
                 {!comment.mine && comment.id > seen && <span className="work-new">{m.new}</span>}
+                <CopyLink task={task} comment={comment} />
               </p>
               <TaskMarkdown text={comment.text} />
             </li>
