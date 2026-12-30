@@ -23,9 +23,8 @@ const PATIENCE: Duration = Duration::from_secs(120);
 const WAIT: u64 = 50;
 const TOKEN_MAX: usize = 128;
 const ANSWER_MAX: usize = 4 * 1024 * 1024;
-/// Buttons in a row under a message, and at most.
-const ROW: usize = 2;
-const BUTTONS_MAX: usize = 60;
+/// Messages that are deleted at once.
+pub const DELETE_MAX: usize = 100;
 
 pub struct Bot {
     client: Client,
@@ -39,6 +38,8 @@ pub struct Update {
     pub id: i64,
     /// Who it is from. In a private chat, that is the number of the chat too.
     pub from: i64,
+    /// What was written, or the message with the button that was pressed.
+    pub message: Option<i64>,
     pub what: What,
 }
 
@@ -55,8 +56,54 @@ pub enum What {
     Other,
 }
 
-/// What stands on a button, and what it says when it is pressed.
-pub type Button = (String, String);
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Button {
+    pub text: String,
+    /// What it says when it is pressed.
+    pub data: String,
+    /// It stands out from the others.
+    pub blue: bool,
+}
+
+pub type Rows = Vec<Vec<Button>>;
+
+/// A message in the HTML of Telegram, with the buttons under it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reply {
+    pub html: String,
+    pub rows: Rows,
+}
+
+impl Reply {
+    pub fn text(html: String) -> Self {
+        Self {
+            html,
+            rows: Rows::new(),
+        }
+    }
+
+    /// The buttons, `None` without any.
+    fn keyboard(&self) -> Option<Value> {
+        let button = |button: &Button| {
+            let mut told = json!({ "text": button.text, "callback_data": button.data });
+            if button.blue {
+                told["style"] = "primary".into();
+            }
+            told
+        };
+        let row = |row: &Vec<Button>| row.iter().map(button).collect::<Vec<_>>();
+        let rows: Vec<_> = self.rows.iter().map(row).collect();
+        (!rows.is_empty()).then(|| json!({ "inline_keyboard": rows }))
+    }
+
+    fn message(&self, chat: i64) -> Value {
+        let mut message = json!({ "chat_id": chat, "text": self.html, "parse_mode": "HTML" });
+        if let Some(keyboard) = self.keyboard() {
+            message["reply_markup"] = keyboard;
+        }
+        message
+    }
+}
 
 impl Bot {
     pub fn new(server: &str, token: &str) -> AppResult<Self> {
@@ -109,32 +156,45 @@ impl Bot {
         Ok(answer.as_array().into_iter().flatten().filter_map(update).collect())
     }
 
-    /// Sends a message. Only numbers and words of the app go in there.
-    pub async fn say(&self, chat: i64, words: &str, buttons: &[Button]) -> AppResult<()> {
-        let mut message = json!({ "chat_id": chat, "text": words });
-        if !buttons.is_empty() {
-            let rows: Vec<Vec<Value>> = buttons[..buttons.len().min(BUTTONS_MAX)]
-                .chunks(ROW)
-                .map(|row| {
-                    row.iter()
-                        .map(|(text, data)| json!({ "text": text, "callback_data": data }))
-                        .collect()
-                })
-                .collect();
-            message["reply_markup"] = json!({ "inline_keyboard": rows });
-        }
-        self.call("sendMessage", &message, TIMEOUT).await.map(drop)
+    /// Sends a message and returns its number. Only numbers and words of the app go in there.
+    pub async fn say(&self, chat: i64, reply: &Reply) -> AppResult<i64> {
+        let sent = self.call("sendMessage", &reply.message(chat), TIMEOUT).await?;
+        sent["message_id"].as_i64().ok_or_else(|| failed(0))
     }
 
-    /// Sends the PDF as a file `name`, and returns the number of the message to delete it later.
-    pub async fn send(&self, chat: i64, name: &str, pdf: &[u8]) -> AppResult<i64> {
+    /// Puts `reply` in the place of a message of the bot.
+    pub async fn edit(&self, chat: i64, message: i64, reply: &Reply) -> AppResult<()> {
+        let mut with = reply.message(chat);
+        with["message_id"] = message.into();
+        self.call("editMessageText", &with, TIMEOUT).await.map(drop)
+    }
+
+    /// Shows for a moment that a file is on its way.
+    pub async fn busy(&self, chat: i64) -> AppResult<()> {
+        let what = json!({ "chat_id": chat, "action": "upload_document" });
+        self.call("sendChatAction", &what, TIMEOUT).await.map(drop)
+    }
+
+    /// Sends the PDF as a file `name` with `under` below it, and returns the number of the message to delete it later.
+    pub async fn send(&self, chat: i64, name: &str, pdf: &[u8], under: &Reply) -> AppResult<i64> {
         let boundary = "----TinyWorld0c6a4be1d2f8472e95d7";
-        let mut form = format!(
-            "--{boundary}\r\nContent-Disposition: form-data; name=\"chat_id\"\r\n\r\n{chat}\r\n\
-             --{boundary}\r\nContent-Disposition: form-data; name=\"document\"; filename=\"{name}\"\r\n\
+        let mut fields = vec![
+            ("chat_id", chat.to_string()),
+            ("caption", under.html.clone()),
+            ("parse_mode", "HTML".to_owned()),
+        ];
+        fields.extend(under.keyboard().map(|keyboard| ("reply_markup", keyboard.to_string())));
+        let mut form = String::new();
+        for (field, value) in fields {
+            form.push_str(&format!(
+                "--{boundary}\r\nContent-Disposition: form-data; name=\"{field}\"\r\n\r\n{value}\r\n"
+            ));
+        }
+        form.push_str(&format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"document\"; filename=\"{name}\"\r\n\
              Content-Type: application/pdf\r\n\r\n"
-        )
-        .into_bytes();
+        ));
+        let mut form = form.into_bytes();
         form.extend_from_slice(pdf);
         form.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
         let request = (self.client.post(format!("{}/sendDocument", self.address)))
@@ -147,6 +207,12 @@ impl Bot {
     pub async fn delete(&self, chat: i64, message: i64) -> AppResult<()> {
         let which = json!({ "chat_id": chat, "message_id": message });
         self.call("deleteMessage", &which, TIMEOUT).await.map(drop)
+    }
+
+    /// Deletes up to `DELETE_MAX` messages, whoever wrote them. Those that are gone already do not matter.
+    pub async fn delete_all(&self, chat: i64, messages: &[i64]) -> AppResult<()> {
+        let which = json!({ "chat_id": chat, "message_ids": messages });
+        self.call("deleteMessages", &which, TIMEOUT).await.map(drop)
     }
 
     /// The button was heard: it stops turning, and `words` show for a moment.
@@ -178,6 +244,11 @@ async fn answer(request: RequestBuilder) -> AppResult<Value> {
     if answer["ok"] == true {
         return Ok(answer["result"].take());
     }
+    let why = answer["description"].as_str().unwrap_or_default();
+    if why.contains("message is not modified") {
+        // It says that already.
+        return Ok(Value::Null);
+    }
     Err(match status {
         // A token that never was one is not found.
         401 | 404 => bad_token(),
@@ -204,7 +275,19 @@ fn update(update: &Value) -> Option<Update> {
     };
     // It counts as read all the same.
     let (from, what) = known.unwrap_or((0, What::Other));
-    Some(Update { id, from, what })
+    let place = if from == 0 {
+        &Value::Null
+    } else if private(message) {
+        message
+    } else {
+        &call["message"]
+    };
+    Some(Update {
+        id,
+        from,
+        message: place["message_id"].as_i64(),
+        what,
+    })
 }
 
 pub fn bad_token() -> AppError {
@@ -315,12 +398,20 @@ pub(super) mod tests {
 
     #[test]
     fn only_private_chats_are_understood() {
-        let words = |kind: &str| json!({"update_id": 5, "message": {"text": "a", "from": {"id": 7}, "chat": {"id": 7, "type": kind}}});
-        let of = |from, what| Some(Update { id: 5, from, what });
+        let words = |kind: &str| json!({"update_id": 5, "message": {"message_id": 3, "text": "a", "from": {"id": 7}, "chat": {"id": 7, "type": kind}}});
+        let of = |from, what| {
+            let message = (from != 0).then_some(3);
+            Some(Update {
+                id: 5,
+                from,
+                message,
+                what,
+            })
+        };
         assert_eq!(update(&words("private")), of(7, What::Words("a".into())));
         assert_eq!(update(&words("group")), of(0, What::Other));
         let button = json!({"update_id": 5, "callback_query": {
-            "id": "c", "data": "all", "from": {"id": 7}, "message": {"chat": {"id": 7, "type": "private"}},
+            "id": "c", "data": "all", "from": {"id": 7}, "message": {"message_id": 3, "chat": {"id": 7, "type": "private"}},
         }});
         let (call, data) = ("c".into(), "all".into());
         assert_eq!(update(&button), of(7, What::Button { call, data }));

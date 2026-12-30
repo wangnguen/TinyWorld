@@ -5,7 +5,8 @@
 //! The bot answers one person. Who that is, is told by a code that the user reads in Settings and sends to the bot. For
 //! everybody else it stays silent.
 
-use super::telegram::{self, Bot, Button, Update, What};
+use super::replies::{self, is_new};
+use super::telegram::{self, Bot, DELETE_MAX, Reply, Update, What};
 use super::tracker::Tracker;
 use super::vault::{self, Login};
 use super::{News, Saved, Shown, Work, now, paper};
@@ -37,11 +38,6 @@ const RETRY: (Duration, Duration) = (Duration::from_secs(5), Duration::from_secs
 /// How long the phone waits for the work site before it gets what was read before.
 const READING: Duration = Duration::from_secs(30);
 
-/// The commands in the menu of the bot, each with a text `phone.commands.<name>`.
-const COMMANDS: [&str; 6] = ["tasks", "new", "all", "read", "clear", "help"];
-/// What a button says.
-const ALL: &str = "all";
-
 /// What is kept of it in `work.bin`. The token and the password are in the Credential Manager.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -52,6 +48,8 @@ pub(super) struct Phone {
     chat: Option<i64>,
     /// The messages with a PDF, and when they were sent.
     sent: Vec<(i64, u64)>,
+    /// The other messages of both, for when the user wants the chat empty.
+    others: Vec<(i64, u64)>,
 }
 
 #[derive(Clone)]
@@ -99,6 +97,10 @@ enum Wish {
     Read,
     /// Deletes the PDFs in the chat now.
     Clear,
+    /// Deletes all that was written there.
+    Wipe,
+    /// Deletes this message.
+    Delete(i64),
     Help,
 }
 
@@ -239,12 +241,11 @@ impl Work {
     async fn serve_phone(&self, bot: &Bot, chat: Option<i64>) -> AppResult<bool> {
         if let Some(chat) = chat {
             let news = std::mem::take(&mut self.live().news);
-            if !news.is_empty() {
-                let (words, buttons) = told(&news);
-                if let Err(e) = bot.say(chat, &words, &buttons).await {
-                    self.live().news.splice(0..0, news);
-                    return Err(e);
-                }
+            if !news.is_empty()
+                && let Err(e) = self.answer(bot, chat, None, &replies::told(&news)).await
+            {
+                self.live().news.splice(0..0, news);
+                return Err(e);
             }
             self.clear(bot, chat, KEEP).await?;
             self.show_menu(bot, chat).await?;
@@ -278,36 +279,42 @@ impl Work {
             live.after = updates.iter().map(|update| update.id).max().or(after);
         }
         let mut calls = Vec::new();
+        let mut written = Vec::new();
         for update in updates {
             match chat.or(paired) {
                 Some(chat) if update.from == chat => {
-                    if let What::Button { call, .. } = &update.what {
-                        calls.push(call.clone());
+                    let asked = wish(&update);
+                    match &update.what {
+                        What::Button { call, .. } => calls.push((call.clone(), hint(asked.as_ref()))),
+                        _ => written.extend(update.message),
                     }
-                    let wish = wish(&update);
                     // After hours without the computer, the same wish is there more than once.
-                    if let Some(wish) = wish.filter(|wish| !wishes.contains(wish)) {
-                        wishes.push(wish);
+                    if let Some(asked) = asked.filter(|(new, _)| wishes.iter().all(|(wish, _)| wish != new)) {
+                        wishes.push(asked);
                     }
                 }
                 None if self.is_code(&update) => {
                     self.pair(update.from)?;
                     paired = Some(update.from);
+                    written.extend(update.message);
                 }
                 _ => {}
             }
         }
-        for call in calls {
+        for (call, hint) in calls {
             // Telegram forgets a button after a while, and then nobody waits for this.
-            let _ = bot.heard(&call, &i18n::t("phone.making")).await;
+            let _ = bot.heard(&call, &hint).await;
+        }
+        if let Some(chat) = chat.or(paired) {
+            self.remember(chat, &written)?;
         }
         if let Some(chat) = paired {
-            bot.say(chat, &i18n::t("phone.hello"), &[]).await?;
+            self.answer(bot, chat, None, &replies::hello()).await?;
             self.send_sample(bot, chat).await?;
         }
         if let Some(chat) = chat.or(paired) {
-            for wish in wishes {
-                self.fulfil(bot, chat, &wish).await?;
+            for (wish, place) in wishes {
+                self.fulfil(bot, chat, &wish, place).await?;
             }
         }
         Ok(paired.is_some() || waits(self) != waited)
@@ -348,7 +355,7 @@ impl Work {
         if self.live().menu == Some(lang) {
             return Ok(());
         }
-        match bot.menu(chat, &commands()).await {
+        match bot.menu(chat, &replies::commands()).await {
             Err(e) if e.code == "OFFLINE" => return Err(e),
             // The commands work without the menu too.
             _ => self.live().menu = Some(lang),
@@ -356,7 +363,33 @@ impl Work {
         Ok(())
     }
 
-    async fn fulfil(&self, bot: &Bot, chat: i64, wish: &Wish) -> AppResult<()> {
+    /// Sends `reply`, or puts it in `place` of a message of the bot.
+    async fn answer(&self, bot: &Bot, chat: i64, place: Option<i64>, reply: &Reply) -> AppResult<()> {
+        if let Some(message) = place {
+            match bot.edit(chat, message, reply).await {
+                Err(e) if e.code != "OFFLINE" => {}
+                done => return done,
+            }
+        }
+        // There is no such message any more, or there never was.
+        let message = bot.say(chat, reply).await?;
+        self.remember(chat, &[message])
+    }
+
+    fn remember(&self, chat: i64, messages: &[i64]) -> AppResult<()> {
+        let mut saved = self.lock();
+        if messages.is_empty() || saved.phone.chat != Some(chat) {
+            return Ok(());
+        }
+        let (mut next, now) = (saved.clone(), now());
+        // What is too old cannot be deleted any more.
+        next.phone.others.retain(|(_, at)| now.saturating_sub(*at) < TOO_OLD);
+        next.phone.others.extend(messages.iter().map(|message| (*message, now)));
+        self.put(&mut saved, next)
+    }
+
+    /// Does what the user wants. The answer takes the `place` of a message if there is one.
+    async fn fulfil(&self, bot: &Bot, chat: i64, wish: &Wish, place: Option<i64>) -> AppResult<()> {
         if *wish == Wish::Read {
             let mut readings = self.readings.subscribe();
             self.read_soon();
@@ -370,28 +403,21 @@ impl Work {
         let stale = self.problem.lock().unwrap_or_else(PoisonError::into_inner).is_some();
         let (name, wanted) = match wish {
             Wish::List | Wish::Read => {
-                let (words, buttons) = list(&tasks, read_at, stale);
-                return bot.say(chat, &words, &buttons).await;
+                let list = replies::list(&tasks, read_at, stale);
+                return self.answer(bot, chat, place, &list).await;
             }
             Wish::New => {
                 let new: Vec<Shown> = tasks.into_iter().filter(is_new).collect();
-                let words = match new.len() {
-                    0 => i18n::t("phone.nothingNew"),
-                    count => i18n::tf("phone.changed", &[("count", &count)]),
-                };
-                return bot.say(chat, &words, &buttons(&new)).await;
+                return self.answer(bot, chat, place, &replies::only_new(&new)).await;
             }
             Wish::Clear => {
                 let count = self.clear(bot, chat, 0).await?;
-                let words = i18n::tf("phone.cleared", &[("count", &count)]);
-                return bot.say(chat, &words, &[]).await;
+                return self.answer(bot, chat, None, &replies::cleared(count)).await;
             }
-            Wish::Help => {
-                let line = |(name, about): (&str, String)| format!("/{name}: {about}");
-                let mut lines: Vec<String> = commands().into_iter().map(line).collect();
-                lines.push(i18n::t("phone.byNumber"));
-                return bot.say(chat, &lines.join("\n"), &[]).await;
-            }
+            // An empty chat says enough.
+            Wish::Wipe => return self.wipe(bot, chat).await,
+            Wish::Delete(message) => return self.delete(bot, chat, &[*message]).await,
+            Wish::Help => return self.answer(bot, chat, None, &replies::help()).await,
             Wish::All => ("tasks.pdf".to_owned(), tasks),
             Wish::Task(id) => {
                 let wanted: Vec<Shown> = tasks.into_iter().filter(|shown| shown.task.id == *id).collect();
@@ -399,22 +425,26 @@ impl Work {
             }
         };
         if wanted.is_empty() {
-            return bot.say(chat, &i18n::t("errors.workGone"), &[]).await;
+            return self
+                .answer(bot, chat, None, &replies::sorry(&i18n::t("errors.workGone")))
+                .await;
         }
+        let _ = bot.busy(chat).await;
+        let under = replies::pdf(&wanted);
         let pictures = self.pictures(&wanted).await;
         let make = move |password: &str| paper::tasks(&wanted, read_at, &pictures, password);
         match self.locked(make).await {
-            Ok(pdf) => self.send(bot, chat, &name, &pdf).await,
+            Ok(pdf) => self.send(bot, chat, &name, &pdf, &under).await,
             Err(e) => {
                 log!("Could not make a PDF for the phone: {}", e.code);
-                bot.say(chat, &e.message, &[]).await
+                self.answer(bot, chat, None, &replies::sorry(&e.message)).await
             }
         }
     }
 
     async fn send_sample(&self, bot: &Bot, chat: i64) -> AppResult<()> {
         let pdf = self.locked(paper::sample).await?;
-        self.send(bot, chat, "tinyworld.pdf", &pdf).await
+        self.send(bot, chat, "tinyworld.pdf", &pdf, &replies::sample()).await
     }
 
     /// A PDF that `make` makes with the password of the user, on a thread that may take its time.
@@ -429,8 +459,8 @@ impl Work {
         made.ok().and_then(Result::ok).ok_or_else(failed)
     }
 
-    async fn send(&self, bot: &Bot, chat: i64, name: &str, pdf: &[u8]) -> AppResult<()> {
-        let message = bot.send(chat, name, pdf).await?;
+    async fn send(&self, bot: &Bot, chat: i64, name: &str, pdf: &[u8], under: &Reply) -> AppResult<()> {
+        let message = bot.send(chat, name, pdf, under).await?;
         let mut saved = self.lock();
         let mut next = saved.clone();
         if next.phone.chat == Some(chat) {
@@ -464,6 +494,54 @@ impl Work {
             self.put(&mut saved, next)?;
         }
         Ok(gone)
+    }
+
+    /// Deletes everything from the chat that Telegram still lets go, also what the user wrote.
+    async fn wipe(&self, bot: &Bot, chat: i64) -> AppResult<()> {
+        let now = now();
+        let mut known: Vec<i64> = {
+            let saved = self.lock();
+            let all = saved.phone.sent.iter().chain(&saved.phone.others);
+            all.filter(|(_, at)| now.saturating_sub(*at) < TOO_OLD)
+                .map(|(message, _)| *message)
+                .collect()
+        };
+        known.sort_unstable();
+        known.dedup();
+        for part in known.chunks(DELETE_MAX) {
+            self.delete(bot, chat, part).await?;
+        }
+        // Those from before the app wrote down their numbers, as far as they are there.
+        if let Some(first) = known.first() {
+            let before: Vec<i64> = ((first - DELETE_MAX as i64).max(1)..*first).collect();
+            if !before.is_empty() {
+                let _ = bot.delete_all(chat, &before).await;
+            }
+        }
+        Ok(())
+    }
+
+    /// Deletes up to `DELETE_MAX` messages from the chat and forgets them.
+    async fn delete(&self, bot: &Bot, chat: i64, messages: &[i64]) -> AppResult<()> {
+        match bot.delete_all(chat, messages).await {
+            Err(e) if e.code == "OFFLINE" => return Err(e),
+            // One that has to stay may hold up the others.
+            Err(_) => {
+                for message in messages {
+                    match bot.delete(chat, *message).await {
+                        Err(e) if e.code == "OFFLINE" => return Err(e),
+                        _ => {}
+                    }
+                }
+            }
+            Ok(()) => {}
+        }
+        let mut saved = self.lock();
+        let mut next = saved.clone();
+        for list in [&mut next.phone.sent, &mut next.phone.others] {
+            list.retain(|(message, _)| !messages.contains(message));
+        }
+        self.put(&mut saved, next)
     }
 
     /// The pictures in `tasks` that are on the work site, which the phone cannot reach.
@@ -558,19 +636,32 @@ fn new_code() -> AppResult<Code> {
     })
 }
 
-/// The commands with what they do.
-fn commands() -> Vec<(&'static str, String)> {
-    let about = |name| (name, i18n::t(&format!("phone.commands.{name}")));
-    COMMANDS.into_iter().map(about).collect()
+/// What the user wants, and the message that the answer takes the place of. Whatever they write, the answer is the list,
+/// unless it is a command or the number of a task.
+fn wish(update: &Update) -> Option<(Wish, Option<i64>)> {
+    let data = match &update.what {
+        What::Words(words) => return Some((written(words.trim()), None)),
+        What::Button { data, .. } => data.as_str(),
+        What::Other => return None,
+    };
+    let here = update.message;
+    Some(match data {
+        replies::ALL => (Wish::All, None),
+        replies::LIST => (Wish::List, None),
+        replies::HERE_LIST => (Wish::List, here),
+        replies::HERE_NEW => (Wish::New, here),
+        replies::HERE_READ => (Wish::Read, here),
+        replies::DELETE => (Wish::Delete(here?), None),
+        id => (Wish::Task(id.parse().ok()?), None),
+    })
 }
 
-/// Whatever the user writes, the answer is the list, unless it is a command or the number of a task.
-fn wish(update: &Update) -> Option<Wish> {
-    match &update.what {
-        What::Words(words) => Some(written(words.trim())),
-        What::Button { data, .. } if data == ALL => Some(Wish::All),
-        What::Button { data, .. } => data.parse().ok().map(Wish::Task),
-        What::Other => None,
+/// What shows for a moment when a button was pressed, for what takes a while.
+fn hint(asked: Option<&(Wish, Option<i64>)>) -> String {
+    match asked {
+        Some((Wish::All | Wish::Task(_), _)) => i18n::t("phone.making"),
+        Some((Wish::Read, _)) => i18n::t("phone.reading"),
+        _ => String::new(),
     }
 }
 
@@ -585,64 +676,11 @@ fn written(words: &str) -> Wish {
         "/all" => Wish::All,
         "/read" => Wish::Read,
         "/clear" => Wish::Clear,
+        "/wipe" => Wish::Wipe,
         // Telegram sends the first one when the user presses Start.
         "/start" | "/help" => Wish::Help,
         _ => Wish::List,
     }
-}
-
-fn is_new(shown: &Shown) -> bool {
-    shown.fresh || shown.unread > 0
-}
-
-/// How many tasks there are, with a button for each.
-fn list(tasks: &[Shown], read_at: Option<u64>, stale: bool) -> (String, Vec<Button>) {
-    let mut lines = Vec::new();
-    let news = tasks.iter().filter(|shown| is_new(shown)).count();
-    match tasks.len() {
-        0 => lines.push(i18n::t("phone.none")),
-        count => lines.push(i18n::tf("phone.open", &[("count", &count)])),
-    }
-    if news > 0 {
-        lines.push(i18n::tf("phone.changed", &[("count", &news)]));
-    }
-    if stale {
-        lines.push(i18n::t("phone.stale"));
-    }
-    if let Some(at) = read_at.and_then(|at| jiff::Timestamp::from_second(at as i64).ok()) {
-        lines.push(i18n::tf("work.readAt", &[("time", &paper::moment(at))]));
-    }
-    let mut all: Vec<Button> = Vec::new();
-    if tasks.len() > 1 {
-        all.push((i18n::t("phone.all"), ALL.to_owned()));
-    }
-    all.extend(buttons(tasks));
-    (lines.join("\n"), all)
-}
-
-/// One for each of `tasks`.
-fn buttons(tasks: &[Shown]) -> Vec<Button> {
-    let button = |shown: &Shown| {
-        let new = if is_new(shown) { " 🔸" } else { "" };
-        (format!("#{}{new}", shown.task.id), shown.task.id.to_string())
-    };
-    tasks.iter().map(button).collect()
-}
-
-fn told(news: &[News]) -> (String, Vec<Button>) {
-    let line = |news: &News| match news {
-        News::Task(id) => i18n::tf("pet.work.task", &[("id", id)]),
-        News::Comments(id, count) => i18n::tf("pet.work.comments", &[("id", id), ("count", count)]),
-        News::Status(id) => i18n::tf("pet.work.status", &[("id", id)]),
-    };
-    let mut buttons: Vec<Button> = Vec::new();
-    for id in news.iter().map(|news| news.task()) {
-        let button = (format!("#{id}"), id.to_string());
-        if !buttons.contains(&button) {
-            buttons.push(button);
-        }
-    }
-    (news.iter().map(line).collect::<Vec<_>>().join("\n"), buttons)
 }
 
 #[cfg(test)]
@@ -694,14 +732,14 @@ mod tests {
 
         fn write(&self, from: i64, words: &str) {
             let mut inbox = self.inbox.lock().unwrap();
-            let message = json!({ "text": words, "from": { "id": from }, "chat": { "id": from, "type": "private" } });
+            let message = json!({ "message_id": 100 + inbox.len(), "text": words, "from": { "id": from }, "chat": { "id": from, "type": "private" } });
             let id = inbox.len() + 1;
             inbox.push(json!({ "update_id": id, "message": message }));
         }
 
         fn press(&self, from: i64, data: &str) {
             let mut inbox = self.inbox.lock().unwrap();
-            let chat = json!({ "chat": { "id": from, "type": "private" } });
+            let chat = json!({ "message_id": 500, "chat": { "id": from, "type": "private" } });
             let call = json!({ "id": "c", "data": data, "from": { "id": from }, "message": chat });
             let id = inbox.len() + 1;
             inbox.push(json!({ "update_id": id, "callback_query": call }));
@@ -710,7 +748,12 @@ mod tests {
         /// What the bot did since the last time, without the questions for something new.
         fn done(&self) -> Vec<(String, Vec<u8>)> {
             let mut sent = std::mem::take(&mut *self.sent.lock().unwrap());
-            sent.retain(|(method, _)| !matches!(method.as_str(), "getUpdates" | "getMe" | "setMyCommands"));
+            sent.retain(|(method, _)| {
+                !matches!(
+                    method.as_str(),
+                    "getUpdates" | "getMe" | "setMyCommands" | "sendChatAction"
+                )
+            });
             sent
         }
     }
@@ -761,7 +804,7 @@ mod tests {
         let code = view.code.unwrap();
         assert!(code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit()));
         chat.write(66, "/start");
-        chat.press(66, ALL);
+        chat.press(66, replies::ALL);
         assert!(!turn(&work).await);
         assert!(chat.done().is_empty(), "a stranger hears nothing");
 
@@ -778,11 +821,13 @@ mod tests {
         chat.write(ME, "cho xem nào");
         chat.press(ME, "1");
         chat.press(ME, "99");
+        chat.press(ME, "nonsense");
         turn(&work).await;
         let done = chat.done();
         assert_eq!(
             methods(&done),
             [
+                "answerCallbackQuery",
                 "answerCallbackQuery",
                 "answerCallbackQuery",
                 "sendMessage",
@@ -791,7 +836,7 @@ mod tests {
             ],
             "the same wish is answered once"
         );
-        let list: Value = serde_json::from_slice(&done[2].1).unwrap();
+        let list: Value = serde_json::from_slice(&done[3].1).unwrap();
         assert_eq!(list["chat_id"], ME);
         assert_eq!(list["reply_markup"]["inline_keyboard"][0][0]["callback_data"], "1");
         for (_, body) in &done {
@@ -800,7 +845,7 @@ mod tests {
                 assert!(!open.contains(secret), "{secret}");
             }
         }
-        let (locked, form) = pdf(&done[3].1);
+        let (locked, form) = pdf(&done[4].1);
         assert!(
             form.contains("filename=\"1.pdf\"") && form.contains("\r\n\r\n70\r\n"),
             "{form}"
@@ -896,10 +941,11 @@ mod tests {
         let done = chat.done();
         assert_eq!(methods(&done), ["sendMessage"]);
         let told: Value = serde_json::from_slice(&done[0].1).unwrap();
-        assert_eq!(told["text"].as_str().unwrap().lines().count(), 2);
+        assert_eq!(told["text"].as_str().unwrap().lines().count(), 4);
+        let button = &told["reply_markup"]["inline_keyboard"][0][0];
         assert_eq!(
-            told["reply_markup"]["inline_keyboard"],
-            json!([[{ "text": "#1", "callback_data": "1" }]])
+            *button,
+            json!({ "text": "#1", "callback_data": "1", "style": "primary" })
         );
     }
 
@@ -945,6 +991,7 @@ mod tests {
             ("/all please", Wish::All),
             ("/read", Wish::Read),
             ("/clear", Wish::Clear),
+            ("/wipe", Wish::Wipe),
             ("/help", Wish::Help),
             ("new", Wish::List),
             ("#120418", Wish::Task(120_418)),
@@ -953,11 +1000,6 @@ mod tests {
         ] {
             assert_eq!(written(words.trim()), wanted, "{words}");
         }
-        assert!(
-            commands()
-                .iter()
-                .all(|(name, about)| !about.is_empty() && !about.contains(name))
-        );
     }
 
     #[tokio::test]
@@ -976,19 +1018,19 @@ mod tests {
             .collect();
         assert_eq!(menus.len(), 1, "once is enough");
         assert_eq!(menus[0]["scope"], json!({ "type": "chat", "chat_id": ME }));
-        assert_eq!(menus[0]["commands"].as_array().unwrap().len(), COMMANDS.len());
+        assert_eq!(menus[0]["commands"].as_array().unwrap().len(), replies::COMMANDS.len());
         chat.done();
 
         chat.write(ME, "/new");
         turn(&work).await;
-        assert_eq!(text(&chat.done()[0].1), i18n::t("phone.nothingNew"));
+        assert!(text(&chat.done()[0].1).contains(&i18n::t("phone.nothingNew")));
         work.lock().own.get_mut(&1).unwrap().fresh = true;
         chat.write(ME, "/new");
         chat.write(ME, "/help");
         turn(&work).await;
         let done = chat.done();
         assert!(String::from_utf8_lossy(&done[0].1).contains("#1 🔸"));
-        assert_eq!(text(&done[1].1).lines().count(), COMMANDS.len() + 1);
+        assert!(text(&done[1].1).contains("/wipe"));
 
         // The sample is still there.
         chat.write(ME, "1");
@@ -999,7 +1041,7 @@ mod tests {
             methods(&done),
             ["sendDocument", "deleteMessage", "deleteMessage", "sendMessage"]
         );
-        assert_eq!(text(&done[3].1), i18n::tf("phone.cleared", &[("count", &2)]));
+        assert!(text(&done[3].1).contains(&i18n::tf("phone.cleared", &[("count", &2)])));
         assert!(work.lock().phone.sent.is_empty());
 
         chat.write(ME, "/read");
@@ -1016,6 +1058,61 @@ mod tests {
         reading.await.unwrap();
         assert_eq!(reads.load(Ordering::Relaxed), 1);
         assert_eq!(methods(&chat.done()), ["sendMessage"]);
+    }
+
+    #[tokio::test]
+    async fn a_button_changes_the_message_it_stands_under() {
+        let dir = Folder::new("phone-edit");
+        let (work, chat) = paired(&dir).await;
+        chat.press(ME, replies::HERE_NEW);
+        chat.press(ME, replies::HERE_LIST);
+        chat.press(ME, replies::LIST);
+        turn(&work).await;
+        let done: Vec<_> = chat.done().into_iter().skip(3).collect();
+        assert_eq!(
+            methods(&done),
+            ["editMessageText", "editMessageText"],
+            "the third is the same list again"
+        );
+        let edited: Value = serde_json::from_slice(&done[0].1).unwrap();
+        assert_eq!(
+            (&edited["message_id"], &edited["parse_mode"]),
+            (&json!(500), &json!("HTML"))
+        );
+
+        // The sample was the message 501.
+        let kept = |work: &Work| work.lock().phone.sent.iter().map(|sent| sent.0).collect::<Vec<_>>();
+        assert_eq!(kept(&work), [501]);
+        work.lock().phone.sent.push((500, now()));
+        chat.press(ME, replies::DELETE);
+        turn(&work).await;
+        assert_eq!(methods(&chat.done()), ["answerCallbackQuery", "deleteMessages"]);
+        assert_eq!(kept(&work), [501]);
+    }
+
+    #[tokio::test]
+    async fn the_whole_chat_goes_with_what_the_user_wrote() {
+        let dir = Folder::new("phone-wipe");
+        let (work, chat) = paired(&dir).await;
+        chat.write(ME, "hi");
+        turn(&work).await;
+        chat.done();
+        work.lock().phone.others.push((7, now() - TOO_OLD));
+        chat.write(ME, "/wipe");
+        turn(&work).await;
+        let done = chat.done();
+        assert_eq!(
+            methods(&done),
+            ["deleteMessages", "deleteMessages"],
+            "nothing is said after that"
+        );
+        let of = |body: &[u8]| serde_json::from_slice::<Value>(body).unwrap()["message_ids"].clone();
+        // The code, "hi", the command, then the hello, the sample and the list of the bot.
+        assert_eq!(of(&done[0].1), json!([100, 101, 102, 500, 501, 502]));
+        let before: Vec<i64> = serde_json::from_value(of(&done[1].1)).unwrap();
+        assert_eq!((before.first(), before.last(), before.len()), (Some(&1), Some(&99), 99));
+        let left = work.lock().phone.clone();
+        assert!(left.sent.is_empty() && left.others.iter().all(|other| other.0 == 7));
     }
 
     #[tokio::test]
