@@ -5,7 +5,7 @@
 //! The bot answers one person. Who that is, is told by a code that the user reads in Settings and sends to the bot. For
 //! everybody else it stays silent.
 
-use super::replies::{self, is_new};
+use super::replies::{self, Computer, Home, is_new};
 use super::telegram::{self, Bot, DELETE_MAX, Reply, Update, What};
 use super::tracker::Tracker;
 use super::vault::{self, Login};
@@ -50,6 +50,8 @@ pub(super) struct Phone {
     sent: Vec<(i64, u64)>,
     /// The other messages of both, for when the user wants the chat empty.
     others: Vec<(i64, u64)>,
+    /// The user wants no news there.
+    quiet: bool,
 }
 
 #[derive(Clone)]
@@ -70,6 +72,8 @@ pub(super) struct Live {
     problem: Option<AppError>,
     /// The menu of the bot is there, in this language.
     menu: Option<i18n::Lang>,
+    /// What the user calls themselves on Telegram.
+    name: String,
     /// Goes up when the bot is another one: what was begun for the one before is not wanted any more.
     turn: u64,
 }
@@ -88,6 +92,9 @@ pub struct View {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Wish {
+    /// The first page with the keys below the chat.
+    Start,
+    Home,
     List,
     /// Only the tasks with something new.
     New,
@@ -99,6 +106,12 @@ enum Wish {
     Clear,
     /// Deletes all that was written there.
     Wipe,
+    /// Whether to do that.
+    AskWipe,
+    /// Whether news should come.
+    Tell(bool),
+    /// The PDF without anything of the work.
+    Sample,
     /// Deletes this message.
     Delete(i64),
     Help,
@@ -229,7 +242,11 @@ impl Work {
 
     /// The phone gets `news` when the user is not at the computer, where a pet tells them.
     pub(super) fn tell_phone(&self, news: &[News], away: bool) {
-        if news.is_empty() || !away || self.lock().phone.chat.is_none() {
+        let wanted = {
+            let saved = self.lock();
+            saved.phone.chat.is_some() && !saved.phone.quiet
+        };
+        if news.is_empty() || !away || !wanted {
             return;
         }
         self.live().news.extend(news);
@@ -283,6 +300,7 @@ impl Work {
         for update in updates {
             match chat.or(paired) {
                 Some(chat) if update.from == chat => {
+                    self.live().name.clone_from(&update.name);
                     let asked = wish(&update);
                     match &update.what {
                         What::Button { call, .. } => calls.push((call.clone(), hint(asked.as_ref()))),
@@ -296,6 +314,7 @@ impl Work {
                 None if self.is_code(&update) => {
                     self.pair(update.from)?;
                     paired = Some(update.from);
+                    self.live().name.clone_from(&update.name);
                     written.extend(update.message);
                 }
                 _ => {}
@@ -311,6 +330,7 @@ impl Work {
         if let Some(chat) = paired {
             self.answer(bot, chat, None, &replies::hello()).await?;
             self.send_sample(bot, chat).await?;
+            self.start(bot, chat).await?;
         }
         if let Some(chat) = chat.or(paired) {
             for (wish, place) in wishes {
@@ -388,6 +408,48 @@ impl Work {
         self.put(&mut saved, next)
     }
 
+    /// The first page as it is now.
+    fn home(&self) -> Reply {
+        let (tasks, read_at, pdfs, quiet) = {
+            let saved = self.lock();
+            let tasks: Vec<Shown> = saved.tasks.iter().map(|task| saved.shown(task)).collect();
+            (tasks, saved.read_at, saved.phone.sent.len(), saved.phone.quiet)
+        };
+        let computer = match activity::idle_ms() {
+            _ if activity::session_locked() => Computer::Locked,
+            Some(idle) if idle >= AWAY_MS => Computer::Alone(idle / 60_000),
+            _ => Computer::Used,
+        };
+        let name = self.live().name.clone();
+        replies::home(&Home {
+            name: &name,
+            tasks: &tasks,
+            read_at,
+            stale: self.is_stale(),
+            pdfs,
+            quiet,
+            computer,
+        })
+    }
+
+    /// The first page, with the keys that stay below the chat. A message can only have the one or the other.
+    async fn start(&self, bot: &Bot, chat: i64) -> AppResult<()> {
+        self.answer(bot, chat, None, &replies::keys()).await?;
+        self.answer(bot, chat, None, &self.home()).await
+    }
+
+    /// The last reading of the work site failed.
+    fn is_stale(&self) -> bool {
+        self.problem.lock().unwrap_or_else(PoisonError::into_inner).is_some()
+    }
+
+    fn set_quiet(&self, quiet: bool) -> AppResult<()> {
+        let mut saved = self.lock();
+        let mut next = saved.clone();
+        next.phone.quiet = quiet;
+        self.put(&mut saved, next)
+    }
+
     /// Does what the user wants. The answer takes the `place` of a message if there is one.
     async fn fulfil(&self, bot: &Bot, chat: i64, wish: &Wish, place: Option<i64>) -> AppResult<()> {
         if *wish == Wish::Read {
@@ -400,8 +462,16 @@ impl Work {
             let tasks: Vec<Shown> = saved.tasks.iter().map(|task| saved.shown(task)).collect();
             (tasks, saved.read_at)
         };
-        let stale = self.problem.lock().unwrap_or_else(PoisonError::into_inner).is_some();
+        let stale = self.is_stale();
         let (name, wanted) = match wish {
+            Wish::Start => return self.start(bot, chat).await,
+            Wish::Home => return self.answer(bot, chat, place, &self.home()).await,
+            Wish::Tell(wanted) => {
+                self.set_quiet(!wanted)?;
+                return self.answer(bot, chat, place, &self.home()).await;
+            }
+            Wish::Sample => return self.send_sample(bot, chat).await,
+            Wish::AskWipe => return self.answer(bot, chat, place, &replies::ask_wipe()).await,
             Wish::List | Wish::Read => {
                 let list = replies::list(&tasks, read_at, stale);
                 return self.answer(bot, chat, place, &list).await;
@@ -412,12 +482,20 @@ impl Work {
             }
             Wish::Clear => {
                 let count = self.clear(bot, chat, 0).await?;
-                return self.answer(bot, chat, None, &replies::cleared(count)).await;
+                let reply = match place {
+                    // The page shows that none is left.
+                    Some(_) => self.home(),
+                    None => replies::cleared(count),
+                };
+                return self.answer(bot, chat, place, &reply).await;
             }
-            // An empty chat says enough.
-            Wish::Wipe => return self.wipe(bot, chat).await,
+            Wish::Wipe => {
+                self.wipe(bot, chat).await?;
+                // The keys went with their message.
+                return self.start(bot, chat).await;
+            }
             Wish::Delete(message) => return self.delete(bot, chat, &[*message]).await,
-            Wish::Help => return self.answer(bot, chat, None, &replies::help()).await,
+            Wish::Help => return self.answer(bot, chat, place, &replies::help()).await,
             Wish::All => ("tasks.pdf".to_owned(), tasks),
             Wish::Task(id) => {
                 let wanted: Vec<Shown> = tasks.into_iter().filter(|shown| shown.task.id == *id).collect();
@@ -636,8 +714,8 @@ fn new_code() -> AppResult<Code> {
     })
 }
 
-/// What the user wants, and the message that the answer takes the place of. Whatever they write, the answer is the list,
-/// unless it is a command or the number of a task.
+/// What the user wants, and the message that the answer takes the place of. Whatever they write, the answer is the first
+/// page, unless it is a command or the number of a task.
 fn wish(update: &Update) -> Option<(Wish, Option<i64>)> {
     let data = match &update.what {
         What::Words(words) => return Some((written(words.trim()), None)),
@@ -648,6 +726,14 @@ fn wish(update: &Update) -> Option<(Wish, Option<i64>)> {
     Some(match data {
         replies::ALL => (Wish::All, None),
         replies::LIST => (Wish::List, None),
+        replies::SAMPLE => (Wish::Sample, None),
+        replies::WIPE => (Wish::Wipe, None),
+        replies::HERE_HOME => (Wish::Home, here),
+        replies::HERE_HELP => (Wish::Help, here),
+        replies::HERE_ASK => (Wish::AskWipe, here),
+        replies::HERE_CLEAR => (Wish::Clear, here),
+        replies::HERE_QUIET => (Wish::Tell(false), here),
+        replies::HERE_LOUD => (Wish::Tell(true), here),
         replies::HERE_LIST => (Wish::List, here),
         replies::HERE_NEW => (Wish::New, here),
         replies::HERE_READ => (Wish::Read, here),
@@ -659,7 +745,7 @@ fn wish(update: &Update) -> Option<(Wish, Option<i64>)> {
 /// What shows for a moment when a button was pressed, for what takes a while.
 fn hint(asked: Option<&(Wish, Option<i64>)>) -> String {
     match asked {
-        Some((Wish::All | Wish::Task(_), _)) => i18n::t("phone.making"),
+        Some((Wish::All | Wish::Task(_) | Wish::Sample, _)) => i18n::t("phone.making"),
         Some((Wish::Read, _)) => i18n::t("phone.reading"),
         _ => String::new(),
     }
@@ -672,14 +758,16 @@ fn written(words: &str) -> Wish {
     // Telegram may put the name of the bot behind the command: `/new@my_bot`.
     let first = words.split([' ', '\n', '@']).next().unwrap_or_default();
     match first.to_ascii_lowercase().as_str() {
-        "/new" => Wish::New,
+        // Telegram sends this when the user presses Start.
+        "/start" => Wish::Start,
+        "/tasks" | replies::KEY_LIST => Wish::List,
+        "/new" | replies::KEY_NEW => Wish::New,
         "/all" => Wish::All,
         "/read" => Wish::Read,
         "/clear" => Wish::Clear,
         "/wipe" => Wish::Wipe,
-        // Telegram sends the first one when the user presses Start.
-        "/start" | "/help" => Wish::Help,
-        _ => Wish::List,
+        "/help" => Wish::Help,
+        _ => Wish::Home,
     }
 }
 
@@ -813,12 +901,15 @@ mod tests {
         let view = work.view().phone;
         assert!(view.paired && view.code.is_none());
         let hello = chat.done();
-        assert_eq!(methods(&hello), ["sendMessage", "sendDocument"]);
+        assert_eq!(
+            methods(&hello),
+            ["sendMessage", "sendDocument", "sendMessage", "sendMessage"]
+        );
         assert!(Document::load_mem_with_options(pdf(&hello[1].1).0, LoadOptions::with_password(PASSWORD)).is_ok());
 
         chat.write(66, &code);
-        chat.write(ME, "cho xem nào");
-        chat.write(ME, "cho xem nào");
+        chat.write(ME, "/tasks");
+        chat.write(ME, "/tasks");
         chat.press(ME, "1");
         chat.press(ME, "99");
         chat.press(ME, "nonsense");
@@ -981,11 +1072,14 @@ mod tests {
     }
 
     #[test]
-    fn commands_and_numbers_are_understood_and_the_rest_is_the_list() {
+    fn commands_keys_and_numbers_are_understood_and_the_rest_is_the_first_page() {
         for (words, wanted) in [
-            ("/start", Wish::Help),
-            ("hi", Wish::List),
-            ("", Wish::List),
+            ("/start", Wish::Start),
+            ("hi", Wish::Home),
+            ("", Wish::Home),
+            ("🏠 Trang chính", Wish::Home),
+            ("📋 Danh sách", Wish::List),
+            ("🔸 Tin mới", Wish::New),
             ("/tasks", Wish::List),
             ("/New@my_bot", Wish::New),
             ("/all please", Wish::All),
@@ -993,7 +1087,7 @@ mod tests {
             ("/clear", Wish::Clear),
             ("/wipe", Wish::Wipe),
             ("/help", Wish::Help),
-            ("new", Wish::List),
+            ("new", Wish::Home),
             ("#120418", Wish::Task(120_418)),
             ("/12", Wish::Task(12)),
             (" 12 ", Wish::Task(12)),
@@ -1091,6 +1185,37 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_first_page_turns_news_off_and_asks_before_it_empties_the_chat() {
+        let dir = Folder::new("phone-home");
+        let (work, chat) = paired(&dir).await;
+        chat.press(ME, replies::HERE_QUIET);
+        chat.press(ME, replies::HERE_ASK);
+        chat.press(ME, replies::HERE_CLEAR);
+        turn(&work).await;
+        let done: Vec<_> = chat.done().into_iter().skip(3).collect();
+        assert_eq!(
+            methods(&done),
+            ["editMessageText", "editMessageText", "deleteMessage", "editMessageText"]
+        );
+        assert!(String::from_utf8_lossy(&done[0].1).contains(replies::HERE_LOUD));
+        work.tell_phone(&[News::Task(1)], true);
+        assert!(work.live().news.is_empty());
+        chat.press(ME, replies::HERE_LOUD);
+        turn(&work).await;
+        work.tell_phone(&[News::Task(1)], true);
+        assert_eq!(work.live().news, [News::Task(1)]);
+
+        chat.done();
+        work.live().news.clear();
+        chat.write(ME, "/start");
+        turn(&work).await;
+        let done = chat.done();
+        assert_eq!(methods(&done), ["sendMessage", "sendMessage"]);
+        let keys: Value = serde_json::from_slice(&done[0].1).unwrap();
+        assert_eq!(keys["reply_markup"]["keyboard"][0].as_array().unwrap().len(), 3);
+    }
+
+    #[tokio::test]
     async fn the_whole_chat_goes_with_what_the_user_wrote() {
         let dir = Folder::new("phone-wipe");
         let (work, chat) = paired(&dir).await;
@@ -1103,16 +1228,16 @@ mod tests {
         let done = chat.done();
         assert_eq!(
             methods(&done),
-            ["deleteMessages", "deleteMessages"],
-            "nothing is said after that"
+            ["deleteMessages", "deleteMessages", "sendMessage", "sendMessage"],
+            "it begins anew"
         );
         let of = |body: &[u8]| serde_json::from_slice::<Value>(body).unwrap()["message_ids"].clone();
-        // The code, "hi", the command, then the hello, the sample and the list of the bot.
-        assert_eq!(of(&done[0].1), json!([100, 101, 102, 500, 501, 502]));
+        // The code, "hi", the command, then the hello, the sample, the keys and two first pages of the bot.
+        assert_eq!(of(&done[0].1), json!([100, 101, 102, 500, 501, 502, 503, 504]));
         let before: Vec<i64> = serde_json::from_value(of(&done[1].1)).unwrap();
         assert_eq!((before.first(), before.last(), before.len()), (Some(&1), Some(&99), 99));
         let left = work.lock().phone.clone();
-        assert!(left.sent.is_empty() && left.others.iter().all(|other| other.0 == 7));
+        assert!(left.sent.is_empty() && !left.others.iter().any(|other| (100..505).contains(&other.0)));
     }
 
     #[tokio::test]

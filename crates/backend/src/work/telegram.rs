@@ -38,6 +38,8 @@ pub struct Update {
     pub id: i64,
     /// Who it is from. In a private chat, that is the number of the chat too.
     pub from: i64,
+    /// What they call themselves.
+    pub name: String,
     /// What was written, or the message with the button that was pressed.
     pub message: Option<i64>,
     pub what: What,
@@ -61,8 +63,16 @@ pub struct Button {
     pub text: String,
     /// What it says when it is pressed.
     pub data: String,
-    /// It stands out from the others.
-    pub blue: bool,
+    pub tint: Tint,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tint {
+    Plain,
+    /// Stands out from the others.
+    Blue,
+    /// Takes something away.
+    Red,
 }
 
 pub type Rows = Vec<Vec<Button>>;
@@ -72,6 +82,8 @@ pub type Rows = Vec<Vec<Button>>;
 pub struct Reply {
     pub html: String,
     pub rows: Rows,
+    /// Keys that stay below the chat from now on and write what stands on them. Only without `rows`.
+    pub keys: Vec<String>,
 }
 
 impl Reply {
@@ -79,6 +91,14 @@ impl Reply {
         Self {
             html,
             rows: Rows::new(),
+            keys: Vec::new(),
+        }
+    }
+
+    pub fn with(html: String, rows: Rows) -> Self {
+        Self {
+            rows,
+            ..Self::text(html)
         }
     }
 
@@ -86,11 +106,21 @@ impl Reply {
     fn keyboard(&self) -> Option<Value> {
         let button = |button: &Button| {
             let mut told = json!({ "text": button.text, "callback_data": button.data });
-            if button.blue {
-                told["style"] = "primary".into();
+            match button.tint {
+                Tint::Plain => {}
+                Tint::Blue => told["style"] = "primary".into(),
+                Tint::Red => told["style"] = "danger".into(),
             }
             told
         };
+        if !self.keys.is_empty() {
+            let keys: Vec<Value> = self.keys.iter().map(|key| json!({ "text": key })).collect();
+            let hint = i18n::t("phone.home.type");
+            return Some(
+                json!({ "keyboard": [keys], "is_persistent": true, "resize_keyboard": true,
+                "input_field_placeholder": hint }),
+            );
+        }
         let row = |row: &Vec<Button>| row.iter().map(button).collect::<Vec<_>>();
         let rows: Vec<_> = self.rows.iter().map(row).collect();
         (!rows.is_empty()).then(|| json!({ "inline_keyboard": rows }))
@@ -282,9 +312,16 @@ fn update(update: &Value) -> Option<Update> {
     } else {
         &call["message"]
     };
+    let who = if private(message) {
+        &message["from"]
+    } else {
+        &call["from"]
+    };
+    let name = who["first_name"].as_str().unwrap_or_default().to_owned();
     Some(Update {
         id,
         from,
+        name,
         message: place["message_id"].as_i64(),
         what,
     })
@@ -404,6 +441,7 @@ pub(super) mod tests {
             Some(Update {
                 id: 5,
                 from,
+                name: String::new(),
                 message,
                 what,
             })
