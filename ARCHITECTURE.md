@@ -156,7 +156,7 @@ tinyworld.exe (overlay, always running)                    tinyworld.exe --ui (w
   and is in the Credential Manager like the token. Pictures are only read when they were added to a task on the work site;
   when the site keeps them elsewhere, one redirect is followed without the token. Every PDF is deleted from the chat after
   a day, as long as the app runs, or when the user disconnects. The phone can only look: its commands
-  (`COMMANDS`) list, send and delete PDFs or read the work site again, and nothing it sends reaches that site. News goes there only while the computer is locked or was not touched for five minutes. `print.rs` lets
+  (`replies.rs`) list, send and delete PDFs or read the work site again, and nothing it sends reaches that site. News goes there only while the computer is locked or was not touched for five minutes. `print.rs` lets
   DirectWrite set the text and puts the letters it used into the PDF.
 - **Chat** (`crates/assistant/src/chat.rs`, `gemini.rs`, `apps/desktop/src/windows/chat/`): a React window (`chat.html`)
   in the Tauri process, built hidden ahead of time (see above) and only hidden again when it closes; the page
