@@ -88,6 +88,15 @@ impl Bot {
         about["username"].as_str().map(str::to_owned).ok_or_else(|| failed(0))
     }
 
+    /// Shows `commands` with what each does in the menu of the `chat`, and of no other one.
+    pub async fn menu(&self, chat: i64, commands: &[(&str, String)]) -> AppResult<()> {
+        let command = |(name, about): &(&str, String)| json!({ "command": name, "description": about });
+        let menu = json!({
+            "commands": commands.iter().map(command).collect::<Vec<_>>(), "scope": { "type": "chat", "chat_id": chat },
+        });
+        self.call("setMyCommands", &menu, TIMEOUT).await.map(drop)
+    }
+
     /// Waits for what comes after the update `after`.
     pub async fn updates(&self, after: Option<i64>) -> AppResult<Vec<Update>> {
         let mut ask = json!({ "timeout": WAIT, "allowed_updates": ["message", "callback_query"] });

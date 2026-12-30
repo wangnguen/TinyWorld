@@ -343,6 +343,8 @@ pub struct Work {
     /// Where Telegram is.
     telegram: String,
     live: Mutex<phone::Live>,
+    /// How many times the server was asked for the tasks, whether it answered or not.
+    readings: tokio::sync::watch::Sender<u64>,
     /// There is something to tell the phone, or another bot.
     phone_wake: Notify,
 }
@@ -372,6 +374,7 @@ impl Work {
             unsure: Mutex::default(),
             telegram: telegram::SERVER.to_owned(),
             live: Mutex::default(),
+            readings: tokio::sync::watch::Sender::default(),
             phone_wake: Notify::new(),
             path,
         }
@@ -791,6 +794,7 @@ pub fn spawn(runtime: &Handle, work: Arc<Work>, host: Arc<dyn Host>) {
                     Vec::new()
                 }
             };
+            work.readings.send_modify(|count| *count += 1);
             work.tell_phone(&news, phone::is_away());
             host.emit(Event::Work(news));
             tokio::select! {
