@@ -28,6 +28,9 @@ pbkdf2.workspace = true
 sha1.workspace = true
 # Joins PDFs dropped on a pet (files/pdf.rs).
 lopdf.workspace = true
+# Puts the letters of a task into a PDF for the phone (work/print.rs), and its pictures (work/paper.rs).
+subsetter.workspace = true
+image = { workspace = true, features = ["jpeg", "png", "webp"] }
 # Runs the models for backgrounds and Vietnamese text (files/model.rs).
 rten.workspace = true
 rten-tensor.workspace = true
@@ -93,6 +96,7 @@ windows = { workspace = true, features = [
 ] }
 # The types behind `join` and the lists that WinRT calls take (files/).
 windows-collections.workspace = true
+windows-core.workspace = true
 windows-future.workspace = true
 windows-sys = { workspace = true, features = [
     "Wdk_System_SystemServices",

@@ -11,8 +11,18 @@ import { WorkSettings } from './WorkSettings';
 
 const m = messages('en').work;
 const options = { on: false, minutes: 5, tellTasks: true, tellComments: true, tellStatus: true };
-const fresh: WorkState = { options, address: '', readAt: null, problem: null, spare: true, tasks: [], done: [] };
+const fresh: WorkState = {
+  options,
+  address: '',
+  readAt: null,
+  problem: null,
+  spare: true,
+  tasks: [],
+  done: [],
+  phone: { bot: '', code: null, paired: false, problem: null },
+};
 const app = vi.hoisted(() => ({ state: null as unknown, connect: vi.fn(), forget: vi.fn(), setOptions: vi.fn() }));
+vi.mock('@/shared/settings/api', () => ({ settingsApi: {} }));
 vi.mock('../api', () => ({
   workApi: { get: async () => app.state, onChanged: async () => () => {}, ...app },
 }));
@@ -75,7 +85,7 @@ test('without a token the one that is there is used, and why it failed is shown'
   await act(async () => type(token!, ' secret '));
   await act(async () => button(m.connect)!.click());
   expect(app.connect).toHaveBeenLastCalledWith('https://op.example', 'secret');
-  expect(host.querySelector('.work-setup__form')).toBeNull();
+  expect(address!.isConnected).toBe(false);
   expect(host.querySelector('.work-setup__text strong')!.textContent).toBe('op.example');
 });
 
@@ -87,7 +97,7 @@ test('everything is deleted only after a second click', async () => {
   expect(app.forget).not.toHaveBeenCalled();
   await act(async () => button(m.forgetAsk)!.click());
   expect(app.forget).toHaveBeenCalledOnce();
-  expect(host.querySelector('.work-setup__form')).not.toBeNull();
+  expect(host.querySelector(`[aria-label="${m.address}"]`)).not.toBeNull();
 });
 
 test('the tasks come and go on the strip without changing the rest', async () => {

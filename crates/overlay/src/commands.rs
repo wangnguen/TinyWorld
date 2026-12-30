@@ -276,10 +276,34 @@ pub fn call(app: &mut App, id: u64, name: &str, args: Value, writer: Writer) {
             services.work.read_soon();
             ok(())
         }
-        "forget_work" => services.work.forget().and_then(|()| {
-            app.work_changed();
-            ok(services.work.view())
-        }),
+        "forget_work" => {
+            let clear = services.work.clear_phone();
+            services.work.forget().and_then(|()| {
+                services.runtime.spawn(clear);
+                app.work_changed();
+                ok(services.work.view())
+            })
+        }
+        "connect_phone" => {
+            let work = services.work.clone();
+            return later(&services, writer, id, async move {
+                let token: String = arg(&args, "token")?;
+                work.connect_phone(&token, &arg::<String>(&args, "password")?).await?;
+                ok(work.view())
+            });
+        }
+        "new_phone_code" => services.work.new_phone_code().and_then(|()| ok(services.work.view())),
+        "try_phone" => {
+            let work = services.work.clone();
+            return later(&services, writer, id, async move { ok(work.try_phone().await?) });
+        }
+        "forget_phone" => {
+            let clear = services.work.clear_phone();
+            services.work.forget_phone().and_then(|()| {
+                services.runtime.spawn(clear);
+                ok(services.work.view())
+            })
+        }
         "see_work" => arg(&args, "id").and_then(|id| app.see_work(id)).and_then(ok),
         "pin_work" => arg(&args, "id")
             .and_then(|id| services.work.pin(id, arg(&args, "pinned")?))

@@ -5,7 +5,7 @@
 use super::{Choice, Comment, Label, Task, text};
 use crate::error::{AppError, AppResult};
 use crate::i18n;
-use reqwest::header::{ACCEPT, CONTENT_TYPE};
+use reqwest::header::{ACCEPT, CONTENT_TYPE, LOCATION};
 use reqwest::{Client, Response, StatusCode, Url};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -67,6 +67,8 @@ pub struct Tracker {
 /// How the server is asked.
 enum Ask<'a> {
     Read,
+    /// Reads something that is not JSON.
+    File,
     /// Sends JSON.
     Post(&'a str),
     Patch(&'a str),
@@ -244,6 +246,35 @@ impl Tracker {
         Ok(format!("{}/api/v3/attachments/{id}/content", self.folder()))
     }
 
+    /// The picture at `url` in a text, if it was added to a task on this server. Nothing else is asked for.
+    pub async fn file(&self, url: &str) -> AppResult<Vec<u8>> {
+        let id = self.attachment(url).ok_or_else(odd)?;
+        let path = format!("/api/v3/attachments/{id}/content");
+        let mut response = self.send(&path, &[], &Ask::File).await?;
+        if response.status().is_redirection() {
+            // The server keeps its files somewhere else, at an address that opens by itself: the token stays here.
+            let here = Url::parse(&self.address).map_err(|_| bad_address())?;
+            let to = response.headers().get(LOCATION).and_then(|to| to.to_str().ok());
+            let to = to.and_then(|to| here.join(to).ok()).ok_or_else(odd)?;
+            if to.scheme() != "https" && to.scheme() != here.scheme() {
+                return Err(odd());
+            }
+            response = self.client.get(to).send().await.map_err(|_| offline())?;
+        }
+        match refusal(response.status()) {
+            Some(e) => Err(e),
+            None => whole(response).await,
+        }
+    }
+
+    /// The number of the attachment that `url` leads to. Its page has an address of its own beside the one of the API.
+    fn attachment(&self, url: &str) -> Option<u64> {
+        let path = url.strip_prefix(&self.address)?;
+        let rest = ["/api/v3/attachments/", "/attachments/"].into_iter();
+        let rest = rest.filter_map(|start| path.strip_prefix(start)).next()?;
+        rest.split(['/', '?', '#']).next()?.parse().ok()
+    }
+
     /// What the status of `task` can be changed to, and the one it has. `version` is the one that was read last: when the
     /// task changed since then, the server is asked for the new one first.
     pub async fn statuses(&self, task: u64, version: u64) -> AppResult<Vec<Choice>> {
@@ -344,31 +375,44 @@ impl Tracker {
         })
     }
 
-    /// Asks for `path`, or sends something there. A request that was refused for the way the token came did nothing, so it
-    /// is made again the other way.
+    /// Asks for `path`, or sends something there, and reads the answer.
     async fn ask(&self, path: &str, query: &[(&str, &str)], ask: Ask<'_>) -> AppResult<(StatusCode, Vec<u8>)> {
+        let response = self.send(path, query, &ask).await?;
+        let status = response.status();
+        let answer = whole(response).await;
+        match ask {
+            Ask::Read | Ask::File => Ok((status, answer?)),
+            // The status tells enough.
+            _ => Ok((status, answer.unwrap_or_default())),
+        }
+    }
+
+    /// A request that was refused for the way the token came did nothing, so it is made again the other way.
+    async fn send(&self, path: &str, query: &[(&str, &str)], ask: &Ask<'_>) -> AppResult<Response> {
         let url = format!("{}{path}", self.address);
         let mut as_key = self.as_key.load(Ordering::Relaxed);
         let response = loop {
             let json = "application/json";
             let request = match ask {
-                Ask::Read => self.client.get(&url),
-                Ask::Post(body) => (self.client.post(&url).header(CONTENT_TYPE, json)).body(body.to_owned()),
-                Ask::Patch(body) => (self.client.patch(&url).header(CONTENT_TYPE, json)).body(body.to_owned()),
+                Ask::Read | Ask::File => self.client.get(&url),
+                Ask::Post(body) => (self.client.post(&url).header(CONTENT_TYPE, json)).body((*body).to_owned()),
+                Ask::Patch(body) => (self.client.patch(&url).header(CONTENT_TYPE, json)).body((*body).to_owned()),
                 Ask::Upload(parts) => (self.client.post(&url))
                     .header(CONTENT_TYPE, format!("multipart/form-data; boundary={BOUNDARY}"))
-                    .body(parts.to_owned()),
+                    .body((*parts).to_owned()),
             };
-            let request = request
-                .query(query)
-                .header(ACCEPT, "application/hal+json, application/json");
+            let wanted = match ask {
+                Ask::File => "*/*",
+                _ => "application/hal+json, application/json",
+            };
+            let request = request.query(query).header(ACCEPT, wanted);
             let request = match as_key {
                 true => request.basic_auth("apikey", Some(&self.token)),
                 false => request.bearer_auth(&self.token),
             };
             // Without an answer something that was sent may have arrived all the same.
             let response = request.send().await.map_err(|e| match ask {
-                Ask::Read => offline(),
+                Ask::Read | Ask::File => offline(),
                 _ if e.is_connect() => offline(),
                 _ => unsure(),
             })?;
@@ -377,16 +421,10 @@ impl Tracker {
             }
             as_key = true;
         };
-        let status = response.status();
-        if status != StatusCode::UNAUTHORIZED {
+        if response.status() != StatusCode::UNAUTHORIZED {
             self.as_key.store(as_key, Ordering::Relaxed);
         }
-        let answer = whole(response).await;
-        match ask {
-            Ask::Read => Ok((status, answer?)),
-            // The status tells enough.
-            _ => Ok((status, answer.unwrap_or_default())),
-        }
+        Ok(response)
     }
 
     /// `text` the way it comes back from the server, to find it among the comments again.
@@ -704,9 +742,14 @@ pub(super) mod tests {
                 answer(path, &token)
             }
         };
+        // A redirect leads to what it has for a body.
+        let to = match body.starts_with("http") {
+            true => &body,
+            false => "https://elsewhere.example/",
+        };
         let _ = write!(
             stream,
-            "HTTP/1.1 {status} X\r\nLocation: https://elsewhere.example/\r\nContent-Length: {}\r\n\
+            "HTTP/1.1 {status} X\r\nLocation: {to}\r\nContent-Length: {}\r\n\
              Connection: close\r\n\r\n{body}",
             body.len()
         );
@@ -803,6 +846,44 @@ pub(super) mod tests {
             large.code == REFUSED && large.message.contains("File is too large."),
             "{large}"
         );
+    }
+
+    #[tokio::test]
+    async fn only_pictures_of_this_server_are_read_and_the_token_goes_no_further() {
+        let (store, stored) = serve(|_, token| (if token.is_empty() { 200 } else { 500 }, "from the store".into()));
+        let (address, asked) = serve(move |path, _| match path {
+            "/op/api/v3/attachments/31/content" => (200, "a picture".into()),
+            "/op/api/v3/attachments/32/content" => (302, format!("{store}/32?signed=1")),
+            "/op/api/v3/attachments/33/content" => (302, "http-nonsense://x".into()),
+            _ => (404, "{}".into()),
+        });
+        let tracker = Tracker::new(&format!("{address}/op"), "t").unwrap();
+        for url in [
+            "/op/api/v3/attachments/31/content",
+            "/op/attachments/31/a.png",
+            "/op/attachments/31",
+        ] {
+            assert_eq!(tracker.file(&format!("{address}{url}")).await.unwrap(), b"a picture");
+        }
+        let moved = format!("{address}/op/attachments/32/b.png");
+        assert_eq!(
+            tracker.file(&moved).await.unwrap(),
+            b"from the store",
+            "asked without the token"
+        );
+        assert_eq!(*stored.lock().unwrap(), ["/32?signed=1"]);
+        assert!(tracker.file(&format!("{address}/op/attachments/33")).await.is_err());
+        assert!(tracker.file(&format!("{address}/op/attachments/34")).await.is_err());
+        let before = asked.lock().unwrap().len();
+        for other in [
+            "https://elsewhere.example/op/attachments/31".to_owned(),
+            format!("{address}/op/logout"),
+            format!("{address}/op/attachments/../logout"),
+            format!("{address}/attachments/31"),
+        ] {
+            assert!(tracker.file(&other).await.is_err(), "{other}");
+        }
+        assert_eq!(asked.lock().unwrap().len(), before, "not even asked for");
     }
 
     #[tokio::test]

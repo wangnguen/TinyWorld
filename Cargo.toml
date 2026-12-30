@@ -30,6 +30,7 @@ serde_json = { version = "1", features = ["raw_value"] }
 sevenz-rust2 = { version = "0.30", default-features = false, features = ["aes256", "compress"] }
 sha1 = "0.11"
 sha2 = "0.10"
+subsetter = { version = "0.2", default-features = false }
 tokio = "1"
 tray-icon = { version = "0.25", default-features = false }
 windows = "0.62"
