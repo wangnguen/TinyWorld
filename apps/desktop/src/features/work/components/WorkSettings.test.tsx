@@ -10,7 +10,7 @@ import { LangContext } from '@/shared/i18n';
 import { WorkSettings } from './WorkSettings';
 
 const m = messages('en').work;
-const options = { on: false, minutes: 5, tellTasks: true, tellComments: true, tellStatus: true };
+const options = { on: false, minutes: 5, tellTasks: true, tellComments: true, tellStatus: true, prefix: '' };
 const fresh: WorkState = {
   options,
   address: '',
@@ -136,4 +136,15 @@ test('minutes are taken when they are typed in full, and stay within the limits'
   await act(async () => minutes().dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
   expect(app.setOptions).not.toHaveBeenCalled();
   expect(minutes().value).toBe('240');
+});
+
+test('the letters in front of a number are saved when the field is left', async () => {
+  app.state = { ...fresh, options: { ...options, on: true }, address: 'https://op.example' };
+  await show();
+  const field = () => host.querySelector<HTMLInputElement>('.input--prefix')!;
+  await act(async () => type(field(), ' ABC- '));
+  expect(host.textContent).toContain('ABC-1234');
+  expect(app.setOptions).not.toHaveBeenCalled();
+  await act(async () => field().dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+  expect(app.setOptions).toHaveBeenCalledWith({ ...options, on: true, prefix: 'ABC-' });
 });

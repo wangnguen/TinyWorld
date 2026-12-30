@@ -7,6 +7,7 @@ import { useLang, useMessages } from '@/shared/i18n';
 
 import type { WorkBook } from '../hooks/useWork';
 import { moment } from '../utils/days';
+import { CopyNumber } from './CopyNumber';
 import { Mark } from './Mark';
 import { Reply } from './Reply';
 import { StatusMenu } from './StatusMenu';
@@ -55,8 +56,9 @@ export function WorkPage({ book }: { book: WorkBook }) {
   const problem = book.error ?? (state.problem && errorMessage(state.problem));
   const read = state.readAt === null ? m.never : fill(m.readAt, { time: moment(new Date(state.readAt * 1000), lang) });
   const row = (one: WorkTask) => (
-    <li key={one.id}>
+    <li key={one.id} className="work-item">
       <TaskRow task={one} active={one.id === picked} onPick={() => book.pick(one.id)} />
+      <CopyNumber id={one.id} prefix={state.options.prefix} />
     </li>
   );
 
@@ -96,6 +98,7 @@ export function WorkPage({ book }: { book: WorkBook }) {
           <TaskView
             key={task.id}
             task={task}
+            prefix={state.options.prefix}
             closed={state.done.includes(task)}
             onSee={() => book.see(task.id)}
             onPin={(pinned) => book.pin(task.id, pinned)}
@@ -131,7 +134,8 @@ function TaskRow({ task, active, onPick }: { task: WorkTask; active: boolean; on
       onClick={onPick}
     >
       <span className="work-row__top">
-        <small>#{task.id}</small>
+        {/* Room for the number, which is a button of its own beside this one. */}
+        <span />
         {news && <span className="work-new">{news}</span>}
       </span>
       <strong>{task.title}</strong>
@@ -145,6 +149,7 @@ function TaskRow({ task, active, onPick }: { task: WorkTask; active: boolean; on
 
 function TaskView({
   task,
+  prefix,
   closed,
   onSee,
   onPin,
@@ -153,6 +158,8 @@ function TaskView({
   reply,
 }: {
   task: WorkTask;
+  /** Stands in front of the number when it is copied. */
+  prefix: string;
   closed: boolean;
   onSee: () => void;
   onPin: (pinned: boolean) => void;
@@ -190,8 +197,9 @@ function TaskView({
     <article className="work-task">
       <header className="work-task__head">
         <h2>
+          <CopyNumber id={task.id} prefix={prefix} />{' '}
           <WebLink href={task.url} title={m.open}>
-            <small>#{task.id}</small> {task.title}
+            {task.title}
           </WebLink>
         </h2>
         <button

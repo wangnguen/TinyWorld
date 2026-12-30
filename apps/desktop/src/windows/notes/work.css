@@ -155,6 +155,56 @@
   font-size: var(--font-size-12);
 }
 
+/* The number of a task, which a click copies. In the list it lies over the row, a button that opens the task. */
+.work-number {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 0 var(--space-5);
+  border: none;
+  border-radius: var(--radius-6);
+  background: none;
+  color: var(--muted);
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.work-number:hover {
+  background: #2a4580;
+  color: var(--text);
+}
+
+.work-number svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.work-number--done,
+.work-number--done:hover {
+  color: var(--ok);
+}
+
+.work-item {
+  position: relative;
+}
+
+.work-item .work-number {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  height: 18px;
+  font-size: var(--font-size-12);
+}
+
+.work-task__head .work-number {
+  margin-left: calc(-1 * var(--space-5));
+}
+
 .work-row__facts,
 .work-task__facts {
   display: flex;
@@ -321,12 +371,6 @@
   font-weight: 650;
   line-height: 1.35;
   overflow-wrap: anywhere;
-}
-
-.work-task__head small {
-  color: var(--muted);
-  font-size: inherit;
-  font-weight: 400;
 }
 
 .work-task__head a {

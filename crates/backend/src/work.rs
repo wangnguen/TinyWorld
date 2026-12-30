@@ -37,6 +37,8 @@ pub const FILE: &str = "work.bin";
 const BROKEN: &str = "work.broken.bin";
 /// Minutes between two readings.
 const MINUTES: (u16, u16) = (1, 240);
+/// The longest text in front of a number that is copied.
+const PREFIX_MAX: usize = 20;
 /// The longest note on a task, like the other notes.
 const NOTE_MAX: usize = crate::notes::MAX_TEXT;
 /// The largest picture in a comment, like one in a note.
@@ -142,7 +144,7 @@ pub struct Choice {
 }
 
 /// What the user chose in Settings, matches `WorkOptions` in packages/core.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Options {
     /// The server is read and the Work page is there.
@@ -152,6 +154,8 @@ pub struct Options {
     pub tell_tasks: bool,
     pub tell_comments: bool,
     pub tell_status: bool,
+    /// Stands in front of the number of a task that is copied.
+    pub prefix: String,
 }
 
 impl Default for Options {
@@ -162,6 +166,7 @@ impl Default for Options {
             tell_tasks: true,
             tell_comments: true,
             tell_status: true,
+            prefix: String::new(),
         }
     }
 }
@@ -384,7 +389,7 @@ impl Work {
     pub fn view(&self) -> View {
         let saved = self.lock().clone();
         View {
-            options: saved.options,
+            options: saved.options.clone(),
             read_at: saved.read_at,
             problem: self.problem.lock().unwrap_or_else(|e| e.into_inner()).clone(),
             spare: saved.address.is_empty() && earlier().is_some(),
@@ -438,6 +443,10 @@ impl Work {
         let mut saved = self.lock();
         let options = Options {
             minutes: options.minutes.clamp(MINUTES.0, MINUTES.1),
+            prefix: (options.prefix.trim().chars())
+                .filter(|c| !c.is_control())
+                .take(PREFIX_MAX)
+                .collect(),
             ..options
         };
         if saved.options != options {
@@ -668,7 +677,7 @@ impl Work {
             let next = Saved {
                 address,
                 me,
-                options: saved.options,
+                options: saved.options.clone(),
                 phone: saved.phone.clone(),
                 ..Saved::default()
             };
@@ -707,7 +716,7 @@ impl Work {
         } else {
             *saved = next;
         }
-        let options = saved.options;
+        let options = &saved.options;
         news.retain(|news| match news {
             News::Task(_) => options.tell_tasks,
             News::Comments(..) => options.tell_comments,
@@ -895,6 +904,7 @@ pub(crate) mod tests {
         tell_tasks: true,
         tell_comments: true,
         tell_status: true,
+        prefix: String::new(),
     };
 
     /// A server with one task, whose number can be changed, for user `me`.
@@ -1290,7 +1300,7 @@ pub(crate) mod tests {
             ..ON
         };
         number.store(3, Ordering::Relaxed);
-        work.set_options(quiet).unwrap();
+        work.set_options(quiet.clone()).unwrap();
         assert!(next(&heard).await.is_empty(), "the user does not want to hear it");
         assert!(work.view().tasks[0].fresh && work.view().problem.is_none());
 
@@ -1409,6 +1419,12 @@ pub(crate) mod tests {
             work.set_options(Options { minutes: typed, ..ON }).unwrap();
             assert_eq!(work.view().options.minutes, kept);
         }
+        let prefix = format!(" ABC-{} ", "x".repeat(40));
+        work.set_options(Options { prefix, ..ON }).unwrap();
+        assert_eq!(
+            work.view().options.prefix,
+            format!("ABC-{}", "x".repeat(PREFIX_MAX - 4))
+        );
     }
 
     #[test]
